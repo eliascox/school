@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { Bell, ArrowRight, Calendar } from 'lucide-react';
 import { PublicNoticeViewItem } from '@/lib/publicLandingUtils';
 
@@ -53,14 +54,14 @@ export default function PublicNoticeTicker({ notices, onSelectNotice }: PublicNo
           </div>
         </div>
 
-        {/* Jump to Notice Board */}
-        <a
-          href="#notices"
+        {/* Jump to Dedicated Notice Board Page */}
+        <Link
+          href="/notices"
           className="shrink-0 hidden md:inline-flex items-center gap-1 text-xs text-[#F4B400] hover:text-amber-200 font-bold transition-all duration-200 bg-black/20 hover:bg-black/35 px-3 py-1 rounded-lg border border-white/15"
         >
           <span>সব নোটিশ</span>
           <ArrowRight className="w-3.5 h-3.5" />
-        </a>
+        </Link>
       </div>
     </div>
   );

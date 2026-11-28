@@ -25,6 +25,7 @@ rules_version = '2';
 //   Fields:
 //     - schoolName, schoolNameEn: string (optional, <= 200)
 //     - schoolLogo, schoolPhoto, customBorderPng, uploadedPadTemplateUrl: media/path string (optional, <= 700000)
+//     - principalSignature: media/path string (optional, <= 250000)
 //     - address, addressEn: string (optional, <= 400), eiin: string (optional, <= 30), estdYear: string (optional, <= 20)
 //     - principalName, principalNameEn, principalTitle, principalTitleEn, classTeacherTitle, guardianTitle: string (optional, <= 120)
 //     - watermarkText, padRefPrefix: string (optional, <= 200)
@@ -337,7 +338,7 @@ service cloud.firestore {
 
     function isValidSchoolSettings(data) {
       let allowed = [
-        'schoolName', 'schoolNameEn', 'schoolLogo', 'schoolPhoto', 'customBorderPng', 'customBorders',
+        'schoolName', 'schoolNameEn', 'schoolLogo', 'schoolPhoto', 'principalSignature', 'customBorderPng', 'customBorders',
         'selectedBorderId', 'address', 'addressEn', 'eiin', 'estdYear', 'principalName',
         'principalNameEn', 'principalTitle', 'principalTitleEn', 'classTeacherTitle', 'guardianTitle',
         'showWatermark', 'watermarkText', 'watermarkOpacity', 'phone', 'email', 'website',
@@ -349,11 +350,12 @@ service cloud.firestore {
         'committeeMembers', 'clientUpdatedAt', 'updatedAt', 'createdAt', 'schoolId'
       ];
       return data.keys().hasOnly(allowed) &&
-             data.keys().size() <= 52 &&
+             data.keys().size() <= 53 &&
              isOptStr(data, 'schoolName', 0, 200) &&
              isOptStr(data, 'schoolNameEn', 0, 200) &&
              (!('schoolLogo' in data) || isValidMediaOrPath(data.schoolLogo, 700000)) &&
              (!('schoolPhoto' in data) || isValidMediaOrPath(data.schoolPhoto, 700000)) &&
+             (!('principalSignature' in data) || isValidMediaOrPath(data.principalSignature, 250000)) &&
              (!('customBorderPng' in data) || isValidMediaOrPath(data.customBorderPng, 700000)) &&
              (!('uploadedPadTemplateUrl' in data) || isValidAttachmentOrMedia(data.uploadedPadTemplateUrl, 700000)) &&
              isOptList(data, 'customBorders', 20) &&

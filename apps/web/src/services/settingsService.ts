@@ -78,6 +78,7 @@ export type SchoolSettings = {
   padLineHeight?: number;
   padSignatureGap?: number;
   padRefPrefix?: string;
+  principalSignature?: string; // ✍️ Optional transparent PNG/WebP signature for auto-stamping on Pad Notices & Certificates
 
   // 👥 Managing Committee Members
   committeeMembers?: CommitteeMember[];
@@ -160,6 +161,7 @@ const DEFAULT_SETTINGS: SchoolSettings = {
   padLineHeight: 2.1,
   padSignatureGap: 2.5,
   padRefPrefix: 'স্মারক নং: ব.উ.বি/',
+  principalSignature: '',
   committeeMembers: DEFAULT_COMMITTEE_MEMBERS,
 };
 
@@ -336,6 +338,7 @@ export function mergeCloudSettingsPreservingLocalPad(
     addressEn: cloud.addressEn?.trim() ? cloud.addressEn : (local.addressEn || ''),
     principalNameEn: cloud.principalNameEn?.trim() ? cloud.principalNameEn : (local.principalNameEn || ''),
     principalTitleEn: cloud.principalTitleEn?.trim() ? cloud.principalTitleEn : (local.principalTitleEn || DEFAULT_SETTINGS.principalTitleEn),
+    principalSignature: cloud.principalSignature?.trim() ? cloud.principalSignature : (local.principalSignature || ''),
     ...(keepLocalPad
       ? {
           uploadedPadTemplateUrl: local.uploadedPadTemplateUrl,

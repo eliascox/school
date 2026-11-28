@@ -428,17 +428,32 @@ export default function PublicNavbar({
               )}
             </div>
 
-            {PUBLIC_SECONDARY_LINKS.map((l) => (
-              <a
-                key={l.key}
-                href={resolvePublicHref(l.href, pathname)}
-                onClick={(e) => handleAnchorClick(e, l.href, l.key)}
-                className={linkClass(l.key)}
-                aria-current={isHomePage && activeNav === l.key ? 'true' : undefined}
-              >
-                {l.label}
-              </a>
-            ))}
+            {PUBLIC_SECONDARY_LINKS.map((l) =>
+              l.href.startsWith('/') ? (
+                <Link
+                  key={l.key}
+                  href={l.href}
+                  onClick={() => {
+                    setAcademicsOpen(false);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={linkClass(l.key)}
+                  aria-current={pathname.startsWith(l.href) ? 'page' : undefined}
+                >
+                  {l.label}
+                </Link>
+              ) : (
+                <a
+                  key={l.key}
+                  href={resolvePublicHref(l.href, pathname)}
+                  onClick={(e) => handleAnchorClick(e, l.href, l.key)}
+                  className={linkClass(l.key)}
+                  aria-current={isHomePage && activeNav === l.key ? 'true' : undefined}
+                >
+                  {l.label}
+                </a>
+              )
+            )}
           </div>
 
           {/* Right Action Buttons */}
@@ -593,16 +608,27 @@ export default function PublicNavbar({
                   )}
                 </div>
 
-                {PUBLIC_SECONDARY_LINKS.map((l) => (
-                  <a
-                    key={l.key}
-                    href={resolvePublicHref(l.href, pathname)}
-                    onClick={(e) => handleAnchorClick(e, l.href, l.key)}
-                    className={`block ${linkClass(l.key)}`}
-                  >
-                    {l.label}
-                  </a>
-                ))}
+                {PUBLIC_SECONDARY_LINKS.map((l) =>
+                  l.href.startsWith('/') ? (
+                    <Link
+                      key={l.key}
+                      href={l.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`block ${linkClass(l.key)}`}
+                    >
+                      {l.label}
+                    </Link>
+                  ) : (
+                    <a
+                      key={l.key}
+                      href={resolvePublicHref(l.href, pathname)}
+                      onClick={(e) => handleAnchorClick(e, l.href, l.key)}
+                      className={`block ${linkClass(l.key)}`}
+                    >
+                      {l.label}
+                    </a>
+                  )
+                )}
               </div>
 
               {/* Login Portal Action */}

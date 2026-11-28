@@ -46,7 +46,7 @@ export const PUBLIC_PRIMARY_LINKS: PublicNavLinkItem[] = [
 ];
 
 export const PUBLIC_SECONDARY_LINKS: PublicNavLinkItem[] = [
-  { key: 'notices', label: 'নোটিশ', href: '#notices' },
+  { key: 'notices', label: 'নোটিশ', href: '/notices' },
   { key: 'gallery', label: 'গ্যালারি', href: '#gallery' },
   { key: 'contact', label: 'যোগাযোগ', href: '#contact' },
 ];
@@ -184,17 +184,31 @@ export function sanitizePublicImageUrl(
 }
 
 /**
- * Normalized public notice item shared across Notice Ticker & Notice Board.
+ * Normalized public notice item shared across Hero Glassy Stack, Notice Ticker,
+ * Home Notice Board, and Dedicated /notices Portal.
  */
 export interface PublicNoticeViewItem {
   id: string;
   title: string;
   date: string;
+  publishedAtRaw?: string;
   category: string;
   description: string;
   isUrgent: boolean;
+  isPinned?: boolean;
   refNo?: string;
+  publisherName?: string;
+  publisherRole?: string;
+  targetAudienceLabel?: string;
+  remarks: string;
 }
+
+const TARGET_AUDIENCE_LABEL_MAP: Record<string, string> = {
+  all: 'সকল শিক্ষার্থী ও অভিভাবক',
+  students: 'সকল শিক্ষার্থীবৃন্দ',
+  teachers: 'শিক্ষকমণ্ডলী',
+  parents: 'সম্মানিত অভিভাবকবৃন্দ',
+};
 
 const CATEGORY_LABEL_MAP: Record<string, string> = {
   Exam: 'পরীক্ষা',
@@ -207,6 +221,10 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   academic: 'একাডেমিক',
   Admission: 'ভর্তি',
   admission: 'ভর্তি',
+  Events: 'অনুষ্ঠান',
+  events: 'অনুষ্ঠান',
+  Emergency: 'জরুরি',
+  emergency: 'জরুরি',
   General: 'সাধারণ',
   general: 'সাধারণ',
   Urgent: 'জরুরি',
@@ -214,14 +232,39 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   Notice: 'সাধারণ',
 };
 
+export function getNoticeRemarkText(params: {
+  remarks?: string;
+  isUrgent?: boolean;
+  isPinned?: boolean;
+  category?: string;
+  targetAudience?: string;
+}): string {
+  const custom = (params.remarks || '').trim();
+  if (custom) return custom;
+  const audience = params.targetAudience
+    ? TARGET_AUDIENCE_LABEL_MAP[params.targetAudience.toLowerCase()] || ''
+    : '';
+  if (params.isUrgent && audience) return `জরুরি • ${audience}`;
+  if (params.isUrgent) return 'জরুরি বিজ্ঞপ্তি';
+  if (params.isPinned && audience) return `গুরুত্বপূর্ণ • ${audience}`;
+  if (audience) return audience;
+  if (params.category && params.category !== 'সাধারণ') return `${params.category} সংক্রান্ত`;
+  return 'সকলের অবগতির জন্য';
+}
+
 export const DEFAULT_PUBLIC_NOTICES: PublicNoticeViewItem[] = [
   {
     id: 'NTC-001',
     title: '২০২৬ সালের এসএসসি পরীক্ষার ফরম পূরণ ও ফি জমাদান সংক্রান্ত জরুরি বিজ্ঞপ্তি',
     date: '১৯ অক্টোবর ২০২৬',
+    publishedAtRaw: '2026-10-19',
     category: 'পরীক্ষা',
     isUrgent: true,
+    isPinned: true,
     refNo: 'ব.উ.বি/নোটিশ/২০২৬/০১',
+    publisherRole: 'প্রধান শিক্ষক',
+    targetAudienceLabel: 'সকল শিক্ষার্থী ও অভিভাবক',
+    remarks: 'জরুরি • এসএসসি পরীক্ষার্থী ও অভিভাবক',
     description:
       'এতদ্বারা অত্র বিদ্যালয়ের ২০২৬ সালের এসএসসি পরীক্ষার্থী ও তাদের অভিভাবকদের অবগতির জন্য জানানো যাচ্ছে যে, নির্ধারিত সময়ের মধ্যে বোর্ড নির্ধারিত ফরম পূরণ ও যাবতীয় বকেয়া ফি পরিশোধ করতে হবে। বিস্তারিত ফি বিবরণী অফিস কক্ষে ও অনলাইন পোর্টালে পাওয়া যাবে।',
   },
@@ -229,9 +272,14 @@ export const DEFAULT_PUBLIC_NOTICES: PublicNoticeViewItem[] = [
     id: 'NTC-002',
     title: 'সাময়িক পরীক্ষার সময়সূচি (রুটিন) প্রকাশ ও প্রবেশপত্র বিতরণ প্রসঙ্গে',
     date: '১৫ অক্টোবর ২০২৬',
+    publishedAtRaw: '2026-10-15',
     category: 'রুটিন',
     isUrgent: false,
+    isPinned: false,
     refNo: 'ব.উ.বি/নোটিশ/২০২৬/০২',
+    publisherRole: 'প্রধান শিক্ষক',
+    targetAudienceLabel: 'সকল শিক্ষার্থীবৃন্দ',
+    remarks: '৬ষ্ঠ–১০ম শ্রেণির শিক্ষার্থীদের জন্য',
     description:
       'অত্র বিদ্যালয়ের ৬ষ্ঠ থেকে ১০ম শ্রেণির সকল শিক্ষার্থীদের জানানো যাচ্ছে যে, আসন্ন সাময়িক পরীক্ষার পূর্ণাঙ্গ সময়সূচি প্রকাশিত হয়েছে। সকল শিক্ষার্থীকে নির্ধারিত তারিখের মধ্যে হিসাব শাখা থেকে প্রবেশপত্র (Admit Card) সংগ্রহের নির্দেশ দেওয়া হলো।',
   },
@@ -239,9 +287,14 @@ export const DEFAULT_PUBLIC_NOTICES: PublicNoticeViewItem[] = [
     id: 'NTC-003',
     title: '২০২৬ শিক্ষাবর্ষে ৬ষ্ঠ থেকে ৯ম শ্রেণিতে অনলাইন ভর্তি আবেদন গ্রহণ শুরু',
     date: '১২ অক্টোবর ২০২৬',
+    publishedAtRaw: '2026-10-12',
     category: 'ভর্তি',
     isUrgent: true,
+    isPinned: false,
     refNo: 'ব.উ.বি/ভর্তি/২০২৬/০৩',
+    publisherRole: 'প্রধান শিক্ষক',
+    targetAudienceLabel: 'ভর্তিচ্ছু শিক্ষার্থী ও অভিভাবক',
+    remarks: 'জরুরি • ভর্তিচ্ছু শিক্ষার্থী ও অভিভাবক',
     description:
       'আগ্রহী শিক্ষার্থী ও অভিভাবকগণ বিদ্যালয়ের ওয়েবসাইটের "অনলাইন ভর্তি" পোর্টালের মাধ্যমে ঘরে বসেই আবেদনপত্র পূরণ করে স্বয়ংক্রিয় SMS নিশ্চিতকরণ এবং A4 প্রিন্ট স্লিপ সংগ্রহ করতে পারবেন।',
   },
@@ -249,9 +302,14 @@ export const DEFAULT_PUBLIC_NOTICES: PublicNoticeViewItem[] = [
     id: 'NTC-004',
     title: 'অভিভাবক সমাবেশ ও ৬ষ্ঠ–১০ম শ্রেণির প্রগতিপত্র (রিপোর্ট কার্ড) বিতরণ',
     date: '০৫ অক্টোবর ২০২৬',
+    publishedAtRaw: '2026-10-05',
     category: 'সাধারণ',
     isUrgent: false,
+    isPinned: false,
     refNo: 'ব.উ.বি/নোটিশ/২০২৬/০৪',
+    publisherRole: 'প্রধান শিক্ষক',
+    targetAudienceLabel: 'সম্মানিত অভিভাবকবৃন্দ',
+    remarks: 'সম্মানিত অভিভাবকবৃন্দের জন্য',
     description:
       'শিক্ষার্থীদের পরীক্ষার ফলাফল মূল্যায়ন ও সার্বিক অগ্রগতি পর্যালোচনা উপলক্ষে বিদ্যালয় অডিটোরিয়ামে অভিভাবক সমাবেশের আয়োজন করা হয়েছে। সকল সম্মানিত অভিভাবককে যথাসময়ে উপস্থিত থাকার জন্য বিনীত অনুরোধ করা হচ্ছে।',
   },
@@ -259,9 +317,14 @@ export const DEFAULT_PUBLIC_NOTICES: PublicNoticeViewItem[] = [
     id: 'NTC-005',
     title: 'বার্ষিক ক্রীড়া, বিজ্ঞান মেলা ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬-এর রেজিস্ট্রেশন',
     date: '২৮ সেপ্টেম্বর ২০২৬',
+    publishedAtRaw: '2026-09-28',
     category: 'সহশিক্ষা',
     isUrgent: false,
+    isPinned: false,
     refNo: 'ব.উ.বি/সহশিক্ষা/২০২৬/০৫',
+    publisherRole: 'প্রধান শিক্ষক',
+    targetAudienceLabel: 'সকল শিক্ষার্থীবৃন্দ',
+    remarks: 'সহশিক্ষা কার্যক্রম সংক্রান্ত',
     description:
       'শিক্ষার্থীদের সৃজনশীল ও মানসিক বিকাশের লক্ষ্যে বার্ষিক ক্রীড়া, বিতর্ক ও বিজ্ঞান মেলা অনুষ্ঠিত হবে। আগ্রহী শিক্ষার্থীদের নিজ নিজ শ্রেণি শিক্ষকের নিকট নাম তালিকাভুক্ত করার নির্দেশ দেওয়া হলো।',
   },
@@ -299,7 +362,7 @@ export function resolvePublicNotices(liveNotices?: Notice[] | null): PublicNotic
     return DEFAULT_PUBLIC_NOTICES;
   }
 
-  return validLive.map((n, idx) => {
+  const mapped: PublicNoticeViewItem[] = validLive.map((n, idx) => {
     const anyNotice = n as Notice & {
       date?: string;
       description?: string;
@@ -307,29 +370,73 @@ export function resolvePublicNotices(liveNotices?: Notice[] | null): PublicNotic
       isPinned?: boolean;
       isUrgent?: boolean;
       refNo?: string;
+      remarks?: string;
     };
     const cat = normalizeNoticeCategory(anyNotice.category);
     const priorityLow = String(anyNotice.priority || '').toLowerCase();
+    const isPinned = Boolean(anyNotice.isPinned);
     const isUrgent = Boolean(
       anyNotice.isUrgent ||
-        anyNotice.isPinned ||
+        isPinned ||
         priorityLow === 'urgent' ||
         priorityLow === 'high' ||
         priorityLow === 'important' ||
         cat === 'জরুরি'
     );
+    const rawDate = anyNotice.publishedAt || anyNotice.date || '';
+    const audienceKey = String(anyNotice.targetAudience || '').toLowerCase();
+    const targetAudienceLabel = TARGET_AUDIENCE_LABEL_MAP[audienceKey] || 'সকল শিক্ষার্থী ও অভিভাবক';
+
     return {
       id: anyNotice.id || `LIVE-NTC-${idx + 1}`,
       title: anyNotice.title.trim(),
-      date: formatNoticeDateBn(anyNotice.publishedAt || anyNotice.date),
+      date: formatNoticeDateBn(rawDate),
+      publishedAtRaw: rawDate || undefined,
       category: cat,
       description:
         (anyNotice.content || anyNotice.description || '').trim() ||
         'বিস্তারিত তথ্যের জন্য বিদ্যালয় অফিস কক্ষে যোগাযোগ করুন।',
       isUrgent,
-      refNo: anyNotice.refNo || `ব.উ.বি/নোটিশ/${toBanglaDigits(new Date().getFullYear())}/${toBanglaDigits(idx + 1)}`,
+      isPinned,
+      refNo:
+        anyNotice.refNo ||
+        `ব.উ.বি/নোটিশ/${toBanglaDigits(new Date().getFullYear())}/${toBanglaDigits(idx + 1)}`,
+      publisherName: anyNotice.publisherName?.trim() || undefined,
+      publisherRole: anyNotice.publisherRole?.trim() || 'প্রধান শিক্ষক',
+      targetAudienceLabel,
+      remarks: getNoticeRemarkText({
+        remarks: anyNotice.remarks,
+        isUrgent,
+        isPinned,
+        category: cat,
+        targetAudience: anyNotice.targetAudience,
+      }),
     };
   });
+
+  // Sort pinned notices first, then newest publishedAt descending
+  return mapped.sort((a, b) => {
+    if (Boolean(a.isPinned) !== Boolean(b.isPinned)) {
+      return a.isPinned ? -1 : 1;
+    }
+    const ta = a.publishedAtRaw ? Date.parse(a.publishedAtRaw) : 0;
+    const tb = b.publishedAtRaw ? Date.parse(b.publishedAtRaw) : 0;
+    if (Number.isFinite(ta) && Number.isFinite(tb) && ta !== tb) {
+      return tb - ta;
+    }
+    return 0;
+  });
+}
+
+/**
+ * Returns the latest N notices (default 3) for the Hero floating glassy stack.
+ */
+export function getLatestHeroNotices(
+  notices: PublicNoticeViewItem[] | null | undefined,
+  limit = 3
+): PublicNoticeViewItem[] {
+  const list = Array.isArray(notices) && notices.length > 0 ? notices : DEFAULT_PUBLIC_NOTICES;
+  return list.slice(0, Math.max(1, limit));
 }
 
 /**

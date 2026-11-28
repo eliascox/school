@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   Bell,
@@ -8,20 +8,20 @@ import {
   ExternalLink,
   FileText,
   ArrowRight,
-  X,
-  Printer,
   Link2,
   Globe,
   GraduationCap,
   Laptop,
   MessageSquare,
   AlertCircle,
-  Search,
   Award,
   FileBadge2,
   Smartphone,
+  Eye,
 } from 'lucide-react';
 import { PublicNoticeViewItem } from '@/lib/publicLandingUtils';
+import PublicNoticePadModal from '@/components/public/PublicNoticePadModal';
+import { settingsService } from '@/services/settingsService';
 
 interface PublicNoticesSectionProps {
   notices: PublicNoticeViewItem[];
@@ -108,39 +108,20 @@ const OTHER_QUICK_LINKS = [
 
 export default function PublicNoticesSection({
   notices,
-  selectedNotice,
   onSelectNotice,
   schoolName = 'বরইতলী উচ্চ বিদ্যালয়',
 }: PublicNoticesSectionProps) {
-  const [activeNoticeModal, setActiveNoticeModal] = useState<PublicNoticeViewItem | null>(null);
-  const [showAllNoticesModal, setShowAllNoticesModal] = useState(false);
+  const [standaloneNoticeModal, setStandaloneNoticeModal] = useState<PublicNoticeViewItem | null>(
+    null
+  );
   const [activeCategory, setActiveCategory] = useState<string>('সকল');
-  const [archiveQuery, setArchiveQuery] = useState<string>('');
 
-  // Sync external ticker click -> open notice detail modal cleanly!
-  useEffect(() => {
-    if (selectedNotice) {
-      setActiveNoticeModal(selectedNotice);
+  const openNoticeInPad = (notice: PublicNoticeViewItem) => {
+    if (onSelectNotice) {
+      onSelectNotice(notice);
+    } else {
+      setStandaloneNoticeModal(notice);
     }
-  }, [selectedNotice]);
-
-  // Escape key closes open modal
-  useEffect(() => {
-    if (!activeNoticeModal && !showAllNoticesModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setActiveNoticeModal(null);
-        setShowAllNoticesModal(false);
-        onSelectNotice?.(null);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [activeNoticeModal, showAllNoticesModal, onSelectNotice]);
-
-  const closeDetailModal = () => {
-    setActiveNoticeModal(null);
-    onSelectNotice?.(null);
   };
 
   const categories = useMemo(() => {
@@ -152,67 +133,6 @@ export default function PublicNoticesSection({
     if (activeCategory === 'সকল') return notices;
     return notices.filter((n) => n.category === activeCategory);
   }, [notices, activeCategory]);
-
-  const archiveFiltered = useMemo(() => {
-    const q = archiveQuery.trim().toLowerCase();
-    if (!q) return notices;
-    return notices.filter(
-      (n) =>
-        n.title.toLowerCase().includes(q) ||
-        n.description.toLowerCase().includes(q) ||
-        n.category.toLowerCase().includes(q)
-    );
-  }, [notices, archiveQuery]);
-
-  const handlePrintNotice = (notice: PublicNoticeViewItem) => {
-    if (typeof window === 'undefined') return;
-    const printWin = window.open('', '_blank', 'width=820,height=920');
-    if (!printWin) {
-      window.print();
-      return;
-    }
-    const safeTitle = notice.title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const safeDesc = notice.description.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br/>');
-    const safeSchool = schoolName.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    printWin.document.write(`<!DOCTYPE html>
-<html lang="bn">
-<head>
-  <meta charset="utf-8" />
-  <title>${safeTitle} — ${safeSchool}</title>
-  <style>
-    @page { size: A4 portrait; margin: 18mm; }
-    body { font-family: 'Hind Siliguri', 'Noto Sans Bengali', Arial, sans-serif; color: #0f172a; margin: 0; padding: 0; line-height: 1.75; }
-    .header { text-align: center; border-bottom: 2.5px solid #0B5D3B; padding-bottom: 14px; margin-bottom: 22px; }
-    .school { font-size: 24px; font-weight: 800; color: #0B5D3B; margin: 0; }
-    .sub { font-size: 13px; color: #475569; margin: 4px 0 0; }
-    .meta { display: flex; justify-content: space-between; font-size: 13px; color: #334155; margin-bottom: 22px; font-weight: 600; }
-    .badge { display: inline-block; padding: 3px 12px; border: 1.5px solid #0B5D3B; border-radius: 999px; font-size: 13px; font-weight: 700; color: #0B5D3B; margin-bottom: 14px; }
-    h1 { font-size: 19px; margin: 0 0 16px; color: #0f172a; }
-    .body { font-size: 15px; text-align: justify; background: #f8fafc; padding: 18px 20px; border-radius: 10px; border: 1px solid #e2e8f0; }
-    .sig { margin-top: 64px; display: flex; justify-content: flex-end; }
-    .sig-box { text-align: center; border-top: 1.5px solid #334155; padding-top: 6px; min-width: 190px; font-size: 13px; font-weight: 700; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <p class="school">${safeSchool}</p>
-    <p class="sub">অফিশিয়াল দাপ্তরিক বিজ্ঞপ্তি / নোটিশ</p>
-  </div>
-  <div class="meta">
-    <span>স্মারক নং: ${notice.refNo || 'ব.উ.বি/নোটিশ/২০২৬'}</span>
-    <span>প্রকাশের তারিখ: ${notice.date}</span>
-  </div>
-  <div style="text-align:center"><span class="badge">বিজ্ঞপ্তি (${notice.category})</span></div>
-  <h1>${safeTitle}</h1>
-  <div class="body">${safeDesc}</div>
-  <div class="sig">
-    <div class="sig-box">প্রধান শিক্ষক / কর্তৃপক্ষ<br/>${safeSchool}</div>
-  </div>
-  <script>window.onload = function(){ window.print(); };</script>
-</body>
-</html>`);
-    printWin.document.close();
-  };
 
   return (
     <section
@@ -322,10 +242,11 @@ export default function PublicNoticesSection({
 
                     <button
                       type="button"
-                      onClick={() => setActiveNoticeModal(notice)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0B5D3B] hover:text-[#08492e] dark:text-emerald-400 dark:hover:text-emerald-300 group/btn cursor-pointer"
+                      onClick={() => openNoticeInPad(notice)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D3B] hover:text-[#08492e] dark:text-emerald-400 dark:hover:text-emerald-300 group/btn cursor-pointer"
                     >
-                      <span>বিস্তারিত পড়ুন</span>
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>প্যাডে দেখুন</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/btn:translate-x-1" />
                     </button>
                   </div>
@@ -334,15 +255,14 @@ export default function PublicNoticesSection({
             </div>
 
             <div className="pt-4 mt-2 border-t border-slate-200 dark:border-slate-700 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowAllNoticesModal(true)}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] shadow-sm hover:shadow-md transition-all active:scale-[0.98] cursor-pointer"
+              <Link
+                href="/notices"
+                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] shadow-sm hover:shadow-md transition-all active:scale-[0.98]"
               >
                 <FileText className="w-4 h-4 text-[#F4B400]" />
-                <span>সকল নোটিশ আর্কাইভ দেখুন</span>
+                <span>সকল নোটিশ পেইজে দেখুন</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -449,162 +369,14 @@ export default function PublicNoticesSection({
         </div>
       </div>
 
-      {/* Notice Details Modal */}
-      {activeNoticeModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={closeDetailModal}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#0B5D3B] via-[#F4B400] to-[#0B5D3B]" />
-
-            <button
-              type="button"
-              onClick={closeDetailModal}
-              aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="mt-1 space-y-2.5 pr-8">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  {activeNoticeModal.category}
-                </span>
-                <span className="text-xs text-slate-500 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#0B5D3B]" />
-                  <span>প্রকাশিত: {activeNoticeModal.date}</span>
-                </span>
-              </div>
-
-              <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-snug">
-                {activeNoticeModal.title}
-              </h3>
-            </div>
-
-            <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-sm text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line max-h-[45vh] overflow-y-auto">
-              {activeNoticeModal.description}
-            </div>
-
-            <div className="mt-4 pt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-              <span>কর্তৃপক্ষ: প্রধান শিক্ষক / নোটিশ কমিটি</span>
-              <span>স্মারক: {activeNoticeModal.refNo || 'ব.উ.বি/নোটিশ/২০২৬'}</span>
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => handlePrintNotice(activeNoticeModal)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs shadow-sm transition-colors cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>বিজ্ঞপ্তি প্রিন্ট / PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={closeDetailModal}
-                className="px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
-              >
-                বন্ধ করুন
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* All Notices Archive Modal with Search */}
-      {showAllNoticesModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowAllNoticesModal(false)}
-        >
-          <div
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col p-5 sm:p-7 shadow-2xl relative"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-[#0B5D3B] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
-                    সকল নোটিশ আর্কাইভ
-                  </h3>
-                  <p className="text-xs text-slate-500">প্রতিষ্ঠানের প্রকাশিত সকল নোটিশ ও সার্কুলার</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllNoticesModal(false)}
-                aria-label="বন্ধ করুন"
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="pt-4 pb-2 shrink-0">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={archiveQuery}
-                  onChange={(e) => setArchiveQuery(e.target.value)}
-                  placeholder="নোটিশের শিরোনাম বা বিষয় লিখে খুঁজুন..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B]"
-                />
-              </div>
-            </div>
-
-            <div className="overflow-y-auto py-3 space-y-2.5 pr-1 flex-1">
-              {archiveFiltered.length === 0 ? (
-                <div className="text-center py-10 text-xs text-slate-500">
-                  আপনার অনুসন্ধানের সাথে মিলে এমন কোনো নোটিশ পাওয়া যায়নি।
-                </div>
-              ) : (
-                archiveFiltered.map((n, idx) => (
-                  <div
-                    key={n.id || idx}
-                    className="flex items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 hover:border-emerald-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1.5">
-                        <Calendar className="w-3 h-3 text-[#0B5D3B]" />
-                        <span>{n.date}</span>
-                        <span className="text-slate-300 dark:text-slate-600">•</span>
-                        <span className="text-[#0B5D3B] dark:text-emerald-400 font-bold">{n.category}</span>
-                      </span>
-                      <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 leading-snug">
-                        {n.title}
-                      </h4>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAllNoticesModal(false);
-                        setActiveNoticeModal(n);
-                      }}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-[#0B5D3B] hover:text-white transition-colors shrink-0 cursor-pointer"
-                    >
-                      পড়ুন
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
+      {/* Standalone Fallback Official Pad Modal (when used outside homepage root) */}
+      {!onSelectNotice && standaloneNoticeModal && (
+        <PublicNoticePadModal
+          notice={standaloneNoticeModal}
+          settings={settingsService.getSettings()}
+          schoolNameFallback={schoolName}
+          onClose={() => setStandaloneNoticeModal(null)}
+        />
       )}
     </section>
   );

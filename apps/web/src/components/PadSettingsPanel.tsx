@@ -186,6 +186,68 @@ export default function PadSettingsPanel({
     setAlertMsg({ type: 'success', text: 'আপলোডকৃত প্যাড মুছে ফেলা হয়েছে।' });
   };
 
+  const handleSignatureUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setAlertMsg({ type: 'error', text: 'শুধুমাত্র PNG, JPG বা WebP স্বাক্ষর ছবি আপলোড করুন।' });
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) return;
+
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxW = 420;
+          const maxH = 140;
+          const scale = Math.min(1, maxW / img.width, maxH / img.height);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const compactPng = canvas.toDataURL('image/png');
+          const updated: SchoolSettings = {
+            ...settings,
+            principalSignature: compactPng,
+          };
+          setSettings(updated);
+          settingsService.updateSettings(updated);
+          onSaved?.(updated);
+          setAlertMsg({
+            type: 'success',
+            text: '✓ প্রধান শিক্ষকের ডিজিটাল স্বাক্ষর সফলভাবে সংরক্ষিত হয়েছে — এখন সব নোটিশ প্যাডে অটো দেখাবে।',
+          });
+        } catch {
+          setAlertMsg({ type: 'error', text: 'স্বাক্ষরের ছবি প্রসেস করতে ব্যর্থ হয়েছে।' });
+        }
+      };
+      img.onerror = () => {
+        setAlertMsg({ type: 'error', text: 'স্বাক্ষরের ছবিটি পড়া যায়নি।' });
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveSignature = () => {
+    const updated: SchoolSettings = {
+      ...settings,
+      principalSignature: '',
+    };
+    setSettings(updated);
+    settingsService.updateSettings(updated);
+    onSaved?.(updated);
+    setAlertMsg({ type: 'success', text: 'আপলোডকৃত স্বাক্ষর মুছে ফেলা হয়েছে (অটো ডিজিটাল স্বাক্ষর ব্যবহৃত হবে)।' });
+  };
+
   const updateMargin = (key: keyof PadMargins, value: number) => {
     const clamped = Math.max(0.25, Math.min(4.5, Math.round(value * 100) / 100));
     setSettings((prev) => ({
@@ -584,6 +646,59 @@ export default function PadSettingsPanel({
                       {sampleCert.refNo}
                     </span>
                   </p>
+                </div>
+
+                {/* Principal Auto-Signature Upload (For Zero-Storage Official Pad Notices) */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                      <Type size={13} className="text-emerald-600" />
+                      প্রধান শিক্ষকের ডিজিটাল স্বাক্ষর
+                    </label>
+                    {settings.principalSignature ? (
+                      <button
+                        type="button"
+                        onClick={handleRemoveSignature}
+                        className="text-[10.5px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      >
+                        মুছুন
+                      </button>
+                    ) : null}
+                  </div>
+                  {settings.principalSignature ? (
+                    <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-3">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={settings.principalSignature}
+                        alt="Principal Signature"
+                        className="h-10 max-w-[170px] object-contain"
+                      />
+                      <label className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 text-slate-700 dark:text-slate-200 text-[11px] font-bold cursor-pointer transition shrink-0">
+                        পরিবর্তন
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleSignatureUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10.5px] text-slate-500 leading-relaxed">
+                        স্বচ্ছ PNG স্বাক্ষর আপলোড করলে সব অফিশিয়াল নোটিশ প্যাডে স্বয়ংক্রিয়ভাবে বসবে (না থাকলে অটো ডিজিটাল স্বাক্ষর দেখাবে)।
+                      </p>
+                      <label className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer shrink-0 transition">
+                        আপলোড
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handleSignatureUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               </div>
             )}

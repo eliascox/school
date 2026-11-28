@@ -260,6 +260,7 @@ const SETTINGS_MEDIA_KEYS_BOUNDED = [
   'schoolLogo',
   'schoolPhoto',
   'customBorderPng',
+  'principalSignature',
 ] as const;
 
 export function sanitizeSettingsForCloudDoc(

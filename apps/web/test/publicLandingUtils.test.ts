@@ -6,6 +6,8 @@ import {
   resolvePublicHref,
   sanitizePublicImageUrl,
   resolvePublicNotices,
+  getLatestHeroNotices,
+  getNoticeRemarkText,
   resolvePublicServices,
   resolvePublicContactInfo,
   getGalleryCategories,
@@ -169,5 +171,67 @@ describe('publicLandingUtils', () => {
     expect(findSubmittedAdmissionApplications(apps, '০১৮১২৩৪৫৬৭৮')[0].appId).toBe('APP-2026-4455');
     expect(findSubmittedAdmissionApplications(apps, '01799887766')[0].name).toBe('তানজিলা আক্তার');
     expect(findSubmittedAdmissionApplications(apps, 'APP-9999')).toHaveLength(0);
+  });
+
+  it('returns the latest 3 hero notices sorted with pinned first and computes clean Bengali remarks', () => {
+    const live: Notice[] = [
+      {
+        id: 'N-OLD',
+        title: 'পুরাতন নোটিশ',
+        content: 'বিস্তারিত',
+        category: 'general',
+        targetAudience: 'all',
+        priority: 'normal',
+        publisherName: 'জনাব রফিকুল ইসলাম',
+        publisherRole: 'প্রধান শিক্ষক',
+        publishedAt: '2026-09-01T09:00:00.000Z',
+        isPinned: false,
+      },
+      {
+        id: 'N-NEW',
+        title: 'নতুন পরীক্ষা নোটিশ',
+        content: 'বিস্তারিত',
+        category: 'exam',
+        targetAudience: 'students',
+        priority: 'urgent',
+        publisherName: 'জনাব রফিকুল ইসলাম',
+        publisherRole: 'প্রধান শিক্ষক',
+        publishedAt: '2026-11-25T09:00:00.000Z',
+        isPinned: false,
+      },
+      {
+        id: 'N-PINNED',
+        title: 'পিনকৃত জরুরি বিজ্ঞপ্তি',
+        content: 'বিস্তারিত',
+        category: 'emergency',
+        targetAudience: 'parents',
+        priority: 'important',
+        publisherName: 'জনাব রফিকুল ইসলাম',
+        publisherRole: 'প্রধান শিক্ষক',
+        publishedAt: '2026-10-01T09:00:00.000Z',
+        isPinned: true,
+      },
+      {
+        id: 'N-MID',
+        title: 'মধ্যবর্তী ছুটি বিজ্ঞপ্তি',
+        content: 'বিস্তারিত',
+        category: 'holiday',
+        targetAudience: 'teachers',
+        priority: 'normal',
+        publisherName: 'জনাব রফিকুল ইসলাম',
+        publisherRole: 'প্রধান শিক্ষক',
+        publishedAt: '2026-10-15T09:00:00.000Z',
+        isPinned: false,
+      },
+    ];
+
+    const resolved = resolvePublicNotices(live);
+    const heroTop3 = getLatestHeroNotices(resolved, 3);
+    expect(heroTop3).toHaveLength(3);
+    expect(heroTop3.map((n) => n.id)).toEqual(['N-PINNED', 'N-NEW', 'N-MID']);
+    expect(heroTop3[0].publisherName).toBe('জনাব রফিকুল ইসলাম');
+    expect(heroTop3[0].remarks).toContain('জরুরি');
+    expect(heroTop3[2].remarks).toContain('শিক্ষকমণ্ডলী');
+    expect(getNoticeRemarkText({ remarks: 'বিশেষ দ্রষ্টব্য' })).toBe('বিশেষ দ্রষ্টব্য');
   });
 });

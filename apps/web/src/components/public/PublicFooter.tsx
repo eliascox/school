@@ -106,7 +106,7 @@ export default function PublicFooter({
 
   const col2Links = [
     { id: 'q-1', label: 'প্রতিষ্ঠান পরিচিতি ও ইতিহাস', href: '/#about' },
-    { id: 'q-2', label: 'নোটিশ বোর্ড ও প্রজ্ঞাপন', href: '/#notices' },
+    { id: 'q-2', label: 'নোটিশ বোর্ড ও প্রজ্ঞাপন', href: '/notices' },
     { id: 'q-3', label: 'সম্মানিত শিক্ষকমণ্ডলী', href: '/#teachers' },
     { id: 'q-4', label: 'শ্রেণি ও একাডেমিক বিভাগ', href: '/#academic' },
     { id: 'q-5', label: 'ছবি ও ভিডিও গ্যালারি', href: '/#gallery' },
@@ -126,6 +126,13 @@ export default function PublicFooter({
             <span>তাৎক্ষণিক ডিজিটাল পোর্টাল অ্যাক্সেস:</span>
           </span>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/notices"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold transition"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>নোটিশ বোর্ড</span>
+            </Link>
             <Link
               href="/admission"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-[#0B5D3B] text-[#0B5D3B] hover:text-white dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition"

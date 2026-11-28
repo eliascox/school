@@ -25,6 +25,7 @@ import PublicHeadmasterMessage from '@/components/public/PublicHeadmasterMessage
 import PublicAbout from '@/components/public/PublicAbout';
 import PublicServicesSection from '@/components/public/PublicServicesSection';
 import PublicNoticesSection from '@/components/public/PublicNoticesSection';
+import PublicNoticePadModal from '@/components/public/PublicNoticePadModal';
 import PublicAcademicSection from '@/components/public/PublicAcademicSection';
 import PublicTeachersSection from '@/components/public/PublicTeachersSection';
 import PublicCommitteeSection from '@/components/public/PublicCommitteeSection';
@@ -272,7 +273,12 @@ export default function PublicSchoolHomePage() {
 
       <main className="flex-1">
         {landingConfig.hero.enabled && (
-          <PublicHero settings={settings} heroConfig={landingConfig.hero} />
+          <PublicHero
+            settings={settings}
+            heroConfig={landingConfig.hero}
+            notices={resolvedPublicNotices}
+            onSelectNotice={(n) => setSelectedNotice(n)}
+          />
         )}
 
         {landingConfig.header.showNoticeTicker !== false && resolvedPublicNotices.length > 0 && (
@@ -306,6 +312,14 @@ export default function PublicSchoolHomePage() {
             </ScrollRevealSection>
           )}
       </main>
+
+      {/* Zero-Storage On-the-Fly Official School Pad Notice Viewer */}
+      <PublicNoticePadModal
+        notice={selectedNotice}
+        settings={settings}
+        schoolNameFallback={resolvedSchoolName}
+        onClose={() => setSelectedNotice(null)}
+      />
 
       <PublicFooter
         settings={settings}

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
+  Bell,
   FileBadge2,
   GraduationCap,
   Home,
@@ -22,7 +23,7 @@ import {
 import { landingPageService } from '@/services/landingPageService';
 import { formatPortalNumber, PortalLang, toBanglaDigits } from '@/lib/resultPortalUtils';
 
-export type PublicPortalKey = 'admission' | 'result' | 'verify' | 'login';
+export type PublicPortalKey = 'notices' | 'admission' | 'result' | 'verify' | 'login';
 
 interface PublicPortalHeaderProps {
   activePortal: PublicPortalKey;
@@ -110,6 +111,13 @@ export function PublicPortalHeader({
       labelBn: 'মূল পাতা',
       labelEn: 'Home',
       icon: <Home className="w-3.5 h-3.5" />,
+    },
+    {
+      key: 'notices',
+      href: '/notices',
+      labelBn: 'নোটিশ',
+      labelEn: 'Notices',
+      icon: <Bell className="w-3.5 h-3.5" />,
     },
     {
       key: 'admission',
