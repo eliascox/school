@@ -276,8 +276,6 @@ export default function PublicSchoolHomePage() {
           <PublicHero
             settings={settings}
             heroConfig={landingConfig.hero}
-            notices={resolvedPublicNotices}
-            onSelectNotice={(n) => setSelectedNotice(n)}
           />
         )}
 
