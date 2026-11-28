@@ -1,20 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import Link from 'next/link';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ArrowRight,
-  Award,
-  UserPlus,
-  Search,
-  FileBadge2,
-  Smartphone,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Award } from 'lucide-react';
 import { SchoolSettings } from '@/services/settingsService';
 import { HeroConfig } from '@/services/landingPageService';
 import { sanitizePublicImageUrl } from '@/lib/publicLandingUtils';
+import { toBanglaDigits } from '@/lib/resultPortalUtils';
 
 interface PublicHeroProps {
   settings?: SchoolSettings | null;
@@ -177,9 +168,13 @@ export default function PublicHero({ settings, heroConfig }: PublicHeroProps) {
   }, [slides.length, isPaused, heroConfig?.enableSlider]);
 
   const activeSlide = slides[currentIndex] || slides[0];
+  const rawBadge = activeSlide?.badge || heroConfig?.badgeText || '';
+  const cleanBadgeText = toBanglaDigits(
+    rawBadge.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim()
+  );
   const effectiveOverlayOpacity = Math.min(
-    Math.max((heroConfig?.bgOverlayOpacity ?? 28) / 100, 0.18),
-    0.42
+    Math.max((heroConfig?.bgOverlayOpacity ?? 18) / 100, 0.08),
+    0.24
   );
 
   return (
@@ -188,7 +183,7 @@ export default function PublicHero({ settings, heroConfig }: PublicHeroProps) {
       aria-label="ক্যাম্পাস হিরো গ্যালারি"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="group relative w-full min-h-[540px] sm:min-h-[600px] lg:min-h-[660px] max-h-[780px] overflow-hidden bg-slate-900 select-none flex items-center justify-center pt-24 pb-16 sm:pt-28 sm:pb-20"
+      className="group relative w-full min-h-[500px] sm:min-h-[560px] lg:min-h-[640px] max-h-[760px] overflow-hidden bg-slate-900 select-none flex items-center justify-center pt-20 pb-16 sm:pt-24 sm:pb-20"
     >
       {/* Crossfade Photographic Slides with Guaranteed Fallback */}
       {slides.map((slide, index) => {
@@ -225,106 +220,54 @@ export default function PublicHero({ settings, heroConfig }: PublicHeroProps) {
         );
       })}
 
-      {/* Editorial Atmospheric Gradient Layers (Vibrant Emerald-Slate Contrast) */}
+      {/* Subtle Natural Photographic Scrim (No Heavy Card Box or Blurred Overlay) */}
       <div
         className="absolute inset-0 z-20 pointer-events-none bg-slate-950 transition-opacity duration-500"
         style={{ opacity: effectiveOverlayOpacity }}
       />
-      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-b from-slate-950/60 via-emerald-950/20 to-slate-950/80" />
+      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-b from-slate-950/35 via-slate-950/12 to-slate-950/55" />
 
-      {/* Center Editorial Content */}
-      <div className="relative z-30 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white w-full">
-        <div className="relative overflow-hidden p-6 sm:p-10 lg:p-11 rounded-[28px] backdrop-blur-md bg-slate-950/42 border border-white/18 shadow-[0_28px_70px_-18px_rgba(0,0,0,0.55)]">
-          <div key={`hero-slide-content-${currentIndex}`} className="space-y-4 sm:space-y-5">
-            {/* Institutional Eyebrow Pill */}
-            {(activeSlide?.badge || heroConfig?.badgeText) && (
-              <div className="animate-hero-text-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-300/35 text-amber-300 text-xs sm:text-[13px] font-bold shadow-sm">
-                <Award className="w-4 h-4 text-[#F4B400] shrink-0" />
-                <span>{activeSlide?.badge || heroConfig?.badgeText}</span>
-              </div>
-            )}
-
-            {/* Main Display Title */}
-            <h1 className="animate-hero-text-2 text-3xl sm:text-5xl lg:text-[54px] font-black tracking-tight text-white leading-[1.15] drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
-              {activeSlide?.title || heroConfig?.title || settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
-            </h1>
-
-            {/* Subtitle */}
-            <p className="animate-hero-text-3 text-sm sm:text-base lg:text-lg text-slate-100/95 max-w-2xl mx-auto font-medium leading-relaxed">
-              {activeSlide?.subtitle ||
-                heroConfig?.subtitle ||
-                settings?.address ||
-                'গুণগত শিক্ষা ও সুনাগরিক গড়ার আদর্শ বিদ্যাপীঠ'}
-            </p>
-
-            {/* Primary & Secondary CTAs */}
-            <div className="animate-hero-text-4 flex flex-wrap items-center justify-center gap-3 pt-1">
-              {heroConfig?.primaryCta?.visible !== false && (
-                <Link
-                  href={activeSlide?.ctaLink || heroConfig?.primaryCta?.href || '/admission'}
-                  className="group/btn px-6 py-3.5 rounded-2xl bg-gradient-to-r from-[#0B5D3B] via-emerald-600 to-teal-600 hover:from-emerald-600 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm shadow-xl shadow-emerald-950/40 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-2 border border-emerald-400/30"
-                >
-                  <UserPlus className="w-4 h-4" />
-                  <span>{activeSlide?.ctaText || heroConfig?.primaryCta?.text || 'ভর্তি আবেদন করুন'}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
-                </Link>
-              )}
-
-              {heroConfig?.secondaryCta?.visible !== false && (
-                <Link
-                  href={heroConfig?.secondaryCta?.href || '/result'}
-                  className="px-6 py-3.5 rounded-2xl bg-white/16 hover:bg-white/25 text-white backdrop-blur-md border border-white/30 font-extrabold text-xs sm:text-sm shadow-lg hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 flex items-center gap-2"
-                >
-                  <Search className="w-4 h-4 text-[#F4B400]" />
-                  <span>{heroConfig?.secondaryCta?.text || 'ফলাফল অনুসন্ধান'}</span>
-                </Link>
-              )}
-            </div>
-
-            {/* Integrated Public Quick-Portal Strip */}
-            <div className="pt-3 border-t border-white/15 flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs font-bold">
-              <Link
-                href="/admission"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15 transition"
-              >
-                <UserPlus className="w-3.5 h-3.5 text-emerald-300" />
-                <span>অনলাইন ভর্তি</span>
-              </Link>
-              <Link
-                href="/result"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15 transition"
-              >
-                <Award className="w-3.5 h-3.5 text-[#F4B400]" />
-                <span>পরীক্ষার ফলাফল</span>
-              </Link>
-              <Link
-                href="/verify-certificate"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15 transition"
-              >
-                <FileBadge2 className="w-3.5 h-3.5 text-amber-300" />
-                <span>সনদ যাচাই</span>
-              </Link>
-              <Link
-                href="/mobile-app"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-emerald-100 border border-white/15 transition"
-              >
-                <Smartphone className="w-3.5 h-3.5 text-sky-300" />
-                <span>মোবাইল অ্যাপ</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Smooth Auto-Slide Timer Bar */}
-          {slides.length > 1 && !isPaused && heroConfig?.enableSlider !== false && (
-            <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 overflow-hidden">
-              <div
-                key={`hero-timer-${currentIndex}`}
-                className="h-full w-full bg-gradient-to-r from-[#F4B400] via-emerald-400 to-teal-300 animate-hero-timer"
-              />
+      {/* Clean Full-Bleed Editorial Typography (No Shadow Card, No Clutter Buttons) */}
+      <div className="relative z-30 max-w-4xl mx-auto px-5 sm:px-8 text-center text-white w-full">
+        <div key={`hero-slide-content-${currentIndex}`} className="space-y-4 sm:space-y-5">
+          {/* Institutional Eyebrow Pill */}
+          {cleanBadgeText && (
+            <div className="animate-hero-text-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/45 border border-emerald-300/40 text-amber-200 text-xs sm:text-[13px] font-bold tracking-wide shadow-xs">
+              <Award className="w-3.5 h-3.5 text-[#F4B400] shrink-0" />
+              <span>{cleanBadgeText}</span>
             </div>
           )}
+
+          {/* Main Display Title */}
+          <h1 className="animate-hero-text-2 text-3xl sm:text-5xl lg:text-[58px] font-black tracking-tight text-white leading-[1.16] [text-shadow:0_3px_20px_rgba(0,0,0,0.68),0_1px_4px_rgba(0,0,0,0.45)]">
+            {activeSlide?.title || heroConfig?.title || settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
+          </h1>
+
+          {/* Refined Gold-Emerald Accent Hairline */}
+          <div className="animate-hero-text-3 flex items-center justify-center gap-1.5">
+            <span className="w-12 h-1 rounded-full bg-[#F4B400] shadow-xs" />
+            <span className="w-4 h-1 rounded-full bg-emerald-400 shadow-xs" />
+          </div>
+
+          {/* Subtitle */}
+          <p className="animate-hero-text-3 text-sm sm:text-lg lg:text-xl text-white/95 max-w-2xl mx-auto font-semibold leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.75)]">
+            {activeSlide?.subtitle ||
+              heroConfig?.subtitle ||
+              settings?.address ||
+              'গুণগত শিক্ষা ও সুনাগরিক গড়ার আদর্শ বিদ্যাপীঠ'}
+          </p>
         </div>
       </div>
+
+      {/* Subtle Full-Width Auto-Slide Progress Bar at Bottom Edge */}
+      {slides.length > 1 && !isPaused && heroConfig?.enableSlider !== false && (
+        <div className="absolute bottom-0 left-0 right-0 z-30 h-[3px] bg-white/15 overflow-hidden pointer-events-none">
+          <div
+            key={`hero-timer-${currentIndex}`}
+            className="h-full w-full bg-gradient-to-r from-[#F4B400] via-emerald-400 to-teal-300 animate-hero-timer"
+          />
+        </div>
+      )}
 
       {/* Desktop Slider Navigation Arrows */}
       {slides.length > 1 && (
