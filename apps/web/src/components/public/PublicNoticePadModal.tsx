@@ -20,7 +20,11 @@ import {
 import { PadHeaderFieldsOverlay } from '@/components/SchoolPadWrapper';
 import { PublicNoticeViewItem } from '@/lib/publicLandingUtils';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
-import { cleanRefNoForPad } from '@/lib/padUtils';
+import {
+  buildPadHeaderPrintHtml,
+  cleanRefNoForPad,
+  resolvePadHeaderDisplayMode,
+} from '@/lib/padUtils';
 
 interface PublicNoticePadModalProps {
   notice: PublicNoticeViewItem | null;
@@ -151,7 +155,8 @@ export default function PublicNoticePadModal({
     ...(settings?.padHeaderFields || {}),
   };
   const fontSize = Math.min(17, Math.max(13, settings?.padFontSize || 14.5));
-  const useHeaderBoxesOverlay = hasUploadedPad && headerFields.placement === 'pad_header_boxes';
+  const { showHeaderBoxes: useHeaderBoxesOverlay, showInlineMeta } =
+    resolvePadHeaderDisplayMode(hasUploadedPad, headerFields.placement);
 
   const handleCopyText = () => {
     const plain = [
@@ -207,6 +212,19 @@ export default function PublicNoticePadModal({
       ? `<img src="${rawPadUrl}" alt="School Pad" style="position:absolute;inset:0;width:210mm;height:297mm;object-fit:fill;z-index:0;" />`
       : '';
 
+    const padHeaderOverlayHtml = useHeaderBoxesOverlay
+      ? buildPadHeaderPrintHtml(headerFields, refDisplay, notice.publishedAtRaw || notice.date, 'bn')
+      : '';
+
+    const metaBarHtml = showInlineMeta
+      ? `
+        <div class="meta-bar">
+          <span><strong>স্মারক নং:</strong> ${safeRef}</span>
+          <span><strong>তারিখ:</strong> ${safeDate} খ্রি.</span>
+        </div>
+      `
+      : '';
+
     const digitalHeaderHtml = !hasUploadedPad
       ? `
         <div class="digital-header">
@@ -227,17 +245,9 @@ export default function PublicNoticePadModal({
           </div>
           <div class="header-rule"></div>
         </div>
-        <div class="meta-bar">
-          <span><strong>স্মারক নং:</strong> ${safeRef}</span>
-          <span><strong>তারিখ:</strong> ${safeDate} খ্রি.</span>
-        </div>
+        ${metaBarHtml}
       `
-      : `
-        <div class="meta-bar">
-          <span><strong>স্মারক নং:</strong> ${safeRef}</span>
-          <span><strong>তারিখ:</strong> ${safeDate} খ্রি.</span>
-        </div>
-      `;
+      : metaBarHtml;
 
     const contentPaddingStyle = hasUploadedPad
       ? `padding:${padMargins.top}in ${padMargins.right}in ${padMargins.bottom}in ${padMargins.left}in;`
@@ -287,6 +297,7 @@ export default function PublicNoticePadModal({
 <body>
   <div class="sheet">
     ${padBgHtml}
+    ${padHeaderOverlayHtml}
     ${!hasUploadedPad && schoolLogo && !logoImgError ? `<div class="watermark"><img src="${schoolLogo}" alt="" /></div>` : ''}
     <div class="content">
       ${digitalHeaderHtml}
@@ -507,8 +518,8 @@ export default function PublicNoticePadModal({
                   </div>
                 )}
 
-                {/* Smarok / Ref No & Date Bar */}
-                {!useHeaderBoxesOverlay && (
+                {/* Smarok / Ref No & Date Bar (Shown only when inline_below or digital fallback without hide_ref_date) */}
+                {showInlineMeta && (
                   <div className="flex items-center justify-between text-[13px] font-bold text-slate-800 pb-2 mb-5 border-b border-dashed border-slate-400">
                     <div>
                       <span className="text-slate-600">স্মারক নং: </span>

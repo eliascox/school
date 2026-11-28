@@ -199,3 +199,81 @@ export function formatDobOrdinalEn(dobStr?: string): string {
   }
   return cleaned;
 }
+
+export interface PadHeaderPrintBoxConfig {
+  placement?: 'pad_header_boxes' | 'inline_below' | 'hide_ref_date';
+  refTopMm: number;
+  refLeftMm: number;
+  dateTopMm: number;
+  dateLeftMm: number;
+  dayWidthMm: number;
+  monthWidthMm: number;
+  yearWidthMm: number;
+  boxHeightMm: number;
+  boxGapMm: number;
+  fontSizePx?: number;
+}
+
+/**
+ * Single source of truth for deciding whether to place Ref/Date inside the
+ * uploaded pad's pre-printed boxes, inline above the body, or hidden altogether.
+ */
+export function resolvePadHeaderDisplayMode(
+  hasUploadedPad: boolean,
+  placement?: 'pad_header_boxes' | 'inline_below' | 'hide_ref_date',
+): { showHeaderBoxes: boolean; showInlineMeta: boolean } {
+  const mode = placement || 'pad_header_boxes';
+  if (mode === 'hide_ref_date') {
+    return { showHeaderBoxes: false, showInlineMeta: false };
+  }
+  if (hasUploadedPad && mode === 'pad_header_boxes') {
+    return { showHeaderBoxes: true, showInlineMeta: false };
+  }
+  return { showHeaderBoxes: false, showInlineMeta: true };
+}
+
+function escapePrintHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Generates mm-calibrated absolute-positioned HTML placing the Ref No next to
+ * pre-printed "সূত্র:" and the DD / MM / YYYY digits inside pre-printed date boxes
+ * on A4 (210mm × 297mm) official school pads for clean print/PDF parity.
+ */
+export function buildPadHeaderPrintHtml(
+  config: PadHeaderPrintBoxConfig,
+  refNo?: string,
+  rawDate?: string,
+  lang: 'bn' | 'en' = 'bn',
+): string {
+  const cleanRef = cleanRefNoForPad(refNo);
+  const { day, month, year } = parsePadDateBoxes(rawDate, lang);
+
+  const dayLeftMm = config.dateLeftMm;
+  const monthLeftMm = dayLeftMm + config.dayWidthMm + config.boxGapMm;
+  const yearLeftMm = monthLeftMm + config.monthWidthMm + config.boxGapMm;
+  const fontSizePx = config.fontSizePx || 12.5;
+
+  const refBlock = cleanRef
+    ? `<div style="position:absolute;top:${config.refTopMm}mm;left:${config.refLeftMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;font-size:${fontSizePx}px;font-weight:700;color:#0f172a;font-family:'Hind Siliguri','Plus Jakarta Sans',monospace;letter-spacing:0.015em;white-space:nowrap;">${escapePrintHtml(cleanRef)}</div>`
+    : '';
+
+  const dateCells = [
+    { leftMm: dayLeftMm, widthMm: config.dayWidthMm, value: day },
+    { leftMm: monthLeftMm, widthMm: config.monthWidthMm, value: month },
+    { leftMm: yearLeftMm, widthMm: config.yearWidthMm, value: year },
+  ]
+    .map(
+      (cell) =>
+        `<div style="position:absolute;top:${config.dateTopMm}mm;left:${cell.leftMm}mm;width:${cell.widthMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;justify-content:center;font-size:${fontSizePx}px;font-weight:800;color:#0f172a;font-family:'Hind Siliguri','Plus Jakarta Sans',monospace;font-variant-numeric:tabular-nums;letter-spacing:0.02em;">${escapePrintHtml(cell.value)}</div>`,
+    )
+    .join('');
+
+  return `<div class="pad-header-boxes-overlay" style="position:absolute;inset:0;pointer-events:none;z-index:18;">${refBlock}${dateCells}</div>`;
+}
