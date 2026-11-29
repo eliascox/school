@@ -2,121 +2,83 @@
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#ffffff">
+    android:background="#F4F7F6">
 
-    <!-- Top Action Bar -->
-    <LinearLayout
-        android:id="@+id/topBar"
+    <!-- Full-Screen Seamless Figma WebView (No Duplicate Native Header) -->
+    <WebView
+        android:id="@+id/webView"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:background="#0B5D3B"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp"
-        android:elevation="4dp">
+        android:layout_height="match_parent" />
 
-        <ImageView
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:src="@drawable/ic_launcher"
-            android:scaleType="fitCenter" />
-
-        <TextView
-            android:id="@+id/tvHeaderTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginLeft="10dp"
-            android:text="@string/app_name"
-            android:textColor="#ffffff"
-            android:textSize="17sp"
-            android:textStyle="bold"
-            android:singleLine="true" />
-
-        <Button
-            android:id="@+id/btnReload"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:text="🔄"
-            android:textColor="#ffffff"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnConfig"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:text="⚙️"
-            android:textColor="#ffffff"
-            android:textSize="16sp" />
-    </LinearLayout>
-
-    <!-- Loading Progress Bar -->
+    <!-- Subtle Gold Top Loading Bar -->
     <ProgressBar
         android:id="@+id/progressBar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
         android:layout_height="3dp"
-        android:layout_below="@id/topBar"
-        android:progressTint="#10b981"
+        android:layout_alignParentTop="true"
+        android:progressTint="#F4B400"
+        android:progressBackgroundTint="#043927"
         android:indeterminate="false"
         android:visibility="gone" />
 
-    <!-- Main WebView -->
-    <WebView
-        android:id="@+id/webView"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/progressBar" />
-
-    <!-- Offline / Error Container -->
+    <!-- Clean Pearl-Emerald Offline / Retry Screen -->
     <LinearLayout
         android:id="@+id/layoutOffline"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/topBar"
         android:gravity="center"
         android:orientation="vertical"
         android:padding="28dp"
-        android:background="#f8fafc"
+        android:background="#F4F7F6"
         android:visibility="gone">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="📡"
-            android:textSize="64sp" />
+        <ImageView
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:src="@drawable/ic_launcher"
+            android:scaleType="fitCenter" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/offline_title"
-            android:textColor="#0f172a"
-            android:textSize="20sp"
+            android:layout_marginTop="14dp"
+            android:text="@string/app_name"
+            android:textColor="#0B5D3B"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/offline_title"
+            android:textColor="#0F172A"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvOfflineDetail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center"
             android:text="@string/offline_msg"
-            android:textColor="#64748b"
-            android:textSize="14sp" />
+            android:textColor="#475569"
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnRetryOffline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="22dp"
             android:background="#0B5D3B"
-            android:paddingLeft="24dp"
-            android:paddingRight="24dp"
+            android:paddingLeft="28dp"
+            android:paddingRight="28dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
             android:text="@string/btn_retry"
-            android:textColor="#ffffff"
+            android:textColor="#FFFFFF"
             android:textStyle="bold" />
 
         <Button
@@ -126,7 +88,8 @@
             android:layout_marginTop="10dp"
             android:background="?android:attr/selectableItemBackground"
             android:text="@string/btn_settings"
-            android:textColor="#0B5D3B" />
+            android:textColor="#0B5D3B"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </RelativeLayout>

@@ -121,7 +121,7 @@ export default function DashboardMobileAppHub() {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>অফিশিয়াল শিক্ষক ও বিদ্যালয় মোবাইল অ্যাপ কন্ট্রোল হাব (v3.0)</span>
+            <span>BHS APP — অফিশিয়াল মোবাইল অ্যাপ ও PWA কন্ট্রোল হাব (v3.0)</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             শিক্ষার্থী, অভিভাবক ও শিক্ষক মোবাইল অ্যাপ পোর্টাল
@@ -152,11 +152,11 @@ export default function DashboardMobileAppHub() {
 
           <a
             href="/downloads/school-app.apk"
-            download="school-app.apk"
+            download="BHS-APP-v3.0.apk"
             className="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-md transition"
           >
             <Download className="w-4 h-4" />
-            <span>APK ডাউনলোড (v2.0)</span>
+            <span>BHS APP APK (v3.0)</span>
           </a>
         </div>
       </div>
@@ -360,11 +360,11 @@ export default function DashboardMobileAppHub() {
 
               <a
                 href="/downloads/school-app.apk"
-                download="school-app.apk"
+                download="BHS-APP-v3.0.apk"
                 className="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <Download className="w-4 h-4 text-emerald-400" />
-                <span>APK ডাউনলোড (Android)</span>
+                <span>BHS APP APK (Android)</span>
               </a>
             </div>
           </div>

@@ -174,7 +174,7 @@ export default function MobileAppLoginView({
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/20 border border-white/15 text-emerald-100 text-[10.5px] font-extrabold">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400] animate-pulse" />
-            <span>শিক্ষক অ্যাপ</span>
+            <span>BHS APP</span>
           </span>
         </div>
 

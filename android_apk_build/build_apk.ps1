@@ -11,7 +11,7 @@ $JAR = "C:\src\jdk-17\jdk-17.0.20.1+1\bin\jar.exe"
 Set-Location $BUILD_DIR
 
 Write-Host "=== 1. Cleaning old build artifacts ==="
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue compiled_res.zip, gen, bin, initial.apk, aligned.apk, final-signed.apk
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue compiled_res.zip, gen, bin, initial.apk, aligned.apk, final-signed.apk, final-signed.apk.idsig
 New-Item -ItemType Directory -Force gen | Out-Null
 New-Item -ItemType Directory -Force bin\classes | Out-Null
 New-Item -ItemType Directory -Force bin\dex | Out-Null
@@ -24,12 +24,12 @@ Write-Host "=== 3. Linking resources & generating R.java ==="
 & "$BUILD_TOOLS\aapt2.exe" link -I $PLATFORM_JAR --manifest AndroidManifest.xml --java gen -o initial.apk compiled_res.zip
 if ($LASTEXITCODE -ne 0) { throw "AAPT2 link failed" }
 
-Write-Host "=== 4. Compiling Java sources ==="
+Write-Host "=== 4. Compiling Java sources (bd.edu.school.bhsapp) ==="
 $javaFiles = @(
-    "$BUILD_DIR\gen\bd\edu\school\smartcampus\R.java",
-    "$BUILD_DIR\src\bd\edu\school\smartcampus\MainActivity.java"
+    "$BUILD_DIR\gen\bd\edu\school\bhsapp\R.java",
+    "$BUILD_DIR\src\bd\edu\school\bhsapp\MainActivity.java"
 )
-& $JAVAC -source 8 -target 8 -bootclasspath $PLATFORM_JAR -cp "$PLATFORM_JAR;gen" -d bin\classes $javaFiles
+& $JAVAC -encoding UTF-8 -source 8 -target 8 -bootclasspath $PLATFORM_JAR -cp "$PLATFORM_JAR;gen" -d bin\classes $javaFiles
 if ($LASTEXITCODE -ne 0) { throw "Javac failed" }
 
 Write-Host "=== 5. Dexing bytecode with D8 ==="
@@ -46,32 +46,35 @@ Write-Host "=== 7. Aligning APK with zipalign ==="
 & "$BUILD_TOOLS\zipalign.exe" -f -p 4 initial.apk aligned.apk
 if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
 
-Write-Host "=== 8. Creating Release Signing Keystore ==="
+Write-Host "=== 8. Checking Release Signing Keystore ==="
 if (-not (Test-Path "release.jks")) {
-    & $KEYTOOL -genkey -v -keystore release.jks -alias smartcampus -keyalg RSA -keysize 2048 -validity 10000 -storepass school123 -keypass school123 -dname "CN=SmartCampus, OU=School, O=SMS, L=Dhaka, ST=Dhaka, C=BD"
+    & $KEYTOOL -genkey -v -keystore release.jks -alias smartcampus -keyalg RSA -keysize 2048 -validity 10000 -storepass school123 -keypass school123 -dname "CN=BHS APP, OU=Baraitoli High School, O=BHS, L=CoxsBazar, ST=Chattogram, C=BD"
 }
 
-Write-Host "=== 9. Cryptographically signing APK with apksigner ==="
+Write-Host "=== 9. Cryptographically signing BHS APP APK with apksigner ==="
 & "$BUILD_TOOLS\apksigner.bat" sign --ks release.jks --ks-pass pass:school123 --key-pass pass:school123 --out final-signed.apk aligned.apk
 if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
 
-Write-Host "=== 10. Verifying APK signature & integrity ==="
+Write-Host "=== 10. Verifying APK signature & badging ==="
 & "$BUILD_TOOLS\apksigner.bat" verify --verbose final-signed.apk
 if ($LASTEXITCODE -ne 0) { throw "Verification failed" }
+& "$BUILD_TOOLS\aapt2.exe" dump badging final-signed.apk | Select-String "package:|application-label:|sdkVersion:|targetSdkVersion:"
 
 $apkItem = Get-Item final-signed.apk
-Write-Host "SUCCESS! Generated real Android APK: $($apkItem.FullName), Size: $($apkItem.Length) bytes ($([math]::Round($apkItem.Length/1024/1024, 2)) MB)"
+Write-Host "SUCCESS! Generated signed BHS APP APK: $($apkItem.FullName), Size: $($apkItem.Length) bytes"
 
-# Copy to destinations
+# Copy signed APK to web downloads (both public and out)
 $webDownloads = "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\public\downloads"
 New-Item -ItemType Directory -Force $webDownloads | Out-Null
 Copy-Item final-signed.apk "$webDownloads\school-app.apk" -Force
 Copy-Item final-signed.apk "$webDownloads\baraitoli-school.apk" -Force
+Copy-Item final-signed.apk "$webDownloads\bhs-app.apk" -Force
 
 $outDownloads = "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\out\downloads"
 if (Test-Path "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\out") {
     New-Item -ItemType Directory -Force $outDownloads | Out-Null
     Copy-Item final-signed.apk "$outDownloads\school-app.apk" -Force
     Copy-Item final-signed.apk "$outDownloads\baraitoli-school.apk" -Force
+    Copy-Item final-signed.apk "$outDownloads\bhs-app.apk" -Force
 }
-Write-Host "Copied APK to public/downloads and out/downloads"
+Write-Host "Copied BHS APP APK to public/downloads and out/downloads (school-app.apk, baraitoli-school.apk, bhs-app.apk)"

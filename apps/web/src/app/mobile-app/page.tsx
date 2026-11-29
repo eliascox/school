@@ -249,8 +249,8 @@ export default function PublicMobileAppPage() {
                     </div>
                     <p className="text-[10px] text-emerald-100/85 truncate font-medium">
                       {isTeacherWorkspaceActive
-                        ? 'শিক্ষক মোবাইল অ্যাপ'
-                        : 'অভিভাবক ও শিক্ষার্থী পোর্টাল'}
+                        ? 'BHS APP • শিক্ষক ওয়ার্কস্পেস'
+                        : 'BHS APP • অভিভাবক পোর্টাল'}
                       {schoolEiin ? ` • EIIN: ${schoolEiin}` : ''}
                     </p>
                   </div>

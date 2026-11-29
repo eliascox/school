@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="bd.edu.school.smartcampus"
-    android:versionCode="2"
-    android:versionName="2.0.0">
+    package="bd.edu.school.bhsapp"
+    android:versionCode="3"
+    android:versionName="3.0.0">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -13,6 +13,22 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Android 11+ (API 30+) package visibility for 1-tap Absentee Guardian Phone Call & SMS -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="sms" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="mailto" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

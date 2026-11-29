@@ -137,12 +137,12 @@ export default function PublicMobileAppSection({
               <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
                 <a
                   href={apkUrl}
-                  download="school-app.apk"
+                  download="BHS-APP-v3.0.apk"
                   onClick={() => setShowInstallModal(true)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-emerald-900/15 transition active:scale-[0.98]"
                 >
                   <Download className="w-4 h-4 shrink-0" />
-                  <span>APK ডাউনলোড করুন</span>
+                  <span>BHS APP ডাউনলোড (APK)</span>
                 </a>
 
                 <Link
