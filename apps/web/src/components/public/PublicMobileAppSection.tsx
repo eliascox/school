@@ -40,7 +40,11 @@ export default function PublicMobileAppSection({
 
   const cfg = appConfig || DEFAULT_MOBILE_APP_CONFIG;
   const schoolName = settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
-  const apkUrl = cfg.apkDownloadUrl || '/downloads/school-app.apk';
+  const rawApkUrl = cfg.apkDownloadUrl || '/downloads/bhs-app.apk';
+  const apkUrl =
+    rawApkUrl === '/downloads/school-app.apk' || rawApkUrl === '/downloads/baraitoli-school.apk'
+      ? '/downloads/bhs-app.apk'
+      : rawApkUrl;
   const cleanEyebrow = (cfg.eyebrow || 'অফিশিয়াল মোবাইল অ্যাপ')
     .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '')
     .trim();
@@ -137,7 +141,7 @@ export default function PublicMobileAppSection({
               <div className="pt-1 flex flex-wrap items-center justify-center lg:justify-start gap-2.5">
                 <a
                   href={apkUrl}
-                  download="BHS-APP-v3.0.apk"
+                  download="bhs-app.apk"
                   onClick={() => setShowInstallModal(true)}
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-emerald-900/15 transition active:scale-[0.98]"
                 >
@@ -259,7 +263,7 @@ export default function PublicMobileAppSection({
                 </span>
                 <p>
                   ডাউনলোড শেষে ফোনের <strong>Downloads</strong> ফোল্ডার থেকে{' '}
-                  <strong>school-app.apk</strong> ফাইলটি খুলুন।
+                  <strong>bhs-app.apk</strong> ফাইলটি খুলুন।
                 </p>
               </div>
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
@@ -292,7 +296,7 @@ export default function PublicMobileAppSection({
               </Link>
               <a
                 href={apkUrl}
-                download="school-app.apk"
+                download="bhs-app.apk"
                 className="px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs transition"
               >
                 APK ডাউনলোড

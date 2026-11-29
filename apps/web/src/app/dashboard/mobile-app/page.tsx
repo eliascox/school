@@ -61,7 +61,7 @@ export default function DashboardMobileAppHub() {
       ? `${normalizedOrigin}/mobile-app`
       : qrTarget === 'teacher'
       ? `${normalizedOrigin}/dashboard/teacher-portal`
-      : `${normalizedOrigin}/downloads/school-app.apk`;
+      : `${normalizedOrigin}/downloads/bhs-app.apk`;
 
   useEffect(() => {
     if (!targetUrl || typeof window === 'undefined') return;
@@ -151,8 +151,8 @@ export default function DashboardMobileAppHub() {
           </Link>
 
           <a
-            href="/downloads/school-app.apk"
-            download="BHS-APP-v3.0.apk"
+            href="/downloads/bhs-app.apk"
+            download="bhs-app.apk"
             className="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-md transition"
           >
             <Download className="w-4 h-4" />
@@ -292,7 +292,7 @@ export default function DashboardMobileAppHub() {
                   ? 'স্ক্যান করলে সরাসরি শিক্ষার্থী ও অভিভাবক মোবাইল অ্যাপ চালু হবে'
                   : qrTarget === 'teacher'
                   ? 'স্ক্যান করলে সরাসরি শিক্ষক মোবাইল পোর্টাল চালু হবে'
-                  : 'স্ক্যান করলে সরাসরি Android APK (school-app.apk) ডাউনলোড হবে'}
+                  : 'স্ক্যান করলে সরাসরি BHS APP (bhs-app.apk) ডাউনলোড হবে'}
               </p>
             </div>
 
@@ -343,7 +343,7 @@ export default function DashboardMobileAppHub() {
                   বর্তমান টার্গেট লিংক: <code className="text-emerald-700 dark:text-emerald-300 font-semibold break-all">{targetUrl}</code>
                 </p>
                 <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
-                  নোট: Web App (PWA) যেকোনো কাস্টম ডোমেইনে স্বয়ংক্রিয়ভাবে কাজ করে; প্রি-বিল্ট <code>school-app.apk</code> কেবল ডিফল্ট হোস্টের জন্য বান্ডেল করা।
+                  নোট: Web App (PWA) যেকোনো কাস্টম ডোমেইনে স্বয়ংক্রিয়ভাবে কাজ করে; প্রি-বিল্ট <code>bhs-app.apk</code> কেবল ডিফল্ট হোস্টের জন্য বান্ডেল করা।
                 </p>
               </div>
 
@@ -359,8 +359,8 @@ export default function DashboardMobileAppHub() {
               </button>
 
               <a
-                href="/downloads/school-app.apk"
-                download="BHS-APP-v3.0.apk"
+                href="/downloads/bhs-app.apk"
+                download="bhs-app.apk"
                 className="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <Download className="w-4 h-4 text-emerald-400" />

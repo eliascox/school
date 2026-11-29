@@ -63,18 +63,16 @@ if ($LASTEXITCODE -ne 0) { throw "Verification failed" }
 $apkItem = Get-Item final-signed.apk
 Write-Host "SUCCESS! Generated signed BHS APP APK: $($apkItem.FullName), Size: $($apkItem.Length) bytes"
 
-# Copy signed APK to web downloads (both public and out)
+# Copy signed APK to web downloads (single clean bhs-app.apk in public & out)
 $webDownloads = "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\public\downloads"
 New-Item -ItemType Directory -Force $webDownloads | Out-Null
-Copy-Item final-signed.apk "$webDownloads\school-app.apk" -Force
-Copy-Item final-signed.apk "$webDownloads\baraitoli-school.apk" -Force
+Remove-Item -Force -ErrorAction SilentlyContinue "$webDownloads\school-app.apk", "$webDownloads\baraitoli-school.apk"
 Copy-Item final-signed.apk "$webDownloads\bhs-app.apk" -Force
 
 $outDownloads = "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\out\downloads"
 if (Test-Path "C:\Users\QC\.gemini\antigravity\scratch\school-management-system\apps\web\out") {
     New-Item -ItemType Directory -Force $outDownloads | Out-Null
-    Copy-Item final-signed.apk "$outDownloads\school-app.apk" -Force
-    Copy-Item final-signed.apk "$outDownloads\baraitoli-school.apk" -Force
+    Remove-Item -Force -ErrorAction SilentlyContinue "$outDownloads\school-app.apk", "$outDownloads\baraitoli-school.apk"
     Copy-Item final-signed.apk "$outDownloads\bhs-app.apk" -Force
 }
-Write-Host "Copied BHS APP APK to public/downloads and out/downloads (school-app.apk, baraitoli-school.apk, bhs-app.apk)"
+Write-Host "Copied single BHS APP APK to public/downloads/bhs-app.apk and out/downloads/bhs-app.apk"
