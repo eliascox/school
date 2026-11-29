@@ -1,12 +1,12 @@
 {
-  "name": "স্মার্ট ক্যাম্পাস - ডিজিটাল স্কুল",
-  "short_name": "স্মার্ট ক্যাম্পাস",
-  "description": "স্মার্ট ক্যাম্পাস — শিক্ষার্থী, অভিভাবক ও শিক্ষক ডিজিটাল স্কুল মোবাইল অ্যাপ",
+  "name": "SchoolPro - শিক্ষক ও বিদ্যালয় মোবাইল অ্যাপ",
+  "short_name": "শিক্ষক অ্যাপ",
+  "description": "শিক্ষকদের দ্রুত নম্বর এন্ট্রি, শ্রেণি শিক্ষকের দৈনিক হাজিরা, অনুপস্থিত শিক্ষার্থী কল ও ছুটির আবেদনের আধুনিক মোবাইল অ্যাপ",
   "start_url": "/mobile-app/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#065f46",
+  "background_color": "#064E3B",
+  "theme_color": "#0B5D3B",
   "orientation": "portrait-primary",
   "lang": "bn",
   "dir": "ltr",
@@ -38,9 +38,9 @@
   ],
   "shortcuts": [
     {
-      "name": "স্মার্ট মোবাইল অ্যাপ",
-      "short_name": "অ্যাপ",
-      "description": "শিক্ষার্থী, অভিভাবক ও শিক্ষক পোর্টাল",
+      "name": "শিক্ষক মোবাইল অ্যাপ",
+      "short_name": "শিক্ষক অ্যাপ",
+      "description": "নম্বর এন্ট্রি, হাজিরা, অনুপস্থিত কল ও ছুটির আবেদন",
       "url": "/mobile-app/",
       "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
     },

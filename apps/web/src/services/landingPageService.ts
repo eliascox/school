@@ -737,7 +737,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     { id: 'sec-blog', key: 'blog', nameBn: 'সংবাদ ও ব্লগ', nameEn: 'News & Blog', type: 'builtin', enabled: true, order: 11, icon: 'FileText', description: 'বিদ্যালয়ের সাম্প্রতিক অর্জন ও কার্যক্রম বিষয়ক ব্লগ' },
     { id: 'sec-faq', key: 'faq', nameBn: 'সাধারণ প্রশ্নোত্তর (FAQ)', nameEn: 'FAQ', type: 'builtin', enabled: true, order: 12, icon: 'HelpCircle', description: 'ভর্তি ও স্কুল বিষয়ক বহুল জিজ্ঞাসিত প্রশ্ন ও উত্তর' },
     { id: 'sec-contact', key: 'contact', nameBn: 'যোগাযোগ ও মেসেজ ফর্ম', nameEn: 'Contact Section', type: 'builtin', enabled: true, order: 13, icon: 'Mail', description: 'ঠিকানা, ফোন নম্বর, গুগল ম্যাপ ও অনুসন্ধান বার্তা' },
-    { id: 'sec-app', key: 'mobile_app', nameBn: 'মোবাইল অ্যাপ ডাউনলোড', nameEn: 'Mobile App Download', type: 'builtin', enabled: true, order: 14, icon: 'Smartphone', description: 'স্মার্ট স্কুল অভিভাবক ও শিক্ষক মোবাইল অ্যাপ' },
+    { id: 'sec-app', key: 'mobile_app', nameBn: 'মোবাইল অ্যাপ ডাউনলোড', nameEn: 'Mobile App Download', type: 'builtin', enabled: true, order: 14, icon: 'Smartphone', description: 'শিক্ষক ও অভিভাবক অফিশিয়াল মোবাইল অ্যাপ' },
   ],
   stats: {
     enabled: true,

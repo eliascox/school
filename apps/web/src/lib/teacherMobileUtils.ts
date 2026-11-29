@@ -1,6 +1,6 @@
 import { studentService } from '@/services/studentService';
 import { UserSession } from '@/services/teacherAuthService';
-import { teacherRBACService } from '@/services/teacherRBACService';
+import { SubjectAssignment, teacherRBACService } from '@/services/teacherRBACService';
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
 import { auditTrailService } from '@/services/auditTrailService';
 import { syncQueueService } from '@/services/syncQueueService';
@@ -466,4 +466,279 @@ export function saveClassTeacherDailyAttendance(params: {
     absentCount,
     leaveCount,
   };
+}
+
+/**
+ * STRICT READ-LEVEL RBAC GUARD FOR MARKS VIEWING & ENTRY
+ * Guarantees a teacher can ONLY load marks for subjects explicitly assigned to them.
+ * Unassigned subjects return `{ authorized: false, rows: [] }` without reading storage.
+ */
+export function loadAuthorizedMobileMarkRows(params: {
+  session: UserSession | null;
+  exam: string;
+  grade: string;
+  branch: string;
+  group: GroupKey;
+  subject: string;
+}): {
+  authorized: boolean;
+  rows: MobileMarkRow[];
+  limits: SubjectMarksLimits;
+  errorMessage?: string;
+} {
+  const { session, exam, grade, branch, group, subject } = params;
+  const limits = resolveSubjectMarksConfig(subject || 'বাংলা ১ম পত্র', grade, group);
+
+  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) {
+    return {
+      authorized: false,
+      rows: [],
+      limits,
+      errorMessage: 'অনুগ্রহ করে আগে শিক্ষক বা অ্যাডমিন অ্যাকাউন্টে লগইন করুন।',
+    };
+  }
+
+  if (session.role === 'teacher') {
+    const teacherIdentifier = session.teacherId || session.teacherName || '';
+    if (!teacherRBACService.validateSubjectOwnership(teacherIdentifier, grade, subject)) {
+      return {
+        authorized: false,
+        rows: [],
+        limits,
+        errorMessage: 'আপনার শুধুমাত্র বরাদ্দকৃত বিষয়ের নম্বর দেখার ও এন্ট্রি করার অনুমতি রয়েছে।',
+      };
+    }
+  }
+
+  const loaded = loadMobileMarkRows({ exam, grade, branch, group, subject });
+  return {
+    authorized: true,
+    rows: loaded.rows,
+    limits: loaded.limits,
+  };
+}
+
+export interface TeacherAssignedSubjectProgress {
+  assignmentId: string;
+  classId: string;
+  subjectId: string;
+  academicYear: number;
+  branch: string;
+  group: GroupKey;
+  totalStudents: number;
+  enteredCount: number;
+  pendingCount: number;
+  completionPct: number;
+  limits: SubjectMarksLimits;
+}
+
+/**
+ * Computes live marks-entry progress strictly across a teacher's authorized subject assignments.
+ * Never reads or leaks marks for any unassigned subject.
+ */
+export function getTeacherAssignedSubjectsProgress(params: {
+  session: UserSession | null;
+  exam: string;
+  assignments: SubjectAssignment[];
+}): TeacherAssignedSubjectProgress[] {
+  const { session, exam, assignments } = params;
+  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) return [];
+
+  const teacherIdentifier = session.teacherId || session.teacherName || '';
+  const results: TeacherAssignedSubjectProgress[] = [];
+
+  for (const sa of assignments) {
+    if (
+      session.role === 'teacher' &&
+      !teacherRBACService.validateSubjectOwnership(teacherIdentifier, sa.classId, sa.subjectId)
+    ) {
+      continue;
+    }
+
+    const is9or10 = sa.classId === '9th' || sa.classId === '10th';
+    const branch = is9or10 ? 'Science' : 'A';
+    const group: GroupKey = 'science';
+    const loaded = loadAuthorizedMobileMarkRows({
+      session,
+      exam,
+      grade: sa.classId,
+      branch,
+      group,
+      subject: sa.subjectId,
+    });
+    if (!loaded.authorized) continue;
+
+    const totalStudents = loaded.rows.length;
+    const enteredCount = loaded.rows.filter((r) => r.total > 0).length;
+    const pendingCount = Math.max(0, totalStudents - enteredCount);
+    const completionPct = totalStudents > 0 ? Math.round((enteredCount / totalStudents) * 100) : 0;
+
+    results.push({
+      assignmentId: sa.id,
+      classId: sa.classId,
+      subjectId: sa.subjectId,
+      academicYear: sa.academicYear,
+      branch,
+      group,
+      totalStudents,
+      enteredCount,
+      pendingCount,
+      completionPct,
+      limits: loaded.limits,
+    });
+  }
+
+  return results;
+}
+
+// -----------------------------------------------------------------------------
+// ABSENTEE GUARDIAN PHONE CALL TRACKER (PER DATE + CLASS + BRANCH)
+// -----------------------------------------------------------------------------
+
+export type AbsenteeCallOutcome =
+  | 'যোগাযোগ হয়েছে'
+  | 'অসুস্থতা'
+  | 'পারিবারিক কাজ'
+  | 'ফোন ধরেনি'
+  | 'ছুটি নিয়েছে';
+
+export const ABSENTEE_CALL_OUTCOMES: readonly AbsenteeCallOutcome[] = [
+  'যোগাযোগ হয়েছে',
+  'অসুস্থতা',
+  'পারিবারিক কাজ',
+  'ফোন ধরেনি',
+  'ছুটি নিয়েছে',
+];
+
+export interface AbsenteeCallRecord {
+  studentId: string;
+  studentName: string;
+  phone: string;
+  calledAtIso: string;
+  calledTimeBn: string;
+  calledBy: string;
+  outcome: AbsenteeCallOutcome;
+  note?: string;
+}
+
+const BN_TO_EN_DIGITS: Record<string, string> = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+/** Normalizes Bengali/English phone numbers into a safe `tel:` dial string (or empty if invalid). */
+export function sanitizeDialPhone(rawPhone?: string | null): string {
+  if (!rawPhone) return '';
+  const ascii = String(rawPhone).replace(/[০-৯]/g, (d) => BN_TO_EN_DIGITS[d] || d).trim();
+  const hasPlus = ascii.startsWith('+');
+  const digits = ascii.replace(/\D/g, '');
+  if (digits.length < 6) return '';
+  return hasPlus ? `+${digits}` : digits;
+}
+
+export function getAbsenteeCallStorageKey(date: string, grade: string, branch: string): string {
+  return `sms_absentee_calls_${date}_${grade}_${branch}`;
+}
+
+export function getAbsenteeCallLogs(
+  date: string,
+  grade: string,
+  branch: string
+): Record<string, AbsenteeCallRecord> {
+  if (typeof window === 'undefined' || !date || !grade) return {};
+  try {
+    const raw = localStorage.getItem(getAbsenteeCallStorageKey(date, grade, branch));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function recordAbsenteeCall(params: {
+  date: string;
+  grade: string;
+  branch: string;
+  studentId: string;
+  studentName: string;
+  phone?: string;
+  calledBy: string;
+  outcome?: AbsenteeCallOutcome;
+  note?: string;
+}): Record<string, AbsenteeCallRecord> {
+  const {
+    date,
+    grade,
+    branch,
+    studentId,
+    studentName,
+    phone = '',
+    calledBy,
+    outcome = 'যোগাযোগ হয়েছে',
+    note,
+  } = params;
+
+  const existing = getAbsenteeCallLogs(date, grade, branch);
+  if (typeof window === 'undefined' || !studentId) return existing;
+
+  const now = new Date();
+  const calledTimeBn = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+  const updated: Record<string, AbsenteeCallRecord> = {
+    ...existing,
+    [studentId]: {
+      studentId,
+      studentName,
+      phone: sanitizeDialPhone(phone) || phone,
+      calledAtIso: now.toISOString(),
+      calledTimeBn,
+      calledBy,
+      outcome,
+      note: note?.trim() || undefined,
+    },
+  };
+
+  try {
+    localStorage.setItem(getAbsenteeCallStorageKey(date, grade, branch), JSON.stringify(updated));
+    auditTrailService.addLog({
+      action: 'CALL_ABSENTEE_GUARDIAN',
+      category: 'ATTENDANCE',
+      details: `[শিক্ষক অ্যাপ] অনুপস্থিত শিক্ষার্থী '${studentName}' (${grade}-${branch}, ${date}) এর অভিভাবককে কল করা হয়েছে (${outcome})`,
+      performedBy: calledBy || 'শ্রেণি শিক্ষক',
+      status: 'SUCCESS',
+    });
+    window.dispatchEvent(new Event('storage'));
+  } catch {
+    // Ignore quota failures
+  }
+
+  return updated;
+}
+
+export function clearAbsenteeCall(
+  date: string,
+  grade: string,
+  branch: string,
+  studentId: string
+): Record<string, AbsenteeCallRecord> {
+  const existing = getAbsenteeCallLogs(date, grade, branch);
+  if (typeof window === 'undefined' || !existing[studentId]) return existing;
+
+  const updated = { ...existing };
+  delete updated[studentId];
+  try {
+    localStorage.setItem(getAbsenteeCallStorageKey(date, grade, branch), JSON.stringify(updated));
+    window.dispatchEvent(new Event('storage'));
+  } catch {
+    // Ignore quota failures
+  }
+  return updated;
 }

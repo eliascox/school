@@ -514,7 +514,7 @@ export const DEFAULT_PUBLIC_SERVICE_CARDS: PublicServiceViewCard[] = [
   {
     id: 'srv-mobile',
     title: 'অভিভাবক ও মোবাইল অ্যাপ',
-    subtitleEn: 'Smart Campus Mobile App',
+    subtitleEn: 'Official Teacher & School App',
     description:
       'অভিভাবক ও শিক্ষকদের জন্য রিয়েল-টাইম হাজিরা, পরীক্ষার আপডেট, রুটিন, হোমওয়ার্ক ও বকেয়া ফি দেখার স্মার্ট মোবাইল অ্যাপ।',
     href: '/mobile-app',

@@ -7,15 +7,18 @@ import {
   Award,
   Bell,
   BookOpen,
-  Briefcase,
   CalendarCheck2,
+  CalendarClock,
+  ClipboardEdit,
   CreditCard,
-  Edit3,
   GraduationCap,
   Home,
+  LayoutDashboard,
+  LayoutGrid,
   LogOut,
   RefreshCw,
   ShieldCheck,
+  UserCheck,
 } from 'lucide-react';
 import MobileAppLoginView from '@/components/mobile-app/MobileAppLoginView';
 import GuardianMobilePortal, { GuardianAppTab } from '@/components/mobile-app/GuardianMobilePortal';
@@ -37,7 +40,7 @@ const toBnDigit = (num: number | string) => {
 export default function PublicMobileAppPage() {
   const [hydrated, setHydrated] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [schoolName, setSchoolName] = useState('স্মার্ট স্কুল');
+  const [schoolName, setSchoolName] = useState('বরইতলী উচ্চ বিদ্যালয়');
   const [schoolLogo, setSchoolLogo] = useState('');
   const [schoolEiin, setSchoolEiin] = useState('');
 
@@ -46,19 +49,21 @@ export default function PublicMobileAppPage() {
   const [appMode, setAppMode] = useState<'teacher' | 'guardian'>('teacher');
   const [verifiedStudentId, setVerifiedStudentId] = useState<string>('');
 
-  // Navigation Tabs
+  // Navigation Tabs & Live Badges
   const [teacherTab, setTeacherTab] = useState<TeacherMobileTab>('home');
   const [teacherHasUnsavedMarks, setTeacherHasUnsavedMarks] = useState(false);
+  const [uncalledAbsentCount, setUncalledAbsentCount] = useState(0);
+  const [pendingLeavesCount, setPendingLeavesCount] = useState(0);
   const [guardianTab, setGuardianTab] = useState<GuardianAppTab>('home');
 
-  // Shared Live Data (loaded cleanly without re-render loops)
+  // Shared Live Data
   const [students, setStudents] = useState<Student[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
   const [routines, setRoutines] = useState<RoutineSlot[]>([]);
   const [todaySubstitutions, setTodaySubstitutions] = useState<SubstitutionRecord[]>([]);
   const [homeworks, setHomeworks] = useState<HomeworkAssignment[]>([]);
 
-  // Staff preview student selector (only used if staff explicitly switches to Guardian Preview)
+  // Admin-only student preview selector (NEVER exposed to regular teachers!)
   const [previewGrade, setPreviewGrade] = useState<string>('10th');
   const [previewStudentId, setPreviewStudentId] = useState<string>('');
 
@@ -68,6 +73,10 @@ export default function PublicMobileAppPage() {
     try {
       const s = teacherAuthService.getSession();
       setSession(s);
+      // Enforce strict RBAC: a teacher session must never remain in guardian all-subject preview mode
+      if (s && s.role === 'teacher') {
+        setAppMode('teacher');
+      }
 
       const settings = settingsService.getSettings();
       if (settings?.schoolName) setSchoolName(settings.schoolName);
@@ -152,6 +161,8 @@ export default function PublicMobileAppPage() {
     setVerifiedStudentId('');
     setTeacherTab('home');
     setGuardianTab('home');
+    setUncalledAbsentCount(0);
+    setPendingLeavesCount(0);
     setAppMode('teacher');
     try {
       sessionStorage.removeItem('mobile_app_verified_student_id');
@@ -160,15 +171,18 @@ export default function PublicMobileAppPage() {
     }
   };
 
+  const isAdminSession = session?.role === 'admin';
+
+  // STRICT RBAC: Only Admin can preview all-student Guardian view
   const previewClassStudents = useMemo(() => {
-    if (!session || appMode !== 'guardian') return [];
+    if (!isAdminSession || appMode !== 'guardian') return [];
     return students
       .filter((st) => !previewGrade || st.grade === previewGrade)
       .sort((a, b) => (parseInt(String(a.roll), 10) || 999) - (parseInt(String(b.roll), 10) || 999));
-  }, [session, appMode, students, previewGrade]);
+  }, [isAdminSession, appMode, students, previewGrade]);
 
   const activeGuardianStudent = useMemo(() => {
-    if (session && appMode === 'guardian') {
+    if (isAdminSession && appMode === 'guardian') {
       if (previewStudentId) {
         const found = previewClassStudents.find((s) => s.id === previewStudentId);
         if (found) return found;
@@ -179,36 +193,27 @@ export default function PublicMobileAppPage() {
       return students.find((s) => s.id === verifiedStudentId) || null;
     }
     return null;
-  }, [session, appMode, previewStudentId, previewClassStudents, students, verifiedStudentId]);
+  }, [isAdminSession, appMode, previewStudentId, previewClassStudents, students, verifiedStudentId]);
 
   const isAuthenticated = Boolean(session || verifiedStudentId);
-  const isTeacherWorkspaceActive = Boolean(session && appMode === 'teacher');
+  // Teachers are ALWAYS locked inside TeacherMobileWorkspace (never Guardian all-subject preview)
+  const isTeacherWorkspaceActive = Boolean(
+    session && (session.role === 'teacher' || appMode === 'teacher')
+  );
 
   return (
-    <div
-      className={`min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans ${
-        !isAuthenticated ? 'bg-[#F6F8FF]' : 'bg-slate-950'
-      }`}
-    >
-      {/* Native Mobile App Shell (Full viewport on phone, crisp pearl frame on desktop) */}
-      <div
-        className={`w-full max-w-md min-h-screen sm:min-h-[820px] sm:max-h-[900px] sm:rounded-[38px] flex flex-col overflow-hidden relative ${
-          !isAuthenticated
-            ? 'bg-white sm:border sm:border-indigo-200/80 sm:shadow-[0_24px_64px_-16px_rgba(79,70,229,0.18)]'
-            : 'bg-slate-50 dark:bg-slate-950 sm:shadow-2xl sm:border-[6px] sm:border-slate-800'
-        }`}
-      >
+    <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#EBF2EE] dark:bg-slate-950">
+      {/* Modern Figma Mobile App Frame (Edge-to-edge on phone, refined Pearl-Emerald bezel on desktop) */}
+      <div className="w-full max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
         {!hydrated ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
-            <div className="w-10 h-10 rounded-2xl bg-indigo-600/10 flex items-center justify-center">
-              <div className="w-5 h-5 rounded-full border-2 border-indigo-600 border-t-transparent animate-spin" />
+          <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 bg-white dark:bg-slate-950">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center">
+              <div className="w-5 h-5 rounded-full border-2 border-[#0B5D3B] border-t-transparent animate-spin" />
             </div>
-            <p className="text-xs font-bold text-slate-500">অ্যাপ লোড হচ্ছে...</p>
+            <p className="text-xs font-bold text-slate-500">শিক্ষক মোবাইল অ্যাপ লোড হচ্ছে...</p>
           </div>
         ) : !isAuthenticated ? (
-          /* ═══════════════════════════════════════════════════════════════ */
-          /* LOGIN-FIRST PROFESSIONAL MOBILE SCREEN (INSTANT ZERO-LAG LOAD)  */
-          /* ═══════════════════════════════════════════════════════════════ */
+          /* FIGMA PEARL-EMERALD LOGIN SCREEN */
           <MobileAppLoginView
             schoolName={schoolName}
             schoolLogo={schoolLogo}
@@ -217,53 +222,35 @@ export default function PublicMobileAppPage() {
             onGuardianVerifySuccess={handleGuardianVerifySuccess}
           />
         ) : (
-          /* ═══════════════════════════════════════════════════════════════ */
-          /* AUTHENTICATED WORKSPACE (TEACHER / ADMIN OR VERIFIED GUARDIAN)  */
-          /* ═══════════════════════════════════════════════════════════════ */
+          /* AUTHENTICATED WORKSPACE */
           <>
-            {/* Clean Compact App Header (NO Install Banner, NO Clutter) */}
-            <header
-              className={`text-white px-4 py-3 shadow-md shrink-0 transition-colors ${
-                isTeacherWorkspaceActive
-                  ? 'bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 border-b border-indigo-500/20'
-                  : 'bg-gradient-to-r from-emerald-900 via-emerald-800 to-teal-900'
-              }`}
-            >
+            {/* Sleek Deep-Emerald Figma Top App Bar */}
+            <header className="bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white px-4 py-3 shadow-md shrink-0">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Link
                     href="/"
-                    className="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/22 flex items-center justify-center transition shrink-0"
+                    className="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/22 border border-white/15 flex items-center justify-center transition shrink-0"
                     title="হোমপেজে ফিরে যান"
                   >
-                    <ArrowLeft className="w-4 h-4 text-white" />
+                    <ArrowLeft className="w-4 h-4 text-[#F4B400]" />
                   </Link>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h1 className="text-sm font-black tracking-tight truncate">{schoolName}</h1>
-                      <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${
-                          isTeacherWorkspaceActive
-                            ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/35'
-                            : 'bg-emerald-500/30 text-emerald-200 border-emerald-400/30'
-                        }`}
-                      >
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isTeacherWorkspaceActive ? 'bg-indigo-300' : 'bg-emerald-300'
-                          }`}
-                        />
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#F4B400]/20 text-[#F4B400] border border-[#F4B400]/40 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400]" />
                         {isTeacherWorkspaceActive
-                          ? session?.role === 'admin'
+                          ? isAdminSession
                             ? 'ADMIN'
                             : 'TEACHER'
                           : 'STUDENT'}
                       </span>
                     </div>
-                    <p className="text-[10px] text-white/75 truncate">
+                    <p className="text-[10px] text-emerald-100/85 truncate font-medium">
                       {isTeacherWorkspaceActive
-                        ? 'শিক্ষক মোবাইল ওয়ার্কস্পেস'
-                        : 'শিক্ষার্থী ও অভিভাবক পোর্টাল'}
+                        ? 'শিক্ষক মোবাইল অ্যাপ'
+                        : 'অভিভাবক ও শিক্ষার্থী পোর্টাল'}
                       {schoolEiin ? ` • EIIN: ${schoolEiin}` : ''}
                     </p>
                   </div>
@@ -277,19 +264,20 @@ export default function PublicMobileAppPage() {
                     title="ক্লাউড সিঙ্ক করুন"
                     aria-label="ক্লাউড সিঙ্ক"
                   >
-                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin text-emerald-300' : ''}`} />
+                    <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin text-[#F4B400]' : ''}`} />
                   </button>
 
-                  {session && (
+                  {/* Admin-Only Guardian Preview Switch (strictly hidden from teachers!) */}
+                  {isAdminSession && (
                     <button
                       type="button"
                       onClick={() => setAppMode((prev) => (prev === 'teacher' ? 'guardian' : 'teacher'))}
                       className={`px-2.5 py-1.5 rounded-xl font-black text-[10.5px] flex items-center gap-1 transition cursor-pointer ${
                         isTeacherWorkspaceActive
                           ? 'bg-white/12 hover:bg-white/20 text-white border border-white/15'
-                          : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                          : 'bg-[#F4B400] hover:bg-amber-300 text-slate-950'
                       }`}
-                      title={isTeacherWorkspaceActive ? 'শিক্ষার্থী প্রিভিউ' : 'শিক্ষক প্যানেলে ফিরুন'}
+                      title={isTeacherWorkspaceActive ? 'শিক্ষার্থী প্রিভিউ' : 'অ্যাডমিন প্যানেলে ফিরুন'}
                     >
                       {isTeacherWorkspaceActive ? (
                         <>
@@ -299,7 +287,7 @@ export default function PublicMobileAppPage() {
                       ) : (
                         <>
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>শিক্ষক প্যানেল</span>
+                          <span>ড্যাশবোর্ড</span>
                         </>
                       )}
                     </button>
@@ -308,7 +296,7 @@ export default function PublicMobileAppPage() {
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white transition cursor-pointer"
+                    className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/85 text-white transition cursor-pointer"
                     title="লগআউট করুন"
                     aria-label="লগআউট"
                   >
@@ -317,8 +305,8 @@ export default function PublicMobileAppPage() {
                 </div>
               </div>
 
-              {/* Staff Student Picker (Only when Staff explicitly views Guardian Preview) */}
-              {session && !isTeacherWorkspaceActive && (
+              {/* Admin-Only Student Picker (strictly invisible to teachers) */}
+              {isAdminSession && !isTeacherWorkspaceActive && (
                 <div className="mt-2.5 grid grid-cols-12 gap-2">
                   <select
                     value={previewGrade}
@@ -327,28 +315,28 @@ export default function PublicMobileAppPage() {
                       setPreviewStudentId('');
                     }}
                     aria-label="শ্রেণি নির্বাচন"
-                    className="col-span-4 bg-slate-900/70 text-white text-xs font-bold rounded-xl px-2 py-1.5 border border-white/20 outline-none"
+                    className="col-span-4 bg-black/25 text-white text-xs font-bold rounded-xl px-2 py-1.5 border border-white/20 outline-none"
                   >
-                    <option value="6th">৬ষ্ঠ শ্রেণি</option>
-                    <option value="7th">৭ম শ্রেণি</option>
-                    <option value="8th">৮ম শ্রেণি</option>
-                    <option value="9th">৯ম শ্রেণি</option>
-                    <option value="10th">১০ম শ্রেণি</option>
+                    <option value="6th" className="text-slate-900">৬ষ্ঠ শ্রেণি</option>
+                    <option value="7th" className="text-slate-900">৭ম শ্রেণি</option>
+                    <option value="8th" className="text-slate-900">৮ম শ্রেণি</option>
+                    <option value="9th" className="text-slate-900">৯ম শ্রেণি</option>
+                    <option value="10th" className="text-slate-900">১০ম শ্রেণি</option>
                   </select>
                   <select
                     value={activeGuardianStudent?.id || ''}
                     onChange={(e) => setPreviewStudentId(e.target.value)}
                     aria-label="শিক্ষার্থী নির্বাচন"
-                    className="col-span-8 bg-slate-900/70 text-white text-xs font-bold rounded-xl px-2 py-1.5 border border-white/20 outline-none truncate"
+                    className="col-span-8 bg-black/25 text-white text-xs font-bold rounded-xl px-2 py-1.5 border border-white/20 outline-none truncate"
                   >
                     {previewClassStudents.length > 0 ? (
                       previewClassStudents.map((st) => (
-                        <option key={st.id} value={st.id}>
+                        <option key={st.id} value={st.id} className="text-slate-900">
                           রোল {toBnDigit(st.roll)} — {st.name}
                         </option>
                       ))
                     ) : (
-                      <option value="">এই শ্রেণিতে শিক্ষার্থী নেই</option>
+                      <option value="" className="text-slate-900">এই শ্রেণিতে শিক্ষার্থী নেই</option>
                     )}
                   </select>
                 </div>
@@ -367,6 +355,8 @@ export default function PublicMobileAppPage() {
                   notices={notices}
                   onDataChanged={loadLocalAppData}
                   onDirtyMarksChange={setTeacherHasUnsavedMarks}
+                  onUncalledAbsentChange={setUncalledAbsentCount}
+                  onPendingLeavesChange={setPendingLeavesCount}
                 />
               ) : (
                 <GuardianMobilePortal
@@ -374,7 +364,7 @@ export default function PublicMobileAppPage() {
                   activeTab={guardianTab}
                   onTabChange={setGuardianTab}
                   activeStudent={activeGuardianStudent}
-                  isStaffPreview={Boolean(session)}
+                  isStaffPreview={isAdminSession}
                   notices={notices}
                   routines={routines}
                   todaySubstitutions={todaySubstitutions}
@@ -384,24 +374,25 @@ export default function PublicMobileAppPage() {
               )}
             </main>
 
-            {/* Bottom Navigation Bar */}
+            {/* 5-Tab Figma Floating Bottom Navigation Bar */}
             {isTeacherWorkspaceActive ? (
               <nav
                 aria-label="শিক্ষক মোবাইল নেভিগেশন"
-                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-2 pt-1.5 pb-2.5 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] flex items-center justify-around z-20"
+                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-2.5 shadow-[0_-10px_28px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-0.5 z-20"
               >
                 {(
                   [
-                    { id: 'home', label: 'হোম', icon: Home, activeCls: 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60' },
-                    { id: 'marks', label: 'নম্বর', icon: Edit3, activeCls: 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60', dot: teacherHasUnsavedMarks },
-                    { id: 'attendance', label: 'হাজিরা', icon: CalendarCheck2, activeCls: 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60' },
-                    { id: 'schedule', label: 'কার্যক্রম', icon: Briefcase, activeCls: 'text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/60' },
+                    { id: 'home', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
+                    { id: 'marks', label: 'নম্বর', icon: ClipboardEdit, dot: teacherHasUnsavedMarks },
+                    { id: 'attendance', label: 'হাজিরা', icon: UserCheck, badgeCount: uncalledAbsentCount },
+                    { id: 'leave', label: 'ছুটি', icon: CalendarClock, dot: pendingLeavesCount > 0 },
+                    { id: 'more', label: 'আরও', icon: LayoutGrid },
                   ] as Array<{
                     id: TeacherMobileTab;
                     label: string;
                     icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
-                    activeCls: string;
                     dot?: boolean;
+                    badgeCount?: number;
                   }>
                 ).map((item) => {
                   const Icon = item.icon;
@@ -411,19 +402,25 @@ export default function PublicMobileAppPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setTeacherTab(item.id)}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 min-w-[68px] py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
+                      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer ${
                         isActive
-                          ? `${item.activeCls} font-black`
-                          : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-semibold'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 font-black'
+                          : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-semibold'
                       }`}
                     >
                       <div className="relative">
-                        <Icon className="w-5 h-5" strokeWidth={isActive ? 2.4 : 1.9} />
-                        {item.dot && (
+                        <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.4 : 1.9} />
+                        {item.badgeCount && item.badgeCount > 0 ? (
+                          <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-rose-600 text-white text-[8.5px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900 absolute -top-1.5 -right-2">
+                            {toBnDigit(item.badgeCount > 9 ? '9+' : item.badgeCount)}
+                          </span>
+                        ) : item.dot ? (
                           <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900 absolute -top-0.5 -right-1" />
-                        )}
+                        ) : null}
                       </div>
-                      <span className="text-[10px] leading-none mt-0.5">{item.label}</span>
+                      <span className="text-[9.5px] leading-none mt-0.5 truncate max-w-full">
+                        {item.label}
+                      </span>
                     </button>
                   );
                 })}
@@ -455,7 +452,7 @@ export default function PublicMobileAppPage() {
                       type="button"
                       onClick={() => setGuardianTab(item.id)}
                       className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition cursor-pointer ${
-                        active ? 'text-emerald-700 dark:text-emerald-300 font-black' : 'text-slate-400 font-semibold'
+                        active ? 'text-[#0B5D3B] dark:text-emerald-300 font-black' : 'text-slate-400 font-semibold'
                       }`}
                     >
                       <Icon className="w-5 h-5" />

@@ -10,7 +10,6 @@ import {
   KeyRound,
   Pin,
   Plus,
-  Send,
   Trash2,
 } from 'lucide-react';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
@@ -24,10 +23,9 @@ import {
   routineService,
 } from '@/services/routineService';
 import { homeworkService, HomeworkAssignment } from '@/services/homeworkService';
-import { leaveService, LeaveApplication, LEAVE_TYPE_LABELS, LeaveType } from '@/services/leaveService';
 import { localDateKey } from '@/lib/dateUtils';
 
-export type TeacherToolSubTab = 'routine' | 'homework' | 'leave' | 'notices';
+export type TeacherToolSubTab = 'routine' | 'homework' | 'notices';
 
 const toBnDigit = (num: number | string) => {
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -92,14 +90,6 @@ export default function TeacherToolsPanel({
   const [hwDueDate, setHwDueDate] = useState(() => localDateKey());
   const [hwFeedback, setHwFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Leave state
-  const [myLeaves, setMyLeaves] = useState<LeaveApplication[]>([]);
-  const [leaveType, setLeaveType] = useState<LeaveType>('casual');
-  const [leaveStart, setLeaveStart] = useState(() => localDateKey());
-  const [leaveEnd, setLeaveEnd] = useState(() => localDateKey());
-  const [leaveReason, setLeaveReason] = useState('');
-  const [leaveFeedback, setLeaveFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
   // Password Change state
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
@@ -108,30 +98,22 @@ export default function TeacherToolsPanel({
 
   const displayName =
     teacherProfile?.name || session.teacherName || (isAdmin ? 'প্রধান শিক্ষক / অ্যাডমিন' : 'শিক্ষক');
-  const displayDesignation =
-    teacherProfile?.designation || (isAdmin ? 'প্রশাসনিক প্যানেল' : 'সহকারী শিক্ষক');
 
-  const refreshToolsData = () => {
+  const refreshHomeworks = () => {
     const allHw = homeworkService.getHomeworks();
     setMyHomeworks(
       isAdmin
         ? allHw
         : allHw.filter(
-            (h) =>
-              h.teacherId === session.teacherId ||
-              h.teacherName === displayName
+            (h) => h.teacherId === session.teacherId || h.teacherName === displayName
           )
     );
-    const leaves = isAdmin
-      ? leaveService.getLeaves()
-      : leaveService.getTeacherLeaves(teacherIdentifier || displayName);
-    setMyLeaves(leaves);
   };
 
   useEffect(() => {
-    refreshToolsData();
+    refreshHomeworks();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, session.teacherId, teacherIdentifier, displayName]);
+  }, [isAdmin, session.teacherId, displayName]);
 
   useEffect(() => {
     if (!isAdmin && myAssignedSubjects.length > 0) {
@@ -164,13 +146,6 @@ export default function TeacherToolsPanel({
     });
   }, [notices]);
 
-  const computedLeaveDays = useMemo(() => {
-    const s = new Date(leaveStart);
-    const e = new Date(leaveEnd);
-    if (isNaN(s.getTime()) || isNaN(e.getTime()) || e < s) return 1;
-    return Math.floor((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  }, [leaveStart, leaveEnd]);
-
   const handlePublishHomework = (e: React.FormEvent) => {
     e.preventDefault();
     const res = homeworkService.createHomework({
@@ -187,33 +162,11 @@ export default function TeacherToolsPanel({
       setHwTitle('');
       setHwDesc('');
       setHwFeedback({ type: 'success', text: res.message });
-      refreshToolsData();
+      refreshHomeworks();
       onDataChanged?.();
       setTimeout(() => setHwFeedback(null), 3500);
     } else {
       setHwFeedback({ type: 'error', text: res.message });
-    }
-  };
-
-  const handleSubmitLeave = (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = leaveService.submitLeave({
-      teacherId: session.teacherId || teacherProfile?.id || 'TCH-SELF',
-      teacherName: displayName,
-      designation: displayDesignation,
-      leaveType,
-      startDate: leaveStart,
-      endDate: leaveEnd,
-      totalDays: computedLeaveDays,
-      reason: leaveReason.trim(),
-    });
-    if (res.success) {
-      setLeaveReason('');
-      setLeaveFeedback({ type: 'success', text: res.message });
-      refreshToolsData();
-      setTimeout(() => setLeaveFeedback(null), 3500);
-    } else {
-      setLeaveFeedback({ type: 'error', text: res.message });
     }
   };
 
@@ -249,14 +202,13 @@ export default function TeacherToolsPanel({
 
   return (
     <div className="space-y-3.5">
-      {/* 4-Pill Sub-Navigation */}
-      <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+      {/* Clean 3-Pill Sub-Navigation */}
+      <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
         {(
           [
-            { id: 'routine', label: 'রুটিন', icon: Calendar },
+            { id: 'routine', label: 'ক্লাস রুটিন', icon: Calendar },
             { id: 'homework', label: 'হোমওয়ার্ক', icon: BookOpen },
-            { id: 'leave', label: 'ছুটি', icon: Send },
-            { id: 'notices', label: 'নোটিশ', icon: Bell },
+            { id: 'notices', label: 'নোটিশ ও সেটিংস', icon: Bell },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -268,7 +220,7 @@ export default function TeacherToolsPanel({
               onClick={() => setSubTab(tab.id)}
               className={`py-2 px-1.5 rounded-xl text-[10.5px] font-black flex flex-col items-center gap-0.5 transition cursor-pointer ${
                 active
-                  ? 'bg-indigo-600 text-white shadow-xs'
+                  ? 'bg-[#0B5D3B] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -281,11 +233,11 @@ export default function TeacherToolsPanel({
 
       {/* SUB-TAB 1: ROUTINE */}
       {subTab === 'routine' && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
+        <div className="bg-white dark:bg-slate-900 rounded-[24px] p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-sky-600" />
-              সাপ্তাহিক ক্লাস রুটিন
+              <Calendar className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+              <span>সাপ্তাহিক ক্লাস রুটিন</span>
             </h3>
             <span className="text-[10px] font-bold text-slate-400">{toBnDigit(myDayRoutines.length)}টি ক্লাস</span>
           </div>
@@ -301,15 +253,15 @@ export default function TeacherToolsPanel({
                   onClick={() => setSelectedDay(d.key)}
                   className={`px-3 py-1.5 rounded-xl text-[11px] font-black shrink-0 cursor-pointer transition ${
                     isSelected
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      ? 'bg-[#0B5D3B] text-white shadow-xs'
+                      : 'bg-[#F4F7F6] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {d.labelBn}
                   {isToday && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full inline-block ml-1 align-middle ${
-                        isSelected ? 'bg-amber-300' : 'bg-emerald-500'
+                        isSelected ? 'bg-[#F4B400]' : 'bg-emerald-500'
                       }`}
                     />
                   )}
@@ -319,7 +271,7 @@ export default function TeacherToolsPanel({
           </div>
 
           {myDayRoutines.length === 0 ? (
-            <div className="py-6 text-center rounded-xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-200 dark:border-slate-800">
+            <div className="py-6 text-center rounded-2xl bg-[#F4F7F6] dark:bg-slate-950 border border-dashed border-slate-200 dark:border-slate-800">
               <p className="text-xs font-bold text-slate-500">এই দিনে আপনার কোনো নির্ধারিত ক্লাস নেই</p>
             </div>
           ) : (
@@ -332,12 +284,12 @@ export default function TeacherToolsPanel({
                 return (
                   <div
                     key={slot.id}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
+                    className="p-3 rounded-2xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-xs font-black text-slate-900 dark:text-white truncate">{slot.subject}</span>
-                        <span className="px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[9.5px] font-black">
+                        <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-300 text-[9.5px] font-black">
                           {slot.classId}
                         </span>
                       </div>
@@ -350,7 +302,7 @@ export default function TeacherToolsPanel({
                         )}
                       </p>
                     </div>
-                    <span className="px-2 py-1 rounded-lg bg-indigo-100/80 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 text-[10px] font-mono font-black shrink-0">
+                    <span className="px-2 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-mono font-black shrink-0">
                       {periodMeta ? `${periodMeta.startTime}-${periodMeta.endTime}` : `পি-${toBnDigit(slot.periodNo)}`}
                     </span>
                   </div>
@@ -366,11 +318,11 @@ export default function TeacherToolsPanel({
         <div className="space-y-3">
           <form
             onSubmit={handlePublishHomework}
-            className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3"
+            className="bg-white dark:bg-slate-900 rounded-[24px] p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3"
           >
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-indigo-600" />
-              নতুন হোমওয়ার্ক ও পাঠ প্রকাশ করুন
+              <Plus className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+              <span>নতুন হোমওয়ার্ক ও পাঠ প্রকাশ করুন</span>
             </h3>
 
             {!isAdmin && myAssignedSubjects.length > 0 ? (
@@ -383,7 +335,7 @@ export default function TeacherToolsPanel({
                     if (g) setHwGrade(g);
                     if (s) setHwSubject(s);
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 text-xs font-black text-indigo-950 dark:text-indigo-200"
+                  className="w-full px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-black text-[#064E3B] dark:text-emerald-200"
                 >
                   {myAssignedSubjects.map((sa) => (
                     <option key={sa.id} value={`${sa.classId}|||${sa.subjectId}`}>
@@ -399,7 +351,7 @@ export default function TeacherToolsPanel({
                   <select
                     value={hwGrade}
                     onChange={(e) => setHwGrade(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
                   >
                     <option value="6th">৬ষ্ঠ শ্রেণি</option>
                     <option value="7th">৭ম শ্রেণি</option>
@@ -416,7 +368,7 @@ export default function TeacherToolsPanel({
                     value={hwSubject}
                     onChange={(e) => setHwSubject(e.target.value)}
                     placeholder="বিষয়ের নাম"
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
                   />
                 </div>
               </div>
@@ -428,7 +380,7 @@ export default function TeacherToolsPanel({
                 <select
                   value={hwSection}
                   onChange={(e) => setHwSection(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                  className="w-full px-2.5 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
                 >
                   <option value="all">সকল শাখা</option>
                   <option value="A">ক শাখা (A)</option>
@@ -443,7 +395,7 @@ export default function TeacherToolsPanel({
                   required
                   value={hwDueDate}
                   onChange={(e) => setHwDueDate(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                  className="w-full px-2.5 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
                 />
               </div>
             </div>
@@ -454,14 +406,14 @@ export default function TeacherToolsPanel({
               value={hwTitle}
               onChange={(e) => setHwTitle(e.target.value)}
               placeholder="হোমওয়ার্কের শিরোনাম (যেমন: অনুশীলনী ৩.১ সমাধান)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
             />
             <textarea
               rows={2}
               value={hwDesc}
               onChange={(e) => setHwDesc(e.target.value)}
               placeholder="বিস্তারিত নির্দেশনা (ঐচ্ছিক)..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:border-[#0B5D3B]"
             />
 
             {hwFeedback && (
@@ -479,13 +431,13 @@ export default function TeacherToolsPanel({
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black cursor-pointer shadow-xs"
+              className="w-full py-2.5 rounded-2xl bg-[#0B5D3B] hover:bg-[#064E3B] text-white text-xs font-black cursor-pointer shadow-xs transition"
             >
               হোমওয়ার্ক প্রকাশ করুন
             </button>
           </form>
 
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+          <div className="bg-white dark:bg-slate-900 rounded-[24px] p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
             <h4 className="text-xs font-black text-slate-900 dark:text-white">
               প্রকাশিত হোমওয়ার্ক ({toBnDigit(myHomeworks.length)}টি)
             </h4>
@@ -495,10 +447,10 @@ export default function TeacherToolsPanel({
               myHomeworks.slice(0, 6).map((hw) => (
                 <div
                   key={hw.id}
-                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-2"
+                  className="p-3 rounded-2xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-start justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <span className="text-[10px] font-black text-indigo-600 dark:text-indigo-400">
+                    <span className="text-[10px] font-black text-[#0B5D3B] dark:text-emerald-400">
                       {gradeLabel(hw.grade)} • {hw.subject}
                     </span>
                     <p className="text-xs font-black text-slate-900 dark:text-white truncate">{hw.title}</p>
@@ -508,7 +460,7 @@ export default function TeacherToolsPanel({
                     type="button"
                     onClick={() => {
                       homeworkService.toggleArchive(hw.id);
-                      refreshToolsData();
+                      refreshHomeworks();
                       onDataChanged?.();
                     }}
                     title="আর্কাইভ করুন"
@@ -523,137 +475,13 @@ export default function TeacherToolsPanel({
         </div>
       )}
 
-      {/* SUB-TAB 3: IN-APP LEAVE APPLICATION */}
-      {subTab === 'leave' && (
-        <div className="space-y-3">
-          <form
-            onSubmit={handleSubmitLeave}
-            className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-3"
-          >
-            <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Send className="w-4 h-4 text-amber-600" />
-              ছুটির আবেদন জমা দিন
-            </h3>
-
-            <div>
-              <label className="text-[10px] font-bold text-slate-500 block mb-1">ছুটির ধরন</label>
-              <select
-                value={leaveType}
-                onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
-              >
-                {(Object.keys(LEAVE_TYPE_LABELS) as LeaveType[]).map((k) => (
-                  <option key={k} value={k}>
-                    {LEAVE_TYPE_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">শুরুর তারিখ</label>
-                <input
-                  type="date"
-                  required
-                  value={leaveStart}
-                  onChange={(e) => {
-                    setLeaveStart(e.target.value);
-                    if (e.target.value > leaveEnd) setLeaveEnd(e.target.value);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold text-slate-500 block mb-1">
-                  শেষ তারিখ ({toBnDigit(computedLeaveDays)} দিন)
-                </label>
-                <input
-                  type="date"
-                  required
-                  min={leaveStart}
-                  value={leaveEnd}
-                  onChange={(e) => setLeaveEnd(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
-                />
-              </div>
-            </div>
-
-            <textarea
-              rows={2}
-              required
-              value={leaveReason}
-              onChange={(e) => setLeaveReason(e.target.value)}
-              placeholder="ছুটির সুনির্দিষ্ট কারণ লিখুন (কমপক্ষে ৫ অক্ষর)..."
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs outline-none focus:border-amber-500"
-            />
-
-            {leaveFeedback && (
-              <div
-                className={`p-2.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 ${
-                  leaveFeedback.type === 'success'
-                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                }`}
-              >
-                {leaveFeedback.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
-                <span>{leaveFeedback.text}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-black cursor-pointer shadow-xs"
-            >
-              আবেদন জমা দিন ({toBnDigit(computedLeaveDays)} দিন)
-            </button>
-          </form>
-
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
-            <h4 className="text-xs font-black text-slate-900 dark:text-white">
-              আমার ছুটির আবেদনসমূহ ({toBnDigit(myLeaves.length)}টি)
-            </h4>
-            {myLeaves.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-3">কোনো ছুটির আবেদন পাওয়া যায়নি।</p>
-            ) : (
-              myLeaves.slice(0, 6).map((lv) => (
-                <div
-                  key={lv.id}
-                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-black text-slate-900 dark:text-white truncate">
-                      {LEAVE_TYPE_LABELS[lv.leaveType] || lv.leaveType}
-                    </p>
-                    <p className="text-[10.5px] text-slate-500">
-                      {lv.startDate} → {lv.endDate} ({toBnDigit(lv.totalDays)} দিন)
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black shrink-0 ${
-                      lv.status === 'approved'
-                        ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
-                        : lv.status === 'rejected'
-                        ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300'
-                        : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
-                    }`}
-                  >
-                    {lv.status === 'approved' ? 'অনুমোদিত' : lv.status === 'rejected' ? 'প্রত্যাখ্যাত' : 'অপেক্ষমাণ'}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* SUB-TAB 4: NOTICES & PASSWORD CHANGE */}
+      {/* SUB-TAB 3: NOTICES & PASSWORD SECURITY */}
       {subTab === 'notices' && (
         <div className="space-y-3">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+          <div className="bg-white dark:bg-slate-900 rounded-[24px] p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <Bell className="w-4 h-4 text-amber-600" />
-              প্রতিষ্ঠানের নোটিশ বোর্ড ({toBnDigit(sortedNotices.length)}টি)
+              <Bell className="w-4 h-4 text-[#F4B400]" />
+              <span>প্রতিষ্ঠানের নোটিশ বোর্ড ({toBnDigit(sortedNotices.length)}টি)</span>
             </h3>
             {sortedNotices.length === 0 ? (
               <p className="text-xs text-slate-500 text-center py-3">কোনো নতুন নোটিশ নেই।</p>
@@ -661,18 +489,18 @@ export default function TeacherToolsPanel({
               sortedNotices.slice(0, 6).map((n) => (
                 <div
                   key={n.id}
-                  className={`p-3 rounded-xl border space-y-1 ${
+                  className={`p-3 rounded-2xl border space-y-1 ${
                     n.priority === 'urgent'
                       ? 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800/50'
-                      : 'bg-slate-50 dark:bg-slate-950 border-slate-200/80 dark:border-slate-800'
+                      : 'bg-[#F4F7F6] dark:bg-slate-950 border-slate-200/80 dark:border-slate-800'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1 flex-wrap min-w-0">
-                      {n.isPinned && <Pin className="w-3 h-3 text-indigo-600 shrink-0" />}
+                      {n.isPinned && <Pin className="w-3 h-3 text-[#0B5D3B] shrink-0" />}
                       <h4 className="text-xs font-black text-slate-900 dark:text-white">{n.title}</h4>
                     </div>
-                    <span className="text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                    <span className="text-[9.5px] font-bold text-[#0B5D3B] dark:text-emerald-300 shrink-0">
                       {new Date(n.publishedAt).toLocaleDateString('bn-BD')}
                     </span>
                   </div>
@@ -685,11 +513,11 @@ export default function TeacherToolsPanel({
           {/* Password Security Card */}
           <form
             onSubmit={handleChangePassword}
-            className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5"
+            className="bg-white dark:bg-slate-900 rounded-[24px] p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5"
           >
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <KeyRound className="w-4 h-4 text-indigo-600" />
-              পাসওয়ার্ড পরিবর্তন করুন
+              <KeyRound className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+              <span>পাসওয়ার্ড পরিবর্তন করুন</span>
             </h3>
             <input
               type="password"
@@ -698,7 +526,7 @@ export default function TeacherToolsPanel({
               value={newPass}
               onChange={(e) => setNewPass(e.target.value)}
               placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
             />
             <input
               type="password"
@@ -707,7 +535,7 @@ export default function TeacherToolsPanel({
               value={confirmPass}
               onChange={(e) => setConfirmPass(e.target.value)}
               placeholder="পুনরায় নতুন পাসওয়ার্ড লিখুন"
-              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
             />
             {passFeedback && (
               <p
@@ -721,7 +549,7 @@ export default function TeacherToolsPanel({
             <button
               type="submit"
               disabled={passBusy}
-              className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 text-white text-xs font-black cursor-pointer disabled:opacity-60"
+              className="w-full py-2.5 rounded-2xl bg-slate-900 dark:bg-[#0B5D3B] hover:bg-slate-800 text-white text-xs font-black cursor-pointer disabled:opacity-60 transition"
             >
               {passBusy ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড আপডেট করুন'}
             </button>

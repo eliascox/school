@@ -121,7 +121,7 @@ export default function DashboardMobileAppHub() {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>স্মার্ট ক্যাম্পাস মোবাইল অ্যাপ ও PWA কন্ট্রোল হাব (v2.0.0)</span>
+            <span>অফিশিয়াল শিক্ষক ও বিদ্যালয় মোবাইল অ্যাপ কন্ট্রোল হাব (v3.0)</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             শিক্ষার্থী, অভিভাবক ও শিক্ষক মোবাইল অ্যাপ পোর্টাল
@@ -392,7 +392,7 @@ export default function DashboardMobileAppHub() {
           <div className="w-full flex justify-center bg-slate-950 rounded-3xl p-3 sm:p-6">
             <iframe
               src="/mobile-app"
-              title="Smart Campus Live Mobile App"
+              title="Official Teacher & School Mobile App Preview"
               className="w-full max-w-[400px] h-[720px] rounded-[32px] border-4 border-slate-800 bg-white shadow-2xl"
             />
           </div>

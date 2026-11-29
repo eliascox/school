@@ -202,7 +202,7 @@ export default function App() {
     }
   };
 
-  const schoolName = dashboardData.profile?.schoolName || 'স্মার্ট ডিজিটাল ক্যাম্পাস';
+  const schoolName = dashboardData.profile?.schoolName || 'অফিশিয়াল স্কুল পোর্টাল';
   const userName = dashboardData.profile?.name || dashboardData.profile?.email || 'অ্যাকাউন্ট প্রোফাইল';
   const userRole = dashboardData.profile?.role || 'সদস্য';
   const latestNotice = dashboardData.notices[0] || null;
@@ -220,7 +220,7 @@ export default function App() {
           </View>
           <View>
             <Text style={styles.schoolTitle}>{schoolName}</Text>
-            <Text style={styles.schoolSubtitle}>স্মার্ট ডিজিটাল ক্যাম্পাস মোবাইল অ্যাপ</Text>
+            <Text style={styles.schoolSubtitle}>শিক্ষক ও বিদ্যালয় মোবাইল অ্যাপ</Text>
           </View>
         </View>
         <View style={styles.headerActions}>

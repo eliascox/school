@@ -29,10 +29,16 @@ import { attendanceService } from '@/services/attendanceService';
 import { homeworkService } from '@/services/homeworkService';
 import { leaveService } from '@/services/leaveService';
 import {
+  clearAbsenteeCall,
+  getAbsenteeCallLogs,
   getAvailableExamNames,
   getNextMarkInputKey,
+  getTeacherAssignedSubjectsProgress,
+  loadAuthorizedMobileMarkRows,
   loadMobileMarkRows,
   parseClassTeacherClassId,
+  recordAbsenteeCall,
+  sanitizeDialPhone,
   saveClassTeacherDailyAttendance,
   saveTeacherSubjectMarks,
   STANDARD_EXAMS,
@@ -388,5 +394,124 @@ describe('Mobile App Teacher Login, Assigned Subject Mark Entry & Class Teacher 
     });
     expect(lvRes.success).toBe(true);
     expect(leaveService.getTeacherLeaves(tid).length).toBe(1);
+
+    // Teacher can withdraw a still-pending leave application
+    const cancelRes = leaveService.cancelLeave(lvRes.leave!.id, tid);
+    expect(cancelRes.success).toBe(true);
+    expect(leaveService.getTeacherLeaves(tid).length).toBe(0);
+  });
+
+  it('strictly blocks teachers from READING marks of unassigned subjects and filters dashboard progress', async () => {
+    const created = await teacherRBACService.createTeacher({
+      name: 'মিসেস নাসরিন সুলতানা',
+      phone: '01799112233',
+      designation: 'সহকারী শিক্ষক (গণিত)',
+      dob: '1993-02-18',
+      status: 'active',
+      passwordHash: 'StrictRBAC@2026',
+    });
+    const tid = created.teacher!.id;
+    teacherRBACService.assignSubject(tid, '8th', 'সাধারণ গণিত', 2026);
+
+    const exam = STANDARD_EXAMS[0];
+    // Admin saves confidential marks for BOTH assigned (গণিত) and unassigned (ইংরেজি ১ম পত্র)
+    const adminSession = { role: 'admin' as const, teacherName: 'প্রধান শিক্ষক', loginTime: Date.now() };
+    const mathRows = loadMobileMarkRows({ exam, grade: '8th', branch: 'A', group: 'science', subject: 'সাধারণ গণিত' }).rows;
+    const engRows = loadMobileMarkRows({ exam, grade: '8th', branch: 'A', group: 'science', subject: 'ইংরেজি ১ম পত্র' }).rows;
+
+    saveTeacherSubjectMarks({
+      session: adminSession,
+      exam,
+      grade: '8th',
+      branch: 'A',
+      group: 'science',
+      subject: 'সাধারণ গণিত',
+      rows: mathRows.map((r, i) => (i === 0 ? { ...r, written: 62, mcq: 24, total: 86 } : r)),
+      skipCloudSync: true,
+    });
+    saveTeacherSubjectMarks({
+      session: adminSession,
+      exam,
+      grade: '8th',
+      branch: 'A',
+      group: 'science',
+      subject: 'ইংরেজি ১ম পত্র',
+      rows: engRows.map((r) => ({ ...r, written: 88, mcq: 0, total: 88 })),
+      skipCloudSync: true,
+    });
+
+    // Teacher logs in
+    await teacherAuthService.unifiedLogin('01799112233', 'StrictRBAC@2026');
+    const teacherSession = teacherAuthService.getSession();
+
+    // 1. Assigned subject read succeeds with actual saved marks
+    const assignedRead = loadAuthorizedMobileMarkRows({
+      session: teacherSession,
+      exam,
+      grade: '8th',
+      branch: 'A',
+      group: 'science',
+      subject: 'সাধারণ গণিত',
+    });
+    expect(assignedRead.authorized).toBe(true);
+    expect(assignedRead.rows).toHaveLength(2);
+    expect(assignedRead.rows[0].total).toBe(86);
+
+    // 2. Unassigned subject read is STRICTLY DENIED with empty rows (0 marks leaked!)
+    const unassignedRead = loadAuthorizedMobileMarkRows({
+      session: teacherSession,
+      exam,
+      grade: '8th',
+      branch: 'A',
+      group: 'science',
+      subject: 'ইংরেজি ১ম পত্র',
+    });
+    expect(unassignedRead.authorized).toBe(false);
+    expect(unassignedRead.rows).toEqual([]);
+
+    // 3. Dashboard progress strictly ignores injected unauthorized subject assignments
+    const progress = getTeacherAssignedSubjectsProgress({
+      session: teacherSession,
+      exam,
+      assignments: [
+        ...teacherRBACService.getTeacherAssignedSubjects(tid),
+        { id: 'SA-INJECTED', teacherId: 'OTHER', classId: '8th', subjectId: 'ইংরেজি ১ম পত্র', academicYear: 2026 },
+      ],
+    });
+    expect(progress).toHaveLength(1);
+    expect(progress[0].subjectId).toBe('সাধারণ গণিত');
+    expect(progress[0].enteredCount).toBe(1);
+    expect(progress[0].completionPct).toBe(50);
+  });
+
+  it('normalizes Bengali/English phone numbers and persists absentee guardian call logs per date & class', () => {
+    expect(sanitizeDialPhone('০১৭১১-০০০ ০০১')).toBe('01711000001');
+    expect(sanitizeDialPhone('+880 1711-000001')).toBe('+8801711000001');
+    expect(sanitizeDialPhone('123')).toBe('');
+    expect(sanitizeDialPhone('')).toBe('');
+
+    const logs1 = recordAbsenteeCall({
+      date: '2026-11-29',
+      grade: '8th',
+      branch: 'A',
+      studentId: 'ST-8A-2',
+      studentName: 'অনন্যা রানী দাস',
+      phone: '০১৭১১-০০০০০২',
+      calledBy: 'মিসেস ফারহানা আক্তার',
+      outcome: 'অসুস্থতা',
+    });
+    expect(logs1['ST-8A-2']?.phone).toBe('01711000002');
+    expect(logs1['ST-8A-2']?.outcome).toBe('অসুস্থতা');
+    expect(logs1['ST-8A-2']?.calledTimeBn).toBeTruthy();
+
+    const persisted = getAbsenteeCallLogs('2026-11-29', '8th', 'A');
+    expect(persisted['ST-8A-2']?.studentName).toBe('অনন্যা রানী দাস');
+
+    // Different class or date remains isolated
+    expect(getAbsenteeCallLogs('2026-11-29', '8th', 'B')).toEqual({});
+
+    const cleared = clearAbsenteeCall('2026-11-29', '8th', 'A', 'ST-8A-2');
+    expect(cleared['ST-8A-2']).toBeUndefined();
+    expect(getAbsenteeCallLogs('2026-11-29', '8th', 'A')).toEqual({});
   });
 });
