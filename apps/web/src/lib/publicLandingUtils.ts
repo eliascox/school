@@ -126,13 +126,21 @@ export const PUBLIC_SECTION_TO_NAV: Record<string, PublicNavKey> = {
   smc: 'academics',
   'best-students': 'academics',
   facilities: 'academics',
-  notices: 'notices',
   gallery: 'gallery',
   blog: 'gallery',
   contact: 'contact',
   faq: 'contact',
   'mobile-app': 'contact',
 };
+
+/**
+ * Builds a clean non-popup navigation URL from the homepage notice ticker
+ * directly to the dedicated `/notices` page, highlighting the clicked notice row.
+ */
+export function buildNoticeTickerHref(noticeId?: string | null): string {
+  const cleanId = (noticeId || '').trim();
+  return cleanId ? `/notices?highlight=${encodeURIComponent(cleanId)}` : '/notices';
+}
 
 /**
  * Resolves any public link cleanly based on current pathname.

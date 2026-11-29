@@ -176,4 +176,51 @@ describe('landingPageService CMS tests', () => {
     expect(updatedDraft.sections.find(s => s.key === 'mobile_app')?.enabled).toBe(false);
     expect(updatedDraft.mobileApp?.enabled).toBe(false);
   });
+
+  it('excludes deprecated homepage notices section and self-heals legacy #notices links to /notices', () => {
+    const defaultCfg = landingPageService.getPublishedConfig();
+    expect(defaultCfg.sections.some((s) => s.key === 'notices' || s.id === 'sec-notices')).toBe(false);
+    expect(defaultCfg.header.navLinks.some((l) => l.href === '#notices')).toBe(false);
+    expect(defaultCfg.footer.col2Links.some((l) => l.href === '#notices')).toBe(false);
+
+    // Simulate legacy saved config containing deprecated homepage notice section & #notices anchors
+    const legacyDraft = {
+      ...landingPageService.getDraftConfig(),
+      sections: [
+        ...defaultCfg.sections,
+        {
+          id: 'sec-notices',
+          key: 'notices',
+          nameBn: 'ডিজিটাল নোটিশ বোর্ড',
+          nameEn: 'Notice Board',
+          type: 'builtin' as const,
+          enabled: true,
+          order: 4,
+          icon: 'Bell',
+          description: 'সর্বশেষ পরীক্ষার নোটিশ ও সরকারি প্রজ্ঞাপন',
+        },
+      ],
+      header: {
+        ...defaultCfg.header,
+        navLinks: defaultCfg.header.navLinks.map((l) =>
+          l.id === 'nav-3' ? { ...l, href: '#notices' } : l
+        ),
+      },
+      footer: {
+        ...defaultCfg.footer,
+        col2Links: defaultCfg.footer.col2Links.map((l) =>
+          l.id === 'fl-13' ? { ...l, href: '#notices' } : l
+        ),
+      },
+    };
+    landingPageService.saveDraftConfig(legacyDraft, 'অ্যাডমিন');
+    landingPageService.publish('অ্যাডমিন', 'লেগেসি মাইগ্রেশন টেস্ট');
+
+    const normalizedDraft = landingPageService.getDraftConfig();
+    const normalizedPub = landingPageService.getPublishedConfig();
+    expect(normalizedDraft.sections.some((s) => s.key === 'notices' || s.id === 'sec-notices')).toBe(false);
+    expect(normalizedPub.sections.some((s) => s.key === 'notices' || s.id === 'sec-notices')).toBe(false);
+    expect(normalizedPub.header.navLinks.find((l) => l.id === 'nav-3')?.href).toBe('/notices');
+    expect(normalizedPub.footer.col2Links.find((l) => l.id === 'fl-13')?.href).toBe('/notices');
+  });
 });

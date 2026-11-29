@@ -4,6 +4,7 @@ import {
   DEFAULT_PUBLIC_NOTICES,
   DEFAULT_PUBLIC_SERVICE_CARDS,
   resolvePublicHref,
+  buildNoticeTickerHref,
   sanitizePublicImageUrl,
   resolvePublicNotices,
   getLatestHeroNotices,
@@ -233,5 +234,12 @@ describe('publicLandingUtils', () => {
     expect(heroTop3[0].remarks).toContain('জরুরি');
     expect(heroTop3[2].remarks).toContain('শিক্ষকমণ্ডলী');
     expect(getNoticeRemarkText({ remarks: 'বিশেষ দ্রষ্টব্য' })).toBe('বিশেষ দ্রষ্টব্য');
+  });
+
+  it('builds non-popup ticker hrefs pointing directly to /notices with optional highlight query', () => {
+    expect(buildNoticeTickerHref('NTC-001')).toBe('/notices?highlight=NTC-001');
+    expect(buildNoticeTickerHref(' notice/2026 01 ')).toBe('/notices?highlight=notice%2F2026%2001');
+    expect(buildNoticeTickerHref('')).toBe('/notices');
+    expect(buildNoticeTickerHref(null)).toBe('/notices');
   });
 });

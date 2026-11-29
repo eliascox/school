@@ -641,7 +641,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     navLinks: [
       { id: 'nav-1', label: 'মূল পাতা', href: '#', visible: true, order: 1 },
       { id: 'nav-2', label: 'পরিচিতি', href: '#about', visible: true, order: 2 },
-      { id: 'nav-3', label: 'নোটিশ', href: '#notices', visible: true, order: 3 },
+      { id: 'nav-3', label: 'নোটিশ', href: '/notices', visible: true, order: 3 },
       { id: 'nav-4', label: 'একাডেমিক', href: '#academic', visible: true, order: 4 },
       { id: 'nav-5', label: 'শিক্ষকমণ্ডলী', href: '#teachers', visible: true, order: 5 },
       { id: 'nav-6', label: 'কমিটি', href: '#committee', visible: true, order: 6 },
@@ -727,18 +727,17 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     { id: 'sec-services', key: 'services', nameBn: 'অনলাইন সেবা ও পোর্টাল', nameEn: 'Services & Portals', type: 'builtin', enabled: true, order: 1, icon: 'LayoutGrid', description: 'ভর্তি, রেজাল্ট, রুটিন ও সনদপত্র সম্পর্কিত কুইক লিংক' },
     { id: 'sec-about', key: 'about', nameBn: 'প্রতিষ্ঠান পরিচিতি ও ইতিহাস', nameEn: 'About & History', type: 'builtin', enabled: true, order: 2, icon: 'School', description: 'ইতিহাস, লক্ষ্য, উদ্দেশ্য ও ক্যাম্পাস বিবরণী' },
     { id: 'sec-headmaster', key: 'headmaster_message', nameBn: 'স্কুল নেতৃবৃন্দের বাণী', nameEn: 'Leadership Speech', type: 'builtin', enabled: true, order: 3, icon: 'UserCheck', description: 'সভাপতি ও প্রধান শিক্ষক মহোদয়ের দিকনির্দেশনামূলক বাণী' },
-    { id: 'sec-notices', key: 'notices', nameBn: 'ডিজিটাল নোটিশ বোর্ড', nameEn: 'Notice Board', type: 'builtin', enabled: true, order: 4, icon: 'Bell', description: 'সর্বশেষ পরীক্ষার নোটিশ ও সরকারি প্রজ্ঞাপন' },
-    { id: 'sec-stats', key: 'stats', nameBn: 'ছাত্র/ছাত্রীদের পরিসংখ্যান', nameEn: 'Student Statistics', type: 'builtin', enabled: true, order: 5, icon: 'BarChart3', description: 'শ্রেণিভিত্তিক ছাত্র-ছাত্রীর সংখ্যা ও কাউন্টার অ্যানিমেশন' },
-    { id: 'sec-academic', key: 'academic', nameBn: 'একাডেমিক কার্যক্রম ও বিভাগ', nameEn: 'Academic & Streams', type: 'builtin', enabled: true, order: 6, icon: 'GraduationCap', description: 'বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখার তথ্য' },
-    { id: 'sec-teachers', key: 'teachers', nameBn: 'সম্মানিত শিক্ষকমণ্ডলী', nameEn: 'Teachers Directory', type: 'builtin', enabled: true, order: 7, icon: 'Users', description: 'শিক্ষক ও স্টাফদের ছবি, পদবি ও পরিচয়' },
-    { id: 'sec-committee', key: 'committee', nameBn: 'ম্যানেজিং কমিটি', nameEn: 'Managing Committee', type: 'builtin', enabled: true, order: 8, icon: 'Award', description: 'বিদ্যালয় পরিচালনা পর্ষদের সদস্যবৃন্দ' },
-    { id: 'sec-achievers', key: 'achievers', nameBn: 'সেরা ছাত্র/ছাত্রী', nameEn: 'Best Students', type: 'builtin', enabled: true, order: 9, icon: 'Trophy', description: 'মেধাবী ছাত্র-ছাত্রীদের তালিকা, রোল ও সাল' },
-    { id: 'sec-facilities', key: 'facilities', nameBn: 'ক্যাম্পাস সুবিধাসমূহ', nameEn: 'Campus Facilities', type: 'builtin', enabled: true, order: 10, icon: 'Building2', description: 'আইসিটি ল্যাব, বিজ্ঞানাগার, লাইব্রেরি ও খেলার মাঠ' },
-    { id: 'sec-gallery', key: 'gallery', nameBn: 'ফটো গ্যালারি', nameEn: 'Photo Gallery', type: 'builtin', enabled: true, order: 11, icon: 'Image', description: 'স্কুল ক্যাম্পাসের গুরুত্বপূর্ণ মুহূর্ত ও অনুষ্ঠানের ছবি' },
-    { id: 'sec-blog', key: 'blog', nameBn: 'সংবাদ ও ব্লগ', nameEn: 'News & Blog', type: 'builtin', enabled: true, order: 12, icon: 'FileText', description: 'বিদ্যালয়ের সাম্প্রতিক অর্জন ও কার্যক্রম বিষয়ক ব্লগ' },
-    { id: 'sec-faq', key: 'faq', nameBn: 'সাধারণ প্রশ্নোত্তর (FAQ)', nameEn: 'FAQ', type: 'builtin', enabled: true, order: 13, icon: 'HelpCircle', description: 'ভর্তি ও স্কুল বিষয়ক বহুল জিজ্ঞাসিত প্রশ্ন ও উত্তর' },
-    { id: 'sec-contact', key: 'contact', nameBn: 'যোগাযোগ ও মেসেজ ফর্ম', nameEn: 'Contact Section', type: 'builtin', enabled: true, order: 14, icon: 'Mail', description: 'ঠিকানা, ফোন নম্বর, গুগল ম্যাপ ও অনুসন্ধান বার্তা' },
-    { id: 'sec-app', key: 'mobile_app', nameBn: 'মোবাইল অ্যাপ ডাউনলোড', nameEn: 'Mobile App Download', type: 'builtin', enabled: true, order: 15, icon: 'Smartphone', description: 'স্মার্ট স্কুল অভিভাবক ও শিক্ষক মোবাইল অ্যাপ' },
+    { id: 'sec-stats', key: 'stats', nameBn: 'ছাত্র/ছাত্রীদের পরিসংখ্যান', nameEn: 'Student Statistics', type: 'builtin', enabled: true, order: 4, icon: 'BarChart3', description: 'শ্রেণিভিত্তিক ছাত্র-ছাত্রীর সংখ্যা ও কাউন্টার অ্যানিমেশন' },
+    { id: 'sec-academic', key: 'academic', nameBn: 'একাডেমিক কার্যক্রম ও বিভাগ', nameEn: 'Academic & Streams', type: 'builtin', enabled: true, order: 5, icon: 'GraduationCap', description: 'বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা শাখার তথ্য' },
+    { id: 'sec-teachers', key: 'teachers', nameBn: 'সম্মানিত শিক্ষকমণ্ডলী', nameEn: 'Teachers Directory', type: 'builtin', enabled: true, order: 6, icon: 'Users', description: 'শিক্ষক ও স্টাফদের ছবি, পদবি ও পরিচয়' },
+    { id: 'sec-committee', key: 'committee', nameBn: 'ম্যানেজিং কমিটি', nameEn: 'Managing Committee', type: 'builtin', enabled: true, order: 7, icon: 'Award', description: 'বিদ্যালয় পরিচালনা পর্ষদের সদস্যবৃন্দ' },
+    { id: 'sec-achievers', key: 'achievers', nameBn: 'সেরা ছাত্র/ছাত্রী', nameEn: 'Best Students', type: 'builtin', enabled: true, order: 8, icon: 'Trophy', description: 'মেধাবী ছাত্র-ছাত্রীদের তালিকা, রোল ও সাল' },
+    { id: 'sec-facilities', key: 'facilities', nameBn: 'ক্যাম্পাস সুবিধাসমূহ', nameEn: 'Campus Facilities', type: 'builtin', enabled: true, order: 9, icon: 'Building2', description: 'আইসিটি ল্যাব, বিজ্ঞানাগার, লাইব্রেরি ও খেলার মাঠ' },
+    { id: 'sec-gallery', key: 'gallery', nameBn: 'ফটো গ্যালারি', nameEn: 'Photo Gallery', type: 'builtin', enabled: true, order: 10, icon: 'Image', description: 'স্কুল ক্যাম্পাসের গুরুত্বপূর্ণ মুহূর্ত ও অনুষ্ঠানের ছবি' },
+    { id: 'sec-blog', key: 'blog', nameBn: 'সংবাদ ও ব্লগ', nameEn: 'News & Blog', type: 'builtin', enabled: true, order: 11, icon: 'FileText', description: 'বিদ্যালয়ের সাম্প্রতিক অর্জন ও কার্যক্রম বিষয়ক ব্লগ' },
+    { id: 'sec-faq', key: 'faq', nameBn: 'সাধারণ প্রশ্নোত্তর (FAQ)', nameEn: 'FAQ', type: 'builtin', enabled: true, order: 12, icon: 'HelpCircle', description: 'ভর্তি ও স্কুল বিষয়ক বহুল জিজ্ঞাসিত প্রশ্ন ও উত্তর' },
+    { id: 'sec-contact', key: 'contact', nameBn: 'যোগাযোগ ও মেসেজ ফর্ম', nameEn: 'Contact Section', type: 'builtin', enabled: true, order: 13, icon: 'Mail', description: 'ঠিকানা, ফোন নম্বর, গুগল ম্যাপ ও অনুসন্ধান বার্তা' },
+    { id: 'sec-app', key: 'mobile_app', nameBn: 'মোবাইল অ্যাপ ডাউনলোড', nameEn: 'Mobile App Download', type: 'builtin', enabled: true, order: 14, icon: 'Smartphone', description: 'স্মার্ট স্কুল অভিভাবক ও শিক্ষক মোবাইল অ্যাপ' },
   ],
   stats: {
     enabled: true,
@@ -963,7 +962,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
       { id: 'fl-10', label: 'শিক্ষকমণ্ডলী', href: '#teachers', isExternal: false },
       { id: 'fl-11', label: 'ম্যানেজিং কমিটি', href: '#committee', isExternal: false },
       { id: 'fl-12', label: 'ফটো গ্যালারি', href: '#gallery', isExternal: false },
-      { id: 'fl-13', label: 'সংবাদ ও নোটিশ', href: '#notices', isExternal: false },
+      { id: 'fl-13', label: 'সংবাদ ও নোটিশ', href: '/notices', isExternal: false },
     ],
     col3Title: 'যোগাযোগ',
     address: 'বরইতলী, চকরিয়া, কক্সবাজার।',
@@ -1224,6 +1223,10 @@ class LandingPageService {
     if (!parsed.sections || !Array.isArray(parsed.sections)) {
       parsed.sections = DEFAULT_LANDING_CONFIG.sections;
     } else {
+      // Strip deprecated homepage inline notice section (replaced by dedicated /notices page)
+      parsed.sections = parsed.sections.filter(
+        (s: any) => s && s.id !== 'sec-notices' && s.key !== 'notices'
+      );
       // Ensure any missing builtin sections are appended
       DEFAULT_LANDING_CONFIG.sections.forEach(defSec => {
         const existing = parsed.sections.find((s: any) => s.id === defSec.id || s.key === defSec.key);
@@ -1231,6 +1234,17 @@ class LandingPageService {
           parsed.sections.push({ ...defSec, order: parsed.sections.length + 1 });
         }
       });
+    }
+    // Self-heal legacy #notices nav/footer links to dedicated /notices route
+    if (Array.isArray(parsed.header?.navLinks)) {
+      parsed.header.navLinks = parsed.header.navLinks.map((link: any) =>
+        link?.href === '#notices' ? { ...link, href: '/notices' } : link
+      );
+    }
+    if (Array.isArray(parsed.footer?.col2Links)) {
+      parsed.footer.col2Links = parsed.footer.col2Links.map((link: any) =>
+        link?.href === '#notices' ? { ...link, href: '/notices' } : link
+      );
     }
     return parsed;
   }

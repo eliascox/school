@@ -3,14 +3,13 @@
 import React from 'react';
 import Link from 'next/link';
 import { Bell, ArrowRight, Calendar } from 'lucide-react';
-import { PublicNoticeViewItem } from '@/lib/publicLandingUtils';
+import { PublicNoticeViewItem, buildNoticeTickerHref } from '@/lib/publicLandingUtils';
 
 interface PublicNoticeTickerProps {
   notices: PublicNoticeViewItem[];
-  onSelectNotice: (notice: PublicNoticeViewItem) => void;
 }
 
-export default function PublicNoticeTicker({ notices, onSelectNotice }: PublicNoticeTickerProps) {
+export default function PublicNoticeTicker({ notices }: PublicNoticeTickerProps) {
   const publishedNotices = notices.slice(0, 6);
 
   if (publishedNotices.length === 0) return null;
@@ -37,10 +36,9 @@ export default function PublicNoticeTicker({ notices, onSelectNotice }: PublicNo
         <div className="flex-1 overflow-hidden relative notice-ticker-mask">
           <div className="animate-marquee items-center gap-9 whitespace-nowrap text-xs sm:text-sm text-emerald-50">
             {tickerItems.map((n, idx) => (
-              <button
+              <Link
                 key={`${n.id || 'ntc'}-${idx}`}
-                type="button"
-                onClick={() => onSelectNotice(n)}
+                href={buildNoticeTickerHref(n.id)}
                 className="inline-flex items-center gap-2.5 hover:text-[#F4B400] transition-colors text-left focus:outline-hidden group/item pr-4 cursor-pointer"
               >
                 <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400] group-hover/item:scale-125 transition-transform" />
@@ -49,7 +47,7 @@ export default function PublicNoticeTicker({ notices, onSelectNotice }: PublicNo
                   <Calendar className="w-2.5 h-2.5 text-[#F4B400]" />
                   {n.date}
                 </span>
-              </button>
+              </Link>
             ))}
           </div>
         </div>

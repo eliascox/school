@@ -11,10 +11,7 @@ import {
   DEFAULT_LANDING_CONFIG,
 } from '@/services/landingPageService';
 import { firebaseSyncService, LandingPageCloudData } from '@/services/firebaseSyncService';
-import {
-  PublicNoticeViewItem,
-  resolvePublicNotices,
-} from '@/lib/publicLandingUtils';
+import { resolvePublicNotices } from '@/lib/publicLandingUtils';
 
 // Public Landing Page Components
 import PublicNavbar from '@/components/public/PublicNavbar';
@@ -24,8 +21,6 @@ import PublicStats from '@/components/public/PublicStats';
 import PublicHeadmasterMessage from '@/components/public/PublicHeadmasterMessage';
 import PublicAbout from '@/components/public/PublicAbout';
 import PublicServicesSection from '@/components/public/PublicServicesSection';
-import PublicNoticesSection from '@/components/public/PublicNoticesSection';
-import PublicNoticePadModal from '@/components/public/PublicNoticePadModal';
 import PublicAcademicSection from '@/components/public/PublicAcademicSection';
 import PublicTeachersSection from '@/components/public/PublicTeachersSection';
 import PublicCommitteeSection from '@/components/public/PublicCommitteeSection';
@@ -48,7 +43,6 @@ const SECTION_REVEAL_VARIANTS: Record<string, RevealVariant> = {
   services: 'fade-up',
   headmaster_message: 'fade-up',
   about: 'fade-up',
-  notices: 'fade-up',
   academic: 'fade-scale',
   teachers: 'fade-up',
   committee: 'fade-scale',
@@ -68,7 +62,6 @@ export default function PublicSchoolHomePage() {
   const [teachers, setTeachers] = useState<TeacherAccount[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [totalStudents, setTotalStudents] = useState<number>(0);
-  const [selectedNotice, setSelectedNotice] = useState<PublicNoticeViewItem | null>(null);
 
   useEffect(() => {
     const loadData = () => {
@@ -192,16 +185,6 @@ export default function PublicSchoolHomePage() {
       case 'about':
         if (landingConfig.about && landingConfig.about.enabled === false) return null;
         return <PublicAbout key="about" settings={settings} aboutConfig={landingConfig.about} />;
-      case 'notices':
-        return (
-          <PublicNoticesSection
-            key="notices"
-            notices={resolvedPublicNotices}
-            selectedNotice={selectedNotice}
-            onSelectNotice={(n) => setSelectedNotice(n)}
-            schoolName={resolvedSchoolName}
-          />
-        );
       case 'academic':
         return <PublicAcademicSection key="academic" academicConfig={landingConfig.academic} />;
       case 'teachers':
@@ -280,10 +263,7 @@ export default function PublicSchoolHomePage() {
         )}
 
         {landingConfig.header.showNoticeTicker !== false && resolvedPublicNotices.length > 0 && (
-          <PublicNoticeTicker
-            notices={resolvedPublicNotices}
-            onSelectNotice={(n) => setSelectedNotice(n)}
-          />
+          <PublicNoticeTicker notices={resolvedPublicNotices} />
         )}
 
         {activeSections.map((sec) => {
@@ -310,14 +290,6 @@ export default function PublicSchoolHomePage() {
             </ScrollRevealSection>
           )}
       </main>
-
-      {/* Zero-Storage On-the-Fly Official School Pad Notice Viewer */}
-      <PublicNoticePadModal
-        notice={selectedNotice}
-        settings={settings}
-        schoolNameFallback={resolvedSchoolName}
-        onClose={() => setSelectedNotice(null)}
-      />
 
       <PublicFooter
         settings={settings}
