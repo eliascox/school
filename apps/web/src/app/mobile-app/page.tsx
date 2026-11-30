@@ -11,18 +11,20 @@ import {
   CalendarClock,
   ClipboardEdit,
   CreditCard,
+  Crown,
   GraduationCap,
   Home,
   LayoutDashboard,
   LayoutGrid,
   LogOut,
   RefreshCw,
-  ShieldCheck,
+  SlidersHorizontal,
   UserCheck,
 } from 'lucide-react';
 import MobileAppLoginView from '@/components/mobile-app/MobileAppLoginView';
 import GuardianMobilePortal, { GuardianAppTab } from '@/components/mobile-app/GuardianMobilePortal';
 import TeacherMobileWorkspace, { TeacherMobileTab } from '@/components/mobile-app/TeacherMobileWorkspace';
+import AdminMobileWorkspace from '@/components/mobile-app/AdminMobileWorkspace';
 import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { studentService, Student } from '@/services/studentService';
 import { noticeService, Notice } from '@/services/noticeService';
@@ -31,6 +33,7 @@ import { homeworkService, HomeworkAssignment } from '@/services/homeworkService'
 import { settingsService } from '@/services/settingsService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { localDateKey } from '@/lib/dateUtils';
+import { AdminMobileTab } from '@/lib/teacherMobileUtils';
 
 const toBnDigit = (num: number | string) => {
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -46,14 +49,19 @@ export default function PublicMobileAppPage() {
 
   // Auth & Role Mode
   const [session, setSession] = useState<UserSession | null>(null);
-  const [appMode, setAppMode] = useState<'teacher' | 'guardian'>('teacher');
+  const [appMode, setAppMode] = useState<'workspace' | 'guardian'>('workspace');
   const [verifiedStudentId, setVerifiedStudentId] = useState<string>('');
 
-  // Navigation Tabs & Live Badges
+  // Role-Separated Navigation Tabs & Live Badges
+  const [adminTab, setAdminTab] = useState<AdminMobileTab>('home');
+  const [adminPendingLeavesCount, setAdminPendingLeavesCount] = useState(0);
+  const [adminHasUnsavedMarks, setAdminHasUnsavedMarks] = useState(false);
+
   const [teacherTab, setTeacherTab] = useState<TeacherMobileTab>('home');
   const [teacherHasUnsavedMarks, setTeacherHasUnsavedMarks] = useState(false);
   const [uncalledAbsentCount, setUncalledAbsentCount] = useState(0);
   const [pendingLeavesCount, setPendingLeavesCount] = useState(0);
+
   const [guardianTab, setGuardianTab] = useState<GuardianAppTab>('home');
 
   // Shared Live Data
@@ -75,7 +83,7 @@ export default function PublicMobileAppPage() {
       setSession(s);
       // Enforce strict RBAC: a teacher session must never remain in guardian all-subject preview mode
       if (s && s.role === 'teacher') {
-        setAppMode('teacher');
+        setAppMode('workspace');
       }
 
       const settings = settingsService.getSettings();
@@ -141,8 +149,12 @@ export default function PublicMobileAppPage() {
 
   const handleStaffLoginSuccess = (nextSession: UserSession) => {
     setSession(nextSession);
-    setAppMode('teacher');
-    setTeacherTab('home');
+    setAppMode('workspace');
+    if (nextSession.role === 'admin') {
+      setAdminTab('home');
+    } else {
+      setTeacherTab('home');
+    }
     loadLocalAppData();
   };
 
@@ -159,11 +171,14 @@ export default function PublicMobileAppPage() {
       setSession(null);
     }
     setVerifiedStudentId('');
+    setAdminTab('home');
+    setAdminPendingLeavesCount(0);
+    setAdminHasUnsavedMarks(false);
     setTeacherTab('home');
     setGuardianTab('home');
     setUncalledAbsentCount(0);
     setPendingLeavesCount(0);
-    setAppMode('teacher');
+    setAppMode('workspace');
     try {
       sessionStorage.removeItem('mobile_app_verified_student_id');
     } catch {
@@ -172,6 +187,7 @@ export default function PublicMobileAppPage() {
   };
 
   const isAdminSession = session?.role === 'admin';
+  const isTeacherSession = session?.role === 'teacher';
 
   // STRICT RBAC: Only Admin can preview all-student Guardian view
   const previewClassStudents = useMemo(() => {
@@ -196,24 +212,23 @@ export default function PublicMobileAppPage() {
   }, [isAdminSession, appMode, previewStudentId, previewClassStudents, students, verifiedStudentId]);
 
   const isAuthenticated = Boolean(session || verifiedStudentId);
-  // Teachers are ALWAYS locked inside TeacherMobileWorkspace (never Guardian all-subject preview)
-  const isTeacherWorkspaceActive = Boolean(
-    session && (session.role === 'teacher' || appMode === 'teacher')
-  );
+  const isAdminWorkspaceActive = Boolean(isAdminSession && appMode === 'workspace');
+  // Teachers are ALWAYS locked inside TeacherMobileWorkspace (never Admin workspace or Guardian preview)
+  const isTeacherWorkspaceActive = Boolean(isTeacherSession);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#EBF2EE] dark:bg-slate-950">
-      {/* Modern Figma Mobile App Frame (Edge-to-edge on phone, refined Pearl-Emerald bezel on desktop) */}
+      {/* Modern Figma Mobile App Frame */}
       <div className="w-full max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
         {!hydrated ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 bg-white dark:bg-slate-950">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center">
               <div className="w-5 h-5 rounded-full border-2 border-[#0B5D3B] border-t-transparent animate-spin" />
             </div>
-            <p className="text-xs font-bold text-slate-500">শিক্ষক মোবাইল অ্যাপ লোড হচ্ছে...</p>
+            <p className="text-xs font-bold text-slate-500">BHS APP লোড হচ্ছে...</p>
           </div>
         ) : !isAuthenticated ? (
-          /* FIGMA PEARL-EMERALD LOGIN SCREEN */
+          /* FIGMA PEARL-EMERALD 3-ROLE LOGIN SCREEN */
           <MobileAppLoginView
             schoolName={schoolName}
             schoolLogo={schoolLogo}
@@ -222,7 +237,7 @@ export default function PublicMobileAppPage() {
             onGuardianVerifySuccess={handleGuardianVerifySuccess}
           />
         ) : (
-          /* AUTHENTICATED WORKSPACE */
+          /* AUTHENTICATED ROLE-BASED WORKSPACE */
           <>
             {/* Sleek Deep-Emerald Figma Top App Bar */}
             <header className="bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white px-4 py-3 shadow-md shrink-0">
@@ -240,16 +255,18 @@ export default function PublicMobileAppPage() {
                       <h1 className="text-sm font-black tracking-tight truncate">{schoolName}</h1>
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-[#F4B400]/20 text-[#F4B400] border border-[#F4B400]/40 shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400]" />
-                        {isTeacherWorkspaceActive
-                          ? isAdminSession
-                            ? 'ADMIN'
-                            : 'TEACHER'
+                        {isAdminWorkspaceActive
+                          ? 'ADMIN'
+                          : isTeacherWorkspaceActive
+                          ? 'TEACHER'
                           : 'STUDENT'}
                       </span>
                     </div>
                     <p className="text-[10px] text-emerald-100/85 truncate font-medium">
-                      {isTeacherWorkspaceActive
-                        ? 'BHS APP • শিক্ষক ওয়ার্কস্পেস'
+                      {isAdminWorkspaceActive
+                        ? 'BHS APP • অ্যাডমিন মোবাইল প্যানেল'
+                        : isTeacherWorkspaceActive
+                        ? 'BHS APP • শিক্ষক মোবাইল অ্যাপ'
                         : 'BHS APP • অভিভাবক পোর্টাল'}
                       {schoolEiin ? ` • EIIN: ${schoolEiin}` : ''}
                     </p>
@@ -271,23 +288,27 @@ export default function PublicMobileAppPage() {
                   {isAdminSession && (
                     <button
                       type="button"
-                      onClick={() => setAppMode((prev) => (prev === 'teacher' ? 'guardian' : 'teacher'))}
+                      onClick={() =>
+                        setAppMode((prev) => (prev === 'workspace' ? 'guardian' : 'workspace'))
+                      }
                       className={`px-2.5 py-1.5 rounded-xl font-black text-[10.5px] flex items-center gap-1 transition cursor-pointer ${
-                        isTeacherWorkspaceActive
+                        isAdminWorkspaceActive
                           ? 'bg-white/12 hover:bg-white/20 text-white border border-white/15'
                           : 'bg-[#F4B400] hover:bg-amber-300 text-slate-950'
                       }`}
-                      title={isTeacherWorkspaceActive ? 'শিক্ষার্থী প্রিভিউ' : 'অ্যাডমিন প্যানেলে ফিরুন'}
+                      title={
+                        isAdminWorkspaceActive ? 'শিক্ষার্থী প্রিভিউ' : 'অ্যাডমিন প্যানেলে ফিরুন'
+                      }
                     >
-                      {isTeacherWorkspaceActive ? (
+                      {isAdminWorkspaceActive ? (
                         <>
                           <GraduationCap className="w-3.5 h-3.5" />
                           <span>প্রিভিউ</span>
                         </>
                       ) : (
                         <>
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>ড্যাশবোর্ড</span>
+                          <Crown className="w-3.5 h-3.5" />
+                          <span>অ্যাডমিন</span>
                         </>
                       )}
                     </button>
@@ -306,7 +327,7 @@ export default function PublicMobileAppPage() {
               </div>
 
               {/* Admin-Only Student Picker (strictly invisible to teachers) */}
-              {isAdminSession && !isTeacherWorkspaceActive && (
+              {isAdminSession && !isAdminWorkspaceActive && (
                 <div className="mt-2.5 grid grid-cols-12 gap-2">
                   <select
                     value={previewGrade}
@@ -343,9 +364,24 @@ export default function PublicMobileAppPage() {
               )}
             </header>
 
-            {/* Scrollable App Main Body */}
+            {/* Scrollable Role-Routed App Main Body */}
             <main className="flex-1 overflow-y-auto p-3.5 space-y-4 pb-24">
-              {isTeacherWorkspaceActive && session ? (
+              {isAdminWorkspaceActive && session ? (
+                <AdminMobileWorkspace
+                  session={session}
+                  schoolName={schoolName}
+                  activeTab={adminTab}
+                  onTabChange={setAdminTab}
+                  students={students}
+                  notices={notices}
+                  syncing={syncing}
+                  onManualSync={handleManualSync}
+                  onDataChanged={loadLocalAppData}
+                  onOpenGuardianPreview={() => setAppMode('guardian')}
+                  onPendingLeavesChange={setAdminPendingLeavesCount}
+                  onDirtyMarksChange={setAdminHasUnsavedMarks}
+                />
+              ) : isTeacherWorkspaceActive && session ? (
                 <TeacherMobileWorkspace
                   session={session}
                   activeTab={teacherTab}
@@ -374,8 +410,63 @@ export default function PublicMobileAppPage() {
               )}
             </main>
 
-            {/* 5-Tab Figma Floating Bottom Navigation Bar */}
-            {isTeacherWorkspaceActive ? (
+            {/* ROLE-SEPARATED BOTTOM NAVIGATION BAR */}
+            {isAdminWorkspaceActive ? (
+              <nav
+                aria-label="অ্যাডমিন মোবাইল নেভিগেশন"
+                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-2.5 shadow-[0_-10px_28px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-0.5 z-20"
+              >
+                {(
+                  [
+                    { id: 'home', label: 'ড্যাশবোর্ড', icon: LayoutDashboard },
+                    {
+                      id: 'manage',
+                      label: 'পরিচালনা',
+                      icon: SlidersHorizontal,
+                      badgeCount: adminPendingLeavesCount,
+                    },
+                    { id: 'attendance', label: 'হাজিরা', icon: UserCheck },
+                    { id: 'marks', label: 'নম্বর', icon: ClipboardEdit, dot: adminHasUnsavedMarks },
+                    { id: 'menu', label: 'মেনু', icon: LayoutGrid },
+                  ] as Array<{
+                    id: AdminMobileTab;
+                    label: string;
+                    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+                    dot?: boolean;
+                    badgeCount?: number;
+                  }>
+                ).map((item) => {
+                  const Icon = item.icon;
+                  const isActive = adminTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setAdminTab(item.id)}
+                      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 font-black'
+                          : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-semibold'
+                      }`}
+                    >
+                      <div className="relative">
+                        <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.4 : 1.9} />
+                        {item.badgeCount && item.badgeCount > 0 ? (
+                          <span className="min-w-[15px] h-[15px] px-1 rounded-full bg-amber-500 text-slate-950 text-[8.5px] font-black flex items-center justify-center ring-2 ring-white dark:ring-slate-900 absolute -top-1.5 -right-2">
+                            {toBnDigit(item.badgeCount > 9 ? '9+' : item.badgeCount)}
+                          </span>
+                        ) : item.dot ? (
+                          <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900 absolute -top-0.5 -right-1" />
+                        ) : null}
+                      </div>
+                      <span className="text-[9.5px] leading-none mt-0.5 truncate max-w-full">
+                        {item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+            ) : isTeacherWorkspaceActive ? (
               <nav
                 aria-label="শিক্ষক মোবাইল নেভিগেশন"
                 className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-2.5 shadow-[0_-10px_28px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-0.5 z-20"

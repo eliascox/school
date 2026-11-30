@@ -28,10 +28,13 @@ import { teacherRBACService } from '@/services/teacherRBACService';
 import { attendanceService } from '@/services/attendanceService';
 import { homeworkService } from '@/services/homeworkService';
 import { leaveService } from '@/services/leaveService';
+import { noticeService } from '@/services/noticeService';
 import {
   clearAbsenteeCall,
   getAbsenteeCallLogs,
+  getAdminSchoolWideAttendanceSummary,
   getAvailableExamNames,
+  getMobileNavItemsForRole,
   getNextMarkInputKey,
   getTeacherAssignedSubjectsProgress,
   loadAuthorizedMobileMarkRows,
@@ -513,5 +516,100 @@ describe('Mobile App Teacher Login, Assigned Subject Mark Entry & Class Teacher 
     const cleared = clearAbsenteeCall('2026-11-29', '8th', 'A', 'ST-8A-2');
     expect(cleared['ST-8A-2']).toBeUndefined();
     expect(getAbsenteeCallLogs('2026-11-29', '8th', 'A')).toEqual({});
+  });
+
+  it('enforces strict role-based bottom navigation menus for Admin vs Teacher', () => {
+    const adminNav = getMobileNavItemsForRole('admin');
+    const teacherNav = getMobileNavItemsForRole('teacher');
+
+    expect(adminNav.map((n) => n.id)).toEqual(['home', 'manage', 'attendance', 'marks', 'menu']);
+    expect(teacherNav.map((n) => n.id)).toEqual(['home', 'marks', 'attendance', 'leave', 'more']);
+
+    // Teachers must NEVER receive Admin management or full ERP menu tabs
+    expect(teacherNav.some((n) => n.id === 'manage' || n.id === 'menu')).toBe(false);
+    expect(adminNav.every((n) => n.role === 'admin')).toBe(true);
+    expect(teacherNav.every((n) => n.role === 'teacher')).toBe(true);
+  });
+
+  it('aggregates school-wide daily attendance across all classes for the Admin dashboard', () => {
+    const adminSession = { role: 'admin' as const, teacherName: 'প্রধান শিক্ষক', loginTime: Date.now() };
+    const date = '2026-11-30';
+
+    const class8A = attendanceService.getAttendance(date, '8th', 'A');
+    class8A[0].status = 'Present';
+    class8A[1].status = 'Absent';
+    saveClassTeacherDailyAttendance({
+      session: adminSession,
+      date,
+      grade: '8th',
+      branch: 'A',
+      records: class8A,
+      skipCloudSync: true,
+    });
+
+    const class8B = attendanceService.getAttendance(date, '8th', 'B');
+    class8B[0].status = 'Present';
+    saveClassTeacherDailyAttendance({
+      session: adminSession,
+      date,
+      grade: '8th',
+      branch: 'B',
+      records: class8B,
+      skipCloudSync: true,
+    });
+
+    const summary = getAdminSchoolWideAttendanceSummary(date);
+    expect(summary.total).toBe(3);
+    expect(summary.present).toBe(2);
+    expect(summary.absent).toBe(1);
+    expect(summary.leave).toBe(0);
+    expect(summary.rate).toBe(67);
+    expect(summary.classBreakdown).toHaveLength(2);
+  });
+
+  it('supports first-time Admin password setup, Admin login, leave approval, and mobile notice publishing', async () => {
+    expect(teacherAuthService.isAdminInitialized()).toBe(false);
+
+    const setupRes = await teacherAuthService.initializeAdminPassword('BhsAdmin@2026', 'admin');
+    expect(setupRes.success).toBe(true);
+    expect(teacherAuthService.isAdminInitialized()).toBe(true);
+
+    const loginRes = await teacherAuthService.unifiedLogin('admin', 'BhsAdmin@2026');
+    expect(loginRes.success).toBe(true);
+    expect(loginRes.role).toBe('admin');
+    expect(teacherAuthService.getSession()?.role).toBe('admin');
+
+    // Teacher submits leave -> Admin approves it from mobile workspace
+    const lv = leaveService.submitLeave({
+      teacherId: 'TCH-01',
+      teacherName: 'জনাব রফিকুল ইসলাম',
+      designation: 'সহকারী শিক্ষক',
+      leaveType: 'medical',
+      startDate: '2026-12-01',
+      endDate: '2026-12-02',
+      totalDays: 2,
+      reason: 'জ্বরের কারণে বিশ্রাম প্রয়োজন',
+    });
+    expect(lv.success).toBe(true);
+
+    const reviewRes = leaveService.reviewLeave(lv.leave!.id, 'approved', 'প্রধান শিক্ষক', 'মঞ্জুর হলো');
+    expect(reviewRes.success).toBe(true);
+    expect(leaveService.getLeaves().find((l) => l.id === lv.leave!.id)?.status).toBe('approved');
+
+    // Admin publishes notice from mobile workspace
+    const noticeRes = noticeService.saveNotice({
+      title: 'জরুরি শিক্ষক সভা',
+      content: 'আগামীকাল সকাল ১০টায় প্রধান শিক্ষকের কক্ষে শিক্ষক সভা অনুষ্ঠিত হবে।',
+      category: 'general',
+      targetAudience: 'teachers',
+      priority: 'urgent',
+      publisherName: 'প্রধান শিক্ষক',
+      publisherRole: 'প্রধান শিক্ষক / অ্যাডমিন',
+      publishedAt: new Date().toISOString(),
+      isPinned: true,
+    });
+    expect(noticeRes.success).toBe(true);
+    expect(noticeService.getNotices()).toHaveLength(1);
+    expect(noticeService.getNotices()[0].isPinned).toBe(true);
   });
 });

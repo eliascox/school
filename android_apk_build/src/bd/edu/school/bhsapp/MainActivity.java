@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.AssetManager;
 import android.graphics.Bitmap;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
@@ -28,16 +29,38 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLDecoder;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * BHS APP v3.1.0 — Zero-404 Self-Contained Official Android Container
+ *
+ * Serves the compiled Next.js Pearl-Emerald mobile app directly from APK assets
+ * (`assets/www/`) over the secure HTTPS origin `https://bhsedu-e0906.firebaseapp.com/mobile-app/`.
+ * - Never depends on an external Vercel/web host (zero 404 DEPLOYMENT_NOT_FOUND).
+ * - Full WebCrypto (`crypto.subtle` PBKDF2), `localStorage`, and live Firebase Cloud Sync.
+ * - Native 1-tap `tel:` phone dialer (`ACTION_DIAL`), SMS, Mailto, WhatsApp, and file upload.
+ */
 public class MainActivity extends Activity {
 
-    private static final String PREFS_NAME = "BhsAppPrefsV3";
+    // Bumped prefs namespace cleanly drops any legacy dead Vercel URL on upgraded devices
+    private static final String PREFS_NAME = "BhsAppPrefsV4";
     private static final String KEY_SERVER_URL = "server_url";
-    private static final String DEFAULT_CLOUD_URL = "https://school-eta-kohl.vercel.app/mobile-app";
+    private static final String BUILTIN_MODE = "builtin://bhsapp";
+    private static final String BUILTIN_HOST = "bhsedu-e0906.firebaseapp.com";
+    private static final String DEFAULT_BUILTIN_URL = "https://" + BUILTIN_HOST + "/mobile-app/";
+    private static final String ASSETS_WWW_PREFIX = "www/";
     private static final int FILE_CHOOSER_RESULT_CODE = 1001;
 
     private WebView webView;
     private ProgressBar progressBar;
     private LinearLayout layoutOffline;
+    private Button btnUseBuiltinOffline;
     private Button btnRetryOffline;
     private Button btnChangeUrlOffline;
 
@@ -55,12 +78,27 @@ public class MainActivity extends Activity {
         webView = findViewById(R.id.webView);
         progressBar = findViewById(R.id.progressBar);
         layoutOffline = findViewById(R.id.layoutOffline);
+        btnUseBuiltinOffline = findViewById(R.id.btnUseBuiltinOffline);
         btnRetryOffline = findViewById(R.id.btnRetryOffline);
         btnChangeUrlOffline = findViewById(R.id.btnChangeUrlOffline);
 
         setupWebView();
         setupListeners();
         loadPortalUrl();
+    }
+
+    private boolean isUsingBuiltinMode() {
+        String saved = prefs.getString(KEY_SERVER_URL, BUILTIN_MODE);
+        if (saved == null || saved.trim().isEmpty()) {
+            return true;
+        }
+        String clean = saved.trim();
+        // Auto-heal any legacy dead host back to built-in official app
+        if (clean.contains("vercel.app")) {
+            prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
+            return true;
+        }
+        return BUILTIN_MODE.equalsIgnoreCase(clean);
     }
 
     private void setupWebView() {
@@ -118,16 +156,38 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (!isUsingBuiltinMode() || request == null || request.getUrl() == null) {
+                    return super.shouldInterceptRequest(view, request);
+                }
+
+                Uri uri = request.getUrl();
+                String host = uri.getHost();
+                if (host == null || !BUILTIN_HOST.equalsIgnoreCase(host)) {
+                    // Let Firebase Cloud Firestore / Google APIs / external images go straight to network
+                    return super.shouldInterceptRequest(view, request);
+                }
+
+                String rawPath = uri.getPath();
+                if (rawPath != null && rawPath.startsWith("/__/")) {
+                    // Reserved Firebase auth/hosting helper paths
+                    return super.shouldInterceptRequest(view, request);
+                }
+
+                return serveBundledAsset(rawPath, request.isForMainFrame());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
 
-                // Hidden settings deep link if ever invoked
+                // Native Server & Connection Settings deep link
                 if (url.startsWith("bhsapp://settings")) {
                     showServerUrlDialog();
                     return true;
                 }
 
-                // 1-Tap Absentee Guardian Phone Dialer (ACTION_DIAL needs zero scary permissions)
+                // 1-Tap Absentee Guardian & Teacher Phone Dialer (ACTION_DIAL needs zero scary permissions)
                 if (url.startsWith("tel:")) {
                     try {
                         Intent dialIntent = new Intent(Intent.ACTION_DIAL, Uri.parse(url));
@@ -166,7 +226,7 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) {
+                if (request.isForMainFrame() && !isUsingBuiltinMode()) {
                     int code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? error.getErrorCode() : -1;
                     if (code != WebViewClient.ERROR_UNSUPPORTED_SCHEME) {
                         showOfflineScreen();
@@ -176,14 +236,135 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
-                if (request.isForMainFrame() && errorResponse.getStatusCode() >= 500) {
+                // Catch 404/500+ on custom URLs so the user NEVER gets stuck on a blank 404 page
+                if (request.isForMainFrame() && !isUsingBuiltinMode() && errorResponse.getStatusCode() >= 400) {
                     showOfflineScreen();
                 }
             }
         });
     }
 
+    private WebResourceResponse serveBundledAsset(String rawPath, boolean isMainFrame) {
+        AssetManager assets = getAssets();
+        String decodedPath = rawPath == null ? "" : rawPath;
+        try {
+            decodedPath = URLDecoder.decode(decodedPath, "UTF-8");
+        } catch (Exception ignored) {
+            // Keep rawPath if decoding fails
+        }
+
+        // Strip leading slashes and guard against path traversal
+        while (decodedPath.startsWith("/")) {
+            decodedPath = decodedPath.substring(1);
+        }
+        if (decodedPath.contains("..")) {
+            return makeNotFoundResponse();
+        }
+
+        String resolvedAssetPath = null;
+        InputStream stream = null;
+
+        // Build candidate lookup paths inside assets/www/
+        String[] candidates;
+        if (decodedPath.isEmpty()) {
+            candidates = new String[] { ASSETS_WWW_PREFIX + "index.html" };
+        } else if (decodedPath.endsWith("/")) {
+            candidates = new String[] { ASSETS_WWW_PREFIX + decodedPath + "index.html" };
+        } else {
+            candidates = new String[] {
+                ASSETS_WWW_PREFIX + decodedPath,
+                ASSETS_WWW_PREFIX + decodedPath + "/index.html",
+                ASSETS_WWW_PREFIX + decodedPath + ".html"
+            };
+        }
+
+        for (String candidate : candidates) {
+            stream = tryOpenAsset(assets, candidate);
+            if (stream != null) {
+                resolvedAssetPath = candidate;
+                break;
+            }
+        }
+
+        // Main-frame fallback to bundled mobile-app entry so users never hit a dead 404 screen
+        if (stream == null && isMainFrame) {
+            resolvedAssetPath = ASSETS_WWW_PREFIX + "mobile-app/index.html";
+            stream = tryOpenAsset(assets, resolvedAssetPath);
+        }
+
+        if (stream == null || resolvedAssetPath == null) {
+            return makeNotFoundResponse();
+        }
+
+        String mimeType = guessMimeType(resolvedAssetPath);
+        String encoding = isTextMimeType(mimeType) ? "UTF-8" : null;
+        Map<String, String> headers = new HashMap<String, String>();
+        if (resolvedAssetPath.contains("/_next/static/")) {
+            headers.put("Cache-Control", "public, max-age=31536000, immutable");
+        } else {
+            headers.put("Cache-Control", "no-cache");
+        }
+
+        return new WebResourceResponse(mimeType, encoding, 200, "OK", headers, stream);
+    }
+
+    private InputStream tryOpenAsset(AssetManager assets, String assetPath) {
+        try {
+            return assets.open(assetPath);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private WebResourceResponse makeNotFoundResponse() {
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-store");
+        return new WebResourceResponse(
+            "text/plain",
+            "UTF-8",
+            404,
+            "Not Found",
+            headers,
+            new ByteArrayInputStream(new byte[0])
+        );
+    }
+
+    private String guessMimeType(String path) {
+        String lower = path.toLowerCase(Locale.US);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json") || lower.endsWith(".webmanifest")) return "application/json";
+        if (lower.endsWith(".txt")) return "text/plain";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".ico")) return "image/x-icon";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        if (lower.endsWith(".woff")) return "font/woff";
+        if (lower.endsWith(".ttf")) return "font/ttf";
+        if (lower.endsWith(".xml")) return "text/xml";
+        return "application/octet-stream";
+    }
+
+    private boolean isTextMimeType(String mimeType) {
+        return mimeType.startsWith("text/")
+            || "application/javascript".equals(mimeType)
+            || "application/json".equals(mimeType)
+            || "image/svg+xml".equals(mimeType);
+    }
+
     private void setupListeners() {
+        btnUseBuiltinOffline.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
+                loadPortalUrl();
+            }
+        });
+
         btnRetryOffline.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -206,16 +387,19 @@ public class MainActivity extends Activity {
     }
 
     private void loadPortalUrl() {
-        String currentUrl = prefs.getString(KEY_SERVER_URL, DEFAULT_CLOUD_URL);
-        if (currentUrl == null || currentUrl.trim().isEmpty()) {
-            currentUrl = DEFAULT_CLOUD_URL;
+        String targetUrl;
+        if (isUsingBuiltinMode()) {
+            targetUrl = DEFAULT_BUILTIN_URL;
+        } else {
+            String saved = prefs.getString(KEY_SERVER_URL, BUILTIN_MODE);
+            targetUrl = (saved == null || saved.trim().isEmpty()) ? DEFAULT_BUILTIN_URL : saved.trim();
         }
         webView.getSettings().setCacheMode(
             isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK
         );
         layoutOffline.setVisibility(View.GONE);
         webView.setVisibility(View.VISIBLE);
-        webView.loadUrl(currentUrl);
+        webView.loadUrl(targetUrl);
     }
 
     private boolean isNetworkAvailable() {
@@ -228,31 +412,38 @@ public class MainActivity extends Activity {
     private void showServerUrlDialog() {
         final EditText input = new EditText(this);
         input.setSingleLine(true);
-        String saved = prefs.getString(KEY_SERVER_URL, DEFAULT_CLOUD_URL);
-        input.setText(saved);
-        input.setSelection(input.getText().length());
+        if (isUsingBuiltinMode()) {
+            input.setText("");
+            input.setHint("খালি রাখলে বিল্ট-ইন অফিশিয়াল অ্যাপ চলবে");
+        } else {
+            String saved = prefs.getString(KEY_SERVER_URL, "");
+            input.setText(saved);
+            input.setSelection(input.getText().length());
+        }
 
         new AlertDialog.Builder(this)
-            .setTitle("BHS APP সার্ভার সেটিংস")
-            .setMessage("অফিশিয়াল ক্লাউড URL অথবা কাস্টম সার্ভার ঠিকানা দিন:")
+            .setTitle("BHS APP সংযোগ সেটিংস")
+            .setMessage("বিল্ট-ইন অফিশিয়াল অ্যাপ (প্রস্তাবিত) অথবা কাস্টম সার্ভার ঠিকানা দিন:")
             .setView(input)
             .setPositiveButton("সংরক্ষণ ও চালু করুন", new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     String val = input.getText().toString().trim();
-                    if (val.isEmpty()) {
-                        val = DEFAULT_CLOUD_URL;
-                    } else if (!val.startsWith("http://") && !val.startsWith("https://")) {
-                        val = "https://" + val;
+                    if (val.isEmpty() || BUILTIN_MODE.equalsIgnoreCase(val)) {
+                        prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
+                    } else {
+                        if (!val.startsWith("http://") && !val.startsWith("https://")) {
+                            val = "https://" + val;
+                        }
+                        prefs.edit().putString(KEY_SERVER_URL, val).apply();
                     }
-                    prefs.edit().putString(KEY_SERVER_URL, val).apply();
                     loadPortalUrl();
                 }
             })
-            .setNeutralButton("ডিফল্ট ক্লাউড", new DialogInterface.OnClickListener() {
+            .setNeutralButton("বিল্ট-ইন অফিশিয়াল অ্যাপ", new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
-                    prefs.edit().putString(KEY_SERVER_URL, DEFAULT_CLOUD_URL).apply();
+                    prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
                     loadPortalUrl();
                 }
             })

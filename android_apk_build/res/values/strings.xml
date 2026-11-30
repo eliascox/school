@@ -3,8 +3,9 @@
     <string name="app_name">BHS APP</string>
     <string name="school_name">বরইতলী উচ্চ বিদ্যালয়</string>
     <string name="loading_text">BHS APP লোড হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</string>
-    <string name="offline_title">ইন্টারনেট সংযোগ বিচ্ছিন্ন</string>
-    <string name="offline_msg">BHS APP সার্ভারের সাথে সংযোগ স্থাপন করা যাচ্ছে না। অনুগ্রহ করে আপনার ওয়াইফাই বা মোবাইল ডাটা চালু করে পুনরায় চেষ্টা করুন।</string>
-    <string name="btn_retry">পুনরায় সংযোগ করুন</string>
+    <string name="offline_title">কাস্টম সার্ভার পাওয়া যায়নি</string>
+    <string name="offline_msg">নির্বাচিত কাস্টম সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি। নিচের বাটনে চাপ দিয়ে সরাসরি বিল্ট-ইন অফিশিয়াল BHS APP চালু করুন।</string>
+    <string name="btn_use_builtin">বিল্ট-ইন অফিশিয়াল অ্যাপ চালু করুন</string>
+    <string name="btn_retry">পুনরায় চেষ্টা করুন</string>
     <string name="btn_settings">সার্ভার সেটিংস</string>
 </resources>

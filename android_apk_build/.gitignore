@@ -1,3 +1,5 @@
+# Generated Android APK build artifacts (never commit intermediate outputs or duplicated web export)
+assets/www/
 bin/
 gen/
 compiled_res.zip

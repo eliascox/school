@@ -742,3 +742,125 @@ export function clearAbsenteeCall(
   }
   return updated;
 }
+
+// -----------------------------------------------------------------------------
+// ROLE-BASED MOBILE NAVIGATION MATRIX & ADMIN SCHOOL-WIDE SUMMARY
+// -----------------------------------------------------------------------------
+
+export type AdminMobileTab = 'home' | 'manage' | 'attendance' | 'marks' | 'menu';
+export type TeacherRoleNavTab = 'home' | 'marks' | 'attendance' | 'leave' | 'more';
+
+export interface MobileRoleNavItem {
+  id: string;
+  label: string;
+  role: 'admin' | 'teacher';
+}
+
+/**
+ * Single source of truth for role-separated mobile app bottom navigation menus.
+ * Teachers never receive Admin menu tabs (`manage`, `menu`) and Admin receives
+ * dedicated executive management tabs.
+ */
+export function getMobileNavItemsForRole(role: 'admin' | 'teacher'): MobileRoleNavItem[] {
+  if (role === 'admin') {
+    return [
+      { id: 'home', label: 'ড্যাশবোর্ড', role: 'admin' },
+      { id: 'manage', label: 'পরিচালনা', role: 'admin' },
+      { id: 'attendance', label: 'হাজিরা', role: 'admin' },
+      { id: 'marks', label: 'নম্বর', role: 'admin' },
+      { id: 'menu', label: 'মেনু', role: 'admin' },
+    ];
+  }
+  return [
+    { id: 'home', label: 'ড্যাশবোর্ড', role: 'teacher' },
+    { id: 'marks', label: 'নম্বর', role: 'teacher' },
+    { id: 'attendance', label: 'হাজিরা', role: 'teacher' },
+    { id: 'leave', label: 'ছুটি', role: 'teacher' },
+    { id: 'more', label: 'আরও', role: 'teacher' },
+  ];
+}
+
+export interface ClassAttendanceBreakdown {
+  grade: string;
+  branch: string;
+  total: number;
+  present: number;
+  absent: number;
+  leave: number;
+}
+
+export interface SchoolWideAttendanceSummary {
+  total: number;
+  present: number;
+  absent: number;
+  leave: number;
+  rate: number;
+  classBreakdown: ClassAttendanceBreakdown[];
+}
+
+const SCHOOL_CLASS_BRANCH_PAIRS: ReadonlyArray<{ grade: string; branch: string }> = [
+  { grade: '6th', branch: 'A' },
+  { grade: '6th', branch: 'B' },
+  { grade: '6th', branch: 'C' },
+  { grade: '7th', branch: 'A' },
+  { grade: '7th', branch: 'B' },
+  { grade: '7th', branch: 'C' },
+  { grade: '8th', branch: 'A' },
+  { grade: '8th', branch: 'B' },
+  { grade: '8th', branch: 'C' },
+  { grade: '9th', branch: 'Science' },
+  { grade: '9th', branch: 'Humanities' },
+  { grade: '9th', branch: 'Commerce' },
+  { grade: '10th', branch: 'Science' },
+  { grade: '10th', branch: 'Humanities' },
+  { grade: '10th', branch: 'Commerce' },
+];
+
+/**
+ * Aggregates daily attendance across all grades/sections for the Principal/Admin mobile dashboard.
+ */
+export function getAdminSchoolWideAttendanceSummary(date: string): SchoolWideAttendanceSummary {
+  const seenIds = new Set<string>();
+  const classBreakdown: ClassAttendanceBreakdown[] = [];
+  let total = 0;
+  let present = 0;
+  let absent = 0;
+  let leave = 0;
+
+  for (const { grade, branch } of SCHOOL_CLASS_BRANCH_PAIRS) {
+    const recs = attendanceService.getAttendance(date, grade, branch);
+    if (!recs || recs.length === 0) continue;
+
+    let cTotal = 0;
+    let cPresent = 0;
+    let cAbsent = 0;
+    let cLeave = 0;
+
+    for (const r of recs) {
+      if (seenIds.has(r.id)) continue;
+      seenIds.add(r.id);
+      cTotal++;
+      if (r.status === 'Present') cPresent++;
+      else if (r.status === 'Absent') cAbsent++;
+      else if (r.status === 'Leave') cLeave++;
+    }
+
+    if (cTotal > 0) {
+      total += cTotal;
+      present += cPresent;
+      absent += cAbsent;
+      leave += cLeave;
+      classBreakdown.push({
+        grade,
+        branch,
+        total: cTotal,
+        present: cPresent,
+        absent: cAbsent,
+        leave: cLeave,
+      });
+    }
+  }
+
+  const rate = total > 0 ? Math.round((present / total) * 100) : 0;
+  return { total, present, absent, leave, rate, classBreakdown };
+}

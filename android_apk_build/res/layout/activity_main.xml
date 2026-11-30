@@ -22,7 +22,7 @@
         android:indeterminate="false"
         android:visibility="gone" />
 
-    <!-- Clean Pearl-Emerald Offline / Retry Screen -->
+    <!-- Clean Pearl-Emerald Recovery Screen (Custom Server Error / Offline Fallback) -->
     <LinearLayout
         android:id="@+id/layoutOffline"
         android:layout_width="match_parent"
@@ -68,27 +68,37 @@
             android:textSize="13sp" />
 
         <Button
-            android:id="@+id/btnRetryOffline"
+            android:id="@+id/btnUseBuiltinOffline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:background="#0B5D3B"
-            android:paddingLeft="28dp"
-            android:paddingRight="28dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
-            android:text="@string/btn_retry"
+            android:paddingLeft="24dp"
+            android:paddingRight="24dp"
+            android:paddingTop="11dp"
+            android:paddingBottom="11dp"
+            android:text="@string/btn_use_builtin"
             android:textColor="#FFFFFF"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnRetryOffline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:text="@string/btn_retry"
+            android:textColor="#0B5D3B"
             android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnChangeUrlOffline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="4dp"
             android:background="?android:attr/selectableItemBackground"
             android:text="@string/btn_settings"
-            android:textColor="#0B5D3B"
+            android:textColor="#475569"
             android:textStyle="bold" />
     </LinearLayout>
 
