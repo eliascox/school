@@ -113,6 +113,16 @@ export function resolveFirebaseIdentity(
   };
 }
 
+export function toAuthorizedCloudAdminMeta(
+  identity: FirebaseAuthIdentity | null | undefined
+): { uid: string; email: string | null } | null {
+  if (!identity || !identity.isAdmin) return null;
+  return {
+    uid: identity.uid,
+    email: identity.email,
+  };
+}
+
 export function validateFirebaseEmailInput(rawEmail: string): EmailValidationResult {
   const normalizedEmail = (rawEmail || '').trim().toLowerCase();
   if (!normalizedEmail) {
@@ -142,10 +152,10 @@ export function validateNewFirebasePassword(
   if (!currentPassword || !currentPassword.trim()) {
     return { valid: false, error: 'বর্তমান Firebase পাসওয়ার্ড লিখুন।' };
   }
-  if (!newPassword || newPassword.length < 8) {
+  if (!newPassword || !newPassword.trim() || newPassword.trim() !== newPassword || newPassword.length < 8) {
     return {
       valid: false,
-      error: 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।',
+      error: 'নতুন পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে (শুরু বা শেষে ফাঁকা স্পেস ছাড়া)।',
     };
   }
   if (newPassword !== confirmPassword) {

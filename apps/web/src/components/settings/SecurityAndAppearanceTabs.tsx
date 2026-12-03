@@ -105,6 +105,10 @@ export function SecuritySettingsTab({
       );
       setCloudPassFeedback({ success: res.success, message: res.message });
       if (res.success) {
+        await teacherAuthService.syncVerifiedAdminOfflinePasswordHash(
+          newCloudPass,
+          firebaseAuth.identity?.email
+        );
         setCurrentCloudPass('');
         setNewCloudPass('');
         setConfirmCloudPass('');

@@ -48,3 +48,33 @@ export function deriveFirebaseAuthState(
     isTeacher: identity.isTeacher,
   };
 }
+
+export function shouldPauseDashboardGuardForCloudRestore(params: {
+  hasSession: boolean;
+  firebaseStatus: FirebaseAuthStatus;
+  firebaseIsAdmin: boolean;
+  cloudAdminRestoreAttempted: boolean;
+}): boolean {
+  if (params.hasSession) return false;
+  if (params.firebaseStatus === 'loading') return true;
+  if (
+    params.firebaseStatus === 'authenticated' &&
+    params.firebaseIsAdmin &&
+    !params.cloudAdminRestoreAttempted
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function shouldAutoResumeLoginPage(params: {
+  roleParam: string | null;
+  activeRole: 'admin' | 'teacher';
+  isLoading: boolean;
+  firebaseReady: boolean;
+  firebaseIsAdmin: boolean;
+}): boolean {
+  if (params.isLoading) return false;
+  if (params.roleParam === 'teacher' || params.activeRole === 'teacher') return false;
+  return params.firebaseReady && params.firebaseIsAdmin;
+}

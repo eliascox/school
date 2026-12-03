@@ -10,6 +10,7 @@ import { NavIcon } from '@/components/NavIcon';
 import DashboardRouteLoading from '@/app/dashboard/loading';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
+import { shouldPauseDashboardGuardForCloudRestore } from '@/components/auth/firebaseAuthState';
 import { languageService, AppLanguage } from '@/services/languageService';
 import { getDashboardRedirect, normalizePath } from '@/lib/routeAccess';
 import {
@@ -164,6 +165,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [navPendingHref, setNavPendingHref] = useState<string | null>(null);
   const [cloudAuthReady, setCloudAuthReady] = useState(false);
   const [cloudConnectedEmail, setCloudConnectedEmail] = useState<string | null>(null);
+  const [cloudAdminRestoreAttempted, setCloudAdminRestoreAttempted] = useState(false);
   const [cloudRestoringMsg, setCloudRestoringMsg] = useState<string | null>(null);
   const [cloudBannerDismissed, setCloudBannerDismissed] = useState(false);
   const pathname = usePathname() || '';
@@ -366,27 +368,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   // Sync settled Next.js 16 FirebaseAuthProvider status into DashboardLayout
   useEffect(() => {
+    let active = true;
     if (firebaseAuth.ready) {
       setCloudAuthReady(true);
       setCloudConnectedEmail(
-        firebaseAuth.identity ? firebaseAuth.identity.email || firebaseAuth.identity.uid : null
+        firebaseAuth.isAdmin && firebaseAuth.identity
+          ? firebaseAuth.identity.email || firebaseAuth.identity.uid
+          : null
       );
       if (firebaseAuth.isAdmin && session === null) {
         teacherAuthService
           .tryRestoreVerifiedCloudAdminSession()
           .then((restored) => {
+            if (!active) return;
             if (restored) {
               setSession((prev) => (areSessionsEqual(prev, restored) ? prev : restored));
             }
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => {
+            if (active) setCloudAdminRestoreAttempted(true);
+          });
       }
     }
+    return () => {
+      active = false;
+    };
   }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity, session]);
 
   // Central route guard — evaluated synchronously on every render/navigation so a
   // forbidden page is never painted, and allowed navigation never flashes a loader.
-  const waitingForFirebaseRestore = session === null && firebaseAuth.status === 'loading';
+  const waitingForFirebaseRestore =
+    session === null &&
+    shouldPauseDashboardGuardForCloudRestore({
+      hasSession: false,
+      firebaseStatus: firebaseAuth.status,
+      firebaseIsAdmin: firebaseAuth.isAdmin,
+      cloudAdminRestoreAttempted,
+    });
   const redirectTo =
     session === undefined || waitingForFirebaseRestore
       ? null

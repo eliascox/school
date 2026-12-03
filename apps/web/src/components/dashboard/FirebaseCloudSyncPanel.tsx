@@ -36,7 +36,7 @@ export default function FirebaseCloudSyncPanel() {
   const firebaseAuth = useFirebaseAuth();
   const [status, setStatus] = useState<CloudSyncStatus>(firebaseSyncService.getStatus());
   const [cloudUser, setCloudUser] = useState<CloudAuthUser | null>(
-    firebaseAuth.identity
+    firebaseAuth.isAdmin && firebaseAuth.identity
       ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email }
       : firebaseSyncService.getCloudAuthUser()
   );
@@ -69,12 +69,12 @@ export default function FirebaseCloudSyncPanel() {
     if (firebaseAuth.ready) {
       setAuthReady(true);
       setCloudUser(
-        firebaseAuth.identity
+        firebaseAuth.isAdmin && firebaseAuth.identity
           ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email }
           : null
       );
     }
-  }, [firebaseAuth.ready, firebaseAuth.identity]);
+  }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity]);
 
   useEffect(() => {
     setLocalStudentCount(studentService.getAllStudents().length);

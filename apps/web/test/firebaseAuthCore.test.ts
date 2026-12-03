@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   DESIGNATED_FIREBASE_ADMIN_UID,
   resolveFirebaseIdentity,
+  toAuthorizedCloudAdminMeta,
   validateFirebaseEmailInput,
   validateNewFirebasePassword,
   mapFirebase13AuthError,
@@ -70,6 +71,24 @@ describe('firebaseAuthCore — Firebase 13 Modular Auth Pure Logic', () => {
       expect(identity?.role).toBe('unauthorized');
       expect(identity?.isAdmin).toBe(false);
       expect(identity?.isTeacher).toBe(false);
+      expect(toAuthorizedCloudAdminMeta(identity)).toBeNull();
+    });
+
+    it('toAuthorizedCloudAdminMeta returns metadata ONLY for verified admins (never unauthorized or teacher)', () => {
+      const admin = resolveFirebaseIdentity(
+        { uid: DESIGNATED_FIREBASE_ADMIN_UID, email: 'head@bhsedu.org', isAnonymous: false },
+        {}
+      );
+      const teacher = resolveFirebaseIdentity(
+        { uid: 'teacher-1', email: 't@bhsedu.org', isAnonymous: false },
+        { role: 'teacher' }
+      );
+      expect(toAuthorizedCloudAdminMeta(admin)).toEqual({
+        uid: DESIGNATED_FIREBASE_ADMIN_UID,
+        email: 'head@bhsedu.org',
+      });
+      expect(toAuthorizedCloudAdminMeta(teacher)).toBeNull();
+      expect(toAuthorizedCloudAdminMeta(null)).toBeNull();
     });
   });
 
@@ -93,6 +112,8 @@ describe('firebaseAuthCore — Firebase 13 Modular Auth Pure Logic', () => {
       expect(validateNewFirebasePassword('OldPass123', '12345', '12345').valid).toBe(false);
       expect(validateNewFirebasePassword('OldPass123', 'StrongPass123', 'Mismatch123').valid).toBe(false);
       expect(validateNewFirebasePassword('SamePass123', 'SamePass123', 'SamePass123').valid).toBe(false);
+      expect(validateNewFirebasePassword('OldPass123', '        ', '        ').valid).toBe(false);
+      expect(validateNewFirebasePassword('OldPass123', ' Strong#2026 ', ' Strong#2026 ').valid).toBe(false);
     });
 
     it('accepts strong matching new password different from current password', () => {

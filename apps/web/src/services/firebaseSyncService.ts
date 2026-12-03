@@ -22,6 +22,7 @@ import { db, auth, isFirebaseConfigured, firebaseConfig } from '../lib/firebase'
 import {
   DESIGNATED_FIREBASE_ADMIN_UID,
   resolveFirebaseIdentity,
+  toAuthorizedCloudAdminMeta,
 } from '../lib/firebaseAuthCore';
 import { firebaseAuthService } from './firebaseAuthService';
 import { studentService, Student } from './studentService';
@@ -410,7 +411,7 @@ class FirebaseSyncService {
       return () => {};
     }
     return firebaseAuthService.subscribeIdentity((identity, ready) => {
-      const mapped = identity ? { uid: identity.uid, email: identity.email } : null;
+      const mapped = toAuthorizedCloudAdminMeta(identity);
       if (mapped) {
         try {
           localStorage.setItem(
@@ -434,6 +435,11 @@ class FirebaseSyncService {
       requireAdmin: true,
     });
     if (!res.success || !res.identity) {
+      if (res.code === 'auth/unauthorized-admin' && typeof window !== 'undefined') {
+        try {
+          localStorage.removeItem(STORAGE_KEY_CLOUD_AUTH_META);
+        } catch {}
+      }
       return {
         success: false,
         errorCode:

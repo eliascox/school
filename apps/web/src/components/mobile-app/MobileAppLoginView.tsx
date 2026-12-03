@@ -105,10 +105,10 @@ export default function MobileAppLoginView({
   }, []);
 
   useEffect(() => {
-    if (firebaseAuth.ready && firebaseAuth.identity?.email) {
+    if (firebaseAuth.ready && firebaseAuth.isAdmin && firebaseAuth.identity?.email) {
       setAdminIdentifier((prev) => prev || firebaseAuth.identity?.email || '');
     }
-  }, [firebaseAuth.ready, firebaseAuth.identity]);
+  }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity]);
 
   const switchRoleTab = (next: LoginRoleTab) => {
     setRoleTab(next);

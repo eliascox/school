@@ -19,16 +19,22 @@ describe('Next.js 16 + Firebase 13 UI Wiring Contracts', () => {
     const securityTab = readSrc('components/settings/SecurityAndAppearanceTabs.tsx');
     expect(securityTab).toContain('useFirebaseAuth');
     expect(securityTab).toContain('changePassword');
+    expect(securityTab).toContain('syncVerifiedAdminOfflinePasswordHash');
   });
 
-  it('consumes useFirebaseAuth in LoginPage, DashboardLayout, and MobileAppLoginView for settled auth state', () => {
+  it('consumes useFirebaseAuth in LoginPage, DashboardLayout, and MobileAppLoginView with race guards', () => {
     const loginPage = readSrc('app/login/page.tsx');
     expect(loginPage).toContain('useFirebaseAuth');
+    expect(loginPage).toContain('shouldAutoResumeLoginPage');
 
     const dashLayout = readSrc('app/dashboard/layout.tsx');
     expect(dashLayout).toContain('useFirebaseAuth');
+    expect(dashLayout).toContain('shouldPauseDashboardGuardForCloudRestore');
 
     const mobileLogin = readSrc('components/mobile-app/MobileAppLoginView.tsx');
     expect(mobileLogin).toContain('useFirebaseAuth');
+
+    const syncSvc = readSrc('services/firebaseSyncService.ts');
+    expect(syncSvc).toContain('toAuthorizedCloudAdminMeta');
   });
 });

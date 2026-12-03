@@ -633,6 +633,26 @@ export const teacherAuthService = {
   },
 
   /**
+   * Keeps this verified device's offline PBKDF2 admin password cache synchronized
+   * immediately after a successful Firebase Cloud Auth password change.
+   */
+  syncVerifiedAdminOfflinePasswordHash: async (
+    newPassword: string,
+    adminEmail?: string | null
+  ): Promise<void> => {
+    if (typeof window === 'undefined' || !newPassword.trim()) return;
+    try {
+      const secureHash = await hashPassword(newPassword.trim());
+      localStorage.setItem('sms_admin_password', secureHash);
+      if (adminEmail && adminEmail.trim()) {
+        localStorage.setItem('sms_admin_phone', adminEmail.trim().toLowerCase());
+      }
+    } catch {
+      // Non-fatal if storage is restricted
+    }
+  },
+
+  /**
    * Enterprise Cloud-First Admin Login (Single Sign-On for SchoolPro + Firebase Firestore):
    * - Verifies real Firebase Authentication + Admin UID/claim before granting Admin access.
    * - Blocks anonymous self-setup on fresh PCs / phones.
