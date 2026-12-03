@@ -160,6 +160,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // `undefined` = session not read yet (first client render); `null` = logged out.
   const [session, setSession] = useState<UserSession | null | undefined>(undefined);
   const [navPendingHref, setNavPendingHref] = useState<string | null>(null);
+  const [cloudAuthReady, setCloudAuthReady] = useState(false);
+  const [cloudConnectedEmail, setCloudConnectedEmail] = useState<string | null>(null);
+  const [cloudRestoringMsg, setCloudRestoringMsg] = useState<string | null>(null);
+  const [cloudBannerDismissed, setCloudBannerDismissed] = useState(false);
   const pathname = usePathname() || '';
   const router = useRouter();
   const pendingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -261,37 +265,63 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, []);
 
-  // ☁️ Fresh-PC Auto-Restore ONLY (deferred so initial dashboard render & navigation never stall)
+  // ☁️ Auth-Aware Cross-PC Auto-Restore: waits until Firebase Cloud Auth is verified before pulling
+  // so fresh PCs never silently fail with permission-denied and lock out future retries.
   useEffect(() => {
-    if (typeof window === 'undefined' || !navigator.onLine) return;
-    try {
-      if (sessionStorage.getItem(CLOUD_RESTORE_ATTEMPTED_KEY) === '1') return;
-      const rawStudents = localStorage.getItem('sms_students');
-      const hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
-      if (hasLocalStudents) {
-        sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
-        return;
-      }
-    } catch {
-      return;
-    }
+    if (typeof window === 'undefined') return;
+    let active = true;
+    let unsubAuth: (() => void) | null = null;
 
-    const timer = setTimeout(() => {
-      try {
-        sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
-      } catch {}
-      import('@/services/firebaseSyncService')
-        .then(async ({ firebaseSyncService }) => {
+    import('@/services/firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        if (!active) return;
+        unsubAuth = firebaseSyncService.subscribeCloudAuth((user, ready) => {
+          if (!active) return;
+          if (ready) setCloudAuthReady(true);
+          setCloudConnectedEmail(user ? user.email || user.uid : null);
+
+          if (!user || !navigator.onLine) return;
           try {
-            await firebaseSyncService.pullAllFromCloud();
+            if (sessionStorage.getItem(CLOUD_RESTORE_ATTEMPTED_KEY) === '1') return;
+            const rawStudents = localStorage.getItem('sms_students');
+            const hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
+            if (hasLocalStudents) {
+              sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
+              return;
+            }
           } catch {
-            // Ignore offline/network errors gracefully
+            return;
           }
-        })
-        .catch(() => {});
-    }, 1200);
 
-    return () => clearTimeout(timer);
+          setCloudRestoringMsg('ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...');
+          firebaseSyncService
+            .pullAllFromCloud((p) => {
+              if (active) setCloudRestoringMsg(`${p.step} (${p.percent}%)`);
+            })
+            .then((res) => {
+              if (!active) return;
+              if (res.success) {
+                try {
+                  sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
+                } catch {}
+              }
+            })
+            .catch(() => {
+              // Do NOT mark CLOUD_RESTORE_ATTEMPTED_KEY on failure so retry remains possible
+            })
+            .finally(() => {
+              if (active) setCloudRestoringMsg(null);
+            });
+        });
+      })
+      .catch(() => {
+        if (active) setCloudAuthReady(true);
+      });
+
+    return () => {
+      active = false;
+      if (unsubAuth) unsubAuth();
+    };
   }, []);
 
   // Central route guard — evaluated synchronously on every render/navigation so a
@@ -364,6 +394,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Suspense fallback={<HeaderFallback />}>
             <Header onMenuToggle={toggleSidebar} isSidebarOpen={isSidebarOpen} />
           </Suspense>
+          {cloudRestoringMsg && (
+            <div className="bg-emerald-700 text-white px-4 py-1.5 text-xs font-bold flex items-center justify-center gap-2 shadow-xs">
+              <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+              <span>{cloudRestoringMsg}</span>
+            </div>
+          )}
+          {!cloudRestoringMsg &&
+            cloudAuthReady &&
+            !cloudConnectedEmail &&
+            isAdmin &&
+            !cloudBannerDismissed &&
+            normalizedPath !== '/dashboard/settings' && (
+              <div className="bg-amber-50 dark:bg-amber-950/70 border-b border-amber-200 dark:border-amber-900/70 px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold text-amber-950 dark:text-amber-200">
+                  Firebase ক্লাউড সাইন-ইন বিচ্ছিন্ন — অন্য পিসি/মোবাইলে ডেটা সিঙ্ক রাখতে আপনার Firebase Admin ইমেইল দিয়ে সাইন-ইন করুন।
+                </p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/dashboard/settings/?tab=data"
+                    className="px-3 py-1 rounded-lg bg-[#0B5D3B] hover:bg-[#064e3b] text-white font-black text-[11px] transition"
+                  >
+                    ক্লাউড সংযুক্ত করুন
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setCloudBannerDismissed(true)}
+                    className="px-2 py-1 rounded-lg text-amber-800 dark:text-amber-300 hover:bg-amber-200/60 font-bold text-[11px] cursor-pointer"
+                    aria-label="বার্তা বন্ধ করুন"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            )}
         </div>
         <main
           className={`flex-1 overflow-y-auto print:p-0 print:m-0 print:overflow-visible print:block print:w-full ${

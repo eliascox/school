@@ -22,8 +22,10 @@ import {
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
+  sendPasswordResetEmail,
   setPersistence,
   browserLocalPersistence,
+  User,
 } from 'firebase/auth';
 import { db, auth, isFirebaseConfigured, firebaseConfig } from '../lib/firebase';
 import { studentService, Student } from './studentService';
@@ -255,6 +257,30 @@ export interface CloudAuthUser {
   email: string | null;
 }
 
+/**
+ * Designated Firebase Console Admin UID (kept in strict lockstep with firestore.rules isAdmin()).
+ */
+export const DESIGNATED_FIREBASE_ADMIN_UID = 'sXHTp7LN7We9PxBaeCPPhcTpoXo1';
+
+/**
+ * Pure RBAC guard: verifies that an authenticated Firebase user holds genuine Admin authority
+ * (either designated Console Admin UID or verified `role: 'admin'` custom claim).
+ */
+export function isVerifiedCloudAdminIdentity(
+  uid: string | null | undefined,
+  claims?: Record<string, unknown> | null
+): boolean {
+  if (!uid || typeof uid !== 'string') return false;
+  if (uid === DESIGNATED_FIREBASE_ADMIN_UID) return true;
+  if (claims && claims.role === 'admin') {
+    if ('email' in claims && claims.email != null && claims.email_verified === false) {
+      return false;
+    }
+    return true;
+  }
+  return false;
+}
+
 const SETTINGS_MEDIA_KEYS_BOUNDED = [
   'uploadedPadTemplateUrl',
   'schoolLogo',
@@ -366,17 +392,33 @@ class FirebaseSyncService {
   public async signInCloudAdmin(
     email: string,
     password: string
-  ): Promise<{ success: boolean; message: string; user?: CloudAuthUser }> {
+  ): Promise<{ success: boolean; message: string; user?: CloudAuthUser; errorCode?: string }> {
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) {
       return { success: false, message: 'ইমেইল এবং পাসওয়ার্ড উভয়ই লিখুন।' };
     }
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return {
+        success: false,
+        errorCode: 'auth/invalid-email',
+        message: 'এটি লোকাল ইউজারনেম নয় — অনুগ্রহ করে Firebase Authentication-এ নিবন্ধিত সম্পূর্ণ অ্যাডমিন ইমেইল (যেমন: yourname@gmail.com) দিন।',
+      };
+    }
     if (!auth) {
-      return { success: false, message: 'Firebase Auth এই পরিবেশে সক্রিয় নয়।' };
+      return { success: false, errorCode: 'auth/unavailable', message: 'Firebase Auth এই পরিবেশে সক্রিয় নয়।' };
     }
     try {
       await setPersistence(auth, browserLocalPersistence).catch(() => {});
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+      const isAllowedAdmin = await this.verifyFirebaseUserIsAdmin(cred.user);
+      if (!isAllowedAdmin) {
+        await signOut(auth).catch(() => {});
+        return {
+          success: false,
+          errorCode: 'auth/not-admin',
+          message: 'এই Firebase অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই! কেবল অনুমোদিত প্রধান শিক্ষক/অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করা যাবে।',
+        };
+      }
       if (typeof window !== 'undefined') {
         try {
           localStorage.setItem(
@@ -404,6 +446,45 @@ class FirebaseSyncService {
         success: true,
         message: 'Firebase ক্লাউড অ্যাকাউন্ট সফলভাবে সংযুক্ত হয়েছে (ব্রাউজারে অটো-সেভ থাকবে)।',
         user,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        errorCode: String(err?.code || ''),
+        message: mapFirebaseAuthErrorMessage(err),
+      };
+    }
+  }
+
+  private async verifyFirebaseUserIsAdmin(user: User): Promise<boolean> {
+    if (!user) return false;
+    if (isVerifiedCloudAdminIdentity(user.uid, null)) return true;
+    try {
+      const tokenRes = await user.getIdTokenResult();
+      return isVerifiedCloudAdminIdentity(user.uid, tokenRes?.claims as Record<string, unknown>);
+    } catch {
+      return false;
+    }
+  }
+
+  public async sendCloudAdminPasswordReset(
+    email: string
+  ): Promise<{ success: boolean; message: string }> {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      return {
+        success: false,
+        message: 'পাসওয়ার্ড রিসেট লিংক পেতে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল ঠিকানা লিখুন।',
+      };
+    }
+    if (!auth) {
+      return { success: false, message: 'Firebase Auth এই পরিবেশে সক্রিয় নয়।' };
+    }
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      return {
+        success: true,
+        message: `${cleanEmail} ঠিকানায় নিরাপদ Firebase পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইমেইল ইনবক্স (বা স্প্যাম ফোল্ডার) চেক করুন।`,
       };
     } catch (err: any) {
       return {
@@ -881,7 +962,7 @@ class FirebaseSyncService {
         console.warn('[FirebaseSync] Pull notices skipped:', err);
       }
 
-      // 4. Pull Teachers
+      // 4. Pull Teachers (preserving any local passwordHash so teacher logins remain intact)
       try {
         const teachersRef = collection(firestore, 'teachers');
         const teachersSnap = await getDocs(teachersRef);
@@ -890,11 +971,43 @@ class FirebaseSyncService {
           cloudTeachers.push({ ...docSnap.data(), id: docSnap.id });
         });
         if (cloudTeachers.length > 0 && typeof window !== 'undefined') {
-          localStorage.setItem('sms_rbac_teachers', JSON.stringify(cloudTeachers));
-          localStorage.setItem('sms_teachers_list', JSON.stringify(cloudTeachers));
+          const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+          const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
+          existingLocal.forEach((t) => {
+            if (t?.id && (t.passwordHash || t.password)) {
+              localHashById.set(String(t.id), {
+                passwordHash: t.passwordHash || t.password,
+                mustChangePassword: t.mustChangePassword,
+              });
+            }
+          });
+          const mergedTeachers = cloudTeachers.map((t) => {
+            const localCred = localHashById.get(String(t.id));
+            if (localCred && !t.passwordHash) {
+              return { ...t, ...localCred };
+            }
+            return t;
+          });
+          localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
+          localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
         }
       } catch (err) {
         console.warn('[FirebaseSync] Pull teachers skipped:', err);
+      }
+
+      // 4b. Pull Classes & Sections
+      try {
+        const classesSnap = await getDocs(collection(firestore, 'classes'));
+        const cloudClasses: any[] = [];
+        classesSnap.forEach((docSnap) => {
+          cloudClasses.push({ ...docSnap.data(), id: docSnap.id });
+        });
+        if (cloudClasses.length > 0 && typeof window !== 'undefined') {
+          cloudClasses.sort((a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99));
+          localStorage.setItem('sms_academic_classes', JSON.stringify(cloudClasses));
+        }
+      } catch (err) {
+        console.warn('[FirebaseSync] Pull classes skipped:', err);
       }
 
       if (onProgress) {
@@ -1024,9 +1137,10 @@ class FirebaseSyncService {
         await this.pullExtendedModulesFromCloud(firestore);
         if (typeof studentService.notifyExternalUpdate === 'function') {
           studentService.notifyExternalUpdate();
-        } else {
-          window.dispatchEvent(new Event('storage'));
         }
+        try {
+          window.dispatchEvent(new Event('storage'));
+        } catch {}
       }
 
       const now = new Date().toISOString();

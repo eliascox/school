@@ -107,6 +107,9 @@ export function SecuritySettingsTab({
             </label>
             <input
               type="text"
+              name="school_local_admin_identifier"
+              autoComplete="off"
+              data-lpignore="true"
               value={adminPhoneInput}
               onChange={(e) => setAdminPhoneInput(e.target.value)}
               placeholder="যেমন: admin অথবা 018XXXXXXXX"
@@ -122,6 +125,9 @@ export function SecuritySettingsTab({
             <div className="relative">
               <input
                 type={showPasswordAdmin ? 'text' : 'password'}
+                name="school_local_admin_new_password"
+                autoComplete="new-password"
+                data-lpignore="true"
                 value={adminPassInput}
                 onChange={(e) => setAdminPassInput(e.target.value)}
                 placeholder="পরিবর্তন করতে নতুন পাসওয়ার্ড লিখুন"
@@ -261,7 +267,10 @@ export function SecuritySettingsTab({
           <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-2.5 text-slate-400" />
             <input
-              type="text"
+              type="search"
+              name="teacher_password_table_search"
+              autoComplete="off"
+              data-lpignore="true"
               placeholder="নাম বা ফোন নম্বর খুঁজুন..."
               value={teacherSearchQuery}
               onChange={(e) => setTeacherSearchQuery(e.target.value)}
@@ -309,6 +318,9 @@ export function SecuritySettingsTab({
                         <div className="relative flex-1">
                           <input
                             type={showTeacherPasswords[t.id] ? 'text' : 'password'}
+                            name={`teacher_new_pass_${t.id}`}
+                            autoComplete="new-password"
+                            data-lpignore="true"
                             value={teacherPasswords[t.id] ?? ''}
                             onChange={(e) => setTeacherPasswords({ ...teacherPasswords, [t.id]: e.target.value })}
                             placeholder="নতুন পাসওয়ার্ড লিখুন"

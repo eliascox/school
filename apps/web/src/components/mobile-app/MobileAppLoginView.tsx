@@ -12,21 +12,26 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardEdit,
+  Cloud,
   Crown,
   Eye,
   EyeOff,
   GraduationCap,
-  KeyRound,
   LayoutGrid,
   Loader2,
   Lock,
+  Mail,
   Phone,
   PhoneCall,
   School,
   ShieldCheck,
   User,
 } from 'lucide-react';
-import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
+import {
+  teacherAuthService,
+  UserSession,
+} from '@/services/teacherAuthService';
+import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { studentService, Student } from '@/services/studentService';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
 
@@ -56,15 +61,15 @@ export default function MobileAppLoginView({
   const [showTeacherPassword, setShowTeacherPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  // Admin Login & First-Time Setup State
-  const [adminInitialized, setAdminInitialized] = useState<boolean>(true);
-  const [adminIdentifier, setAdminIdentifier] = useState('admin');
+  // Verified Cloud Admin Login State (zero public self-setup vulnerability!)
+  const [adminIdentifier, setAdminIdentifier] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
-  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [sendingResetEmail, setSendingResetEmail] = useState(false);
 
-  // Shared Staff Submit / OTP State
+  // Shared Staff Submit / Sync / OTP State
   const [loginBusy, setLoginBusy] = useState(false);
+  const [syncProgressText, setSyncProgressText] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginNotice, setLoginNotice] = useState('');
   const [showOtpModal, setShowOtpModal] = useState(false);
@@ -77,21 +82,19 @@ export default function MobileAppLoginView({
 
   useEffect(() => {
     try {
-      setAdminInitialized(teacherAuthService.isAdminInitialized());
-
       const savedTeacher =
         localStorage.getItem('sms_mobile_remember_teacher_id') ||
         localStorage.getItem('sms_mobile_remember_id') ||
         '';
-      if (savedTeacher && savedTeacher.toLowerCase() !== 'admin') {
+      if (savedTeacher && savedTeacher.toLowerCase() !== 'admin' && !savedTeacher.includes('@')) {
         setTeacherIdentifier(savedTeacher);
       }
 
-      const savedAdmin =
-        localStorage.getItem('sms_mobile_remember_admin_id') ||
-        localStorage.getItem('sms_admin_phone') ||
-        'admin';
-      if (savedAdmin) {
+      const rememberedCloud = firebaseSyncService.getRememberedCloudAuthMeta();
+      const savedAdmin = localStorage.getItem('sms_mobile_remember_admin_id') || '';
+      if (rememberedCloud?.email) {
+        setAdminIdentifier(rememberedCloud.email);
+      } else if (savedAdmin && savedAdmin.includes('@')) {
         setAdminIdentifier(savedAdmin);
       }
     } catch {
@@ -104,13 +107,7 @@ export default function MobileAppLoginView({
     setLoginError('');
     setLoginNotice('');
     setVerifyError('');
-    if (next === 'admin') {
-      try {
-        setAdminInitialized(teacherAuthService.isAdminInitialized());
-      } catch {
-        // Ignore storage restrictions
-      }
-    }
+    setSyncProgressText('');
   };
 
   const handleTeacherSubmit = async (e: React.FormEvent) => {
@@ -127,12 +124,20 @@ export default function MobileAppLoginView({
 
     setLoginBusy(true);
     try {
+      if (cleanId.includes('@')) {
+        setLoginError('অ্যাডমিন ইমেইল দিয়ে প্রবেশ করতে উপরের "অ্যাডমিন" ট্যাব ব্যবহার করুন।');
+        setRoleTab('admin');
+        setAdminIdentifier(cleanId);
+        return;
+      }
+
       const res = await teacherAuthService.unifiedLogin(cleanId, cleanPass);
       if (!res.success) {
         if (res.requiresSetup) {
-          setAdminInitialized(false);
           setRoleTab('admin');
-          setLoginNotice('অ্যাডমিন পাসওয়ার্ড এখনো সেট করা হয়নি। নিচে নতুন অ্যাডমিন পাসওয়ার্ড সেট করুন।');
+          setLoginError(
+            'নিরাপত্তার স্বার্থে নতুন ডিভাইস থেকে কেউ নিজ থেকে অ্যাডমিন পাসওয়ার্ড সেট করতে পারবেন না। অনুগ্রহ করে অ্যাডমিন ট্যাবে Firebase Email ও Password দিয়ে লগইন করুন।'
+          );
           return;
         }
         setLoginError(res.message || 'লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করে আবার চেষ্টা করুন।');
@@ -165,91 +170,35 @@ export default function MobileAppLoginView({
     }
   };
 
-  const handleAdminSetupSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoginError('');
-    setLoginNotice('');
-
-    const cleanId = adminIdentifier.trim() || 'admin';
-    const cleanPass = adminPassword.trim();
-    const cleanConfirm = adminConfirmPassword.trim();
-
-    if (cleanPass.length < 6) {
-      setLoginError('নিরাপত্তার জন্য অ্যাডমিন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
-      return;
-    }
-    if (cleanPass !== cleanConfirm) {
-      setLoginError('পাসওয়ার্ড দুটি মেলেনি। অনুগ্রহ করে একই পাসওয়ার্ড দুবার লিখুন।');
-      return;
-    }
-
-    setLoginBusy(true);
-    try {
-      const setupRes = await teacherAuthService.initializeAdminPassword(cleanPass, cleanId);
-      if (!setupRes.success) {
-        setLoginError(setupRes.message || 'অ্যাডমিন পাসওয়ার্ড সেট করা যায়নি।');
-        return;
-      }
-
-      setAdminInitialized(true);
-      const loginRes = await teacherAuthService.unifiedLogin(cleanId, cleanPass);
-      if (!loginRes.success) {
-        setLoginNotice('পাসওয়ার্ড সেট হয়েছে! এখন লগইন করুন।');
-        setAdminConfirmPassword('');
-        return;
-      }
-
-      try {
-        localStorage.setItem('sms_mobile_remember_admin_id', cleanId);
-      } catch {
-        // Ignore storage quota issues
-      }
-
-      const nextSession = teacherAuthService.getSession();
-      if (nextSession) {
-        setAdminPassword('');
-        setAdminConfirmPassword('');
-        onStaffLoginSuccess(nextSession);
-      } else {
-        setLoginError('অ্যাডমিন সেশন চালু করা যায়নি। অনুগ্রহ করে পুনরায় লগইন করুন।');
-      }
-    } catch {
-      setLoginError('অ্যাডমিন সেটআপের সময় ত্রুটি হয়েছে। আবার চেষ্টা করুন।');
-    } finally {
-      setLoginBusy(false);
-    }
-  };
-
   const handleAdminLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
     setLoginNotice('');
+    setSyncProgressText('');
 
-    const cleanId = adminIdentifier.trim() || 'admin';
+    const cleanId = adminIdentifier.trim();
     const cleanPass = adminPassword.trim();
 
     if (!cleanId || !cleanPass) {
-      setLoginError('অনুগ্রহ করে অ্যাডমিন আইডি/মোবাইল এবং পাসওয়ার্ড লিখুন।');
+      setLoginError('অনুগ্রহ করে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল ও পাসওয়ার্ড লিখুন।');
       return;
     }
 
     setLoginBusy(true);
     try {
-      const res = await teacherAuthService.unifiedLogin(cleanId, cleanPass);
+      const res = await teacherAuthService.loginAdminWithCloudAuth(cleanId, cleanPass, (p) => {
+        setSyncProgressText(`${p.step} (${p.percent}%)`);
+      });
+
       if (!res.success) {
-        if (res.requiresSetup) {
-          setAdminInitialized(false);
-          setLoginNotice('অ্যাডমিন পাসওয়ার্ড এখনো সেট করা হয়নি। নিচে নতুন পাসওয়ার্ড সেট করুন।');
-          return;
-        }
-        setLoginError(res.message || 'অ্যাডমিন লগইন ব্যর্থ হয়েছে। তথ্য যাচাই করুন।');
+        setLoginError(res.message || 'অ্যাডমিন লগইন ব্যর্থ হয়েছে। ইমেইল ও পাসওয়ার্ড যাচাই করুন।');
         return;
       }
 
       try {
-        if (rememberMe) {
+        if (rememberMe && cleanId.includes('@')) {
           localStorage.setItem('sms_mobile_remember_admin_id', cleanId);
-        } else {
+        } else if (!rememberMe) {
           localStorage.removeItem('sms_mobile_remember_admin_id');
         }
       } catch {
@@ -259,6 +208,7 @@ export default function MobileAppLoginView({
       const nextSession = teacherAuthService.getSession();
       if (nextSession) {
         setAdminPassword('');
+        setSyncProgressText('');
         onStaffLoginSuccess(nextSession);
       } else {
         setLoginError('অ্যাডমিন সেশন তৈরি করা যায়নি। আবার চেষ্টা করুন।');
@@ -267,6 +217,28 @@ export default function MobileAppLoginView({
       setLoginError('লগইন করার সময় অপ্রত্যাশিত ত্রুটি হয়েছে। আবার চেষ্টা করুন।');
     } finally {
       setLoginBusy(false);
+      setSyncProgressText('');
+    }
+  };
+
+  const handleAdminResetEmail = async () => {
+    setLoginError('');
+    setLoginNotice('');
+    const targetEmail = adminIdentifier.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setLoginError('পাসওয়ার্ড রিসেট লিংক পেতে আগে উপরের ঘরে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন।');
+      return;
+    }
+    setSendingResetEmail(true);
+    try {
+      const res = await firebaseSyncService.sendCloudAdminPasswordReset(targetEmail);
+      if (res.success) {
+        setLoginNotice(res.message);
+      } else {
+        setLoginError(res.message);
+      }
+    } finally {
+      setSendingResetEmail(false);
     }
   };
 
@@ -465,6 +437,7 @@ export default function MobileAppLoginView({
                   <User className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
+                    name="mobile_teacher_id"
                     required
                     value={teacherIdentifier}
                     onChange={(e) => setTeacherIdentifier(e.target.value)}
@@ -482,6 +455,7 @@ export default function MobileAppLoginView({
                   <Lock className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type={showTeacherPassword ? 'text' : 'password'}
+                    name="mobile_teacher_password"
                     required
                     value={teacherPassword}
                     onChange={(e) => setTeacherPassword(e.target.value)}
@@ -547,239 +521,132 @@ export default function MobileAppLoginView({
             </form>
           )}
 
-          {/* ROLE 2: ADMIN LOGIN OR FIRST-TIME SETUP */}
+          {/* ROLE 2: CLOUD-VERIFIED ADMIN LOGIN (NO ANONYMOUS SELF-SETUP ALLOWED!) */}
           {roleTab === 'admin' && (
-            adminInitialized ? (
-              <form onSubmit={handleAdminLoginSubmit} className="space-y-3.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-black text-slate-900 tracking-tight">
-                      অ্যাডমিন / প্রধান শিক্ষক লগইন
-                    </h2>
-                    <p className="text-[11px] font-medium text-slate-500 mt-0.5">
-                      বিদ্যালয়ের সার্বিক মনিটরিং, ছুটি অনুমোদন, নোটিশ ও সকল মেনু পরিচালনা
-                    </p>
-                  </div>
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black shrink-0">
-                    <Crown className="w-3 h-3 text-[#D97706]" />
-                    <span>ADMIN</span>
-                  </span>
+            <form onSubmit={handleAdminLoginSubmit} className="space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-black text-slate-900 tracking-tight">
+                    অ্যাডমিন / প্রধান শিক্ষক লগইন
+                  </h2>
+                  <p className="text-[11px] font-medium text-slate-500 mt-0.5">
+                    ক্লাউড ভেরিফায়েড অ্যাডমিন অ্যাকাউন্ট — লগইনেই ফায়ারবেস তথ্য অটো-সিঙ্ক হবে
+                  </p>
                 </div>
+                <span className="inline-flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-black shrink-0">
+                  <Crown className="w-3 h-3 text-[#D97706]" />
+                  <span>ADMIN</span>
+                </span>
+              </div>
 
-                {loginNotice && (
-                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#0B5D3B] text-xs font-bold flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{loginNotice}</span>
-                  </div>
-                )}
+              <div className="p-2.5 rounded-2xl bg-emerald-50/85 border border-emerald-200/80 text-[#064E3B] text-[10.5px] font-bold flex items-start gap-2 leading-relaxed">
+                <Cloud className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
+                <span>
+                  নিরাপত্তার স্বার্থে কেবল Firebase Console-এ নিবন্ধিত অ্যাডমিন Email ও Password দিয়ে প্রবেশ করা যাবে। কেউ নিজ থেকে পাসওয়ার্ড সেট করতে পারবেন না।
+                </span>
+              </div>
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-extrabold text-slate-700 block">
-                    অ্যাডমিন আইডি বা মোবাইল নম্বর
-                  </label>
-                  <div className="relative">
-                    <Crown className="w-4 h-4 text-[#B45309] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={adminIdentifier}
-                      onChange={(e) => setAdminIdentifier(e.target.value)}
-                      placeholder="যেমন: admin বা অ্যাডমিন মোবাইল"
-                      autoComplete="username"
-                      aria-label="অ্যাডমিন আইডি বা মোবাইল নম্বর"
-                      className={inputBaseClass}
-                    />
-                  </div>
+              {loginNotice && (
+                <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#0B5D3B] text-xs font-bold flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{loginNotice}</span>
                 </div>
+              )}
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-extrabold text-slate-700 block">
-                    অ্যাডমিন পাসওয়ার্ড
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showAdminPassword ? 'text' : 'password'}
-                      required
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="অ্যাডমিন পাসওয়ার্ড লিখুন"
-                      autoComplete="current-password"
-                      aria-label="অ্যাডমিন পাসওয়ার্ড"
-                      className={`${inputBaseClass} pr-11`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminPassword((v) => !v)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0B5D3B] cursor-pointer"
-                      aria-label={showAdminPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
-                    >
-                      {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  অ্যাডমিন ইমেইল (Firebase Auth)
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="email"
+                    name="mobile_admin_cloud_email"
+                    required
+                    value={adminIdentifier}
+                    onChange={(e) => setAdminIdentifier(e.target.value)}
+                    placeholder="নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন"
+                    autoComplete="email"
+                    aria-label="অ্যাডমিন ইমেইল"
+                    className={inputBaseClass}
+                  />
                 </div>
+              </div>
 
-                <div className="flex items-center justify-between text-xs pt-0.5">
-                  <label className="inline-flex items-center gap-2 font-semibold text-slate-600 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-300 accent-[#0B5D3B]"
-                    />
-                    <span>আইডি মনে রাখুন</span>
-                  </label>
+              <div className="space-y-1">
+                <label className="text-[11px] font-extrabold text-slate-700 block">
+                  অ্যাডমিন পাসওয়ার্ড
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type={showAdminPassword ? 'text' : 'password'}
+                    name="mobile_admin_cloud_password"
+                    required
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="Firebase অ্যাডমিন পাসওয়ার্ড লিখুন"
+                    autoComplete="current-password"
+                    aria-label="অ্যাডমিন পাসওয়ার্ড"
+                    className={`${inputBaseClass} pr-11`}
+                  />
                   <button
                     type="button"
-                    onClick={() => setShowOtpModal(true)}
-                    className="font-extrabold text-[#0B5D3B] hover:text-[#064E3B] transition cursor-pointer"
+                    onClick={() => setShowAdminPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0B5D3B] cursor-pointer"
+                    aria-label={showAdminPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
                   >
-                    অ্যাডমিন পাসওয়ার্ড রিসেট?
+                    {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+              </div>
 
-                {loginError && (
-                  <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                    <span>{loginError}</span>
-                  </div>
-                )}
-
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                <label className="inline-flex items-center gap-2 font-semibold text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 accent-[#0B5D3B]"
+                  />
+                  <span>ইমেইল মনে রাখুন</span>
+                </label>
                 <button
-                  type="submit"
-                  disabled={loginBusy}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#064E3B] hover:from-[#032c1e] hover:to-[#043927] text-white font-black text-xs sm:text-sm shadow-lg shadow-emerald-950/25 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+                  type="button"
+                  disabled={sendingResetEmail}
+                  onClick={handleAdminResetEmail}
+                  className="font-extrabold text-[#0B5D3B] hover:text-[#064E3B] transition cursor-pointer disabled:opacity-50"
                 >
-                  {loginBusy ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>অ্যাডমিন যাচাই হচ্ছে...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Crown className="w-4 h-4 text-[#F4B400]" />
-                      <span>অ্যাডমিন প্যানেলে প্রবেশ করুন</span>
-                      <ArrowRight className="w-4 h-4 text-[#F4B400]" />
-                    </>
-                  )}
+                  {sendingResetEmail ? 'লিংক পাঠানো হচ্ছে...' : 'পাসওয়ার্ড রিসেট ইমেইল?'}
                 </button>
-              </form>
-            ) : (
-              /* FIRST-TIME ADMIN PASSWORD SETUP (NEVER DEAD-ENDS ON A FRESH DEVICE) */
-              <form onSubmit={handleAdminSetupSubmit} className="space-y-3.5">
-                <div className="p-3 rounded-2xl bg-amber-50/90 border border-amber-200/90 flex items-start gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-[#F4B400] text-slate-950 flex items-center justify-center shrink-0">
-                    <KeyRound className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-xs font-black text-slate-900">
-                      প্রথমবার অ্যাডমিন পাসওয়ার্ড সেটআপ
-                    </h2>
-                    <p className="text-[10.5px] font-semibold text-amber-900/80 mt-0.5 leading-relaxed">
-                      এই ডিভাইসে এখনো অ্যাডমিন পাসওয়ার্ড নির্ধারণ করা হয়নি। নিরাপদ পাসওয়ার্ড সেট করে সরাসরি অ্যাডমিন ড্যাশবোর্ড চালু করুন।
-                    </p>
-                  </div>
-                </div>
+              </div>
 
-                {loginNotice && (
-                  <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[#0B5D3B] text-xs font-bold flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span>{loginNotice}</span>
-                  </div>
+              {loginError && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginBusy}
+                className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#064E3B] hover:from-[#032c1e] hover:to-[#043927] text-white font-black text-xs sm:text-sm shadow-lg shadow-emerald-950/25 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60 cursor-pointer"
+              >
+                {loginBusy ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="truncate">{syncProgressText || 'যাচাই ও ক্লাউড সিঙ্ক হচ্ছে...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Crown className="w-4 h-4 text-[#F4B400]" />
+                    <span>অ্যাডমিন প্যানেলে প্রবেশ করুন</span>
+                    <ArrowRight className="w-4 h-4 text-[#F4B400]" />
+                  </>
                 )}
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-extrabold text-slate-700 block">
-                    অ্যাডমিন আইডি বা মোবাইল নম্বর
-                  </label>
-                  <div className="relative">
-                    <Crown className="w-4 h-4 text-[#B45309] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={adminIdentifier}
-                      onChange={(e) => setAdminIdentifier(e.target.value)}
-                      placeholder="admin অথবা প্রধান শিক্ষকের মোবাইল"
-                      aria-label="অ্যাডমিন আইডি সেটআপ"
-                      className={inputBaseClass}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-extrabold text-slate-700 block">
-                    নতুন অ্যাডমিন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showAdminPassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="শক্তিশালী পাসওয়ার্ড দিন (যেমন: Bhs@2026)"
-                      autoComplete="new-password"
-                      aria-label="নতুন অ্যাডমিন পাসওয়ার্ড"
-                      className={`${inputBaseClass} pr-11`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminPassword((v) => !v)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#0B5D3B] cursor-pointer"
-                      aria-label={showAdminPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
-                    >
-                      {showAdminPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-extrabold text-slate-700 block">
-                    পাসওয়ার্ড পুনরায় লিখুন
-                  </label>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-[#0B5D3B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type={showAdminPassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={adminConfirmPassword}
-                      onChange={(e) => setAdminConfirmPassword(e.target.value)}
-                      placeholder="একই পাসওয়ার্ড পুনরায় লিখুন"
-                      autoComplete="new-password"
-                      aria-label="পাসওয়ার্ড নিশ্চিত করুন"
-                      className={inputBaseClass}
-                    />
-                  </div>
-                </div>
-
-                {loginError && (
-                  <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                    <span>{loginError}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loginBusy}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white font-black text-xs sm:text-sm shadow-lg shadow-emerald-950/25 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-60 cursor-pointer"
-                >
-                  {loginBusy ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>সেটআপ সম্পন্ন হচ্ছে...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Crown className="w-4 h-4 text-[#F4B400]" />
-                      <span>পাসওয়ার্ড সেট করে অ্যাডমিন চালু করুন</span>
-                    </>
-                  )}
-                </button>
-              </form>
-            )
+              </button>
+            </form>
           )}
 
           {/* ROLE 3: GUARDIAN VERIFICATION */}
@@ -947,30 +814,23 @@ export default function MobileAppLoginView({
 
           <p className="text-center text-[10.5px] font-semibold text-slate-500 flex items-center justify-center gap-1.5">
             <ShieldCheck className="w-3.5 h-3.5 text-[#0B5D3B]" />
-            <span>কঠোর রোল-ভিত্তিক (RBAC) সুরক্ষিত বিদ্যালয় মোবাইল পোর্টাল</span>
+            <span>কঠোর ক্লাউড-ভেরিফায়েড ও রোল-ভিত্তিক (RBAC) বিদ্যালয় পোর্টাল</span>
           </p>
         </div>
       </div>
 
-      {/* SMS OTP Password Reset Modal */}
+      {/* SMS OTP Password Reset Modal (for Teachers) */}
       {showOtpModal && (
         <TeacherOtpResetModal
           isOpen={showOtpModal}
           onClose={() => setShowOtpModal(false)}
-          initialPhone={roleTab === 'admin' ? adminIdentifier : teacherIdentifier}
-          roleMode={roleTab === 'admin' ? 'admin' : 'teacher'}
-          allowRoleSwitch={true}
-          onSuccess={(loginId, newPass, role) => {
-            if (role === 'admin' || roleTab === 'admin') {
-              setRoleTab('admin');
-              setAdminInitialized(true);
-              setAdminIdentifier(loginId);
-              setAdminPassword(newPass);
-            } else {
-              setRoleTab('teacher');
-              setTeacherIdentifier(loginId);
-              setTeacherPassword(newPass);
-            }
+          initialPhone={teacherIdentifier}
+          roleMode="teacher"
+          allowRoleSwitch={false}
+          onSuccess={(loginId, newPass) => {
+            setRoleTab('teacher');
+            setTeacherIdentifier(loginId);
+            setTeacherPassword(newPass);
             setShowOtpModal(false);
           }}
         />

@@ -23,7 +23,12 @@ try {
   });
 } catch {}
 
-import { firebaseSyncService, sanitizeSettingsForCloudDoc } from '../src/services/firebaseSyncService';
+import {
+  firebaseSyncService,
+  sanitizeSettingsForCloudDoc,
+  DESIGNATED_FIREBASE_ADMIN_UID,
+  isVerifiedCloudAdminIdentity,
+} from '../src/services/firebaseSyncService';
 import { isFirebaseConfigured, firebaseConfig } from '../src/lib/firebase';
 import { studentService } from '../src/services/studentService';
 import {
@@ -277,5 +282,37 @@ describe('firebaseSyncService Unit Tests', () => {
     expect(getEnglishAddress(localSettings)).toBe("Chakaria, Cox's Bazar");
     expect(getEnglishPrincipalNameFromSettings(localSettings)).toBe('Mohammad Rafiqul Islam');
     expect(getEnglishPrincipalTitleFromSettings(localSettings)).toBe('Headmaster');
+  });
+
+  it('strictly verifies Cloud Admin UID/claims and rejects non-email autofill during cloud sign-in', async () => {
+    expect(isVerifiedCloudAdminIdentity(DESIGNATED_FIREBASE_ADMIN_UID, null)).toBe(true);
+    expect(isVerifiedCloudAdminIdentity('unauthorized-random-uid', null)).toBe(false);
+    expect(isVerifiedCloudAdminIdentity('', null)).toBe(false);
+    expect(
+      isVerifiedCloudAdminIdentity('custom-admin-uid', {
+        role: 'admin',
+        email: 'headmaster@school.edu.bd',
+        email_verified: true,
+      })
+    ).toBe(true);
+    expect(
+      isVerifiedCloudAdminIdentity('unverified-admin-uid', {
+        role: 'admin',
+        email: 'headmaster@school.edu.bd',
+        email_verified: false,
+      })
+    ).toBe(false);
+    expect(
+      isVerifiedCloudAdminIdentity('teacher-uid', {
+        role: 'teacher',
+        email: 'teacher@school.edu.bd',
+        email_verified: true,
+      })
+    ).toBe(false);
+
+    // Rejects browser-autofilled local username 'admin' before contacting Firebase
+    const badAutofill = await firebaseSyncService.signInCloudAdmin('admin', 'somePassword');
+    expect(badAutofill.success).toBe(false);
+    expect(badAutofill.errorCode).toBe('auth/invalid-email');
   });
 });

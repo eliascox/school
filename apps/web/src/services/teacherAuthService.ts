@@ -4,6 +4,7 @@ import { smsService } from './smsService';
 import { settingsService } from './settingsService';
 import { auditTrailService } from './auditTrailService';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
+import { isFirebaseConfigured } from '@/lib/firebase';
 
 export interface TeacherAccount {
   id: string; // TCH-101
@@ -23,11 +24,29 @@ export interface UserSession {
   role: 'admin' | 'teacher';
   teacherId?: string;
   teacherName?: string;
+  cloudUid?: string;
+  cloudEmail?: string;
+  authSource?: 'firebase-cloud' | 'local-offline';
   loginAt?: number;
   lastActiveAt?: number;
   expiresAt?: number;
   mustChangePassword?: boolean;
   sig?: string;
+}
+
+/**
+ * Security policy: unauthenticated client-side admin self-setup is STRICTLY forbidden
+ * whenever Firebase Cloud Authentication is configured. Prevents any stranger on a new
+ * PC or phone from choosing their own admin password and bypassing authentication.
+ */
+export function canAllowPublicAdminSelfSetup(opts?: {
+  firebaseConfigured?: boolean;
+  adminInitialized?: boolean;
+}): boolean {
+  const firebaseConfigured = opts?.firebaseConfigured ?? isFirebaseConfigured();
+  if (firebaseConfigured) return false;
+  const adminInitialized = opts?.adminInitialized ?? teacherAuthService.isAdminInitialized();
+  return !adminInitialized;
 }
 
 const SESSION_PEPPER_STORAGE_KEY = 'sms_runtime_session_pepper';
@@ -570,6 +589,190 @@ export const teacherAuthService = {
     return teacherAuthService.unifiedLogin(identifier, passwordInput);
   },
 
+  /**
+   * Enterprise Cloud-First Admin Login (Single Sign-On for SchoolPro + Firebase Firestore):
+   * - Verifies real Firebase Authentication + Admin UID/claim before granting Admin access.
+   * - Blocks anonymous self-setup on fresh PCs / phones.
+   * - Automatically pulls all school data from Cloud Firestore immediately upon verified login.
+   * - Supports secure offline PBKDF2 fallback ONLY on an already-verified trusted device.
+   */
+  loginAdminWithCloudAuth: async (
+    identifier: string,
+    passwordInput: string,
+    onSyncProgress?: (progress: { step: string; percent: number }) => void
+  ): Promise<{
+    success: boolean;
+    message: string;
+    role?: 'admin' | 'teacher';
+    cloudSynced?: boolean;
+    studentCount?: number;
+    requiresCloudAuth?: boolean;
+    mustChangePassword?: boolean;
+  }> => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি।' };
+    }
+
+    const cleanInput = identifier.trim();
+    const cleanPass = passwordInput.trim();
+    if (!cleanInput || !cleanPass) {
+      return { success: false, message: 'অনুগ্রহ করে অ্যাডমিন ইমেইল এবং পাসওয়ার্ড লিখুন।' };
+    }
+
+    const lockout = teacherAuthService.getLockoutStatus(cleanInput);
+    if (lockout.isLocked) {
+      return {
+        success: false,
+        message: `নিরাপত্তা সতর্কতা: অতিরিক্ত ভুল চেষ্টার কারণে অ্যাকাউন্টটি সাময়িকভাবে লক আছে। আর ${toBnDigits(lockout.remainingSeconds)} সেকেন্ড পর চেষ্টা করুন।`,
+      };
+    }
+
+    const looksLikeEmail = cleanInput.includes('@') && cleanInput.includes('.');
+    const cloudEnforced = isFirebaseConfigured();
+
+    // 1. Brand-new PC / phone with Firebase configured: NEVER allow anonymous local self-setup!
+    if (!looksLikeEmail && cloudEnforced && !teacherAuthService.isAdminInitialized()) {
+      return {
+        success: false,
+        requiresCloudAuth: true,
+        message:
+          'নিরাপত্তার স্বার্থে নতুন পিসি বা মোবাইল থেকে কেউ নিজ থেকে অ্যাডমিন পাসওয়ার্ড সেট করতে পারবেন না। অনুগ্রহ করে Firebase Authentication-এ নিবন্ধিত অ্যাডমিন Email ও Password দিয়ে লগইন করুন।',
+      };
+    }
+
+    // 2. Email-based Firebase Verified Cloud Admin Login
+    if (looksLikeEmail && cloudEnforced) {
+      const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+
+      if (isOnline) {
+        onSyncProgress?.({ step: 'Firebase অ্যাডমিন অ্যাকাউন্ট যাচাই হচ্ছে...', percent: 15 });
+        const { firebaseSyncService } = await import('./firebaseSyncService');
+        const cloudRes = await firebaseSyncService.signInCloudAdmin(cleanInput, cleanPass);
+
+        if (cloudRes.success && cloudRes.user) {
+          teacherAuthService.clearFailedAttempts(cleanInput);
+
+          // Securely cache PBKDF2 hash locally ONLY on this verified device for future offline resilience
+          try {
+            const secureHash = await hashPassword(cleanPass);
+            localStorage.setItem('sms_admin_password', secureHash);
+            localStorage.setItem('sms_admin_phone', cleanInput.toLowerCase());
+          } catch {
+            // Non-fatal if storage quota is tight
+          }
+
+          const session: UserSession = {
+            role: 'admin',
+            teacherName: 'প্রধান শিক্ষক / অ্যাডমিন',
+            cloudUid: cloudRes.user.uid,
+            cloudEmail: cloudRes.user.email || cleanInput,
+            authSource: 'firebase-cloud',
+          };
+          teacherAuthService.setSession(session);
+
+          // Immediately pull ALL school records from Cloud Firestore onto this PC/phone
+          let cloudSynced = false;
+          let studentCount = 0;
+          try {
+            onSyncProgress?.({ step: 'ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...', percent: 45 });
+            const pullRes = await firebaseSyncService.pullAllFromCloud((p) => {
+              onSyncProgress?.({ step: p.step, percent: Math.max(45, p.percent) });
+            });
+            cloudSynced = pullRes.success;
+            studentCount = pullRes.studentCount;
+            try {
+              sessionStorage.setItem('sms_cloud_restore_checked', '1');
+            } catch {}
+          } catch (pullErr) {
+            console.warn('[TeacherAuth] Post-login cloud pull note:', pullErr);
+          }
+
+          auditTrailService.addLog({
+            action: 'CLOUD_ADMIN_LOGIN_SUCCESS',
+            category: 'Security',
+            details: `Firebase Cloud Admin (${cloudRes.user.email || cleanInput}) সফলভাবে লগইন ও ডাটা সিঙ্ক করেছেন (${studentCount} জন শিক্ষার্থী)।`,
+            performedBy: cloudRes.user.email || cleanInput,
+            severity: 'info',
+            status: 'Success',
+          });
+
+          return {
+            success: true,
+            role: 'admin',
+            cloudSynced,
+            studentCount,
+            message: cloudSynced
+              ? `ক্লাউড অ্যাডমিন লগইন সফল! ফায়ারবেস থেকে ${toBnDigits(studentCount)} জন শিক্ষার্থী ও বিদ্যালয়ের তথ্য সিঙ্ক হয়েছে।`
+              : 'ক্লাউড অ্যাডমিন লগইন সফল হয়েছে!',
+          };
+        }
+
+        // Handle explicit non-admin Firebase account rejection immediately
+        if (cloudRes.errorCode === 'auth/not-admin') {
+          auditTrailService.addLog({
+            action: 'UNAUTHORIZED_ADMIN_LOGIN_BLOCKED',
+            category: 'Security',
+            details: `অ্যাডমিন অনুমতিবিহীন Firebase অ্যাকাউন্ট (${cleanInput}) ব্লক করা হয়েছে।`,
+            performedBy: cleanInput,
+            severity: 'danger',
+            status: 'Blocked',
+          });
+          return {
+            success: false,
+            message: cloudRes.message,
+          };
+        }
+
+        // Network dropped mid-request -> try cached offline fallback if this device was previously verified
+        if (cloudRes.errorCode === 'auth/network-request-failed' && teacherAuthService.isAdminInitialized()) {
+          const offlineFallback = await teacherAuthService.unifiedLogin(cleanInput, cleanPass);
+          if (offlineFallback.success) {
+            return {
+              ...offlineFallback,
+              cloudSynced: false,
+              message: 'অফলাইন মোডে অ্যাডমিন লগইন সফল (ইন্টারনেট যুক্ত হলে ক্লাউড সিঙ্ক হবে)।',
+            };
+          }
+        }
+
+        // Invalid email/password -> record brute-force lockout attempt
+        const fail = teacherAuthService.recordFailedAttempt(cleanInput);
+        if (fail.isNewlyLocked) {
+          return {
+            success: false,
+            message: `নিরাপত্তা সতর্কতা: পরপর ৫ বার ভুল চেষ্টার কারণে অ্যাকাউন্টটি ${toBnDigits(fail.remainingSeconds)} সেকেন্ডের জন্য লক করা হয়েছে।`,
+          };
+        }
+        return {
+          success: false,
+          message: cloudRes.message || 'অ্যাডমিন ইমেইল বা পাসওয়ার্ড সঠিক নয়।',
+        };
+      }
+
+      // Offline on a device: ONLY allow if this device was ALREADY verified before
+      if (teacherAuthService.isAdminInitialized()) {
+        const offlineRes = await teacherAuthService.unifiedLogin(cleanInput, cleanPass);
+        if (offlineRes.success) {
+          return {
+            ...offlineRes,
+            cloudSynced: false,
+            message: 'অফলাইন মোডে লগইন সফল (ইন্টারনেট সংযোগ পেলে ক্লাউড সিঙ্ক হবে)।',
+          };
+        }
+        return offlineRes;
+      }
+
+      return {
+        success: false,
+        requiresCloudAuth: true,
+        message: 'নতুন ডিভাইসে প্রথমবার অ্যাডমিন লগইনের জন্য ইন্টারনেট সংযোগ প্রয়োজন।',
+      };
+    }
+
+    // 3. Existing already-initialized trusted local PC fallback (e.g. legacy local 'admin')
+    return teacherAuthService.unifiedLogin(cleanInput, cleanPass);
+  },
+
   // Set Admin Password (Admin functionality - SEC-102: hashes before storing)
   setAdminPassword: async (newPassword: string, newPhone?: string) => {
     if (typeof window !== 'undefined') {
@@ -1003,11 +1206,21 @@ export const teacherAuthService = {
     };
   },
 
-  // Logout
+  // Logout (clears both local SchoolPro session & Firebase Cloud Auth session on shared PCs)
   logout: () => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('sms_current_session');
+      try {
+        sessionStorage.removeItem('sms_cloud_restore_checked');
+      } catch {}
       window.dispatchEvent(new Event('storage'));
+      if (process.env.NODE_ENV !== 'test') {
+        import('./firebaseSyncService')
+          .then(({ firebaseSyncService }) => {
+            firebaseSyncService.signOutCloudAdmin().catch(() => {});
+          })
+          .catch(() => {});
+      }
     }
   },
 

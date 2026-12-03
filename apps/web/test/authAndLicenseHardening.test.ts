@@ -34,7 +34,10 @@ if (typeof (globalThis as unknown as { CustomEvent?: unknown }).CustomEvent === 
   };
 }
 
-import { teacherAuthService } from '@/services/teacherAuthService';
+import {
+  teacherAuthService,
+  canAllowPublicAdminSelfSetup,
+} from '@/services/teacherAuthService';
 import { teacherRBACService } from '@/services/teacherRBACService';
 import { clientLicenseService } from '@/services/clientLicenseService';
 
@@ -82,6 +85,24 @@ describe('Auth & License Security Hardening (Phase 1)', () => {
       expect(goodLogin.success).toBe(true);
       expect(goodLogin.role).toBe('admin');
       expect(teacherAuthService.getSession()?.role).toBe('admin');
+    });
+
+    it('strictly blocks unauthenticated public admin self-setup whenever Firebase Cloud is configured', async () => {
+      expect(
+        canAllowPublicAdminSelfSetup({ firebaseConfigured: true, adminInitialized: false })
+      ).toBe(false);
+      expect(
+        canAllowPublicAdminSelfSetup({ firebaseConfigured: false, adminInitialized: false })
+      ).toBe(true);
+      expect(
+        canAllowPublicAdminSelfSetup({ firebaseConfigured: false, adminInitialized: true })
+      ).toBe(false);
+
+      // Fresh PC trying to log in as local 'admin' must be blocked and forced to Firebase Cloud Auth
+      const blocked = await teacherAuthService.loginAdminWithCloudAuth('admin', 'Attacker#123');
+      expect(blocked.success).toBe(false);
+      expect(blocked.requiresCloudAuth).toBe(true);
+      expect(teacherAuthService.getSession()).toBeNull();
     });
   });
 

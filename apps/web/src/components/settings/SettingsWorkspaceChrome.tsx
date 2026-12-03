@@ -111,7 +111,15 @@ export function SettingsSlimHeader({
       <div ref={containerRef} className="relative flex-1 max-w-md w-full">
         <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
         <input
-          type="text"
+          type="search"
+          name="settings_quick_search"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          data-lpignore="true"
+          data-1p-ignore="true"
+          data-form-type="other"
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {

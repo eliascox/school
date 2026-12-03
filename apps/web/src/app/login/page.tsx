@@ -24,8 +24,13 @@ import {
   CreditCard,
   Bell,
   ShieldCheck,
+  Cloud,
 } from 'lucide-react';
-import { teacherAuthService } from '@/services/teacherAuthService';
+import {
+  teacherAuthService,
+  canAllowPublicAdminSelfSetup,
+} from '@/services/teacherAuthService';
+import { firebaseSyncService } from '@/services/firebaseSyncService';
 import {
   settingsService,
   SchoolSettings,
@@ -59,17 +64,19 @@ function LoginForm() {
   const [showHelpModal, setShowHelpModal] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [syncProgressLabel, setSyncProgressLabel] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
   const [adminNeedsSetup, setAdminNeedsSetup] = useState(false);
   const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+  const [sendingResetEmail, setSendingResetEmail] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     const settings = settingsService.getSettings();
     setSchoolSettings(settings);
-    const adminInitialized = teacherAuthService.isAdminInitialized();
-    setAdminNeedsSetup(!adminInitialized);
+    const allowSelfSetup = canAllowPublicAdminSelfSetup();
+    setAdminNeedsSetup(allowSelfSetup);
 
     const unsubscribe = settingsService.subscribe((updated) => {
       setSchoolSettings(updated);
@@ -80,7 +87,7 @@ function LoginForm() {
         setSchoolSettings(settingsService.getSettings());
       }
       if (e.key === 'sms_admin_password') {
-        setAdminNeedsSetup(!teacherAuthService.isAdminInitialized());
+        setAdminNeedsSetup(canAllowPublicAdminSelfSetup());
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -93,10 +100,13 @@ function LoginForm() {
     }
 
     if (typeof window !== 'undefined') {
+      const rememberedCloud = firebaseSyncService.getRememberedCloudAuthMeta();
       const savedUser = localStorage.getItem('sms_remember_identifier');
-      if (savedUser) {
+      if (roleParam !== 'teacher' && rememberedCloud?.email) {
+        setIdentifier(rememberedCloud.email);
+      } else if (savedUser && (roleParam === 'teacher' || savedUser.includes('@') || teacherAuthService.isAdminInitialized())) {
         setIdentifier(savedUser);
-      } else if (!adminInitialized) {
+      } else if (allowSelfSetup) {
         setIdentifier('admin');
       }
     }
@@ -119,47 +129,96 @@ function LoginForm() {
     setSetupConfirmPassword('');
   };
 
+  const handleAdminPasswordResetEmail = async () => {
+    setErrorMessage('');
+    setSuccessMessage('');
+    const targetEmail = identifier.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setErrorMessage(
+        isEn
+          ? 'Enter your registered Firebase Admin email above first to receive a password reset link.'
+          : 'পাসওয়ার্ড রিসেট লিংক পেতে আগে উপরের ঘরে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন।'
+      );
+      return;
+    }
+    setSendingResetEmail(true);
+    try {
+      const res = await firebaseSyncService.sendCloudAdminPasswordReset(targetEmail);
+      if (res.success) {
+        setSuccessMessage(res.message);
+      } else {
+        setErrorMessage(res.message);
+      }
+    } finally {
+      setSendingResetEmail(false);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
+    setSyncProgressLabel('');
     setIsLoading(true);
 
-    const adminId = (identifier || 'admin').trim();
+    const cleanId = identifier.trim();
 
-    if (rememberMe) {
-      localStorage.setItem('sms_remember_identifier', adminId);
-    } else {
+    if (rememberMe && cleanId) {
+      localStorage.setItem('sms_remember_identifier', cleanId);
+    } else if (!rememberMe) {
       localStorage.removeItem('sms_remember_identifier');
     }
 
     setTimeout(async () => {
       try {
-        if (activeRole === 'admin' && adminNeedsSetup) {
-          if (password !== setupConfirmPassword) {
-            setErrorMessage('দুটি পাসওয়ার্ড মেলেনি! অনুগ্রহ করে একই পাসওয়ার্ড লিখুন।');
-            setIsLoading(false);
+        if (activeRole === 'admin') {
+          if (adminNeedsSetup && canAllowPublicAdminSelfSetup()) {
+            if (password !== setupConfirmPassword) {
+              setErrorMessage('দুটি পাসওয়ার্ড মেলেনি! অনুগ্রহ করে একই পাসওয়ার্ড লিখুন।');
+              setIsLoading(false);
+              return;
+            }
+            const setupRes = await teacherAuthService.initializeAdminPassword(password, cleanId || 'admin');
+            if (!setupRes.success) {
+              setErrorMessage(setupRes.message);
+              setIsLoading(false);
+              return;
+            }
+            setAdminNeedsSetup(false);
+            const loginRes = await teacherAuthService.unifiedLogin(cleanId || 'admin', password);
+            if (loginRes.success) {
+              setSuccessMessage('অ্যাডমিন পাসওয়ার্ড সেটআপ ও লগইন সফল হয়েছে!');
+              setTimeout(() => router.push('/dashboard'), 600);
+            } else {
+              setSuccessMessage(setupRes.message);
+              setIsLoading(false);
+            }
             return;
           }
-          const setupRes = await teacherAuthService.initializeAdminPassword(password, adminId);
-          if (!setupRes.success) {
-            setErrorMessage(setupRes.message);
-            setIsLoading(false);
-            return;
-          }
-          setAdminNeedsSetup(false);
-          const loginRes = await teacherAuthService.unifiedLogin(adminId, password);
-          if (loginRes.success) {
-            setSuccessMessage('অ্যাডমিন পাসওয়ার্ড সেটআপ ও লগইন সফল হয়েছে!');
-            setTimeout(() => router.push('/dashboard'), 600);
+
+          // Enterprise Cloud-First Verified Admin Login (authenticates Firebase Auth + pulls all cloud data)
+          const res = await teacherAuthService.loginAdminWithCloudAuth(cleanId, password, (p) => {
+            setSyncProgressLabel(`${p.step} (${p.percent}%)`);
+          });
+          if (res.success) {
+            setSuccessMessage(res.message);
+            setSyncProgressLabel('');
+            setTimeout(() => {
+              if (res.role === 'teacher') {
+                router.push('/dashboard/teacher-portal');
+              } else {
+                router.push('/dashboard');
+              }
+            }, 600);
           } else {
-            setSuccessMessage(setupRes.message);
+            setErrorMessage(res.message || 'ভুল অ্যাডমিন ইমেইল অথবা পাসওয়ার্ড!');
+            setSyncProgressLabel('');
             setIsLoading(false);
           }
           return;
         }
 
-        const res = await teacherAuthService.unifiedLogin(identifier, password);
+        const res = await teacherAuthService.unifiedLogin(cleanId, password);
         if (res.success) {
           setSuccessMessage(res.message);
           setTimeout(() => {
@@ -170,18 +229,15 @@ function LoginForm() {
             }
           }, 600);
         } else {
-          if (res.requiresSetup) {
-            setAdminNeedsSetup(true);
-            setActiveRole('admin');
-          }
           setErrorMessage(res.message || 'ভুল ইউজারনেম অথবা পাসওয়ার্ড!');
           setIsLoading(false);
         }
       } catch {
         setErrorMessage('লগইন প্রক্রিয়ায় ত্রুটি হয়েছে। পুনরায় চেষ্টা করুন।');
+        setSyncProgressLabel('');
         setIsLoading(false);
       }
-    }, 400);
+    }, 200);
   };
 
   const isEn = schoolSettings?.language === 'en';
@@ -366,6 +422,18 @@ function LoginForm() {
                 </button>
               </div>
 
+              {/* Cloud-Verified Admin Security Notice */}
+              {activeRole === 'admin' && !adminNeedsSetup && (
+                <div className="mb-4 px-3 py-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 text-[11px] font-semibold flex items-start gap-2 leading-relaxed">
+                  <Cloud className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
+                  <span>
+                    {isEn
+                      ? 'Cloud-verified Admin Login: sign in with your Firebase Admin email to unlock the dashboard and automatically sync all school records on any PC.'
+                      : 'ক্লাউড ভেরিফায়েড অ্যাডমিন লগইন: আপনার নিবন্ধিত Firebase অ্যাডমিন Email ও Password দিয়ে লগইন করলেই যেকোনো পিসিতে বিদ্যালয়ের সকল তথ্য স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।'}
+                  </span>
+                </div>
+              )}
+
               {/* Feedback Messages */}
               {errorMessage && (
                 <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5">
@@ -387,8 +455,8 @@ function LoginForm() {
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {activeRole === 'admin'
                       ? isEn
-                        ? 'Email or Username'
-                        : 'ইউজারনেম বা আইডি'
+                        ? 'Admin Email (Firebase Auth)'
+                        : 'অ্যাডমিন ইমেইল (Firebase Auth)'
                       : isEn
                         ? 'Mobile Number or Teacher ID'
                         : 'মোবাইল নম্বর বা শিক্ষক আইডি'}
@@ -396,21 +464,23 @@ function LoginForm() {
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                       {activeRole === 'admin' ? (
-                        <User className="w-4 h-4" />
+                        <Mail className="w-4 h-4" />
                       ) : (
                         <Phone className="w-4 h-4" />
                       )}
                     </div>
                     <input
-                      type="text"
+                      type={activeRole === 'admin' ? 'text' : 'text'}
+                      name={activeRole === 'admin' ? 'admin_cloud_email' : 'teacher_login_id'}
+                      autoComplete="username"
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder={
                         activeRole === 'admin'
                           ? isEn
-                            ? 'Enter your username (e.g. admin)'
-                            : 'ইউজারনেম লিখুন (যেমন: admin)'
+                            ? 'Enter Firebase Admin email (e.g. admin@school.com)'
+                            : 'নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন'
                           : isEn
                             ? 'Enter mobile number or ID'
                             : 'মোবাইল নম্বর বা আইডি লিখুন'
@@ -495,10 +565,23 @@ function LoginForm() {
                   {!(activeRole === 'admin' && adminNeedsSetup) && (
                     <button
                       type="button"
-                      onClick={() => setShowOtpModal(true)}
-                      className="text-xs font-bold text-[#0B5D3B] hover:text-[#064e3b] hover:underline transition cursor-pointer"
+                      disabled={sendingResetEmail}
+                      onClick={() => {
+                        if (activeRole === 'admin') {
+                          handleAdminPasswordResetEmail();
+                        } else {
+                          setShowOtpModal(true);
+                        }
+                      }}
+                      className="text-xs font-bold text-[#0B5D3B] hover:text-[#064e3b] hover:underline transition cursor-pointer disabled:opacity-50"
                     >
-                      {isEn ? 'I forgot my password' : 'পাসওয়ার্ড ভুলে গেছেন?'}
+                      {sendingResetEmail
+                        ? isEn
+                          ? 'Sending reset email...'
+                          : 'রিসেট লিংক পাঠানো হচ্ছে...'
+                        : isEn
+                          ? 'I forgot my password'
+                          : 'পাসওয়ার্ড ভুলে গেছেন?'}
                     </button>
                   )}
                 </div>
@@ -512,7 +595,10 @@ function LoginForm() {
                   {isLoading ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>{isEn ? 'Verifying...' : 'যাচাই করা হচ্ছে...'}</span>
+                      <span>
+                        {syncProgressLabel ||
+                          (isEn ? 'Verifying & syncing...' : 'যাচাই ও ক্লাউড সিঙ্ক হচ্ছে...')}
+                      </span>
                     </>
                   ) : (
                     <>

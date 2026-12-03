@@ -17,7 +17,9 @@ import {
   Send,
   KeyRound,
   LogOut,
-  Lock
+  Lock,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import {
   firebaseSyncService,
@@ -36,6 +38,7 @@ export default function FirebaseCloudSyncPanel() {
   const [rememberedUser] = useState<CloudAuthUser | null>(() => firebaseSyncService.getRememberedCloudAuthMeta());
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authFeedback, setAuthFeedback] = useState<{ success: boolean; message: string } | null>(null);
 
@@ -82,11 +85,19 @@ export default function FirebaseCloudSyncPanel() {
   const handleCloudSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (signingIn) return;
+    const cleanEmail = authEmail.trim();
+    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+      const msg =
+        'এটি লোকাল "admin" নয় — অনুগ্রহ করে Firebase Authentication-এ নিবন্ধিত সম্পূর্ণ অ্যাডমিন ইমেইল (যেমন: yourname@gmail.com) লিখুন।';
+      setAuthFeedback({ success: false, message: msg });
+      showToast(msg, 'error');
+      return;
+    }
     setSigningIn(true);
     setAuthFeedback(null);
     setTestResult(null);
     try {
-      const res = await firebaseSyncService.signInCloudAdmin(authEmail, authPassword);
+      const res = await firebaseSyncService.signInCloudAdmin(cleanEmail, authPassword);
       setAuthFeedback({ success: res.success, message: res.message });
       if (res.success) {
         setAuthPassword('');
@@ -309,15 +320,17 @@ export default function FirebaseCloudSyncPanel() {
               <span>সাইন-আউট</span>
             </button>
           </div>
-        ) : !authReady && rememberedUser ? (
+        ) : !authReady ? (
           <div className="flex items-center gap-3">
             <RefreshCw className="w-4 h-4 animate-spin text-sky-600 shrink-0" />
             <p className="text-xs font-bold text-sky-900 dark:text-sky-200">
-              সংরক্ষিত ক্লাউড সেশন পুনরায় যুক্ত হচ্ছে ({rememberedUser.email || rememberedUser.uid})...
+              {rememberedUser
+                ? `সংরক্ষিত ক্লাউড সেশন পুনরায় যুক্ত হচ্ছে (${rememberedUser.email || rememberedUser.uid})...`
+                : 'Firebase ক্লাউড সেশন যাচাই হচ্ছে...'}
             </p>
           </div>
         ) : (
-          <form onSubmit={handleCloudSignIn} className="space-y-3">
+          <form onSubmit={handleCloudSignIn} autoComplete="off" className="space-y-3">
             <div className="flex items-start gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 mt-0.5">
                 <Lock className="w-4 h-4" />
@@ -327,28 +340,53 @@ export default function FirebaseCloudSyncPanel() {
                   Firebase ক্লাউড সাইন-ইন (পারমিশনের জন্য প্রয়োজনীয়)
                 </h4>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  শিক্ষার্থী ও ক্লাউড ডাটা সিঙ্ক করতে আপনার Firebase Authentication-এর অ্যাডমিন Email ও Password দিয়ে একবার সাইন-ইন করুন।
+                  শিক্ষার্থী ও ক্লাউড ডাটা সিঙ্ক করতে আপনার Firebase Authentication-এর অ্যাডমিন Email (লোকাল <code className="font-mono font-bold">admin</code> নয়) ও Password দিয়ে একবার সাইন-ইন করুন।
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
               <input
+                id="firebase-cloud-admin-email"
                 type="email"
+                name="firebase_cloud_admin_email"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-form-type="other"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="অ্যাডমিন Email (Firebase Auth)"
+                placeholder="Firebase অ্যাডমিন Email (যেমন: school@gmail.com)"
                 required
                 className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
-              <input
-                type="password"
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder="Firebase Password"
-                required
-                className="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
+              <div className="sm:col-span-4 relative">
+                <input
+                  id="firebase-cloud-admin-password"
+                  type={showAuthPassword ? 'text' : 'password'}
+                  name="firebase_cloud_admin_password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="Firebase অ্যাডমিন Password"
+                  required
+                  className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAuthPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label={showAuthPassword ? 'পাসওয়ার্ড লুকান' : 'পাসওয়ার্ড দেখুন'}
+                >
+                  {showAuthPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={signingIn}
