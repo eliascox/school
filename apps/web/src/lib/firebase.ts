@@ -12,12 +12,16 @@ import {
   Firestore,
 } from 'firebase/firestore';
 import {
+  initializeAuth,
   getAuth,
   Auth,
-  setPersistence,
+  browserPopupRedirectResolver,
+  indexedDBLocalPersistence,
   browserLocalPersistence,
+  browserSessionPersistence,
 } from 'firebase/auth';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
+import { initializeModularAuth } from './firebaseAuthCore';
 
 const EXPECTED_OFFLINE_LOG_PATTERNS = [
   'Could not reach Cloud Firestore backend',
@@ -97,10 +101,17 @@ try {
       db = getFirestore(app);
     }
 
-    auth = getAuth(app);
-    if (typeof window !== 'undefined' && auth) {
-      setPersistence(auth, browserLocalPersistence).catch(() => {});
-    }
+    auth = initializeModularAuth(app, {
+      isBrowser: typeof window !== 'undefined',
+      initializeAuthFn: initializeAuth,
+      getAuthFn: getAuth,
+      popupRedirectResolver: browserPopupRedirectResolver,
+      persistenceOrder: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+      ],
+    });
     storage = getStorage(app);
   }
 } catch (err) {
