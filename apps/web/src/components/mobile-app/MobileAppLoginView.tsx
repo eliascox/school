@@ -34,6 +34,7 @@ import {
 import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { studentService, Student } from '@/services/studentService';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
+import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 
 type LoginRoleTab = 'teacher' | 'admin' | 'guardian';
 
@@ -52,6 +53,7 @@ export default function MobileAppLoginView({
   onStaffLoginSuccess,
   onGuardianVerifySuccess,
 }: MobileAppLoginViewProps) {
+  const firebaseAuth = useFirebaseAuth();
   const [roleTab, setRoleTab] = useState<LoginRoleTab>('teacher');
   const [logoError, setLogoError] = useState(false);
 
@@ -101,6 +103,12 @@ export default function MobileAppLoginView({
       // Ignore storage restrictions
     }
   }, []);
+
+  useEffect(() => {
+    if (firebaseAuth.ready && firebaseAuth.identity?.email) {
+      setAdminIdentifier((prev) => prev || firebaseAuth.identity?.email || '');
+    }
+  }, [firebaseAuth.ready, firebaseAuth.identity]);
 
   const switchRoleTab = (next: LoginRoleTab) => {
     setRoleTab(next);

@@ -9,6 +9,7 @@ import CommandPalette from '@/components/CommandPalette';
 import { NavIcon } from '@/components/NavIcon';
 import DashboardRouteLoading from '@/app/dashboard/loading';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
+import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { languageService, AppLanguage } from '@/services/languageService';
 import { getDashboardRedirect, normalizePath } from '@/lib/routeAccess';
 import {
@@ -155,6 +156,7 @@ function MobileBottomNav({
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const firebaseAuth = useFirebaseAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   // `undefined` = session not read yet (first client render); `null` = logged out.
@@ -362,9 +364,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, []);
 
+  // Sync settled Next.js 16 FirebaseAuthProvider status into DashboardLayout
+  useEffect(() => {
+    if (firebaseAuth.ready) {
+      setCloudAuthReady(true);
+      setCloudConnectedEmail(
+        firebaseAuth.identity ? firebaseAuth.identity.email || firebaseAuth.identity.uid : null
+      );
+      if (firebaseAuth.isAdmin && session === null) {
+        teacherAuthService
+          .tryRestoreVerifiedCloudAdminSession()
+          .then((restored) => {
+            if (restored) {
+              setSession((prev) => (areSessionsEqual(prev, restored) ? prev : restored));
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity, session]);
+
   // Central route guard — evaluated synchronously on every render/navigation so a
   // forbidden page is never painted, and allowed navigation never flashes a loader.
-  const redirectTo = session === undefined ? null : getDashboardRedirect(session, pathname);
+  const waitingForFirebaseRestore = session === null && firebaseAuth.status === 'loading';
+  const redirectTo =
+    session === undefined || waitingForFirebaseRestore
+      ? null
+      : getDashboardRedirect(session, pathname);
 
   useEffect(() => {
     if (redirectTo) router.replace(toCanonicalRouteHref(redirectTo));
@@ -384,7 +410,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     });
   }, []);
 
-  if (session === undefined || redirectTo) return <LoadingScreen />;
+  if (session === undefined || waitingForFirebaseRestore || redirectTo) return <LoadingScreen />;
 
   const isAdmin = session?.role === 'admin';
   const normalizedPath = normalizePath(pathname);
@@ -433,8 +459,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Header onMenuToggle={toggleSidebar} isSidebarOpen={isSidebarOpen} />
           </Suspense>
           {cloudRestoringMsg && (
-            <div className="bg-emerald-700 text-white px-4 py-1.5 text-xs font-bold flex items-center justify-center gap-2 shadow-xs">
-              <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-emerald-700 text-white px-4 py-1.5 text-xs font-bold flex items-center justify-center gap-2 shadow-xs"
+            >
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
               <span>{cloudRestoringMsg}</span>
             </div>
           )}
@@ -468,6 +498,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             )}
         </div>
         <main
+          id="main-content"
+          tabIndex={-1}
           className={`flex-1 overflow-y-auto print:p-0 print:m-0 print:overflow-visible print:block print:w-full ${
             isFlushSubHeaderRoute
               ? 'p-0 pb-20 lg:pb-0'

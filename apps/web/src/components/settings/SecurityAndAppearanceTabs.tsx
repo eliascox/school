@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   AlertTriangle,
   CheckCircle2,
+  Cloud,
   Download,
   ExternalLink,
   Eye,
@@ -14,6 +15,7 @@ import {
   Info,
   Key,
   LayoutGrid,
+  Loader2,
   Lock,
   Moon,
   Palette,
@@ -29,6 +31,7 @@ import { TeacherAccount, teacherAuthService } from '@/services/teacherAuthServic
 import { themeService } from '@/services/themeService';
 import { validateAndSanitizeImage } from '@/lib/securityUtils';
 import { showToast } from '@/components/ui/ToastProvider';
+import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { SettingsCard } from './settingsShared';
 
 interface SecuritySettingsTabProps {
@@ -48,7 +51,17 @@ export function SecuritySettingsTab({
   adminPassInput,
   setAdminPassInput,
 }: SecuritySettingsTabProps) {
+  const firebaseAuth = useFirebaseAuth();
   const [showPasswordAdmin, setShowPasswordAdmin] = useState(false);
+  const [currentCloudPass, setCurrentCloudPass] = useState('');
+  const [newCloudPass, setNewCloudPass] = useState('');
+  const [confirmCloudPass, setConfirmCloudPass] = useState('');
+  const [showCloudPassFields, setShowCloudPassFields] = useState(false);
+  const [updatingCloudPass, setUpdatingCloudPass] = useState(false);
+  const [cloudPassFeedback, setCloudPassFeedback] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
   const [teachersList, setTeachersList] = useState<TeacherAccount[]>([]);
   const [teacherPasswords, setTeacherPasswords] = useState<Record<string, string>>({});
   const [showTeacherPasswords, setShowTeacherPasswords] = useState<Record<string, boolean>>({});
@@ -79,8 +92,139 @@ export function SecuritySettingsTab({
     setTimeout(() => setTeacherSavedAlert(null), 3000);
   };
 
+  const handleUpdateFirebaseCloudPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (updatingCloudPass) return;
+    setUpdatingCloudPass(true);
+    setCloudPassFeedback(null);
+    try {
+      const res = await firebaseAuth.changePassword(
+        currentCloudPass,
+        newCloudPass,
+        confirmCloudPass
+      );
+      setCloudPassFeedback({ success: res.success, message: res.message });
+      if (res.success) {
+        setCurrentCloudPass('');
+        setNewCloudPass('');
+        setConfirmCloudPass('');
+        showToast(res.message, 'success');
+      } else {
+        showToast(res.message, 'error');
+      }
+    } finally {
+      setUpdatingCloudPass(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
+      <SettingsCard
+        id="section-firebase-cloud-password"
+        title="Firebase ক্লাউড অ্যাডমিন পাসওয়ার্ড পরিবর্তন"
+        subtitle="Firebase Auth-এর আসল পাসওয়ার্ড আপডেট করুন — সব পিসি ও মোবাইল অ্যাপে তাৎক্ষণিক কার্যকর হবে"
+        icon={<Cloud className="w-4.5 h-4.5" />}
+        iconBg="bg-emerald-50 dark:bg-emerald-950/60"
+        iconColor="text-emerald-600 dark:text-emerald-400"
+      >
+        {firebaseAuth.isAdmin && firebaseAuth.identity?.email ? (
+          <form onSubmit={handleUpdateFirebaseCloudPassword} className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-xs">
+              <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                সংযুক্ত Firebase অ্যাডমিন: <span className="font-mono">{firebaseAuth.identity.email}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCloudPassFields((v) => !v)}
+                className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+              >
+                {showCloudPassFields ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                {showCloudPassFields ? 'লুকান' : 'দেখুন'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  বর্তমান Firebase পাসওয়ার্ড
+                </label>
+                <input
+                  type={showCloudPassFields ? 'text' : 'password'}
+                  name="firebase_cloud_current_password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  value={currentCloudPass}
+                  onChange={(e) => setCurrentCloudPass(e.target.value)}
+                  placeholder="বর্তমান পাসওয়ার্ড"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  নতুন পাসওয়ার্ড (৮+ অক্ষর)
+                </label>
+                <input
+                  type={showCloudPassFields ? 'text' : 'password'}
+                  name="firebase_cloud_new_password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  value={newCloudPass}
+                  onChange={(e) => setNewCloudPass(e.target.value)}
+                  placeholder="নতুন শক্তিশালী পাসওয়ার্ড"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  নতুন পাসওয়ার্ড নিশ্চিত করুন
+                </label>
+                <input
+                  type={showCloudPassFields ? 'text' : 'password'}
+                  name="firebase_cloud_confirm_password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  value={confirmCloudPass}
+                  onChange={(e) => setConfirmCloudPass(e.target.value)}
+                  placeholder="পুনরায় নতুন পাসওয়ার্ড"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none"
+                />
+              </div>
+            </div>
+
+            {cloudPassFeedback && (
+              <div
+                className={`p-3 rounded-xl text-xs font-bold border ${
+                  cloudPassFeedback.success
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800'
+                }`}
+              >
+                {cloudPassFeedback.message}
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={updatingCloudPass}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-black transition-colors cursor-pointer"
+              >
+                {updatingCloudPass ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Key className="w-4 h-4" />
+                )}
+                <span>Firebase পাসওয়ার্ড আপডেট করুন</span>
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+            ক্লাউড অ্যাডমিন পাসওয়ার্ড পরিবর্তন করতে অনুগ্রহ করে আগে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল দিয়ে লগইন করুন।
+          </div>
+        )}
+      </SettingsCard>
+
       <SettingsCard
         id="section-admin-password"
         title="অ্যাডমিন লগইন সিকিউরিটি"

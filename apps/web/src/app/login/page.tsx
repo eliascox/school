@@ -38,6 +38,7 @@ import {
 } from '@/services/settingsService';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
+import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 
 const SPLIT_INPUT_CLASS =
   'w-full pl-11 pr-4 py-3 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0B5D3B] focus:outline-none focus:ring-4 focus:ring-emerald-600/10 transition-all';
@@ -48,6 +49,7 @@ const SPLIT_INPUT_PR11_CLASS =
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const firebaseAuth = useFirebaseAuth();
   const [mounted, setMounted] = useState(false);
 
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
@@ -129,6 +131,21 @@ function LoginForm() {
     };
   }, [searchParams]);
 
+  // React immediately once root FirebaseAuthProvider settles a verified Admin session
+  useEffect(() => {
+    const roleParam = searchParams.get('role');
+    if (roleParam === 'teacher') return;
+    if (!firebaseAuth.ready || !firebaseAuth.isAdmin) return;
+    teacherAuthService
+      .tryRestoreVerifiedCloudAdminSession()
+      .then((restored) => {
+        if (restored && restored.role === 'admin') {
+          router.replace('/dashboard');
+        }
+      })
+      .catch(() => {});
+  }, [firebaseAuth.ready, firebaseAuth.isAdmin, searchParams, router]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setIsCapsLockOn(e.getModifierState('CapsLock'));
   };
@@ -155,7 +172,7 @@ function LoginForm() {
     }
     setSendingResetEmail(true);
     try {
-      const res = await firebaseSyncService.sendCloudAdminPasswordReset(targetEmail);
+      const res = await firebaseAuth.sendPasswordReset(targetEmail);
       if (res.success) {
         setSuccessMessage(res.message);
       } else {

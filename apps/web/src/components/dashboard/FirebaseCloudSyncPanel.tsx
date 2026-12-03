@@ -30,11 +30,19 @@ import {
 import { studentService } from '@/services/studentService';
 import { pushNotificationService } from '@/services/pushNotificationService';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
+import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 
 export default function FirebaseCloudSyncPanel() {
+  const firebaseAuth = useFirebaseAuth();
   const [status, setStatus] = useState<CloudSyncStatus>(firebaseSyncService.getStatus());
-  const [cloudUser, setCloudUser] = useState<CloudAuthUser | null>(firebaseSyncService.getCloudAuthUser());
-  const [authReady, setAuthReady] = useState<boolean>(Boolean(firebaseSyncService.getCloudAuthUser()));
+  const [cloudUser, setCloudUser] = useState<CloudAuthUser | null>(
+    firebaseAuth.identity
+      ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email }
+      : firebaseSyncService.getCloudAuthUser()
+  );
+  const [authReady, setAuthReady] = useState<boolean>(
+    firebaseAuth.ready || Boolean(firebaseSyncService.getCloudAuthUser())
+  );
   const [rememberedUser] = useState<CloudAuthUser | null>(() => firebaseSyncService.getRememberedCloudAuthMeta());
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -56,6 +64,17 @@ export default function FirebaseCloudSyncPanel() {
   const [pushStatus, setPushStatus] = useState<{ active: boolean; message?: string }>({
     active: false
   });
+
+  useEffect(() => {
+    if (firebaseAuth.ready) {
+      setAuthReady(true);
+      setCloudUser(
+        firebaseAuth.identity
+          ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email }
+          : null
+      );
+    }
+  }, [firebaseAuth.ready, firebaseAuth.identity]);
 
   useEffect(() => {
     setLocalStudentCount(studentService.getAllStudents().length);
