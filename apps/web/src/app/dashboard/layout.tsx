@@ -178,15 +178,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   }, []);
 
-  // Load session once and only update state when auth fields actually changed
+  // Load session once, auto-resuming a verified Firebase Cloud Admin session if local TTL expired
   useEffect(() => {
+    let mounted = true;
+    const initSession = async () => {
+      let next = teacherAuthService.getSession();
+      if (!next) {
+        next = await teacherAuthService.tryRestoreVerifiedCloudAdminSession();
+      } else {
+        teacherAuthService.touchSession();
+      }
+      if (!mounted) return;
+      setSession((prev) => (areSessionsEqual(prev, next) ? prev : next));
+    };
+
     const sync = () => {
       const next = teacherAuthService.getSession();
       setSession((prev) => (areSessionsEqual(prev, next) ? prev : next));
     };
-    sync();
+
+    initSession();
     window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
+    return () => {
+      mounted = false;
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   // Clear pending route indicator as soon as pathname settles
@@ -265,12 +281,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, []);
 
-  // ☁️ Auth-Aware Cross-PC Auto-Restore: waits until Firebase Cloud Auth is verified before pulling
-  // so fresh PCs never silently fail with permission-denied and lock out future retries.
+  // ☁️ Always-On Multi-Device Real-Time Live Sync + Automatic Cross-PC Full Sync
+  // 1) Starts real-time Firestore `onSnapshot` listeners across students, notices, settings,
+  //    teachers, classes, leaves, marks, attendance & website landing config as soon as
+  //    Firebase Cloud Auth is ready — changes on ANY PC/Mobile appear within seconds.
+  // 2) Runs a fresh background pull once per browser tab so extended modules (fees, ledgers,
+  //    routines, OMR, certificates, library, stipends) are always up-to-date on every PC.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     let active = true;
     let unsubAuth: (() => void) | null = null;
+    let stopLiveSync: (() => void) | null = null;
 
     import('@/services/firebaseSyncService')
       .then(({ firebaseSyncService }) => {
@@ -280,23 +301,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           if (ready) setCloudAuthReady(true);
           setCloudConnectedEmail(user ? user.email || user.uid : null);
 
-          if (!user || !navigator.onLine) return;
-          try {
-            if (sessionStorage.getItem(CLOUD_RESTORE_ATTEMPTED_KEY) === '1') return;
-            const rawStudents = localStorage.getItem('sms_students');
-            const hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
-            if (hasLocalStudents) {
-              sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
-              return;
+          if (!user) {
+            if (stopLiveSync) {
+              stopLiveSync();
+              stopLiveSync = null;
             }
-          } catch {
             return;
           }
 
-          setCloudRestoringMsg('ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...');
+          // Attach persistent real-time multi-device listeners
+          if (!stopLiveSync) {
+            stopLiveSync = firebaseSyncService.startLiveWorkspaceSync();
+          }
+
+          if (!navigator.onLine) return;
+          let alreadyPulledThisTab = false;
+          let hasLocalStudents = false;
+          try {
+            alreadyPulledThisTab = sessionStorage.getItem(CLOUD_RESTORE_ATTEMPTED_KEY) === '1';
+            const rawStudents = localStorage.getItem('sms_students');
+            hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
+          } catch {
+            return;
+          }
+          if (alreadyPulledThisTab) return;
+
+          if (!hasLocalStudents) {
+            setCloudRestoringMsg('ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...');
+          }
           firebaseSyncService
             .pullAllFromCloud((p) => {
-              if (active) setCloudRestoringMsg(`${p.step} (${p.percent}%)`);
+              if (active && !hasLocalStudents) {
+                setCloudRestoringMsg(`${p.step} (${p.percent}%)`);
+              }
             })
             .then((res) => {
               if (!active) return;
@@ -320,6 +357,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
     return () => {
       active = false;
+      if (stopLiveSync) stopLiveSync();
       if (unsubAuth) unsubAuth();
     };
   }, []);

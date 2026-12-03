@@ -154,14 +154,20 @@ export const teacherAuthService = {
   },
 
   // Set Session with lifetime metadata & cryptographic integrity signature
+  // Cloud-verified Firebase Admin sessions persist 30 days (sliding) so users never re-enter
+  // credentials repeatedly on their own devices until they explicitly click Logout.
   setSession: (session: UserSession) => {
     if (typeof window !== 'undefined') {
       const now = Date.now();
+      const defaultTtlMs =
+        session.authSource === 'firebase-cloud'
+          ? 30 * 24 * 60 * 60 * 1000 // 30 days persistent cloud session
+          : 24 * 60 * 60 * 1000; // 24 hours local/teacher session
       const sessionWithTiming: UserSession = {
         ...session,
         loginAt: session.loginAt || now,
         lastActiveAt: now,
-        expiresAt: session.expiresAt || (now + 24 * 60 * 60 * 1000), // 24 hours
+        expiresAt: session.expiresAt || (now + defaultTtlMs),
       };
       sessionWithTiming.sig = computeSessionSignature(sessionWithTiming);
       localStorage.setItem('sms_current_session', JSON.stringify(sessionWithTiming));
@@ -169,15 +175,52 @@ export const teacherAuthService = {
     }
   },
 
-  // Refresh active session activity timestamp
+  // Refresh active session activity timestamp & slide expiry window forward
   touchSession: () => {
     if (typeof window !== 'undefined') {
       const session = teacherAuthService.getSession();
       if (session) {
-        session.lastActiveAt = Date.now();
+        const now = Date.now();
+        const ttlMs =
+          session.authSource === 'firebase-cloud'
+            ? 30 * 24 * 60 * 60 * 1000
+            : 24 * 60 * 60 * 1000;
+        session.lastActiveAt = now;
+        session.expiresAt = now + ttlMs;
         session.sig = computeSessionSignature(session);
         localStorage.setItem('sms_current_session', JSON.stringify(session));
       }
+    }
+  },
+
+  /**
+   * Seamless Cloud Auto-Resume:
+   * If local session expired/cleared on a device where Firebase Auth (browserLocalPersistence)
+   * still holds a verified Admin user (user did NOT explicitly log out), automatically restore
+   * the Admin session without asking for their Firebase Email/Password again.
+   */
+  tryRestoreVerifiedCloudAdminSession: async (): Promise<UserSession | null> => {
+    if (typeof window === 'undefined') return null;
+    const existing = teacherAuthService.getSession();
+    if (existing) return existing;
+    if (process.env.NODE_ENV === 'test' || !isFirebaseConfigured()) return null;
+
+    try {
+      const { firebaseSyncService } = await import('./firebaseSyncService');
+      const verifiedUser = await firebaseSyncService.getVerifiedCloudAdminUser();
+      if (!verifiedUser) return null;
+
+      const restored: UserSession = {
+        role: 'admin',
+        teacherName: 'প্রধান শিক্ষক / অ্যাডমিন',
+        cloudUid: verifiedUser.uid,
+        cloudEmail: verifiedUser.email || undefined,
+        authSource: 'firebase-cloud',
+      };
+      teacherAuthService.setSession(restored);
+      return teacherAuthService.getSession();
+    } catch {
+      return null;
     }
   },
 

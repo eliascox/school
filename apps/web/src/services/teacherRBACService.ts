@@ -150,6 +150,12 @@ class TeacherRBACService {
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
 
+    if (process.env.NODE_ENV !== 'test') {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(newTeacher).catch(() => {}))
+        .catch(() => {});
+    }
+
     return { success: true, message: 'শিক্ষক সফলভাবে যুক্ত করা হয়েছে!', teacher: newTeacher };
   }
 
@@ -236,6 +242,12 @@ class TeacherRBACService {
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
     window.dispatchEvent(new Event('storage'));
+
+    if (process.env.NODE_ENV !== 'test') {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(updatedTeacher).catch(() => {}))
+        .catch(() => {});
+    }
 
     return { success: true, message: 'শিক্ষকের তথ্য সফলভাবে আপডেট করা হয়েছে!' };
   }

@@ -304,10 +304,10 @@ export default function FirebaseCloudSyncPanel() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-200 truncate">
-                  Firebase ক্লাউড অ্যাকাউন্ট সংযুক্ত: {cloudUser.email || 'Admin User'}
+                  স্থায়ী ক্লাউড অটো-কানেক্ট সক্রিয়: {cloudUser.email || 'Admin User'}
                 </p>
                 <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
-                  অটো-সেভ সক্রিয় (ব্রাউজার রিফ্রেশেও লগইন থাকবে) • <span className="font-mono">UID: {cloudUser.uid}</span>
+                  রিয়েল-টাইম লাইভ সিঙ্ক চালু (পিসি, মোবাইল ও ওয়েবসাইট সর্বদা সিঙ্ক থাকবে) • <span className="font-mono">UID: {cloudUser.uid}</span>
                 </p>
               </div>
             </div>

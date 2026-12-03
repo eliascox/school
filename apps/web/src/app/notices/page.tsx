@@ -48,9 +48,10 @@ function PublicNoticesPortalContent() {
       .fetchLandingPageCloudData()
       .then((cloud) => {
         if (cloud.settings) {
+          settingsService.updateSettings(cloud.settings, { skipCloudSync: true });
           setSettings((prev) => ({ ...(prev || {}), ...cloud.settings } as SchoolSettings));
         }
-        if (cloud.notices && cloud.notices.length > 0) {
+        if (Array.isArray(cloud.notices)) {
           setLiveNotices(cloud.notices);
         }
       })
@@ -58,9 +59,10 @@ function PublicNoticesPortalContent() {
 
     const unsubCloud = firebaseSyncService.subscribeLandingPageCloud((cloud) => {
       if (cloud.settings) {
+        settingsService.updateSettings(cloud.settings, { skipCloudSync: true });
         setSettings((prev) => ({ ...(prev || {}), ...cloud.settings } as SchoolSettings));
       }
-      if (cloud.notices && cloud.notices.length > 0) {
+      if (Array.isArray(cloud.notices)) {
         setLiveNotices(cloud.notices);
       }
     });

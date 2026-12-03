@@ -264,6 +264,15 @@ class ClassSectionService {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(classes));
       this.notifyListeners();
       window.dispatchEvent(new CustomEvent('sms_academic_classes_changed', { detail: classes }));
+      if (process.env.NODE_ENV !== 'test') {
+        import('./firebaseSyncService')
+          .then(({ firebaseSyncService }) => {
+            classes.forEach((cls) => {
+              firebaseSyncService.syncClassToCloud(cls).catch(() => {});
+            });
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       console.error('Failed to save academic classes', err);
     }

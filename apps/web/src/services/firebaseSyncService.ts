@@ -34,6 +34,7 @@ import {
   SchoolSettings,
   isSettingsPendingCloudSync,
   markSettingsPendingCloudSync,
+  shouldApplyCloudSettings,
 } from './settingsService';
 import { classSectionService } from './classSectionService';
 import { auditTrailService } from './auditTrailService';
@@ -315,9 +316,27 @@ export function sanitizeSettingsForCloudDoc(
   }
 }
 
+export interface LiveSyncEvent {
+  collection: string;
+  count: number;
+  syncedAt: string;
+}
+
+export interface LiveSyncRuntimeState {
+  active: boolean;
+  connectedEmail: string | null;
+  connectedUid: string | null;
+  lastSyncTime: string | null;
+}
+
 class FirebaseSyncService {
   private activeStudentsUnsub: Unsubscribe | null = null;
   private activeSettingsUnsub: Unsubscribe | null = null;
+  private liveWorkspaceUnsubs: Unsubscribe[] = [];
+  private liveWorkspaceRefCount = 0;
+  private liveSyncListeners: Array<(state: LiveSyncRuntimeState) => void> = [];
+  private liveEventListeners: Array<(event: LiveSyncEvent) => void> = [];
+  private storageBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
 
   public getCloudAuthUser(): CloudAuthUser | null {
     if (!auth?.currentUser) return null;
@@ -325,6 +344,78 @@ class FirebaseSyncService {
       uid: auth.currentUser.uid,
       email: auth.currentUser.email,
     };
+  }
+
+  public async getVerifiedCloudAdminUser(): Promise<CloudAuthUser | null> {
+    if (!auth || typeof window === 'undefined') return null;
+    await this.waitForCloudAuthReady(3000);
+    const current = auth.currentUser;
+    if (!current) return null;
+    const isAdmin = await this.verifyFirebaseUserIsAdmin(current);
+    if (!isAdmin) return null;
+    return {
+      uid: current.uid,
+      email: current.email,
+    };
+  }
+
+  public getLiveSyncState(): LiveSyncRuntimeState {
+    const user = this.getCloudAuthUser();
+    const lastSyncTime =
+      typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY_LAST_CLOUD_SYNC) : null;
+    return {
+      active: this.liveWorkspaceUnsubs.length > 0 && Boolean(user),
+      connectedEmail: user?.email || null,
+      connectedUid: user?.uid || null,
+      lastSyncTime,
+    };
+  }
+
+  public subscribeLiveSyncState(
+    listener: (state: LiveSyncRuntimeState) => void
+  ): () => void {
+    this.liveSyncListeners.push(listener);
+    listener(this.getLiveSyncState());
+    return () => {
+      this.liveSyncListeners = this.liveSyncListeners.filter((l) => l !== listener);
+    };
+  }
+
+  private notifyLiveSyncState(): void {
+    const state = this.getLiveSyncState();
+    this.liveSyncListeners.forEach((fn) => {
+      try {
+        fn(state);
+      } catch {}
+    });
+  }
+
+  private scheduleStorageBroadcast(): void {
+    if (typeof window === 'undefined') return;
+    if (this.storageBroadcastTimer) clearTimeout(this.storageBroadcastTimer);
+    this.storageBroadcastTimer = setTimeout(() => {
+      this.storageBroadcastTimer = null;
+      try {
+        window.dispatchEvent(new Event('storage'));
+      } catch {}
+    }, 150);
+  }
+
+  private recordLiveSyncTouch(collectionName: string, count: number): void {
+    const now = new Date().toISOString();
+    try {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, now);
+      }
+    } catch {}
+    const event: LiveSyncEvent = { collection: collectionName, count, syncedAt: now };
+    this.liveEventListeners.forEach((fn) => {
+      try {
+        fn(event);
+      } catch {}
+    });
+    this.notifyLiveSyncState();
+    this.scheduleStorageBroadcast();
   }
 
   public getRememberedCloudAuthMeta(): CloudAuthUser | null {
@@ -495,6 +586,7 @@ class FirebaseSyncService {
   }
 
   public async signOutCloudAdmin(): Promise<void> {
+    this.stopLiveWorkspaceSync();
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem(STORAGE_KEY_CLOUD_AUTH_META);
@@ -506,6 +598,7 @@ class FirebaseSyncService {
     } catch (err) {
       console.warn('[FirebaseSync] Cloud signOut warning:', err);
     }
+    this.notifyLiveSyncState();
   }
 
   /**
@@ -1223,6 +1316,7 @@ class FirebaseSyncService {
   public async deleteStudent(studentId: string): Promise<void> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const stRef = doc(firestore, 'students', studentId);
       await deleteDoc(stRef);
@@ -1312,6 +1406,7 @@ class FirebaseSyncService {
   public async syncLandingConfigToCloud(config: LandingPageConfig): Promise<void> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const landingRef = doc(firestore, 'landing_page', 'published');
       const sanitized = this.sanitizeFirestoreObject(config as unknown as Record<string, any>);
@@ -1338,6 +1433,7 @@ class FirebaseSyncService {
   public async syncNoticeToCloud(notice: Notice): Promise<void> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const noticeRef = doc(firestore, 'notices', notice.id);
       await setDoc(noticeRef, {
@@ -1356,6 +1452,7 @@ class FirebaseSyncService {
   public async deleteNoticeFromCloud(noticeId: string): Promise<void> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const noticeRef = doc(firestore, 'notices', noticeId);
       await deleteDoc(noticeRef);
@@ -1503,6 +1600,7 @@ class FirebaseSyncService {
   public async syncCertificateToCloud(cert: any): Promise<void> {
     if (!db || !cert?.id || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const safeDocId = String(cert.id).replace(/\//g, '_');
       const certRef = doc(firestore, 'certificates', safeDocId);
@@ -1523,6 +1621,7 @@ class FirebaseSyncService {
   public async deleteCertificateFromCloud(certId: string): Promise<void> {
     if (!db || !certId || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
+      await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const safeDocId = String(certId).replace(/\//g, '_');
       await deleteDoc(doc(firestore, 'certificates', safeDocId));
@@ -2282,6 +2381,7 @@ class FirebaseSyncService {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
       return { uploadedCount: 0 };
     }
+    await this.waitForCloudAuthReady();
     canonicalizeLocalStorageKeys();
     const firestore = db as Firestore;
     const data = this.buildExtendedModuleEntries();
@@ -2300,6 +2400,7 @@ class FirebaseSyncService {
    */
   public async syncLeaveToCloud(leave?: Record<string, any>): Promise<void> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    await this.waitForCloudAuthReady();
     const firestore = db as Firestore;
     if (leave && leave.id) {
       const sanitized = this.normalizeLeavePayload(leave);
@@ -2308,6 +2409,335 @@ class FirebaseSyncService {
     }
     const { teacherLeaves } = this.buildExtendedModuleEntries();
     await this.uploadCollectionDocs(firestore, 'teacher_leaves', teacherLeaves);
+  }
+
+  /**
+   * Instant single Teacher auto-sync to Firestore ('teachers' collection, strict schema-safe).
+   */
+  public async syncTeacherToCloud(teacher: Record<string, any>): Promise<void> {
+    if (!db || !teacher?.id || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      const allowed = new Set([
+        'id', 'name', 'designation', 'subject', 'qualification',
+        'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo',
+        'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash', 'uid',
+      ]);
+      const cleaned = this.sanitizeFirestoreObject(teacher, allowed);
+      if (!cleaned.id || !cleaned.name) return;
+      await setDoc(
+        doc(firestore, 'teachers', String(cleaned.id)),
+        {
+          ...cleaned,
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId,
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('[FirebaseSync] Teacher cloud sync warning:', err);
+    }
+  }
+
+  /**
+   * Instant Teacher deletion from Firestore ('teachers' collection).
+   */
+  public async deleteTeacherFromCloud(teacherId: string): Promise<void> {
+    if (!db || !teacherId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      await deleteDoc(doc(firestore, 'teachers', String(teacherId)));
+    } catch (err) {
+      console.warn('[FirebaseSync] Teacher cloud delete warning:', err);
+    }
+  }
+
+  /**
+   * Instant Class & Section auto-sync to Firestore ('classes' collection).
+   */
+  public async syncClassToCloud(cls: Record<string, any>): Promise<void> {
+    if (!db || !cls || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      const docId = String(cls.id || `cls-${cls.gradeNumber || cls.code}`);
+      const allowed = new Set([
+        'id', 'code', 'name', 'nameBn', 'gradeNumber', 'shift',
+        'classTeacher', 'totalStudents', 'sections', 'groups',
+      ]);
+      const cleaned = this.sanitizeFirestoreObject({ ...cls, id: docId }, allowed);
+      await setDoc(
+        doc(firestore, 'classes', docId),
+        {
+          ...cleaned,
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId,
+        },
+        { merge: true }
+      );
+    } catch (err) {
+      console.warn('[FirebaseSync] Class cloud sync warning:', err);
+    }
+  }
+
+  /**
+   * 📡 Real-Time Multi-Device Workspace Live Sync Engine (`onSnapshot`)
+   * Keeps PC #1, PC #2, Mobile App, and the Public Website continuously in sync
+   * whenever a verified Firebase Cloud user is signed in. Reference-counted so
+   * multiple mounted screens share one clean set of Firestore listeners.
+   */
+  public startLiveWorkspaceSync(onUpdate?: (event: LiveSyncEvent) => void): () => void {
+    if (!db || typeof window === 'undefined') return () => {};
+    if (onUpdate) {
+      this.liveEventListeners.push(onUpdate);
+    }
+    this.liveWorkspaceRefCount++;
+
+    if (this.liveWorkspaceUnsubs.length === 0 && auth?.currentUser) {
+      const firestore = db as Firestore;
+      const unsubs: Unsubscribe[] = [];
+
+      // 1. Live School Settings (timestamp-guarded so newer local edits are never clobbered)
+      unsubs.push(
+        onSnapshot(
+          doc(firestore, 'settings', 'general'),
+          (snap) => {
+            if (!snap.exists()) return;
+            const cloudSettings = snap.data() as Partial<SchoolSettings>;
+            const localSettings = settingsService.getSettings();
+            if (
+              shouldApplyCloudSettings(
+                localSettings,
+                cloudSettings,
+                localSettings.clientUpdatedAt || 0,
+                isSettingsPendingCloudSync()
+              )
+            ) {
+              settingsService.updateSettings(cloudSettings, { skipCloudSync: true });
+              this.recordLiveSyncTouch('settings', 1);
+            }
+          },
+          (err) => console.warn('[LiveSync] settings listener note:', err?.code || err)
+        )
+      );
+
+      // 2. Live Landing Page Published Config (syncs immediately with Public Website)
+      unsubs.push(
+        onSnapshot(
+          doc(firestore, 'landing_page', 'published'),
+          (snap) => {
+            if (!snap.exists()) return;
+            const cloudLanding = snap.data() as LandingPageConfig;
+            try {
+              localStorage.setItem('sms_landing_published', JSON.stringify(cloudLanding));
+              localStorage.setItem('sms_landing_draft', JSON.stringify(cloudLanding));
+            } catch {}
+            this.recordLiveSyncTouch('landing_page', 1);
+          },
+          (err) => console.warn('[LiveSync] landing_page listener note:', err?.code || err)
+        )
+      );
+
+      // 3. Live Students Directory (protects local students from empty unseeded cloud)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'students'),
+          (snap) => {
+            const list: Student[] = [];
+            snap.forEach((d) => list.push({ ...d.data(), id: d.id } as Student));
+            const hasExplicitRemoval =
+              !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+            if (list.length > 0 || hasExplicitRemoval) {
+              try {
+                localStorage.setItem('sms_students', JSON.stringify(list));
+                if (typeof studentService.notifyExternalUpdate === 'function') {
+                  studentService.notifyExternalUpdate();
+                }
+              } catch {}
+              this.recordLiveSyncTouch('students', list.length);
+            }
+          },
+          (err) => console.warn('[LiveSync] students listener note:', err?.code || err)
+        )
+      );
+
+      // 4. Live Official Notices (instant Website + Dashboard + Mobile App sync)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'notices'),
+          (snap) => {
+            const list: Notice[] = [];
+            snap.forEach((d) => list.push({ ...d.data(), id: d.id } as Notice));
+            const hasExplicitRemoval =
+              !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+            if (list.length > 0 || hasExplicitRemoval) {
+              list.sort((a, b) => {
+                if (a.isPinned && !b.isPinned) return -1;
+                if (!a.isPinned && b.isPinned) return 1;
+                return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+              });
+              try {
+                localStorage.setItem('sms_notices', JSON.stringify(list));
+              } catch {}
+              this.recordLiveSyncTouch('notices', list.length);
+            }
+          },
+          (err) => console.warn('[LiveSync] notices listener note:', err?.code || err)
+        )
+      );
+
+      // 5. Live Teachers Directory (preserves local PBKDF2 password hashes)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'teachers'),
+          (snap) => {
+            const list: any[] = [];
+            snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
+            if (list.length > 0) {
+              const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+              const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
+              existingLocal.forEach((t) => {
+                if (t?.id && (t.passwordHash || t.password)) {
+                  localHashById.set(String(t.id), {
+                    passwordHash: t.passwordHash || t.password,
+                    mustChangePassword: t.mustChangePassword,
+                  });
+                }
+              });
+              const merged = list.map((t) => {
+                const localCred = localHashById.get(String(t.id));
+                return localCred && !t.passwordHash ? { ...t, ...localCred } : t;
+              });
+              try {
+                localStorage.setItem('sms_rbac_teachers', JSON.stringify(merged));
+                localStorage.setItem('sms_teachers_list', JSON.stringify(merged));
+              } catch {}
+              this.recordLiveSyncTouch('teachers', merged.length);
+            }
+          },
+          (err) => console.warn('[LiveSync] teachers listener note:', err?.code || err)
+        )
+      );
+
+      // 6. Live Classes & Sections
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'classes'),
+          (snap) => {
+            const list: any[] = [];
+            snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
+            if (list.length > 0) {
+              list.sort((a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99));
+              try {
+                localStorage.setItem('sms_academic_classes', JSON.stringify(list));
+              } catch {}
+              this.recordLiveSyncTouch('classes', list.length);
+            }
+          },
+          (err) => console.warn('[LiveSync] classes listener note:', err?.code || err)
+        )
+      );
+
+      // 7. Live Teacher Leave Applications (instant Mobile <-> PC approval sync)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'teacher_leaves'),
+          (snap) => {
+            const list: any[] = [];
+            snap.forEach((d) => {
+              const raw = d.data();
+              list.push({ ...raw, id: d.id });
+            });
+            const hasExplicitRemoval =
+              !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+            if (list.length > 0 || hasExplicitRemoval) {
+              try {
+                localStorage.setItem('sms_teacher_leave_applications', JSON.stringify(list));
+              } catch {}
+              this.recordLiveSyncTouch('teacher_leaves', list.length);
+            }
+          },
+          (err) => console.warn('[LiveSync] teacher_leaves listener note:', err?.code || err)
+        )
+      );
+
+      // 8. Live Exam Marks & Daily Attendance Records
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'exam_marks'),
+          (snap) => {
+            let applied = 0;
+            snap.forEach((d) => {
+              const data = d.data();
+              if (data?.storageKey && typeof data?.value === 'string') {
+                try {
+                  localStorage.setItem(data.storageKey, data.value);
+                  applied++;
+                } catch {}
+              }
+            });
+            if (applied > 0) {
+              this.recordLiveSyncTouch('exam_marks', applied);
+            }
+          },
+          (err) => console.warn('[LiveSync] exam_marks listener note:', err?.code || err)
+        )
+      );
+
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'attendance_records'),
+          (snap) => {
+            let applied = 0;
+            snap.forEach((d) => {
+              const data = d.data();
+              if (data?.storageKey && typeof data?.value === 'string') {
+                try {
+                  localStorage.setItem(data.storageKey, data.value);
+                  applied++;
+                } catch {}
+              }
+            });
+            if (applied > 0) {
+              this.recordLiveSyncTouch('attendance_records', applied);
+            }
+          },
+          (err) => console.warn('[LiveSync] attendance_records listener note:', err?.code || err)
+        )
+      );
+
+      this.liveWorkspaceUnsubs = unsubs;
+      this.notifyLiveSyncState();
+    }
+
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      if (onUpdate) {
+        this.liveEventListeners = this.liveEventListeners.filter((l) => l !== onUpdate);
+      }
+      this.liveWorkspaceRefCount = Math.max(0, this.liveWorkspaceRefCount - 1);
+      if (this.liveWorkspaceRefCount === 0) {
+        this.stopLiveWorkspaceSync();
+      }
+    };
+  }
+
+  public stopLiveWorkspaceSync(): void {
+    this.liveWorkspaceUnsubs.forEach((fn) => {
+      try {
+        fn();
+      } catch {}
+    });
+    this.liveWorkspaceUnsubs = [];
+    this.liveWorkspaceRefCount = 0;
+    this.notifyLiveSyncState();
   }
 
   /**

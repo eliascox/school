@@ -95,7 +95,8 @@ Write-Host "Asset integrity OK: POSIX paths verified (0 backslashes), assets/www
 
 $apkItem = Get-Item final-signed.apk
 $apkSizeMb = [Math]::Round($apkItem.Length / 1MB, 2)
-Write-Host "SUCCESS! Generated signed BHS APP APK v3.1.0: $($apkItem.FullName), Size: $($apkItem.Length) bytes ($apkSizeMb MB)"
+$manifestVersion = ([xml](Get-Content "$BUILD_DIR\AndroidManifest.xml")).manifest.versionName
+Write-Host "SUCCESS! Generated signed BHS APP APK v$manifestVersion`: $($apkItem.FullName), Size: $($apkItem.Length) bytes ($apkSizeMb MB)"
 
 # Copy signed APK to web downloads (single clean bhs-app.apk in public & out)
 $webDownloads = "$REPO_DIR\apps\web\public\downloads"
@@ -109,4 +110,4 @@ if (Test-Path $WEB_OUT_DIR) {
     Remove-Item -Force -ErrorAction SilentlyContinue "$outDownloads\school-app.apk", "$outDownloads\baraitoli-school.apk"
     Copy-Item final-signed.apk "$outDownloads\bhs-app.apk" -Force
 }
-Write-Host "Copied zero-404 BHS APP APK v3.1.0 to public/downloads/bhs-app.apk and out/downloads/bhs-app.apk"
+Write-Host "Copied zero-404 BHS APP APK v$manifestVersion to public/downloads/bhs-app.apk and out/downloads/bhs-app.apk"

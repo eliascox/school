@@ -109,6 +109,18 @@ function LoginForm() {
       } else if (allowSelfSetup) {
         setIdentifier('admin');
       }
+
+      // Auto-resume already-signed-in verified Firebase Cloud Admin session (no repeated login!)
+      if (roleParam !== 'teacher') {
+        teacherAuthService
+          .tryRestoreVerifiedCloudAdminSession()
+          .then((restored) => {
+            if (restored && restored.role === 'admin') {
+              router.replace('/dashboard');
+            }
+          })
+          .catch(() => {});
+      }
     }
 
     return () => {

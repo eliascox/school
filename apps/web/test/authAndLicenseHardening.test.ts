@@ -104,6 +104,22 @@ describe('Auth & License Security Hardening (Phase 1)', () => {
       expect(blocked.requiresCloudAuth).toBe(true);
       expect(teacherAuthService.getSession()).toBeNull();
     });
+
+    it('grants 30-day sliding persistence to verified Firebase Cloud Admin sessions', () => {
+      const before = Date.now();
+      teacherAuthService.setSession({
+        role: 'admin',
+        teacherName: 'প্রধান শিক্ষক / অ্যাডমিন',
+        cloudUid: 'sXHTp7LN7We9PxBaeCPPhcTpoXo1',
+        cloudEmail: 'baraitalischool@gmail.com',
+        authSource: 'firebase-cloud',
+      });
+      const session = teacherAuthService.getSession();
+      expect(session).not.toBeNull();
+      expect(session?.authSource).toBe('firebase-cloud');
+      // Verify >= 29 days lifetime (30-day persistent cloud session)
+      expect((session!.expiresAt || 0) - before).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    });
   });
 
   describe('Teacher RBAC password hardening (no "123456" fallback)', () => {

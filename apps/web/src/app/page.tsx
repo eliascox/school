@@ -87,6 +87,7 @@ export default function PublicSchoolHomePage() {
 
     const applyCloudData = (cloudData: LandingPageCloudData) => {
       if (cloudData.settings) {
+        settingsService.updateSettings(cloudData.settings, { skipCloudSync: true });
         setSettings((prev) => ({ ...(prev || {}), ...cloudData.settings } as SchoolSettings));
       }
       if (cloudData.landingConfig) {
@@ -97,7 +98,7 @@ export default function PublicSchoolHomePage() {
           }
         } catch {}
       }
-      if (cloudData.notices && cloudData.notices.length > 0) {
+      if (Array.isArray(cloudData.notices)) {
         setNotices(cloudData.notices);
         try {
           if (typeof window !== 'undefined') {

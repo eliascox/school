@@ -421,18 +421,47 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
     };
   }, []);
 
+  const [cloudLiveActive, setCloudLiveActive] = useState(false);
+  const [cloudPullingNow, setCloudPullingNow] = useState(false);
+
   useEffect(() => {
     setSyncStatus(syncQueueService.getSyncStatus());
     const handleSyncChange = (e: any) => {
       setSyncStatus(e.detail);
     };
     window.addEventListener('sms:sync-status-changed', handleSyncChange);
+
+    let unsubLive: (() => void) | null = null;
+    import('@/services/firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        unsubLive = firebaseSyncService.subscribeLiveSyncState((st) => {
+          setCloudLiveActive(st.active || Boolean(st.connectedUid));
+        });
+      })
+      .catch(() => {});
+
     return () => {
       window.removeEventListener('sms:sync-status-changed', handleSyncChange);
+      if (unsubLive) unsubLive();
     };
   }, []);
 
   useEffect(() => {
+    let mounted = true;
+    const init = async () => {
+      let activeSession = teacherAuthService.getSession();
+      if (!activeSession) {
+        activeSession = await teacherAuthService.tryRestoreVerifiedCloudAdminSession();
+      }
+      if (!mounted) return;
+      if (!activeSession) {
+        router.push('/login/');
+      } else {
+        setSession((prev) => (areSessionsEqual(prev, activeSession) ? prev : activeSession));
+      }
+      setIsLoading(false);
+    };
+
     const handleStorage = () => {
       const activeSession = teacherAuthService.getSession();
       if (!activeSession) {
@@ -443,9 +472,12 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
       setIsLoading(false);
     };
 
-    handleStorage();
+    init();
     window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+    return () => {
+      mounted = false;
+      window.removeEventListener('storage', handleStorage);
+    };
   }, [router]);
 
   useEffect(() => {
@@ -473,7 +505,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
   };
 
   const handleSyncClick = async () => {
-    if (syncStatus.isSyncing) return;
+    if (syncStatus.isSyncing || cloudPullingNow) return;
     if (syncStatus.pendingCount > 0) {
       const choice = await confirmDialog({
         title: 'সেন্ট্রাল সিঙ্ক স্ট্যাটাস',
@@ -497,7 +529,19 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         }
       }
     } else {
-      await syncQueueService.syncAll();
+      setCloudPullingNow(true);
+      try {
+        await syncQueueService.syncAll();
+        const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+        if (firebaseSyncService.getCloudAuthUser()) {
+          const pullRes = await firebaseSyncService.pullAllFromCloud();
+          showToast(pullRes.message, 'success');
+        }
+      } catch {
+        showToast('লোকাল সিঙ্ক সম্পন্ন হয়েছে।', 'info');
+      } finally {
+        setCloudPullingNow(false);
+      }
     }
   };
 
@@ -585,11 +629,11 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           </Link>
         )}
 
-        {/* 🔄 Two-Way Central Sync Status Badge */}
+        {/* 🔄 Two-Way Central & Firebase Real-Time Sync Status Badge */}
         <button
           type="button"
           onClick={handleSyncClick}
-          disabled={syncStatus.isSyncing}
+          disabled={syncStatus.isSyncing || cloudPullingNow}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer select-none active:scale-95 ${
             !syncStatus.isOnline
               ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
@@ -600,12 +644,14 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           title={
             !syncStatus.isOnline
               ? `অফলাইন মোড: ${syncStatus.pendingCount}টি পরিবর্তন অফলাইনে সংরক্ষিত`
-              : syncStatus.isSyncing
-              ? 'সেন্ট্রাল সার্ভারে সিঙ্ক হচ্ছে...'
+              : syncStatus.isSyncing || cloudPullingNow
+              ? 'ফায়ারবেস ক্লাউড থেকে সিঙ্ক হচ্ছে...'
+              : cloudLiveActive
+              ? 'ফায়ারবেস ক্লাউড রিয়েল-টাইম সিঙ্ক সচল (ক্লিক করে এখনই রিফ্রেশ করুন)'
               : 'সেন্ট্রাল সার্ভারের সাথে ডেটা সিঙ্ক সচল (ক্লিক করে এখনই সিঙ্ক করুন)'
           }
         >
-          {syncStatus.isSyncing ? (
+          {syncStatus.isSyncing || cloudPullingNow ? (
             <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500" />
           ) : !syncStatus.isOnline ? (
             <CloudOff className="w-3.5 h-3.5 text-amber-500" />
@@ -613,12 +659,14 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
             <Cloud className="w-3.5 h-3.5 text-emerald-500" />
           )}
           <span className="hidden md:inline text-[11px]">
-            {syncStatus.isSyncing
+            {syncStatus.isSyncing || cloudPullingNow
               ? 'সিঙ্ক হচ্ছে...'
               : !syncStatus.isOnline
               ? `অফলাইন (${syncStatus.pendingCount})`
               : syncStatus.pendingCount > 0
               ? `পেন্ডিং (${syncStatus.pendingCount})`
+              : cloudLiveActive
+              ? 'ক্লাউড লাইভ'
               : 'সিঙ্ক সচল'}
           </span>
         </button>

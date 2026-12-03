@@ -119,19 +119,86 @@ export default function PublicMobileAppPage() {
     setHydrated(true);
   }, []);
 
-  // Fast initial paint from localStorage, then single non-blocking background cloud pull
+  // Fast initial paint from localStorage, auto-resume verified Firebase Admin session,
+  // and attach real-time multi-device Firestore listeners so mobile <-> PC <-> website stay live!
   useEffect(() => {
+    let active = true;
+    let stopLiveSync: (() => void) | null = null;
+    let unsubCloudAuth: (() => void) | null = null;
+
     loadLocalAppData();
 
-    if (!didInitialCloudPullRef.current) {
-      didInitialCloudPullRef.current = true;
-      setSyncing(true);
-      firebaseSyncService
-        .pullAllFromCloud()
-        .then(() => loadLocalAppData())
-        .catch(() => {})
-        .finally(() => setSyncing(false));
-    }
+    teacherAuthService
+      .tryRestoreVerifiedCloudAdminSession()
+      .then((restored) => {
+        if (!active) return;
+        if (restored) {
+          teacherAuthService.touchSession();
+          setSession(restored);
+          loadLocalAppData();
+        }
+      })
+      .catch(() => {});
+
+    unsubCloudAuth = firebaseSyncService.subscribeCloudAuth((cloudUser) => {
+      if (!active) return;
+      if (cloudUser) {
+        if (!stopLiveSync) {
+          stopLiveSync = firebaseSyncService.startLiveWorkspaceSync(() => {
+            if (active) loadLocalAppData();
+          });
+        }
+        if (!didInitialCloudPullRef.current) {
+          didInitialCloudPullRef.current = true;
+          setSyncing(true);
+          firebaseSyncService
+            .pullAllFromCloud()
+            .then(() => {
+              if (active) loadLocalAppData();
+            })
+            .catch(() => {})
+            .finally(() => {
+              if (active) setSyncing(false);
+            });
+        }
+      } else {
+        if (stopLiveSync) {
+          stopLiveSync();
+          stopLiveSync = null;
+        }
+        // Public/unauthenticated visitor still receives live school branding & notices
+        if (!didInitialCloudPullRef.current) {
+          didInitialCloudPullRef.current = true;
+          firebaseSyncService
+            .fetchLandingPageCloudData()
+            .then((pub) => {
+              if (!active) return;
+              if (pub.settings) {
+                settingsService.updateSettings(pub.settings, { skipCloudSync: true });
+              }
+              if (Array.isArray(pub.notices)) {
+                try {
+                  localStorage.setItem('sms_notices', JSON.stringify(pub.notices));
+                } catch {}
+              }
+              loadLocalAppData();
+            })
+            .catch(() => {});
+        }
+      }
+    });
+
+    const handleStorage = () => {
+      if (active) loadLocalAppData();
+    };
+    window.addEventListener('storage', handleStorage);
+
+    return () => {
+      active = false;
+      window.removeEventListener('storage', handleStorage);
+      if (stopLiveSync) stopLiveSync();
+      if (unsubCloudAuth) unsubCloudAuth();
+    };
   }, [loadLocalAppData]);
 
   const handleManualSync = async () => {

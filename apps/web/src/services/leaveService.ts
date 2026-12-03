@@ -109,6 +109,12 @@ class LeaveService {
     window.dispatchEvent(new Event('storage'));
     this.notify();
 
+    if (process.env.NODE_ENV !== 'test') {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncLeaveToCloud(newLeave).catch(() => {}))
+        .catch(() => {});
+    }
+
     return { success: true, message: 'প্রধান শিক্ষক বরাবর ছুটির আবেদন সফলভাবে সাবমিট করা হয়েছে!', leave: newLeave };
   }
 
@@ -147,6 +153,12 @@ class LeaveService {
 
     window.dispatchEvent(new Event('storage'));
     this.notify();
+
+    if (process.env.NODE_ENV !== 'test') {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncLeaveToCloud(leaves[idx]).catch(() => {}))
+        .catch(() => {});
+    }
 
     return { 
       success: true, 

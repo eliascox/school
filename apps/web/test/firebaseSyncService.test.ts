@@ -314,5 +314,12 @@ describe('firebaseSyncService Unit Tests', () => {
     const badAutofill = await firebaseSyncService.signInCloudAdmin('admin', 'somePassword');
     expect(badAutofill.success).toBe(false);
     expect(badAutofill.errorCode).toBe('auth/invalid-email');
+
+    // Live workspace sync state & reference-counted start/stop remain safe when unauthenticated
+    const initialState = firebaseSyncService.getLiveSyncState();
+    expect(initialState.active).toBe(false);
+    const stop = firebaseSyncService.startLiveWorkspaceSync();
+    expect(typeof stop).toBe('function');
+    stop();
   });
 });
