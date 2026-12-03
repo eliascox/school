@@ -41,6 +41,7 @@ import {
 } from '../src/services/settingsService';
 import { canonicalizeLocalStorageKeys } from '../src/lib/storageMigration';
 import { backupService } from '../src/services/backupService';
+import { DESIGNATED_FIREBASE_ADMIN_UID as CORE_ADMIN_UID } from '../src/lib/firebaseAuthCore';
 
 describe('firebaseSyncService Unit Tests', () => {
   beforeEach(() => {
@@ -321,5 +322,12 @@ describe('firebaseSyncService Unit Tests', () => {
     const stop = firebaseSyncService.startLiveWorkspaceSync();
     expect(typeof stop).toBe('function');
     stop();
+  });
+
+  it('re-exports unified DESIGNATED_FIREBASE_ADMIN_UID and delegates password reset validation', async () => {
+    expect(DESIGNATED_FIREBASE_ADMIN_UID).toBe(CORE_ADMIN_UID);
+    const badReset = await firebaseSyncService.sendCloudAdminPasswordReset('admin');
+    expect(badReset.success).toBe(false);
+    expect(badReset.message).toContain('ইমেইল');
   });
 });

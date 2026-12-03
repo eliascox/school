@@ -154,15 +154,6 @@ export function createFirebaseAuthService(
     password: string,
     options?: { requireAdmin?: boolean }
   ): Promise<FirebaseAuthOperationResult> => {
-    const authInstance = deps.getAuthInstance();
-    if (!authInstance) {
-      return {
-        success: false,
-        code: 'auth/not-initialized',
-        message: 'Firebase Auth সক্রিয় নয়। কনফিগারেশন যাচাই করুন।',
-      };
-    }
-
     const emailCheck = validateFirebaseEmailInput(email);
     if (!emailCheck.valid) {
       return {
@@ -177,6 +168,15 @@ export function createFirebaseAuthService(
         success: false,
         code: 'auth/missing-password',
         message: 'অনুগ্রহ করে Firebase পাসওয়ার্ড লিখুন।',
+      };
+    }
+
+    const authInstance = deps.getAuthInstance();
+    if (!authInstance) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Firebase Auth সক্রিয় নয়। কনফিগারেশন যাচাই করুন।',
       };
     }
 
@@ -219,21 +219,21 @@ export function createFirebaseAuthService(
   const sendPasswordReset = async (
     email: string
   ): Promise<FirebaseAuthOperationResult> => {
-    const authInstance = deps.getAuthInstance();
-    if (!authInstance) {
-      return {
-        success: false,
-        code: 'auth/not-initialized',
-        message: 'Firebase Auth সক্রিয় নয়।',
-      };
-    }
-
     const emailCheck = validateFirebaseEmailInput(email);
     if (!emailCheck.valid) {
       return {
         success: false,
         code: 'auth/invalid-email',
         message: emailCheck.error || 'সঠিক Firebase ইমেইল লিখুন।',
+      };
+    }
+
+    const authInstance = deps.getAuthInstance();
+    if (!authInstance) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Firebase Auth সক্রিয় নয়।',
       };
     }
 

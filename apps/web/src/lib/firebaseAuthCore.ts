@@ -86,8 +86,13 @@ export function resolveFirebaseIdentity(
       ? safeClaims.teacherId.trim()
       : null;
 
+  const hasUnverifiedClaimEmail =
+    'email' in safeClaims &&
+    safeClaims.email != null &&
+    safeClaims.email_verified === false;
   const isAdmin =
-    user.uid === DESIGNATED_FIREBASE_ADMIN_UID || claimRole === 'admin';
+    user.uid === DESIGNATED_FIREBASE_ADMIN_UID ||
+    (claimRole === 'admin' && !hasUnverifiedClaimEmail);
   const isTeacher = !isAdmin && claimRole === 'teacher';
   const role: FirebaseAuthRole = isAdmin
     ? 'admin'

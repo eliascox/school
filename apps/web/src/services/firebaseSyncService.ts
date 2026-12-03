@@ -18,16 +18,12 @@ import {
   Unsubscribe,
   Firestore
 } from 'firebase/firestore';
-import {
-  signInWithEmailAndPassword,
-  signOut,
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  setPersistence,
-  browserLocalPersistence,
-  User,
-} from 'firebase/auth';
 import { db, auth, isFirebaseConfigured, firebaseConfig } from '../lib/firebase';
+import {
+  DESIGNATED_FIREBASE_ADMIN_UID,
+  resolveFirebaseIdentity,
+} from '../lib/firebaseAuthCore';
+import { firebaseAuthService } from './firebaseAuthService';
 import { studentService, Student } from './studentService';
 import {
   settingsService,
@@ -229,39 +225,15 @@ function isPermissionDeniedError(err: any): boolean {
   return code === 'permission-denied' || msg.includes('missing or insufficient permissions');
 }
 
-function mapFirebaseAuthErrorMessage(err: any): string {
-  const code = String(err?.code || '').toLowerCase();
-  if (
-    code.includes('invalid-credential') ||
-    code.includes('wrong-password') ||
-    code.includes('user-not-found')
-  ) {
-    return 'ইমেইল বা পাসওয়ার্ড সঠিক নয়। অনুগ্রহ করে আবার যাচাই করুন।';
-  }
-  if (code.includes('invalid-email')) {
-    return 'সঠিক ইমেইল ঠিকানা লিখুন।';
-  }
-  if (code.includes('too-many-requests')) {
-    return 'অতিরিক্ত চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
-  }
-  if (code.includes('network-request-failed')) {
-    return 'ইন্টারনেট সংযোগ ব্যর্থ হয়েছে। নেটওয়ার্ক যাচাই করুন।';
-  }
-  if (code.includes('operation-not-allowed')) {
-    return 'Firebase Authentication-এ Email/Password চালু নেই।';
-  }
-  return err?.message || 'Firebase সাইন-ইন সম্পন্ন করা যায়নি।';
-}
-
 export interface CloudAuthUser {
   uid: string;
   email: string | null;
 }
 
 /**
- * Designated Firebase Console Admin UID (kept in strict lockstep with firestore.rules isAdmin()).
+ * Re-exported from `firebaseAuthCore` (kept in strict lockstep with firestore.rules isAdmin()).
  */
-export const DESIGNATED_FIREBASE_ADMIN_UID = 'sXHTp7LN7We9PxBaeCPPhcTpoXo1';
+export { DESIGNATED_FIREBASE_ADMIN_UID };
 
 /**
  * Pure RBAC guard: verifies that an authenticated Firebase user holds genuine Admin authority
@@ -272,14 +244,9 @@ export function isVerifiedCloudAdminIdentity(
   claims?: Record<string, unknown> | null
 ): boolean {
   if (!uid || typeof uid !== 'string') return false;
-  if (uid === DESIGNATED_FIREBASE_ADMIN_UID) return true;
-  if (claims && claims.role === 'admin') {
-    if ('email' in claims && claims.email != null && claims.email_verified === false) {
-      return false;
-    }
-    return true;
-  }
-  return false;
+  return Boolean(
+    resolveFirebaseIdentity({ uid, email: null, isAnonymous: false }, claims ?? null)?.isAdmin
+  );
 }
 
 const SETTINGS_MEDIA_KEYS_BOUNDED = [
@@ -347,15 +314,12 @@ class FirebaseSyncService {
   }
 
   public async getVerifiedCloudAdminUser(): Promise<CloudAuthUser | null> {
-    if (!auth || typeof window === 'undefined') return null;
-    await this.waitForCloudAuthReady(3000);
-    const current = auth.currentUser;
-    if (!current) return null;
-    const isAdmin = await this.verifyFirebaseUserIsAdmin(current);
-    if (!isAdmin) return null;
+    if (typeof window === 'undefined') return null;
+    const identity = await firebaseAuthService.waitUntilReady(3000);
+    if (!identity || !identity.isAdmin) return null;
     return {
-      uid: current.uid,
-      email: current.email,
+      uid: identity.uid,
+      email: identity.email,
     };
   }
 
@@ -434,28 +398,19 @@ class FirebaseSyncService {
   }
 
   public async waitForCloudAuthReady(timeoutMs: number = 2000): Promise<void> {
-    if (!auth || typeof window === 'undefined') return;
-    if (auth.currentUser) return;
-    if (typeof (auth as any).authStateReady === 'function') {
-      try {
-        await withTimeout((auth as any).authStateReady(), timeoutMs);
-      } catch {
-        // Proceed gracefully if authStateReady times out
-      }
-    }
+    if (typeof window === 'undefined') return;
+    await firebaseAuthService.waitUntilReady(timeoutMs);
   }
 
   public subscribeCloudAuth(
     callback: (user: CloudAuthUser | null, ready?: boolean) => void
   ): () => void {
-    if (!auth || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
       callback(null, true);
       return () => {};
     }
-    let resolvedOnce = false;
-    const unsub = onAuthStateChanged(auth, (user) => {
-      resolvedOnce = true;
-      const mapped = user ? { uid: user.uid, email: user.email } : null;
+    return firebaseAuthService.subscribeIdentity((identity, ready) => {
+      const mapped = identity ? { uid: identity.uid, email: identity.email } : null;
       if (mapped) {
         try {
           localStorage.setItem(
@@ -467,122 +422,65 @@ class FirebaseSyncService {
           this.syncSettingsToCloud(settingsService.getSettings()).catch(() => {});
         }
       }
-      callback(mapped, true);
+      callback(mapped, ready);
     });
-    if (typeof (auth as any).authStateReady === 'function') {
-      (auth as any).authStateReady().then(() => {
-        if (!resolvedOnce) {
-          resolvedOnce = true;
-          callback(this.getCloudAuthUser(), true);
-        }
-      }).catch(() => {});
-    }
-    return unsub;
   }
 
   public async signInCloudAdmin(
     email: string,
     password: string
   ): Promise<{ success: boolean; message: string; user?: CloudAuthUser; errorCode?: string }> {
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !password) {
-      return { success: false, message: 'ইমেইল এবং পাসওয়ার্ড উভয়ই লিখুন।' };
-    }
-    if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    const res = await firebaseAuthService.signInWithEmail(email, password, {
+      requireAdmin: true,
+    });
+    if (!res.success || !res.identity) {
       return {
         success: false,
-        errorCode: 'auth/invalid-email',
-        message: 'এটি লোকাল ইউজারনেম নয় — অনুগ্রহ করে Firebase Authentication-এ নিবন্ধিত সম্পূর্ণ অ্যাডমিন ইমেইল (যেমন: yourname@gmail.com) দিন।',
+        errorCode:
+          res.code === 'auth/unauthorized-admin' ? 'auth/not-admin' : res.code,
+        message: res.message,
       };
     }
-    if (!auth) {
-      return { success: false, errorCode: 'auth/unavailable', message: 'Firebase Auth এই পরিবেশে সক্রিয় নয়।' };
-    }
-    try {
-      await setPersistence(auth, browserLocalPersistence).catch(() => {});
-      const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      const isAllowedAdmin = await this.verifyFirebaseUserIsAdmin(cred.user);
-      if (!isAllowedAdmin) {
-        await signOut(auth).catch(() => {});
-        return {
-          success: false,
-          errorCode: 'auth/not-admin',
-          message: 'এই Firebase অ্যাকাউন্টে অ্যাডমিন অনুমতি নেই! কেবল অনুমোদিত প্রধান শিক্ষক/অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করা যাবে।',
-        };
-      }
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem(
-            STORAGE_KEY_CLOUD_AUTH_META,
-            JSON.stringify({ uid: cred.user.uid, email: cred.user.email, signedInAt: Date.now() })
-          );
-        } catch {}
-      }
-      if (typeof sessionStorage !== 'undefined') {
-        try {
-          sessionStorage.removeItem('sms_cloud_restore_checked');
-          sessionStorage.removeItem('sms_students_cloud_pull_done');
-        } catch {
-          // Ignore sessionStorage restrictions
-        }
-      }
-      const user: CloudAuthUser = {
-        uid: cred.user.uid,
-        email: cred.user.email,
-      };
-      if (isSettingsPendingCloudSync()) {
-        this.syncSettingsToCloud(settingsService.getSettings()).catch(() => {});
-      }
-      return {
-        success: true,
-        message: 'Firebase ক্লাউড অ্যাকাউন্ট সফলভাবে সংযুক্ত হয়েছে (ব্রাউজারে অটো-সেভ থাকবে)।',
-        user,
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        errorCode: String(err?.code || ''),
-        message: mapFirebaseAuthErrorMessage(err),
-      };
-    }
-  }
 
-  private async verifyFirebaseUserIsAdmin(user: User): Promise<boolean> {
-    if (!user) return false;
-    if (isVerifiedCloudAdminIdentity(user.uid, null)) return true;
-    try {
-      const tokenRes = await user.getIdTokenResult();
-      return isVerifiedCloudAdminIdentity(user.uid, tokenRes?.claims as Record<string, unknown>);
-    } catch {
-      return false;
+    const user: CloudAuthUser = {
+      uid: res.identity.uid,
+      email: res.identity.email,
+    };
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY_CLOUD_AUTH_META,
+          JSON.stringify({ ...user, signedInAt: Date.now() })
+        );
+      } catch {}
     }
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.removeItem('sms_cloud_restore_checked');
+        sessionStorage.removeItem('sms_students_cloud_pull_done');
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
+    if (isSettingsPendingCloudSync()) {
+      this.syncSettingsToCloud(settingsService.getSettings()).catch(() => {});
+    }
+    this.notifyLiveSyncState();
+    return {
+      success: true,
+      message: 'Firebase ক্লাউড অ্যাকাউন্ট সফলভাবে সংযুক্ত হয়েছে (ব্রাউজারে অটো-সেভ থাকবে)।',
+      user,
+    };
   }
 
   public async sendCloudAdminPasswordReset(
     email: string
   ): Promise<{ success: boolean; message: string }> {
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanEmail.includes('.')) {
-      return {
-        success: false,
-        message: 'পাসওয়ার্ড রিসেট লিংক পেতে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল ঠিকানা লিখুন।',
-      };
-    }
-    if (!auth) {
-      return { success: false, message: 'Firebase Auth এই পরিবেশে সক্রিয় নয়।' };
-    }
-    try {
-      await sendPasswordResetEmail(auth, cleanEmail);
-      return {
-        success: true,
-        message: `${cleanEmail} ঠিকানায় নিরাপদ Firebase পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইমেইল ইনবক্স (বা স্প্যাম ফোল্ডার) চেক করুন।`,
-      };
-    } catch (err: any) {
-      return {
-        success: false,
-        message: mapFirebaseAuthErrorMessage(err),
-      };
-    }
+    const res = await firebaseAuthService.sendPasswordReset(email);
+    return {
+      success: res.success,
+      message: res.message,
+    };
   }
 
   public async signOutCloudAdmin(): Promise<void> {
@@ -592,9 +490,8 @@ class FirebaseSyncService {
         localStorage.removeItem(STORAGE_KEY_CLOUD_AUTH_META);
       } catch {}
     }
-    if (!auth) return;
     try {
-      await signOut(auth);
+      await firebaseAuthService.signOutUser();
     } catch (err) {
       console.warn('[FirebaseSync] Cloud signOut warning:', err);
     }

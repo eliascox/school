@@ -53,6 +53,13 @@ describe('firebaseAuthCore — Firebase 13 Modular Auth Pure Logic', () => {
       expect(teacherId?.isTeacher).toBe(true);
       expect(teacherId?.isAdmin).toBe(false);
       expect(teacherId?.teacherId).toBe('T-104');
+
+      const unverifiedAdmin = resolveFirebaseIdentity(
+        { uid: 'unverified-admin-uid', email: 'head@bhsedu.org', isAnonymous: false },
+        { role: 'admin', email: 'head@bhsedu.org', email_verified: false }
+      );
+      expect(unverifiedAdmin?.isAdmin).toBe(false);
+      expect(unverifiedAdmin?.role).toBe('unauthorized');
     });
 
     it('marks non-admin, non-teacher authenticated users as unauthorized', () => {
