@@ -47,12 +47,16 @@ function killProcessTree(pid) {
 }
 
 function clearNextCache(fullClean = false) {
-  const targetDir = fullClean ? nextDir : path.join(nextDir, 'types');
-  if (fs.existsSync(targetDir)) {
-    try {
-      fs.rmSync(targetDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
-    } catch (err) {
-      console.warn(`[build.mjs] Warning: could not fully remove ${targetDir}:`, err?.message || err);
+  const targets = fullClean
+    ? [nextDir]
+    : [path.join(nextDir, 'types'), path.join(nextDir, 'dev', 'types')];
+  for (const targetDir of targets) {
+    if (fs.existsSync(targetDir)) {
+      try {
+        fs.rmSync(targetDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
+      } catch (err) {
+        console.warn(`[build.mjs] Warning: could not fully remove ${targetDir}:`, err?.message || err);
+      }
     }
   }
 }
