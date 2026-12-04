@@ -36,29 +36,8 @@ const CURATED_DEFAULT_SLIDES: SlideItem[] = [
     id: 'slide-1',
     imageUrl: '/school-campus.jpg',
     title: 'বরইতলী উচ্চ বিদ্যালয়',
-    subtitle: 'ঐতিহ্যের ৫৫ বছর | জ্ঞান, প্রজ্ঞা ও নৈতিক মূল্যবোধের আদর্শ বিদ্যাপীঠ',
-    badge: 'স্থাপিত ১৯৬৯ • ঐতিহ্যের ৫৫+ বছর',
-  },
-  {
-    id: 'slide-2',
-    imageUrl: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1800&q=80',
-    title: 'নান্দনিক ক্যাম্পাস ও আধুনিক বিদ্যাপীঠ',
-    subtitle: 'মনোরম ও কোলাহলমুক্ত পরিবেশে শিক্ষার্থীদের সৃজনশীল মেধা ও নেতৃত্বের বিকাশ',
-    badge: 'সবুজ ও সুশৃঙ্খল ক্যাম্পাস',
-  },
-  {
-    id: 'slide-3',
-    imageUrl: 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=1800&q=80',
-    title: 'শেখ রাসেল ডিজিটাল ল্যাব ও বিজ্ঞানাগার',
-    subtitle: 'হাতে-কলমে আধুনিক বিজ্ঞান শিক্ষা ও ডিজিটাল তথ্যপ্রযুক্তির সমন্বিত প্রশিক্ষণ',
-    badge: 'বিজ্ঞান ও আইসিটি ল্যাব',
-  },
-  {
-    id: 'slide-4',
-    imageUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1800&q=80',
-    title: 'ক্রীড়া, বিতর্ক ও সুস্থ সাংস্কৃতিক চর্চা',
-    subtitle: 'পাঠ্যক্রমের পাশাপাশি শারীরিক ও মানসিক উৎকর্ষ সাধনে সক্রিয় সহশিক্ষা কার্যক্রম',
-    badge: 'সহশিক্ষা ও ক্রীড়া উৎকর্ষ',
+    subtitle: 'জ্ঞান, প্রজ্ঞা ও নৈতিক মূল্যবোধের আদর্শ বিদ্যাপীঠ',
+    badge: 'ঐতিহ্যবাহী শিক্ষা প্রতিষ্ঠান',
   },
 ];
 
@@ -98,7 +77,11 @@ export default function PublicHero({
     const defaultTitle = cfgTitle || schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
     const defaultSubtitle =
       cfgSubtitle || schoolAddress || 'গুণগত শিক্ষা ও সুনাগরিক গড়ার আদর্শ বিদ্যাপীঠ';
-    const defaultBadge = cfgBadgeText || 'স্থাপিত ১৯৬৯ • ঐতিহ্যের ৫৫+ বছর';
+    const defaultBadge =
+      cfgBadgeText ||
+      (settings?.estdYear?.trim()
+        ? `স্থাপিত ${toBanglaDigits(settings.estdYear.trim())} • ঐতিহ্যবাহী বিদ্যাপীঠ`
+        : 'ঐতিহ্যবাহী শিক্ষা প্রতিষ্ঠান');
 
     if (cfgSlides && cfgSlides.length > 0) {
       const valid = cfgSlides.filter((s) => s && s.imageUrl && s.imageUrl.trim() !== '');
@@ -193,8 +176,8 @@ export default function PublicHero({
     Math.max((heroConfig?.bgOverlayOpacity ?? 22) / 100, 0.12),
     0.32
   );
-  const eiinDisplay = toBanglaDigits(settings?.eiin?.trim() || '106184');
-  const estdDisplay = toBanglaDigits(settings?.estdYear?.trim() || '1969');
+  const eiinDisplay = settings?.eiin?.trim() ? toBanglaDigits(settings.eiin.trim()) : '';
+  const estdDisplay = settings?.estdYear?.trim() ? toBanglaDigits(settings.estdYear.trim()) : '';
 
   return (
     <section
@@ -311,14 +294,18 @@ export default function PublicHero({
 
           {/* Above-the-Fold Institutional Trust Proof Strip */}
           <div className="animate-hero-text-3 pt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11.5px] sm:text-xs font-semibold text-emerald-100/95">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-              <span>EIIN: <strong className="font-mono text-white">{eiinDisplay}</strong></span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400]" aria-hidden="true" />
-              <span>স্থাপিত {estdDisplay} খ্রি.</span>
-            </span>
+            {eiinDisplay && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                <span>EIIN: <strong className="font-mono text-white">{eiinDisplay}</strong></span>
+              </span>
+            )}
+            {estdDisplay && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400]" aria-hidden="true" />
+                <span>স্থাপিত {estdDisplay} খ্রি.</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
               <span>শিক্ষা বোর্ড অনুমোদিত স্মার্ট ক্যাম্পাস</span>

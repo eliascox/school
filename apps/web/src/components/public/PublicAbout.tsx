@@ -35,9 +35,11 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
   }
 
   const schoolName = settings?.schoolName?.trim() || 'বরইতলী উচ্চ বিদ্যালয়';
-  const estd = toBanglaDigits(aboutConfig?.foundingYear || settings?.estdYear || '১৯৬৯');
+  const estdRaw = settings?.estdYear?.trim() || aboutConfig?.foundingYear?.trim() || '';
+  const estd = estdRaw ? toBanglaDigits(estdRaw) : '';
   const address = settings?.address?.trim() || 'বরইতলী, চকরিয়া, কক্সবাজার।';
-  const eiin = toBanglaDigits(aboutConfig?.eiin || settings?.eiin || '106184');
+  const eiinRaw = settings?.eiin?.trim() || aboutConfig?.eiin?.trim() || '';
+  const eiin = eiinRaw ? toBanglaDigits(eiinRaw) : '';
   const schoolPhoto = imgFailed
     ? '/school-campus.jpg'
     : sanitizePublicImageUrl(aboutConfig?.campusPhoto || settings?.schoolPhoto, '/school-campus.jpg');
@@ -88,14 +90,18 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
                       <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
                         ঐতিহ্যের গৌরবময় বিদ্যাপীঠ
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        স্থাপিত: {estd} খ্রিষ্টাব্দ
-                      </div>
+                      {estd && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          স্থাপিত: {estd} খ্রিষ্টাব্দ
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <span className="text-[11px] font-extrabold font-mono text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
-                    EIIN: {eiin}
-                  </span>
+                  {eiin && (
+                    <span className="text-[11px] font-extrabold font-mono text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
+                      EIIN: {eiin}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -224,12 +230,20 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
                   <MapPin className="w-3.5 h-3.5 text-[#0B5D3B]" aria-hidden="true" />
                   {address}
                 </span>
-                <span aria-hidden="true">•</span>
-                <span>স্থাপিত: {estd}</span>
-                <span aria-hidden="true">•</span>
-                <span className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">
-                  EIIN: {eiin}
-                </span>
+                {estd && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span>স্থাপিত: {estd}</span>
+                  </>
+                )}
+                {eiin && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    <span className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">
+                      EIIN: {eiin}
+                    </span>
+                  </>
+                )}
               </p>
             </div>
 

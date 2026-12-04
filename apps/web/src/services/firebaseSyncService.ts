@@ -1713,17 +1713,20 @@ class FirebaseSyncService {
       }
       const firestore = db as Firestore;
       const settingsRef = doc(firestore, 'settings', 'general');
-      const { payload, trimmedMediaFields } = sanitizeSettingsForCloudDoc(settings);
+      const fullLocalSettings = { ...settingsService.getSettings(), ...settings };
+      const { payload, trimmedMediaFields } = sanitizeSettingsForCloudDoc(fullLocalSettings);
+      const existingSnap = await withTimeout(getDoc(settingsRef), 3500).catch(() => null);
+      const existingCreatedAt = existingSnap?.exists() ? existingSnap.data()?.createdAt : undefined;
       await withTimeout(
         setDoc(
           settingsRef,
           {
             ...payload,
+            ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
             clientUpdatedAt: settings.clientUpdatedAt || Date.now(),
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId
-          },
-          { merge: true }
+          }
         ),
         5000
       );
@@ -1758,15 +1761,17 @@ class FirebaseSyncService {
       const landingRef = doc(firestore, 'landing_page', 'published');
       const enriched = this.buildEnrichedPublishedLandingConfig(config);
       const sanitized = sanitizeLandingConfigForCloudDoc(enriched);
+      const existingSnap = await withTimeout(getDoc(landingRef), 3500).catch(() => null);
+      const existingCreatedAt = existingSnap?.exists() ? existingSnap.data()?.createdAt : undefined;
       await withTimeout(
         setDoc(
           landingRef,
           {
             ...sanitized,
+            ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId
-          },
-          { merge: true }
+          }
         ),
         6000
       );

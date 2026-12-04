@@ -37,7 +37,7 @@ export default function PublicStats({
   students,
   schoolName = 'বরইতলী উচ্চ বিদ্যালয়',
   settings,
-  schoolCode = '৩২০১',
+  schoolCode = '',
 }: PublicStatsProps = {}) {
   const isDisabled = Boolean(statsConfig && statsConfig.enabled === false);
 
@@ -119,7 +119,7 @@ export default function PublicStats({
           (s) => s.id === 'stat-6' || s.className.includes('ষষ্ঠ') || s.className.includes('৬')
         )?.count ?? 0;
 
-  const targetEstd = parseInt(String(estdYear || settings?.estdYear || '1969').replace(/\D/g, ''), 10) || 1969;
+  const targetEstd = parseInt(String(estdYear || settings?.estdYear || '').replace(/\D/g, ''), 10) || 0;
   const targetTeachers =
     totalTeachers && totalTeachers > 0
       ? totalTeachers
@@ -231,7 +231,7 @@ export default function PublicStats({
   const displayStudents = animatedCounts ? animatedCounts.students : targetStudents;
   const displayPassRate = animatedCounts ? animatedCounts.passRate : passRateClean;
   const studentTeacherRatio = Math.max(1, Math.round(targetStudents / Math.max(1, targetTeachers)));
-  const eiinDisplay = toBanglaDigits(settings?.eiin?.trim() || '106184');
+  const eiinDisplay = settings?.eiin?.trim() ? toBanglaDigits(settings.eiin.trim()) : '';
 
   const milestoneData = [
     {
@@ -489,8 +489,18 @@ export default function PublicStats({
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 shadow-2xs">
             <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
             <span>
-              স্কুল কোড: <strong className="text-slate-900 dark:text-white">{toBanglaDigits(schoolCode)}</strong> | EIIN:{' '}
-              <strong className="text-slate-900 dark:text-white">{eiinDisplay}</strong>
+              {schoolCode ? (
+                <>
+                  স্কুল কোড: <strong className="text-slate-900 dark:text-white">{toBanglaDigits(schoolCode)}</strong>
+                  {eiinDisplay ? ' | ' : ''}
+                </>
+              ) : null}
+              {eiinDisplay ? (
+                <>
+                  EIIN:{' '}
+                  <strong className="text-slate-900 dark:text-white">{eiinDisplay}</strong>
+                </>
+              ) : null}
             </span>
           </div>
         </div>

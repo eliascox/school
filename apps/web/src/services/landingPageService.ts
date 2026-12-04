@@ -637,9 +637,9 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   },
   hero: {
     enabled: true,
-    badgeText: '🏛️ ঐতিহ্যের ৫৫ বছর | স্থাপিত ১৯৬৯',
+    badgeText: 'ঐতিহ্যবাহী শিক্ষা প্রতিষ্ঠান',
     title: 'বরইতলী উচ্চ বিদ্যালয়',
-    subtitle: '📍 Baritali, Chakaria, Cox\'s Bazar.',
+    subtitle: 'বরইতলী, চকরিয়া, কক্সবাজার',
     description: 'আধুনিক বিজ্ঞানাগার, সমৃদ্ধ লাইব্রেরি ও দক্ষ শিক্ষকমণ্ডলীর সমন্বয়ে গড়ে ওঠা চকরিয়ার অন্যতম শীর্ষস্থানীয় বিদ্যাপীঠ।',
     bgType: 'gradient',
     bgImage: '/school-campus.jpg',
@@ -664,41 +664,9 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
       {
         id: 'slide-1',
         title: 'বরইতলী উচ্চ বিদ্যালয়',
-        subtitle: 'ঐতিহ্যের ৫৫ বছর | জ্ঞান, প্রজ্ঞা ও মূল্যবোধের অনন্য বিদ্যাপীঠ',
+        subtitle: 'জ্ঞান, প্রজ্ঞা ও নৈতিক মূল্যবোধের অনন্য বিদ্যাপীঠ',
         imageUrl: '/school-campus.jpg',
         ctaText: 'ভর্তি আবেদন করুন',
-        ctaLink: '/admission',
-      },
-      {
-        id: 'slide-2',
-        title: 'নান্দনিক ক্যাম্পাস ও সুপরিকল্পিত অবকাঠামো',
-        subtitle: 'মনোরম প্রাকৃতিক ও কোলাহলমুক্ত পরিবেশে শিক্ষার্থীদের সৃষ্টিশীল মেধা বিকাশ',
-        imageUrl: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2000&q=85',
-        ctaText: 'ক্যাম্পাস পরিচিতি',
-        ctaLink: '#about',
-      },
-      {
-        id: 'slide-3',
-        title: 'শেখ রাসেল ডিজিটাল ল্যাব ও আধুনিক বিজ্ঞানাগার',
-        subtitle: 'হাতে-কলমে আধুনিক বিজ্ঞান শিক্ষা ও ডিজিটাল তথ্যপ্রযুক্তির সমন্বিত প্রশিক্ষণ',
-        imageUrl: 'https://images.unsplash.com/photo-1580582932707-520aed937b7b?auto=format&fit=crop&w=2000&q=85',
-        ctaText: 'সুবিধাসমূহ দেখুন',
-        ctaLink: '#facilities',
-      },
-      {
-        id: 'slide-4',
-        title: 'ক্রীড়া, বিতর্ক ও সুস্থ সাংস্কৃতিক চর্চা',
-        subtitle: 'পড়াশোনার পাশাপাশি শারীরিক ও মানসিক উৎকর্ষ সাধনে সক্রিয় সহশিক্ষা কার্যক্রম',
-        imageUrl: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=2000&q=85',
-        ctaText: 'ফলাফল অনুসন্ধান',
-        ctaLink: '/result',
-      },
-      {
-        id: 'slide-5',
-        title: 'সমৃদ্ধ লাইব্রেরি ও নিরবচ্ছিন্ন পাঠচর্চা',
-        subtitle: '৫০০০+ মূল্যবান বই, গবেষণা সাময়িকী ও নিয়মিত জাতীয় দৈনিক পত্রিকা সমৃদ্ধ পাঠাগার',
-        imageUrl: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=2000&q=85',
-        ctaText: 'অনলাইন ভর্তি',
         ctaLink: '/admission',
       },
     ],
@@ -754,8 +722,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     historyText: 'কক্সবাজার জেলার চকরিয়া উপজেলার অন্তর্গত ঐতিহ্যবাহী বরইতলী ইউনিয়নের প্রাণকেন্দ্রে ১৯৬৯ খ্রিষ্টাব্দে প্রতিষ্ঠিত হয় ‘বরইতলী উচ্চ বিদ্যালয়’। তৎকালীন স্থানীয় শিক্ষানুরাগী, সমাজসেবক ও বিদ্যোৎসাহী ব্যক্তিবর্গের ঐকান্তিক প্রচেষ্টা ও ত্যাগের বিনিময়ে এই অঞ্চলে শিক্ষার আলো ছড়িয়ে দিতে বিদ্যালয়টির যাত্রা শুরু হয়েছিল। প্রতিষ্ঠালগ্ন থেকেই অত্র অঞ্চলের শিক্ষার্থীদের মানবিক গুণাবলি, শৃঙ্খলাবোধ এবং আধুনিক জ্ঞান-বিজ্ঞানে সমৃদ্ধ করে গড়ে তোলাই ছিল মূল ব্রত। দীর্ঘ পাঁচ দশকেরও বেশি সময় ধরে চট্টগ্রাম শিক্ষাবোর্ডের অধীনে বিদ্যালয়টি শতভাগ মেধা ও কৃতিত্বপূর্ণ ফলাফলের ধারাবাহিকতা অক্ষুণ্ণ রেখেছে। বর্তমান ডিজিটাল যুগে যুগোপযোগী বিজ্ঞান ও কম্পিউটার শিক্ষার সমন্বয়ে বিদ্যালয়টি আগামীর একবিংশ শতাব্দীর যোগ্য নাগরিক তৈরিতে অবিচল ও প্রতিশ্রুতিবদ্ধ।',
     missionText: 'আধুনিক প্রযুক্তিনির্ভর ও নৈতিক শিক্ষায় প্রতিটি শিক্ষার্থীকে সুনাগরিক ও দক্ষ মানবসম্পদ হিসেবে গড়ে তোলা।',
     visionText: 'দক্ষিণ চট্টগ্রামের একটি মডেল শিক্ষা প্রতিষ্ঠান হিসেবে আত্মপ্রকাশ করা।',
-    foundingYear: '১৯৬৯',
-    eiin: '106184',
+    foundingYear: '',
+    eiin: '',
     campusPhoto: '/school-campus.jpg',
     president: {
       name: '',
@@ -914,9 +882,9 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     email1: '',
     email2: '',
     col4Title: 'প্রাতিষ্ঠানিক তথ্য',
-    eiin: '১০৬১৮৪',
-    schoolCode: '৩২০১',
-    regNo: 'সি-১৯৬৯/চক',
+    eiin: '',
+    schoolCode: '',
+    regNo: '',
     socialLinks: {
       facebook: 'https://facebook.com/baraitalihighschool',
       youtube: 'https://youtube.com',
@@ -1062,6 +1030,188 @@ export function buildLiveClassStats(
   return { classStats, totalStudents: list.length };
 }
 
+const LEGACY_DEMO_LEADER_NAMES = new Set([
+  'আলহাজ্ব মোস্তফা কামাল',
+  'মোহাম্মদ রফিকুল ইসলাম',
+  'আব্দুল কাদের',
+]);
+
+const LEGACY_DEMO_ACHIEVER_NAMES = new Set([
+  'মারিয়া সুলতানা',
+  'তানভীর আহমেদ',
+  'নুসরাত জাহান',
+  'রাকিবুল হাসান',
+]);
+
+const LEGACY_DEMO_BLOG_TITLES = new Set([
+  'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬ সফলভাবে সম্পন্ন',
+  'এসএসসি পরীক্ষার ফরম পূরণ ও বিশেষ মডেল টেস্ট সংক্রান্ত নির্দেশনা',
+  'বিজ্ঞান মেলায় বরইতলী উচ্চ বিদ্যালয়ের শিক্ষার্থীরা জেলা পর্যায়ে প্রথম',
+]);
+
+const LEGACY_DEMO_PHONES = new Set([
+  '+৮৮০১৭১২-৩৪৫৬৭৮',
+  '+৮৮০১৮১৯-৮৭৬৫৪৩',
+  '01819-000000',
+  '01712-345678',
+  '01819-876543',
+  '+8801712-345678',
+  '+8801819-876543',
+]);
+
+const LEGACY_DEMO_EMAILS = new Set([
+  'baraitalihighschool@gmail.com',
+  'baraitoli.highschool@gmail.com',
+  'info@baraitalihs.edu.bd',
+]);
+
+const isLegacyStockUnsplashUrl = (url?: string): boolean => {
+  const u = (url || '').trim();
+  return u.includes('images.unsplash.com');
+};
+
+const scrubDemoPhone = (val?: string): string => {
+  const clean = (val || '').trim();
+  return LEGACY_DEMO_PHONES.has(clean) ? '' : clean;
+};
+
+const scrubDemoEmail = (val?: string): string => {
+  const clean = (val || '').trim();
+  return LEGACY_DEMO_EMAILS.has(clean.toLowerCase()) ? '' : clean;
+};
+
+/**
+ * Strips known legacy seed/demo records (old placeholder leader names, fake achievers,
+ * fake blog posts, Unsplash stock galleries/slides, fake phones/emails, and stale 1969/565/25 seeds)
+ * from cached or previously published Firestore `landing_page/published` documents
+ * without ever touching genuine admin-entered school records.
+ */
+export function stripLegacyDemoDataFromLandingConfig(
+  config: LandingPageConfig
+): LandingPageConfig {
+  const cleanedHeroSlides = Array.isArray(config.hero?.slides)
+    ? config.hero.slides
+        .filter((s) => s && !isLegacyStockUnsplashUrl(s.imageUrl))
+        .map((s) => ({
+          ...s,
+          subtitle: (s.subtitle || '').replace(/ঐতিহ্যের\s*৫৫\+?\s*বছর\s*\|\s*/g, '').trim(),
+        }))
+    : [];
+
+  const rawBadge = (config.hero?.badgeText || '').trim();
+  const cleanedBadge =
+    rawBadge.includes('1969') || rawBadge.includes('১৯৬৯') || rawBadge.includes('৫৫ বছর')
+      ? 'ঐতিহ্যবাহী শিক্ষা প্রতিষ্ঠান'
+      : rawBadge;
+
+  const cleanLeader = <T extends { name: string; title: string; photo: string; message: string; visible: boolean } | undefined>(
+    leader: T
+  ): T => {
+    if (!leader) return leader;
+    const isDemoName = LEGACY_DEMO_LEADER_NAMES.has((leader.name || '').trim());
+    const nextPhoto = isLegacyStockUnsplashUrl(leader.photo) ? '' : leader.photo;
+    if (isDemoName) {
+      return { ...leader, name: '', photo: '' };
+    }
+    return { ...leader, photo: nextPhoto };
+  };
+
+  const cleanedAchievers = Array.isArray(config.achievers?.students)
+    ? config.achievers.students.filter(
+        (st) => st && !LEGACY_DEMO_ACHIEVER_NAMES.has((st.name || '').trim())
+      )
+    : [];
+
+  const cleanedPosts = Array.isArray(config.blog?.posts)
+    ? config.blog.posts.filter(
+        (p) => p && !LEGACY_DEMO_BLOG_TITLES.has((p.title || '').trim())
+      )
+    : [];
+
+  const cleanedGalleryItems = Array.isArray(config.gallery?.items)
+    ? config.gallery.items.filter(
+        (item) => item && !isLegacyStockUnsplashUrl(item.thumbnail)
+      )
+    : [];
+
+  const isLegacySeedStats =
+    config.stats?.statsSource !== 'live' &&
+    config.stats?.statsSource !== 'manual' &&
+    config.stats?.totalStudentsOverride === 565 &&
+    config.stats?.totalTeachersOverride === 25;
+
+  const rawFounding = (config.about?.foundingYear || '').trim();
+  const cleanedFounding = rawFounding === '1969' || rawFounding === '১৯৬৯' ? '' : rawFounding;
+
+  const rawSchoolCode = (config.footer?.schoolCode || '').trim();
+  const rawRegNo = (config.footer?.regNo || '').trim();
+
+  return {
+    ...config,
+    header: {
+      ...config.header,
+      topbarPhone: scrubDemoPhone(config.header?.topbarPhone),
+      topbarEmail: scrubDemoEmail(config.header?.topbarEmail),
+    },
+    hero: {
+      ...config.hero,
+      badgeText: cleanedBadge,
+      bgImage: isLegacyStockUnsplashUrl(config.hero?.bgImage)
+        ? '/school-campus.jpg'
+        : config.hero?.bgImage || '/school-campus.jpg',
+      slides:
+        cleanedHeroSlides.length > 0
+          ? cleanedHeroSlides
+          : DEFAULT_LANDING_CONFIG.hero.slides,
+    },
+    stats: isLegacySeedStats
+      ? {
+          ...config.stats,
+          totalStudentsOverride: undefined,
+          totalTeachersOverride: undefined,
+          classStats: (config.stats?.classStats || []).map((c) => ({ ...c, count: 0 })),
+        }
+      : config.stats,
+    about: {
+      ...config.about,
+      foundingYear: cleanedFounding,
+      headmaster: cleanLeader(config.about?.headmaster),
+      president: cleanLeader(config.about?.president),
+      assistantHeadmaster: cleanLeader(config.about?.assistantHeadmaster),
+    },
+    achievers: {
+      ...config.achievers,
+      students: cleanedAchievers,
+    },
+    blog: {
+      ...config.blog,
+      posts: cleanedPosts,
+    },
+    gallery: config.gallery
+      ? {
+          ...config.gallery,
+          items: cleanedGalleryItems,
+        }
+      : DEFAULT_GALLERY_CONFIG,
+    contact: {
+      ...config.contact,
+      phone1: scrubDemoPhone(config.contact?.phone1),
+      phone2: scrubDemoPhone(config.contact?.phone2),
+      email1: scrubDemoEmail(config.contact?.email1),
+      email2: scrubDemoEmail(config.contact?.email2),
+    },
+    footer: {
+      ...config.footer,
+      phone1: scrubDemoPhone(config.footer?.phone1),
+      phone2: scrubDemoPhone(config.footer?.phone2),
+      email1: scrubDemoEmail(config.footer?.email1),
+      email2: scrubDemoEmail(config.footer?.email2),
+      schoolCode: rawSchoolCode === '৩২০১' || rawSchoolCode === '3201' ? '' : rawSchoolCode,
+      regNo: rawRegNo === 'সি-১৯৬৯/চক' ? '' : rawRegNo,
+    },
+  };
+}
+
 /**
  * Pure immutable overlay of live SchoolSettings onto a LandingPageConfig so that
  * fresh browsers immediately render real Firestore settings even before a manual
@@ -1071,7 +1221,9 @@ export function mergeCloudSettingsIntoLandingConfig(
   config: LandingPageConfig,
   settings?: Partial<SchoolSettings> | null
 ): LandingPageConfig {
-  if (!settings) return config;
+  const cleanConfig = stripLegacyDemoDataFromLandingConfig(config);
+  if (!settings) return cleanConfig;
+  config = cleanConfig;
 
   const schoolName = settings.schoolName?.trim();
   const address = settings.address?.trim();
@@ -1407,7 +1559,7 @@ class LandingPageService {
         link?.href === '#notices' ? { ...link, href: '/notices' } : link
       );
     }
-    return parsed;
+    return stripLegacyDemoDataFromLandingConfig(parsed as LandingPageConfig);
   }
 
   // --- DRAFT CONFIG ---

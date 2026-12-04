@@ -29,6 +29,7 @@ import {
   buildPublicTeacherDirectory,
   buildLiveClassStats,
   mergeCloudSettingsIntoLandingConfig,
+  stripLegacyDemoDataFromLandingConfig,
 } from '../src/services/landingPageService';
 import {
   ALLOWED_LANDING_PAGE_KEYS,
@@ -259,5 +260,95 @@ describe('Fresh-browser public portal live cloud data & zero demo leakage', () =
     );
     expect(headmasterComp).not.toContain('আলহাজ্ব মোস্তফা কামাল');
     expect(headmasterComp).not.toContain('মোহাম্মদ রফিকুল ইসলাম');
+
+    const topBarComp = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'public', 'PublicTopBar.tsx'),
+      'utf8'
+    );
+    expect(topBarComp).not.toContain('01819-000000');
+
+    const heroComp = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'public', 'PublicHero.tsx'),
+      'utf8'
+    );
+    expect(heroComp).not.toContain('images.unsplash.com');
+    expect(heroComp).not.toContain('স্থাপিত ১৯৬৯');
+  });
+
+  it('scrubs legacy Nov-13 Firestore demo leaders, achievers, blogs, fake phones, Unsplash slides, and seed stats while keeping real admin data', () => {
+    const pollutedCloudDoc: any = {
+      ...DEFAULT_LANDING_CONFIG,
+      hero: {
+        ...DEFAULT_LANDING_CONFIG.hero,
+        badgeText: '🏛️ ঐতিহ্যের ৫৫ বছর | স্থাপিত 1969',
+        slides: [
+          { id: 's1', title: 'Real', subtitle: 'ঐতিহ্যের ৫৫ বছর | আসল ক্যাম্পাস', imageUrl: '/school-campus.jpg' },
+          { id: 's2', title: 'Stock', subtitle: 'Demo', imageUrl: 'https://images.unsplash.com/photo-1562774053-701939374585' },
+        ],
+      },
+      stats: {
+        ...DEFAULT_LANDING_CONFIG.stats,
+        totalStudentsOverride: 565,
+        totalTeachersOverride: 25,
+      },
+      about: {
+        ...DEFAULT_LANDING_CONFIG.about,
+        foundingYear: '1969',
+        headmaster: {
+          name: 'মোহাম্মদ রফিকুল ইসলাম',
+          title: 'প্রধান শিক্ষক',
+          photo: 'https://images.unsplash.com/photo-1544717305-2782549b5136',
+          message: 'msg',
+          visible: true,
+        },
+        president: {
+          name: 'আলহাজ্ব মোস্তফা কামাল',
+          title: 'সভাপতি',
+          photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d',
+          message: 'msg',
+          visible: true,
+        },
+      },
+      achievers: {
+        ...DEFAULT_LANDING_CONFIG.achievers,
+        students: [
+          { id: 'a1', name: 'মারিয়া সুলতানা', class: '১০ম', roll: '০১', year: '২০২৫', photo: '', awardBadge: 'A+', visible: true },
+          { id: 'a2', name: 'নাফিজাতুন নোফাত নাজরিয়ান', class: '৯ম', roll: '০১', year: '২০২৬', photo: '', awardBadge: 'মেধাতালিকা ১ম', visible: true },
+        ],
+      },
+      blog: {
+        ...DEFAULT_LANDING_CONFIG.blog,
+        posts: [
+          { id: 'b1', title: 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬ সফলভাবে সম্পন্ন', date: '', author: '', summary: '', imageUrl: '', link: '', visible: true },
+          { id: 'b2', title: '২০২৬ সালের বার্ষিক পরীক্ষার সময়সূচি প্রকাশিত', date: '', author: '', summary: '', imageUrl: '', link: '', visible: true },
+        ],
+      },
+      contact: {
+        ...DEFAULT_LANDING_CONFIG.contact,
+        phone1: '+৮৮০১৭১২-৩৪৫৬৭৮',
+        email1: 'baraitalihighschool@gmail.com',
+      },
+      footer: {
+        ...DEFAULT_LANDING_CONFIG.footer,
+        phone1: '+৮৮০১৭১২-৩৪৫৬৭৮',
+        schoolCode: '৩২০১',
+        regNo: 'সি-১৯৬৯/চক',
+      },
+    };
+
+    const cleaned = stripLegacyDemoDataFromLandingConfig(pollutedCloudDoc);
+    expect(cleaned.hero.slides).toHaveLength(1);
+    expect(cleaned.hero.badgeText).not.toContain('1969');
+    expect(cleaned.stats.totalStudentsOverride).toBeUndefined();
+    expect(cleaned.stats.totalTeachersOverride).toBeUndefined();
+    expect(cleaned.about.foundingYear).toBe('');
+    expect(cleaned.about.headmaster.name).toBe('');
+    expect(cleaned.about.president?.name).toBe('');
+    expect(cleaned.achievers.students.map((s) => s.name)).toEqual(['নাফিজাতুন নোফাত নাজরিয়ান']);
+    expect(cleaned.blog.posts.map((p) => p.title)).toEqual(['২০২৬ সালের বার্ষিক পরীক্ষার সময়সূচি প্রকাশিত']);
+    expect(cleaned.contact.phone1).toBe('');
+    expect(cleaned.contact.email1).toBe('');
+    expect(cleaned.footer.schoolCode).toBe('');
+    expect(cleaned.footer.regNo).toBe('');
   });
 });

@@ -9,55 +9,63 @@ interface PublicTopBarProps {
 }
 
 export default function PublicTopBar({ settings }: PublicTopBarProps) {
-  const phone = settings?.phone || '01819-000000';
-  const email = settings?.email || 'baraitoli.highschool@gmail.com';
-  const eiin = settings?.eiin || '106184';
-  const address = settings?.address || 'বরইতলী, চকরিয়া, কক্সবাজার';
+  const phone = settings?.phone?.trim() || '';
+  const email = settings?.email?.trim() || '';
+  const eiin = settings?.eiin?.trim() || '';
+  const address = settings?.address?.trim() || '';
 
   return (
     <div className="bg-slate-950 text-slate-300 text-xs py-2 border-b border-slate-800/80 hidden md:block">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center gap-3">
         {/* Left Info: Phone, Email, Office Hours */}
         <div className="flex items-center flex-wrap gap-4 lg:gap-6 font-medium">
-          <a 
-            href={`tel:${phone}`}
-            className="inline-flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition-colors group"
-            title="স্কুল হটলাইন নম্বরে কল করুন"
-          >
-            <span className="w-5 h-5 rounded-full bg-emerald-950/80 border border-emerald-700/60 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
-              <Phone className="w-3 h-3" />
-            </span>
-            <span className="font-semibold tracking-wide">{phone}</span>
-          </a>
+          {phone && (
+            <a 
+              href={`tel:${phone}`}
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition-colors group"
+              title="স্কুল হটলাইন নম্বরে কল করুন"
+            >
+              <span className="w-5 h-5 rounded-full bg-emerald-950/80 border border-emerald-700/60 flex items-center justify-center text-emerald-400 group-hover:scale-110 transition-transform">
+                <Phone className="w-3 h-3" />
+              </span>
+              <span className="font-semibold tracking-wide">{phone}</span>
+            </a>
+          )}
 
-          <a 
-            href={`mailto:${email}`}
-            className="inline-flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition-colors group"
-            title="অফিসিয়াল ইমেইল"
-          >
-            <span className="w-5 h-5 rounded-full bg-indigo-950/80 border border-indigo-700/60 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
-              <Mail className="w-3 h-3" />
-            </span>
-            <span className="tracking-tight">{email}</span>
-          </a>
+          {email && (
+            <a 
+              href={`mailto:${email}`}
+              className="inline-flex items-center gap-1.5 text-slate-300 hover:text-emerald-400 transition-colors group"
+              title="অফিসিয়াল ইমেইল"
+            >
+              <span className="w-5 h-5 rounded-full bg-indigo-950/80 border border-indigo-700/60 flex items-center justify-center text-indigo-400 group-hover:scale-110 transition-transform">
+                <Mail className="w-3 h-3" />
+              </span>
+              <span className="tracking-tight">{email}</span>
+            </a>
+          )}
 
           <div className="hidden lg:inline-flex items-center gap-1.5 text-slate-400">
             <Clock className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span>অফিস: শনি - বৃহস্পতি (সকাল ৯:০০ - বিকাল ৪:০০)</span>
+            <span>অফিস: রবি - বৃহস্পতি (সকাল ৯:০০ - বিকাল ৪:০০)</span>
           </div>
         </div>
 
         {/* Right Info: EIIN Badge, Location & Socials */}
         <div className="flex items-center gap-3 lg:gap-4">
-          <div className="hidden xl:inline-flex items-center gap-1 text-slate-400 text-[11px]">
-            <MapPin className="w-3 h-3 text-red-400" />
-            <span>{address}</span>
-          </div>
+          {address && (
+            <div className="hidden xl:inline-flex items-center gap-1 text-slate-400 text-[11px]">
+              <MapPin className="w-3 h-3 text-red-400" />
+              <span>{address}</span>
+            </div>
+          )}
 
-          <div className="inline-flex items-center gap-1.5 bg-emerald-950/60 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-800/80 text-[11px] tracking-wider shadow-xs">
-            <ShieldCheck className="w-3 h-3" />
-            <span>EIIN: {eiin}</span>
-          </div>
+          {eiin && (
+            <div className="inline-flex items-center gap-1.5 bg-emerald-950/60 text-emerald-400 px-2.5 py-0.5 rounded-full font-bold border border-emerald-800/80 text-[11px] tracking-wider shadow-xs">
+              <ShieldCheck className="w-3 h-3" />
+              <span>EIIN: {eiin}</span>
+            </div>
+          )}
 
           <span className="hidden sm:inline-block text-slate-400 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-full text-[11px] font-medium">
             BISE Chattogram
