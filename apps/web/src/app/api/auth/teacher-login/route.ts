@@ -1,0 +1,138 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { buildCorsHeaders } from '@/lib/webApiSecurity';
+import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
+import {
+  isServiceAccountConfigured,
+  listFirestoreCollectionAdmin,
+  patchFirestoreDocumentAdmin,
+} from '@/lib/firebaseServerAdmin';
+import { checkOtpRequestRateLimit, normalizeBdPhone } from '@/lib/smsGatewayServer';
+
+function getClientIp(req: NextRequest): string {
+  const fwd = req.headers.get('x-forwarded-for');
+  if (fwd) return fwd.split(',')[0].trim();
+  return req.headers.get('x-real-ip') || '127.0.0.1';
+}
+
+export async function OPTIONS(req: NextRequest) {
+  const cors = buildCorsHeaders(req.headers.get('origin'));
+  return new NextResponse(null, { status: 204, headers: cors });
+}
+
+export async function POST(req: NextRequest) {
+  const cors = buildCorsHeaders(req.headers.get('origin'));
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'অবৈধ JSON রিকোয়েস্ট।' },
+      { status: 400, headers: cors }
+    );
+  }
+
+  const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
+  const password = typeof body.password === 'string' ? body.password.trim() : '';
+
+  if (!identifier || !password) {
+    return NextResponse.json(
+      { success: false, error: 'মোবাইল নম্বর / শিক্ষক আইডি এবং পাসওয়ার্ড দিন।' },
+      { status: 400, headers: cors }
+    );
+  }
+
+  const ip = getClientIp(req);
+  const limit = checkOtpRequestRateLimit(`tlogin:${ip}:${identifier.toLowerCase()}`, 12, 10 * 60 * 1000);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { success: false, error: 'অতিরিক্ত ভুল লগইন চেষ্টা। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।' },
+      { status: 429, headers: cors }
+    );
+  }
+
+  if (!isServiceAccountConfigured()) {
+    return NextResponse.json(
+      { success: false, error: 'ক্লাউড শিক্ষক লগইন সার্ভিস কনফিগার করা নেই।' },
+      { status: 503, headers: cors }
+    );
+  }
+
+  const teachers = await listFirestoreCollectionAdmin('teachers');
+  const inputDigits = normalizeBdPhone(identifier);
+  const lowerId = identifier.toLowerCase();
+
+  const found = teachers.find((t) => {
+    const tMobile = normalizeBdPhone(String(t.mobile || ''));
+    const tPhone = normalizeBdPhone(String(t.phone || ''));
+    const tId = String(t.id || '').toLowerCase();
+    const tEmail = String(t.email || '').toLowerCase();
+    return (
+      (inputDigits.length >= 10 && (tMobile === inputDigits || tPhone === inputDigits)) ||
+      (tId && tId === lowerId) ||
+      (tEmail && tEmail === lowerId)
+    );
+  });
+
+  if (!found) {
+    return NextResponse.json(
+      { success: false, error: 'সঠিক নিবন্ধিত মোবাইল নম্বর বা পাসওয়ার্ড দিন।' },
+      { status: 401, headers: cors }
+    );
+  }
+
+  const status = String(found.status || 'active').toLowerCase();
+  if (status === 'inactive' || status === 'disabled' || status === 'suspended') {
+    return NextResponse.json(
+      { success: false, error: 'আপনার শিক্ষক অ্যাকাউন্টটি নিষ্ক্রিয় রয়েছে। প্রধান শিক্ষকের সাথে যোগাযোগ করুন।' },
+      { status: 403, headers: cors }
+    );
+  }
+
+  const storedHash = String(found.passwordHash || '');
+  if (!storedHash) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          'আপনার অ্যাকাউন্টে এখনো পিন/পাসওয়ার্ড সেট করা হয়নি। নিচের "নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?" বাটনে চাপ দিয়ে SMS OTP-র মাধ্যমে পিন সেট করুন।',
+      },
+      { status: 401, headers: cors }
+    );
+  }
+
+  const verification = await verifyPassword(password, storedHash);
+  if (!verification.valid) {
+    return NextResponse.json(
+      { success: false, error: 'পাসওয়ার্ডটি ভুল হয়েছে! প্রয়োজনে SMS OTP দিয়ে রিসেট করুন।' },
+      { status: 401, headers: cors }
+    );
+  }
+
+  if (verification.needsRehash) {
+    const upgradedHash = await hashPassword(password);
+    await patchFirestoreDocumentAdmin('teachers', found.id, {
+      passwordHash: upgradedHash,
+      updatedAt: new Date(),
+    }).catch(() => {});
+  }
+
+  return NextResponse.json(
+    {
+      success: true,
+      teacher: {
+        id: found.id,
+        name: String(found.name || 'শিক্ষক'),
+        designation: String(found.designation || ''),
+        subject: String(found.subject || ''),
+        qualification: String(found.qualification || ''),
+        mobile: String(found.mobile || found.phone || ''),
+        phone: String(found.phone || found.mobile || ''),
+        email: String(found.email || ''),
+        isClassTeacherOf: found.isClassTeacherOf ? String(found.isClassTeacherOf) : undefined,
+        status: String(found.status || 'active'),
+      },
+    },
+    { status: 200, headers: cors }
+  );
+}

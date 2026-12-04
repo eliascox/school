@@ -293,3 +293,45 @@ export async function authorizeSmsProxyRequest(params: {
     error: 'Unauthorized SMS gateway proxy call. Staff/Admin authentication required.',
   };
 }
+
+const DEFAULT_ALLOWED_CORS_ORIGINS = [
+  'https://bhsedu-e0906.web.app',
+  'https://bhsedu-e0906.firebaseapp.com',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+
+export function buildCorsHeaders(
+  requestOrigin: string | null | undefined,
+  extraAllowedOrigins: string[] = []
+): Record<string, string> {
+  const origin = (requestOrigin || '').trim();
+  if (!origin) return {};
+
+  const allowed = new Set<string>(DEFAULT_ALLOWED_CORS_ORIGINS);
+  for (const candidate of [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXT_PUBLIC_SITE_URL,
+    process.env.NEXT_PUBLIC_API_BACKEND_URL,
+    ...extraAllowedOrigins,
+  ]) {
+    if (!candidate) continue;
+    try {
+      allowed.add(new URL(candidate).origin);
+    } catch {}
+  }
+
+  const isLocalhostOrigin = /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+  if (!allowed.has(origin) && !isLocalhostOrigin) {
+    return {};
+  }
+
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, x-sms-proxy-secret, x-device-token, x-payment-secret',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}

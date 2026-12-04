@@ -30,6 +30,7 @@ rules_version = '2';
 //     - principalName, principalNameEn, principalTitle, principalTitleEn, classTeacherTitle, guardianTitle: string (optional, <= 120)
 //     - watermarkText, padRefPrefix: string (optional, <= 200)
 //     - phone, email, website, selectedBorderId, uploadedPadFileName: string (optional, <= 300)
+//     - apiBackendUrl: '' | https origin matching ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ (optional, <= 200)
 //     - uploadedPadType: 'image' | 'pdf' (optional), activePadMode: 'uploaded' | 'preprinted' (optional)
 //     - uploadedPadUpdatedAt: number (0..9999999999999) | string (0..64) (optional)
 //     - clientUpdatedAt: number (optional, 0..9999999999999)
@@ -149,6 +150,8 @@ rules_version = '2';
 // Collection: transport_routes/{docId}           (Staff read; Admin write — contains driverPhone PII)
 // Collection: hostel_allocations/{docId}         (Staff read; Admin write)
 // Collection: alumni_archive/{docId}             (Admin read/write — matches ssc_testimonials PII protection)
+// Collection: sms_gateway/{docId}                (Admin only — holds private SMS API keys & proxy secrets; excludes demo_mode)
+// Collection: otp_challenges/{docId}             (Server-only via Service Account / Admin SDK REST; zero direct client access)
 //
 // =============================================================================
 
@@ -347,7 +350,7 @@ service cloud.firestore {
         'uploadedPadFileName', 'uploadedPadFileSize', 'uploadedPadUpdatedAt',
         'activePadMode', 'padMargins', 'padHeaderFields',
         'padFontSize', 'padLineHeight', 'padSignatureGap', 'padRefPrefix',
-        'committeeMembers', 'clientUpdatedAt', 'updatedAt', 'createdAt', 'schoolId'
+        'committeeMembers', 'clientUpdatedAt', 'apiBackendUrl', 'updatedAt', 'createdAt', 'schoolId'
       ];
       return data.keys().hasOnly(allowed) &&
              data.keys().size() <= 53 &&
@@ -397,6 +400,11 @@ service cloud.firestore {
              isOptStr(data, 'padRefPrefix', 0, 120) &&
              isOptList(data, 'committeeMembers', 100) &&
              isOptNum(data, 'clientUpdatedAt', 0, 9999999999999) &&
+             (!('apiBackendUrl' in data) ||
+              (data.apiBackendUrl is string &&
+               data.apiBackendUrl.size() <= 200 &&
+               (data.apiBackendUrl == '' ||
+                data.apiBackendUrl.matches('^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$')))) &&
              isOptStr(data, 'schoolId', 0, 64) &&
              isOptTimestamp(data, 'updatedAt') &&
              isOptTimestamp(data, 'createdAt');
@@ -1467,6 +1475,41 @@ service cloud.firestore {
              isOptStr(data, 'schoolId', 0, 64);
     }
 
+    function isValidSmsGatewayConfig(data) {
+      let allowed = [
+        'provider', 'apiKey', 'senderId', 'brandName', 'customApiUrl',
+        'outboundProxyUrl', 'outboundProxySecret', 'adminRecoveryPhone',
+        'adminUid', 'balance', 'isMasking', 'savedGateways',
+        'schoolId', 'updatedAt', 'createdAt'
+      ];
+      return data.keys().hasOnly(allowed) &&
+             data.keys().size() <= 15 &&
+             data.keys().hasAll(['provider']) &&
+             data.provider is string &&
+             data.provider in ['bulksmsdhaka', 'bulksmsbd', 'greenweb', 'custom_api'] &&
+             isOptStr(data, 'apiKey', 0, 300) &&
+             isOptStr(data, 'senderId', 0, 64) &&
+             isOptStr(data, 'brandName', 0, 100) &&
+             isOptStr(data, 'customApiUrl', 0, 500) &&
+             (!('outboundProxyUrl' in data) ||
+              (data.outboundProxyUrl is string &&
+               data.outboundProxyUrl.size() <= 500 &&
+               (data.outboundProxyUrl == '' ||
+                data.outboundProxyUrl.matches('^https://.*')))) &&
+             isOptStr(data, 'outboundProxySecret', 0, 256) &&
+             isOptStr(data, 'adminRecoveryPhone', 0, 30) &&
+             isOptStr(data, 'adminUid', 0, 128) &&
+             isOptNum(data, 'balance', 0, 1000000000) &&
+             isOptBool(data, 'isMasking') &&
+             isOptMap(data, 'savedGateways', 10) &&
+             isOptStr(data, 'schoolId', 0, 64) &&
+             (!('updatedAt' in data) ||
+              data.updatedAt is timestamp ||
+              (data.updatedAt is number && data.updatedAt >= 0 && data.updatedAt <= 9999999999999) ||
+              isStr(data.updatedAt, 0, 64)) &&
+             isOptTimestamp(data, 'createdAt');
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -1807,6 +1850,21 @@ service cloud.firestore {
                        isValidAlumniArchive(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'studentId', 'archivedAt']);
       allow delete: if isAdmin();
+    }
+
+    // 16. SMS Gateway Configuration (strictly Admin-only — holds private SMS API keys & proxy secrets)
+    match /sms_gateway/{docId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidSmsGatewayConfig(request.resource.data);
+      allow update: if isAdmin() &&
+                       isValidSmsGatewayConfig(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // 17. OTP Challenges (strictly server Service Account / Admin SDK REST only; zero direct client access)
+    match /otp_challenges/{docId} {
+      allow read, write: if false;
     }
   }
 }

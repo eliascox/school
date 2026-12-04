@@ -1,0 +1,735 @@
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DESIGNATED_FIREBASE_ADMIN_UID } from './firebaseAuthCore';
+import {
+  deleteFirestoreDocumentAdmin,
+  getFirestoreDocumentAdmin,
+  isServiceAccountConfigured,
+  listFirestoreCollectionAdmin,
+  parseServiceAccountFromEnv,
+  patchFirestoreDocumentAdmin,
+} from './firebaseServerAdmin';
+
+export type LiveSmsProvider = 'bulksmsdhaka' | 'bulksmsbd' | 'greenweb' | 'custom_api';
+
+export interface ServerSmsGatewayConfig {
+  provider: LiveSmsProvider;
+  apiKey: string;
+  senderId: string;
+  brandName?: string;
+  customApiUrl?: string;
+  outboundProxyUrl?: string;
+  outboundProxySecret?: string;
+  adminRecoveryPhone?: string;
+  adminUid?: string;
+  source?: 'firestore' | 'env' | 'local-vault';
+}
+
+const LIVE_PROVIDERS = new Set<LiveSmsProvider>([
+  'bulksmsdhaka',
+  'bulksmsbd',
+  'greenweb',
+  'custom_api',
+]);
+
+const PRIVATE_OR_LOOPBACK_HOST =
+  /^(localhost|127\.|10\.|192\.168\.|169\.254\.|100\.64\.|172\.(1[6-9]|2\d|3[0-1])\.|0\.0\.0\.0|::1|::|fc00:|fd00:|fe80:)/i;
+
+const LOCAL_VAULT_PATH = path.resolve(process.cwd(), '.sms-gateway-vault.json');
+
+let processEphemeralOtpSecret: string | null = null;
+const memoryAttemptTracker = new Map<string, { attempts: number; expiresAt: number }>();
+const memoryIpRateLimiter = new Map<string, { count: number; windowStart: number }>();
+
+export function resetOtpAttemptTrackerForTests(): void {
+  memoryAttemptTracker.clear();
+  memoryIpRateLimiter.clear();
+}
+
+export function normalizeBdPhone(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const bnToEn: Record<string, string> = {
+    '০': '0',
+    '১': '1',
+    '২': '2',
+    '৩': '3',
+    '৪': '4',
+    '৫': '5',
+    '৬': '6',
+    '৭': '7',
+    '৮': '8',
+    '৯': '9',
+  };
+  const converted = String(raw).replace(/[০-৯]/g, (ch) => bnToEn[ch] || ch);
+  const digits = converted.replace(/\D/g, '');
+  if (digits.startsWith('880') && digits.length === 13) {
+    return digits.slice(2);
+  }
+  if (digits.startsWith('88') && digits.length === 13) {
+    return digits.slice(2);
+  }
+  if (digits.length === 10 && digits.startsWith('1')) {
+    return `0${digits}`;
+  }
+  return digits;
+}
+
+export function maskBdPhone(phone: string): string {
+  const clean = normalizeBdPhone(phone);
+  if (clean.length < 7) return '****';
+  return `${clean.slice(0, 3)}****${clean.slice(-4)}`;
+}
+
+export function isSafeOutboundProxyUrl(rawUrl: string | null | undefined): boolean {
+  const candidate = (rawUrl || '').trim();
+  if (!candidate || candidate.length > 500) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host || !host.includes('.')) return false;
+  if (
+    PRIVATE_OR_LOOPBACK_HOST.test(host) ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+export function resolveLiveGatewayFromEnv(
+  env: NodeJS.ProcessEnv = process.env
+): ServerSmsGatewayConfig | null {
+  const rawProvider = (env.SMS_GATEWAY_PROVIDER || '').trim().toLowerCase();
+  if (rawProvider === 'demo_mode') {
+    return null;
+  }
+
+  let provider: LiveSmsProvider | null = null;
+  if (LIVE_PROVIDERS.has(rawProvider as LiveSmsProvider)) {
+    provider = rawProvider as LiveSmsProvider;
+  } else if ((env.BULKSMSDHAKA_API_KEY || '').trim()) {
+    provider = 'bulksmsdhaka';
+  } else if ((env.BULKSMSBD_API_KEY || '').trim()) {
+    provider = 'bulksmsbd';
+  } else if ((env.GREENWEB_TOKEN || '').trim()) {
+    provider = 'greenweb';
+  } else if ((env.SMS_CUSTOM_API_URL || '').trim()) {
+    provider = 'custom_api';
+  }
+
+  if (!provider) return null;
+
+  const apiKey =
+    provider === 'bulksmsdhaka'
+      ? (env.BULKSMSDHAKA_API_KEY || env.SMS_API_KEY || '').trim()
+      : provider === 'bulksmsbd'
+        ? (env.BULKSMSBD_API_KEY || env.SMS_API_KEY || '').trim()
+        : provider === 'greenweb'
+          ? (env.GREENWEB_TOKEN || env.SMS_API_KEY || '').trim()
+          : (env.SMS_API_KEY || '').trim();
+
+  if (provider !== 'custom_api' && !apiKey) {
+    return null;
+  }
+  if (provider === 'custom_api' && !(env.SMS_CUSTOM_API_URL || '').trim()) {
+    return null;
+  }
+
+  return {
+    provider,
+    apiKey,
+    senderId: (env.SMS_SENDER_ID || (provider === 'bulksmsdhaka' ? '1234' : '')).trim(),
+    brandName: (env.SMS_BRAND_NAME || 'Boraitoli HS').trim(),
+    customApiUrl: (env.SMS_CUSTOM_API_URL || '').trim() || undefined,
+    outboundProxyUrl: (env.SMS_OUTBOUND_PROXY_URL || '').trim() || undefined,
+    outboundProxySecret: (env.SMS_OUTBOUND_PROXY_SECRET || '').trim() || undefined,
+    adminRecoveryPhone: normalizeBdPhone(env.ADMIN_RECOVERY_PHONE) || undefined,
+    adminUid: (env.ADMIN_FIREBASE_UID || DESIGNATED_FIREBASE_ADMIN_UID).trim(),
+    source: 'env',
+  };
+}
+
+export function readLocalSmsVault(): ServerSmsGatewayConfig | null {
+  if (process.env.VERCEL) return null;
+  try {
+    if (!fs.existsSync(LOCAL_VAULT_PATH)) return null;
+    const raw = fs.readFileSync(LOCAL_VAULT_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<ServerSmsGatewayConfig>;
+    if (!parsed.provider || !LIVE_PROVIDERS.has(parsed.provider)) return null;
+    if (parsed.provider !== 'custom_api' && !parsed.apiKey?.trim()) return null;
+    return {
+      provider: parsed.provider,
+      apiKey: (parsed.apiKey || '').trim(),
+      senderId: (parsed.senderId || '1234').trim(),
+      brandName: (parsed.brandName || 'Boraitoli HS').trim(),
+      customApiUrl: parsed.customApiUrl?.trim() || undefined,
+      outboundProxyUrl: parsed.outboundProxyUrl?.trim() || undefined,
+      outboundProxySecret: parsed.outboundProxySecret?.trim() || undefined,
+      adminRecoveryPhone: normalizeBdPhone(parsed.adminRecoveryPhone) || undefined,
+      adminUid: (parsed.adminUid || DESIGNATED_FIREBASE_ADMIN_UID).trim(),
+      source: 'local-vault',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeLocalSmsVault(config: ServerSmsGatewayConfig): boolean {
+  if (process.env.VERCEL) return false;
+  try {
+    fs.writeFileSync(LOCAL_VAULT_PATH, JSON.stringify(config, null, 2), 'utf8');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadServerSmsGatewayConfig(): Promise<ServerSmsGatewayConfig | null> {
+  // 1. Live Admin-saved Cloud Firestore `sms_gateway/config` (highest priority when Service Account is configured)
+  if (isServiceAccountConfigured()) {
+    try {
+      const doc = await getFirestoreDocumentAdmin('sms_gateway', 'config');
+      const provider = String(doc?.provider || '').trim() as LiveSmsProvider;
+      const apiKey = String(doc?.apiKey || '').trim();
+      const customApiUrl = String(doc?.customApiUrl || '').trim();
+      if (
+        LIVE_PROVIDERS.has(provider) &&
+        (provider === 'custom_api' ? Boolean(customApiUrl) : Boolean(apiKey))
+      ) {
+        return {
+          provider,
+          apiKey,
+          senderId: String(doc?.senderId || (provider === 'bulksmsdhaka' ? '1234' : '')).trim(),
+          brandName: String(doc?.brandName || 'Boraitoli HS').trim(),
+          customApiUrl: customApiUrl || undefined,
+          outboundProxyUrl:
+            String(doc?.outboundProxyUrl || process.env.SMS_OUTBOUND_PROXY_URL || '').trim() ||
+            undefined,
+          outboundProxySecret:
+            String(
+              doc?.outboundProxySecret || process.env.SMS_OUTBOUND_PROXY_SECRET || ''
+            ).trim() || undefined,
+          adminRecoveryPhone:
+            normalizeBdPhone(
+              String(doc?.adminRecoveryPhone || process.env.ADMIN_RECOVERY_PHONE || '')
+            ) || undefined,
+          adminUid: String(
+            doc?.adminUid || process.env.ADMIN_FIREBASE_UID || DESIGNATED_FIREBASE_ADMIN_UID
+          ).trim(),
+          source: 'firestore',
+        };
+      }
+    } catch {
+      // Fall through cleanly to ENV / local vault
+    }
+  }
+
+  // 2. Server Environment Variables (Vercel / Docker)
+  const fromEnv = resolveLiveGatewayFromEnv(process.env);
+  if (fromEnv) return fromEnv;
+
+  // 3. Local standalone disk vault (non-Vercel local Node runtime)
+  return readLocalSmsVault();
+}
+
+export function buildLiveSmsTargetUrl(
+  config: ServerSmsGatewayConfig,
+  rawPhone: string,
+  message: string,
+  isOtp: boolean
+): string {
+  const clean11 = normalizeBdPhone(rawPhone);
+  if (!clean11 || clean11.length < 11) {
+    throw new Error('Invalid BD mobile number');
+  }
+  const intlNumber = `88${clean11}`;
+
+  if (config.provider === 'bulksmsdhaka') {
+    const endpoint = isOtp ? 'otpsend' : 'sendtext';
+    const callerID = config.senderId || '1234';
+    return `https://bulksmsdhaka.net/api/${endpoint}?apikey=${encodeURIComponent(config.apiKey)}&callerID=${encodeURIComponent(callerID)}&number=${encodeURIComponent(intlNumber)}&message=${encodeURIComponent(message)}`;
+  }
+
+  if (config.provider === 'bulksmsbd') {
+    const hasBangla = /[\u0980-\u09FF]/.test(message);
+    const type = hasBangla ? 'unicode' : 'text';
+    return `https://bulksmsbd.net/api/smsapi?api_key=${encodeURIComponent(config.apiKey)}&type=${type}&number=${encodeURIComponent(intlNumber)}&senderid=${encodeURIComponent(config.senderId)}&message=${encodeURIComponent(message)}`;
+  }
+
+  if (config.provider === 'greenweb') {
+    return `https://api.greenweb.com.bd/api.php?token=${encodeURIComponent(config.apiKey)}&to=${encodeURIComponent(clean11)}&message=${encodeURIComponent(message)}`;
+  }
+
+  if (config.provider === 'custom_api' && config.customApiUrl) {
+    return config.customApiUrl
+      .replace(/\{number\}/gi, encodeURIComponent(intlNumber))
+      .replace(/\{phone\}/gi, encodeURIComponent(clean11))
+      .replace(/\{message\}/gi, encodeURIComponent(message))
+      .replace(/\{apikey\}/gi, encodeURIComponent(config.apiKey))
+      .replace(/\{senderid\}/gi, encodeURIComponent(config.senderId));
+  }
+
+  throw new Error('Unsupported or unconfigured live SMS provider');
+}
+
+export async function dispatchOutboundGatewayRequest(
+  targetUrl: string,
+  relay?: { outboundProxyUrl?: string; outboundProxySecret?: string },
+  fetchFn: typeof fetch = fetch
+): Promise<{ ok: boolean; status: number; text: string; viaRelay: boolean }> {
+  const proxyUrl = (relay?.outboundProxyUrl || '').trim();
+
+  if (proxyUrl) {
+    if (!isSafeOutboundProxyUrl(proxyUrl)) {
+      return {
+        ok: false,
+        status: 400,
+        text: 'Blocked unsafe outboundProxyUrl (must be public HTTPS URL).',
+        viaRelay: true,
+      };
+    }
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (relay?.outboundProxySecret) {
+      headers['x-relay-secret'] = relay.outboundProxySecret;
+    }
+    const res = await fetchFn(proxyUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ targetUrl, method: 'GET' }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const raw = await res.text();
+    try {
+      const parsed = JSON.parse(raw) as { ok?: boolean; status?: number; text?: string };
+      if (typeof parsed.text === 'string') {
+        return {
+          ok: Boolean(parsed.ok ?? res.ok),
+          status: parsed.status ?? res.status,
+          text: parsed.text,
+          viaRelay: true,
+        };
+      }
+    } catch {
+      // Upstream relay returned plain text directly
+    }
+    return { ok: res.ok, status: res.status, text: raw, viaRelay: true };
+  }
+
+  const res = await fetchFn(targetUrl, {
+    method: 'GET',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(10_000),
+  });
+  const text = await res.text();
+  return { ok: res.ok, status: res.status, text, viaRelay: false };
+}
+
+export async function detectServerOutboundIp(
+  relay?: { outboundProxyUrl?: string; outboundProxySecret?: string },
+  fetchFn: typeof fetch = fetch
+): Promise<{
+  ip: string | null;
+  viaRelay: boolean;
+  isServerlessVercel: boolean;
+  error?: string;
+}> {
+  const isServerlessVercel = Boolean(process.env.VERCEL);
+  try {
+    const res = await dispatchOutboundGatewayRequest(
+      'https://api.ipify.org?format=json',
+      relay,
+      fetchFn
+    );
+    if (!res.ok) {
+      return { ip: null, viaRelay: res.viaRelay, isServerlessVercel, error: `HTTP ${res.status}` };
+    }
+    const parsed = JSON.parse(res.text) as { ip?: string };
+    return {
+      ip: parsed.ip || null,
+      viaRelay: res.viaRelay,
+      isServerlessVercel,
+    };
+  } catch (err) {
+    return {
+      ip: null,
+      viaRelay: Boolean(relay?.outboundProxyUrl),
+      isServerlessVercel,
+      error: err instanceof Error ? err.message : 'Unable to query outbound IP',
+    };
+  }
+}
+
+export function resolveOtpSigningSecret(gatewayApiKey?: string): string {
+  const explicit = (process.env.OTP_SIGNING_SECRET || process.env.PAYMENT_GATEWAY_SECRET || '').trim();
+  if (explicit.length >= 16) return explicit;
+
+  const sa = parseServiceAccountFromEnv();
+  if (sa?.privateKey) {
+    return createHash('sha256')
+      .update(`schoolpro-otp-sa-v1:${sa.privateKey}`, 'utf8')
+      .digest('hex');
+  }
+
+  if (gatewayApiKey && gatewayApiKey.trim().length >= 8) {
+    return createHash('sha256')
+      .update(`schoolpro-otp-gw-v1:${gatewayApiKey.trim()}`, 'utf8')
+      .digest('hex');
+  }
+
+  if (!processEphemeralOtpSecret) {
+    processEphemeralOtpSecret = randomBytes(32).toString('hex');
+  }
+  return processEphemeralOtpSecret;
+}
+
+export function generateSixDigitOtp(): string {
+  return String(randomInt(100000, 1000000));
+}
+
+export function checkOtpRequestRateLimit(
+  key: string,
+  maxRequests = 5,
+  windowMs = 15 * 60 * 1000,
+  nowMs = Date.now()
+): { allowed: boolean; retryAfterSec?: number } {
+  const entry = memoryIpRateLimiter.get(key);
+  if (!entry || nowMs - entry.windowStart > windowMs) {
+    memoryIpRateLimiter.set(key, { count: 1, windowStart: nowMs });
+    return { allowed: true };
+  }
+  if (entry.count >= maxRequests) {
+    const remaining = Math.ceil((windowMs - (nowMs - entry.windowStart)) / 1000);
+    return { allowed: false, retryAfterSec: Math.max(1, remaining) };
+  }
+  entry.count += 1;
+  return { allowed: true };
+}
+
+interface SealedOtpPayload {
+  nonce: string;
+  role: 'admin' | 'teacher';
+  targetId: string;
+  phoneHash: string;
+  otpHash: string;
+  exp: number;
+}
+
+export function createSealedOtpChallenge(params: {
+  role: 'admin' | 'teacher';
+  targetId: string;
+  phone: string;
+  otp: string;
+  signingSecret: string;
+  ttlMs?: number;
+  nowMs?: number;
+}): { token: string; nonce: string; expiresAt: number } {
+  const now = params.nowMs ?? Date.now();
+  const expiresAt = now + (params.ttlMs ?? 5 * 60 * 1000);
+  const nonce = randomBytes(12).toString('hex');
+  const cleanPhone = normalizeBdPhone(params.phone);
+  const phoneHash = createHmac('sha256', params.signingSecret)
+    .update(`phone:${cleanPhone}`)
+    .digest('hex');
+  const otpHash = createHmac('sha256', params.signingSecret)
+    .update(`otp:${nonce}:${cleanPhone}:${params.otp}`)
+    .digest('hex');
+
+  const payload: SealedOtpPayload = {
+    nonce,
+    role: params.role,
+    targetId: params.targetId,
+    phoneHash,
+    otpHash,
+    exp: expiresAt,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', params.signingSecret)
+    .update(payloadB64)
+    .digest('base64url');
+
+  return { token: `${payloadB64}.${sig}`, nonce, expiresAt };
+}
+
+function timingSafeHexEq(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return timingSafeEqual(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'));
+}
+
+export function verifySealedOtpChallenge(params: {
+  token: string;
+  role: 'admin' | 'teacher';
+  phone: string;
+  enteredOtp: string;
+  signingSecret: string;
+  nowMs?: number;
+  maxAttempts?: number;
+}): {
+  valid: boolean;
+  targetId?: string;
+  nonce?: string;
+  locked?: boolean;
+  remainingAttempts?: number;
+  error?: string;
+} {
+  const now = params.nowMs ?? Date.now();
+  const maxAttempts = params.maxAttempts ?? 5;
+  const parts = String(params.token || '').split('.');
+  if (parts.length !== 2) {
+    return { valid: false, error: 'অবৈধ OTP চ্যালেঞ্জ টোকেন। অনুগ্রহ করে নতুন OTP পাঠান।' };
+  }
+
+  const [payloadB64, sig] = parts;
+  const expectedSig = createHmac('sha256', params.signingSecret)
+    .update(payloadB64)
+    .digest('base64url');
+  if (!timingSafeHexEq(sig, expectedSig)) {
+    return { valid: false, error: 'OTP সেশন যাচাই ব্যর্থ হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।' };
+  }
+
+  let payload: SealedOtpPayload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as SealedOtpPayload;
+  } catch {
+    return { valid: false, error: 'OTP সেশন ডেটা অকার্যকর।' };
+  }
+
+  if (payload.role !== params.role) {
+    return { valid: false, error: 'OTP রোল অমিল রয়েছে।' };
+  }
+
+  if (now > payload.exp) {
+    memoryAttemptTracker.delete(payload.nonce);
+    return { valid: false, error: 'OTP কোডের মেয়াদ (৫ মিনিট) শেষ হয়ে গেছে। নতুন OTP পাঠান।' };
+  }
+
+  const cleanPhone = normalizeBdPhone(params.phone);
+  const expectedPhoneHash = createHmac('sha256', params.signingSecret)
+    .update(`phone:${cleanPhone}`)
+    .digest('hex');
+  if (!timingSafeHexEq(payload.phoneHash, expectedPhoneHash)) {
+    return { valid: false, error: 'মোবাইল নম্বরটি প্রেরিত OTP-এর সাথে মিলছে না।' };
+  }
+
+  const attemptRecord = memoryAttemptTracker.get(payload.nonce) || {
+    attempts: 0,
+    expiresAt: payload.exp,
+  };
+  if (attemptRecord.attempts >= maxAttempts) {
+    return {
+      valid: false,
+      locked: true,
+      remainingAttempts: 0,
+      error: 'পরপর ৫ বার ভুল OTP দেওয়ার কারণে এই কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।',
+    };
+  }
+
+  const cleanOtp = normalizeBdPhone(params.enteredOtp);
+  const candidateOtpHash = createHmac('sha256', params.signingSecret)
+    .update(`otp:${payload.nonce}:${cleanPhone}:${cleanOtp}`)
+    .digest('hex');
+
+  if (!timingSafeHexEq(payload.otpHash, candidateOtpHash)) {
+    attemptRecord.attempts += 1;
+    memoryAttemptTracker.set(payload.nonce, attemptRecord);
+    const remaining = Math.max(0, maxAttempts - attemptRecord.attempts);
+    return {
+      valid: false,
+      locked: remaining === 0,
+      remainingAttempts: remaining,
+      error:
+        remaining === 0
+          ? 'পরপর ৫ বার ভুল OTP দেওয়ার কারণে এই কোডটি বাতিল করা হয়েছে। নতুন OTP পাঠান।'
+          : `ভুল OTP কোড! আপনার মোবাইলের SMS ইনবক্স থেকে সঠিক ৬ ডিজিটের কোড দিন (বাকি সুযোগ: ${remaining} বার)।`,
+    };
+  }
+
+  memoryAttemptTracker.delete(payload.nonce);
+  return { valid: true, targetId: payload.targetId, nonce: payload.nonce };
+}
+
+export interface PreEnteredTeacherLite {
+  id: string;
+  name?: string;
+  mobile?: string;
+  phone?: string;
+  status?: string;
+  email?: string;
+  passwordHash?: string;
+}
+
+export function matchPreEnteredRecipient(params: {
+  role: 'admin' | 'teacher';
+  phone: string;
+  teachers: PreEnteredTeacherLite[];
+  adminRecoveryPhone?: string | null;
+  adminUid?: string;
+}): {
+  allowed: boolean;
+  targetId?: string;
+  recipientName?: string;
+  error?: string;
+} {
+  const cleanPhone = normalizeBdPhone(params.phone);
+  if (!cleanPhone || cleanPhone.length < 11) {
+    return {
+      allowed: false,
+      error: 'অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)।',
+    };
+  }
+
+  if (params.role === 'admin') {
+    const registeredAdmin = normalizeBdPhone(params.adminRecoveryPhone);
+    if (!registeredAdmin) {
+      return {
+        allowed: false,
+        error:
+          'সিস্টেমে অ্যাডমিনের নিবন্ধিত রিকভারি মোবাইল নম্বর সেট করা নেই। ড্যাশবোর্ড সেটিংসে অ্যাডমিনের মোবাইল নম্বর সংরক্ষণ করুন।',
+      };
+    }
+    if (cleanPhone !== registeredAdmin) {
+      return {
+        allowed: false,
+        error: 'এই মোবাইল নম্বরটি পূর্বে নিবন্ধিত অ্যাডমিন নম্বরের সাথে মেলেনি!',
+      };
+    }
+    return {
+      allowed: true,
+      targetId: params.adminUid || DESIGNATED_FIREBASE_ADMIN_UID,
+      recipientName: 'প্রধান শিক্ষক / অ্যাডমিন',
+    };
+  }
+
+  const matched = params.teachers.find((t) => {
+    const status = String(t.status || 'active').toLowerCase();
+    if (status === 'inactive' || status === 'disabled' || status === 'suspended') {
+      return false;
+    }
+    const m1 = normalizeBdPhone(t.mobile);
+    const m2 = normalizeBdPhone(t.phone);
+    return (m1 && m1 === cleanPhone) || (m2 && m2 === cleanPhone);
+  });
+
+  if (!matched) {
+    return {
+      allowed: false,
+      error:
+        'এই মোবাইল নম্বরটি অ্যাডমিন কর্তৃক পূর্বে নিবন্ধিত কোনো সক্রিয় শিক্ষকের সাথে মেলেনি। অনুগ্রহ করে প্রধান শিক্ষকের সাথে যোগাযোগ করুন।',
+    };
+  }
+
+  return {
+    allowed: true,
+    targetId: matched.id,
+    recipientName: matched.name || 'শিক্ষক',
+  };
+}
+
+export async function recordOtpChallengeInFirestore(
+  nonce: string,
+  expiresAt: number
+): Promise<void> {
+  if (!isServiceAccountConfigured()) return;
+  await patchFirestoreDocumentAdmin('otp_challenges', nonce, {
+    attempts: 0,
+    used: false,
+    expiresAt,
+    createdAt: new Date().toISOString(),
+  }).catch(() => {});
+}
+
+export async function checkAndConsumeFirestoreChallenge(
+  nonce: string,
+  isCorrectOtp: boolean,
+  maxAttempts = 5
+): Promise<{ allowed: boolean; error?: string }> {
+  if (!isServiceAccountConfigured()) {
+    return { allowed: true };
+  }
+  try {
+    const doc = await getFirestoreDocumentAdmin('otp_challenges', nonce);
+    if (!doc) {
+      return {
+        allowed: false,
+        error: 'OTP সেশনটি ইতিমধ্যে ব্যবহৃত হয়েছে বা বাতিল হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।',
+      };
+    }
+    if (doc.used === true) {
+      return {
+        allowed: false,
+        error: 'এই OTP কোডটি ইতিমধ্যে ব্যবহৃত হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।',
+      };
+    }
+    const attempts = Number(doc.attempts || 0);
+    if (attempts >= maxAttempts) {
+      return {
+        allowed: false,
+        error: 'পরপর ৫ বার ভুল OTP দেওয়ার কারণে এই কোডটি বাতিল করা হয়েছে।',
+      };
+    }
+    if (!isCorrectOtp) {
+      await patchFirestoreDocumentAdmin('otp_challenges', nonce, {
+        attempts: attempts + 1,
+      });
+      return { allowed: true };
+    }
+    await deleteFirestoreDocumentAdmin('otp_challenges', nonce);
+    return { allowed: true };
+  } catch {
+    return { allowed: true };
+  }
+}
+
+export async function loadPreEnteredDirectoryFromFirestore(
+  gatewayConfig?: ServerSmsGatewayConfig | null
+): Promise<{
+  teachers: PreEnteredTeacherLite[];
+  adminRecoveryPhone: string;
+  adminUid: string;
+  schoolName: string;
+}> {
+  const teachers: PreEnteredTeacherLite[] = [];
+  let adminRecoveryPhone = normalizeBdPhone(
+    gatewayConfig?.adminRecoveryPhone || process.env.ADMIN_RECOVERY_PHONE || ''
+  );
+  const adminUid =
+    gatewayConfig?.adminUid || process.env.ADMIN_FIREBASE_UID || DESIGNATED_FIREBASE_ADMIN_UID;
+  let schoolName = gatewayConfig?.brandName || 'Boraitoli HS';
+
+  if (isServiceAccountConfigured()) {
+    const [teacherDocs, settingsDoc] = await Promise.all([
+      listFirestoreCollectionAdmin('teachers').catch(() => []),
+      getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
+    ]);
+
+    for (const d of teacherDocs) {
+      teachers.push({
+        id: d.id,
+        name: String(d.name || ''),
+        mobile: String(d.mobile || ''),
+        phone: String(d.phone || ''),
+        status: String(d.status || 'active'),
+        email: String(d.email || ''),
+        passwordHash: String(d.passwordHash || ''),
+      });
+    }
+
+    if (!adminRecoveryPhone && settingsDoc?.phone) {
+      adminRecoveryPhone = normalizeBdPhone(String(settingsDoc.phone));
+    }
+    if (settingsDoc?.schoolNameEn) {
+      schoolName = String(settingsDoc.schoolNameEn);
+    } else if (settingsDoc?.schoolName) {
+      schoolName = String(settingsDoc.schoolName);
+    }
+  }
+
+  return { teachers, adminRecoveryPhone, adminUid, schoolName };
+}

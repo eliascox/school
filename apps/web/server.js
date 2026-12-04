@@ -230,6 +230,69 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
   'portal.bulksmsbd.com',
   'api.greenweb.com.bd'
 ]);
+const LIVE_SMS_PROVIDERS = new Set(['bulksmsdhaka', 'bulksmsbd', 'greenweb', 'custom_api']);
+const SMS_VAULT_FILE = path.join(__dirname, '.sms-gateway-vault.json');
+
+function buildCorsHeadersCjs(requestOrigin) {
+  const allowed = new Set([
+    'https://bhsedu-e0906.web.app',
+    'https://bhsedu-e0906.firebaseapp.com',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:3001',
+    'http://127.0.0.1:3001',
+  ]);
+  const extraRaw = [process.env.ALLOWED_CORS_ORIGINS || '', process.env.NEXT_PUBLIC_APP_URL || '']
+    .join(',')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const raw of extraRaw) {
+    try {
+      allowed.add(new URL(raw).origin);
+    } catch {}
+  }
+  const cleanOrigin = String(requestOrigin || '').trim();
+  if (cleanOrigin && allowed.has(cleanOrigin)) {
+    return {
+      'Access-Control-Allow-Origin': cleanOrigin,
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, x-sms-proxy-secret, x-payment-secret, x-device-token',
+      'Vary': 'Origin',
+    };
+  }
+  return { 'Vary': 'Origin' };
+}
+
+function readLocalSmsVaultCjs() {
+  try {
+    if (!fs.existsSync(SMS_VAULT_FILE)) return null;
+    const parsed = JSON.parse(fs.readFileSync(SMS_VAULT_FILE, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function detectOutboundIpCjs() {
+  return new Promise((resolve) => {
+    const req = https.get('https://api.ipify.org?format=json', { timeout: 4500 }, (resp) => {
+      let raw = '';
+      resp.on('data', (c) => { raw += c; });
+      resp.on('end', () => {
+        try {
+          const parsed = JSON.parse(raw);
+          resolve(typeof parsed.ip === 'string' ? parsed.ip : null);
+        } catch {
+          resolve(null);
+        }
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.on('error', () => resolve(null));
+  });
+}
 
 function timingSafeEqualSecretCjs(provided, expected) {
   if (!provided || !expected) return false;
@@ -391,13 +454,9 @@ function startServers() {
       return;
     }
 
-    // 2. CORS Preflight Handling
+    // 2. CORS Preflight Handling (Strict allowlist parity with webApiSecurity.ts)
     if (req.method === 'OPTIONS') {
-      sendResponse(res, 204, {
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, HEAD',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With'
-      });
+      sendResponse(res, 204, buildCorsHeadersCjs(req.headers.origin));
       return;
     }
 
@@ -470,10 +529,240 @@ function startServers() {
       return;
     }
 
+    // ─── PERMANENT SMS GATEWAY CONFIG & OUTBOUND IP DIAGNOSTIC (Admin Only) ────
+    if (req.url.startsWith('/api/sms-gateway')) {
+      const corsHeaders = buildCorsHeadersCjs(req.headers.origin);
+      (async () => {
+        const verified = await verifyFirebaseTokenViaRestCjs(req.headers.authorization || '');
+        if (!verified.valid || !verified.isAdmin) {
+          sendResponse(res, 401, {
+            ...corsHeaders,
+            'Content-Type': 'application/json; charset=utf-8'
+          }, JSON.stringify({ success: false, error: 'Unauthorized: Admin authentication required.' }));
+          return;
+        }
+
+        if (req.method === 'GET') {
+          const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost:3000'}`);
+          const checkIp = parsedUrl.searchParams.get('checkIp') === '1';
+          const vault = readLocalSmsVaultCjs();
+          const envProvider = String(process.env.SMS_GATEWAY_PROVIDER || '').trim().toLowerCase();
+          const envKey = process.env.BULKSMSDHAKA_API_KEY || process.env.BULKSMSBD_API_KEY || process.env.GREENWEB_API_KEY || process.env.SMS_GATEWAY_API_KEY || '';
+          const activeConfig = vault && LIVE_SMS_PROVIDERS.has(String(vault.provider || '').toLowerCase()) && vault.apiKey
+            ? { ...vault, source: 'local-vault' }
+            : (envKey && LIVE_SMS_PROVIDERS.has(envProvider || 'bulksmsdhaka'))
+              ? {
+                  provider: envProvider || 'bulksmsdhaka',
+                  apiKey: envKey,
+                  senderId: process.env.SMS_SENDER_ID || '',
+                  brandName: process.env.SMS_BRAND_NAME || 'SchoolPro',
+                  outboundProxyUrl: process.env.SMS_OUTBOUND_PROXY_URL || '',
+                  outboundProxySecret: process.env.SMS_OUTBOUND_PROXY_SECRET || '',
+                  adminRecoveryPhone: process.env.ADMIN_RECOVERY_PHONE || '',
+                  source: 'env',
+                }
+              : null;
+
+          const outboundIp = checkIp ? await detectOutboundIpCjs() : null;
+          sendResponse(res, 200, {
+            ...corsHeaders,
+            'Content-Type': 'application/json; charset=utf-8'
+          }, JSON.stringify({
+            success: true,
+            configured: Boolean(activeConfig),
+            source: activeConfig ? activeConfig.source : 'none',
+            config: activeConfig ? {
+              provider: activeConfig.provider,
+              senderId: activeConfig.senderId || '',
+              brandName: activeConfig.brandName || '',
+              customEndpointUrl: activeConfig.customEndpointUrl || '',
+              outboundProxyUrl: activeConfig.outboundProxyUrl || '',
+              adminRecoveryPhone: activeConfig.adminRecoveryPhone || '',
+              hasApiKey: Boolean(activeConfig.apiKey),
+              hasOutboundProxySecret: Boolean(activeConfig.outboundProxySecret),
+              updatedAt: activeConfig.updatedAt || null,
+            } : null,
+            outboundIp,
+            relayActive: Boolean(activeConfig && activeConfig.outboundProxyUrl),
+          }));
+          return;
+        }
+
+        if (req.method === 'POST') {
+          let bodyData = '';
+          req.on('data', (chunk) => {
+            if (bodyData.length < 32768) bodyData += chunk;
+          });
+          req.on('end', () => {
+            try {
+              const body = JSON.parse(bodyData || '{}');
+              const provider = String(body.provider || '').trim().toLowerCase();
+              if (!LIVE_SMS_PROVIDERS.has(provider)) {
+                sendResponse(res, 400, {
+                  ...corsHeaders,
+                  'Content-Type': 'application/json; charset=utf-8'
+                }, JSON.stringify({ success: false, error: 'Invalid or demo SMS provider rejected. Configure a live SMS gateway.' }));
+                return;
+              }
+              const existing = readLocalSmsVaultCjs() || {};
+              const apiKey = String(body.apiKey || '').trim() || String(existing.apiKey || '').trim();
+              if (!apiKey) {
+                sendResponse(res, 400, {
+                  ...corsHeaders,
+                  'Content-Type': 'application/json; charset=utf-8'
+                }, JSON.stringify({ success: false, error: 'SMS Gateway API key is required.' }));
+                return;
+              }
+              const outboundProxyUrl = String(body.outboundProxyUrl || '').trim();
+              if (outboundProxyUrl && !isSafeExternalUrl(outboundProxyUrl)) {
+                sendResponse(res, 400, {
+                  ...corsHeaders,
+                  'Content-Type': 'application/json; charset=utf-8'
+                }, JSON.stringify({ success: false, error: 'Outbound proxy URL must be a valid public HTTPS/HTTP endpoint.' }));
+                return;
+              }
+              const saved = {
+                provider,
+                apiKey,
+                senderId: String(body.senderId || '').trim(),
+                brandName: String(body.brandName || '').trim(),
+                customEndpointUrl: String(body.customEndpointUrl || '').trim(),
+                outboundProxyUrl,
+                outboundProxySecret: String(body.outboundProxySecret || '').trim() || String(existing.outboundProxySecret || '').trim(),
+                adminRecoveryPhone: String(body.adminRecoveryPhone || '').trim(),
+                updatedAt: new Date().toISOString(),
+              };
+              fs.writeFileSync(SMS_VAULT_FILE, JSON.stringify(saved, null, 2), { mode: 0o600 });
+              sendResponse(res, 200, {
+                ...corsHeaders,
+                'Content-Type': 'application/json; charset=utf-8'
+              }, JSON.stringify({
+                success: true,
+                savedTo: ['local-vault'],
+                config: {
+                  provider: saved.provider,
+                  senderId: saved.senderId,
+                  brandName: saved.brandName,
+                  outboundProxyUrl: saved.outboundProxyUrl,
+                  adminRecoveryPhone: saved.adminRecoveryPhone,
+                  hasApiKey: true,
+                  hasOutboundProxySecret: Boolean(saved.outboundProxySecret),
+                  updatedAt: saved.updatedAt,
+                },
+              }));
+            } catch {
+              sendResponse(res, 400, {
+                ...corsHeaders,
+                'Content-Type': 'application/json; charset=utf-8'
+              }, JSON.stringify({ success: false, error: 'Malformed JSON payload' }));
+            }
+          });
+          return;
+        }
+
+        sendResponse(res, 405, {
+          ...corsHeaders,
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+      })();
+      return;
+    }
+
+    // ─── SERVER-SIDE REAL SMS OTP PASSWORD RESET (Zero Auto-PIN) ───────────────
+    if (req.url.startsWith('/api/auth/otp-reset')) {
+      const corsHeaders = buildCorsHeadersCjs(req.headers.origin);
+      if (req.method === 'GET') {
+        const vault = readLocalSmsVaultCjs();
+        const hasGateway = Boolean(
+          (vault && vault.apiKey && LIVE_SMS_PROVIDERS.has(String(vault.provider || '').toLowerCase())) ||
+          process.env.BULKSMSDHAKA_API_KEY ||
+          process.env.BULKSMSBD_API_KEY ||
+          process.env.GREENWEB_API_KEY ||
+          process.env.SMS_GATEWAY_API_KEY
+        );
+        const hasServiceAccount = Boolean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SERVICE_ACCOUNT_B64);
+        sendResponse(res, 200, {
+          ...corsHeaders,
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({
+          success: true,
+          configured: Boolean(hasGateway && hasServiceAccount),
+          gatewayConfigured: hasGateway,
+          serviceAccountConfigured: hasServiceAccount,
+          zeroAutoPin: true,
+          otpLength: 6,
+          mode: 'standalone-static'
+        }));
+        return;
+      }
+
+      if (req.method === 'POST') {
+        sendResponse(res, 503, {
+          ...corsHeaders,
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({
+          success: false,
+          error: 'লাইভ SMS OTP সার্ভার (Vercel Backend + FIREBASE_SERVICE_ACCOUNT_JSON) কনফিগার করা হয়নি। সিস্টেম কোনো অটো-পিন দেয় না।'
+        }));
+        return;
+      }
+
+      sendResponse(res, 405, {
+        ...corsHeaders,
+        'Content-Type': 'application/json; charset=utf-8'
+      }, JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+      return;
+    }
+
+    // ─── CROSS-DEVICE TEACHER LOGIN (Firestore PBKDF2 Auth) ────────────────────
+    if (req.url.startsWith('/api/auth/teacher-login')) {
+      const corsHeaders = buildCorsHeadersCjs(req.headers.origin);
+      if (req.method !== 'POST') {
+        sendResponse(res, 405, {
+          ...corsHeaders,
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+        return;
+      }
+      let bodyData = '';
+      req.on('data', (chunk) => {
+        if (bodyData.length < 16384) bodyData += chunk;
+      });
+      req.on('end', () => {
+        try {
+          const parsed = JSON.parse(bodyData || '{}');
+          const phone = String(parsed.phone || '').trim();
+          const password = String(parsed.password || '').trim();
+          if (!phone || !password) {
+            sendResponse(res, 400, {
+              ...corsHeaders,
+              'Content-Type': 'application/json; charset=utf-8'
+            }, JSON.stringify({ success: false, error: 'মোবাইল নম্বর এবং পাসওয়ার্ড/পিন দিন।' }));
+            return;
+          }
+          sendResponse(res, 503, {
+            ...corsHeaders,
+            'Content-Type': 'application/json; charset=utf-8'
+          }, JSON.stringify({
+            success: false,
+            error: 'ক্রস-ডিভাইস শিক্ষক লগইন API কেবল Vercel ব্যাকএন্ডে (FIREBASE_SERVICE_ACCOUNT_JSON সহ) সক্রিয় থাকে।'
+          }));
+        } catch {
+          sendResponse(res, 400, {
+            ...corsHeaders,
+            'Content-Type': 'application/json; charset=utf-8'
+          }, JSON.stringify({ success: false, error: 'Invalid JSON payload' }));
+        }
+      });
+      return;
+    }
+
     // ─── SMS API GATEWAY PROXY (SSRF Guarded & Authenticated Staff Only) ────────
     if (req.url.startsWith('/api/sms-proxy')) {
+      const corsHeaders = buildCorsHeadersCjs(req.headers.origin);
       if (req.method === 'GET') {
         sendResponse(res, 405, {
+          ...corsHeaders,
           'Content-Type': 'application/json; charset=utf-8'
         }, JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST /api/sms-proxy with authentication.' }));
         return;
@@ -481,6 +770,7 @@ function startServers() {
 
       if (req.method !== 'POST') {
         sendResponse(res, 405, {
+          ...corsHeaders,
           'Content-Type': 'application/json; charset=utf-8'
         }, JSON.stringify({ success: false, error: 'Method Not Allowed' }));
         return;
@@ -524,6 +814,7 @@ function startServers() {
           const proxyReq = client.get(safeTargetUrl, { timeout: 8000 }, (proxyRes) => {
             const proxyHeaders = {
               ...SECURITY_HEADERS,
+              ...corsHeaders,
               'Content-Type': proxyRes.headers['content-type'] || 'application/json; charset=utf-8'
             };
             res.writeHead(proxyRes.statusCode || 200, proxyHeaders);
@@ -559,6 +850,7 @@ function startServers() {
         }
         if (!authorized) {
           sendResponse(res, 401, {
+            ...corsHeaders,
             'Content-Type': 'application/json; charset=utf-8'
           }, JSON.stringify({ success: false, error: 'Unauthorized SMS gateway proxy call. Staff/Admin authentication required.' }));
           return;

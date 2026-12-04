@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { authorizeSmsProxyRequest } from '@/lib/webApiSecurity';
+import { authorizeSmsProxyRequest, buildCorsHeaders } from '@/lib/webApiSecurity';
+import {
+  dispatchOutboundGatewayRequest,
+  loadServerSmsGatewayConfig,
+} from '@/lib/smsGatewayServer';
 
 const ALLOWED_SMS_PROXY_HOSTS = new Set([
   'bulksmsdhaka.net',
@@ -134,60 +138,72 @@ function buildGatewayUrlFromStructuredBody(body: Record<string, unknown>): strin
   return null;
 }
 
-async function forwardSmsGatewayRequest(targetUrl: string): Promise<NextResponse> {
+async function forwardSmsGatewayRequest(
+  targetUrl: string,
+  corsHeaders: Record<string, string>
+): Promise<NextResponse> {
   const validated = validateAndEnrichTargetUrl(targetUrl);
   if (!validated.ok) {
     return NextResponse.json(
       { success: false, error: validated.error },
       {
         status: validated.status,
-        headers: validated.ssrfBlocked ? { 'X-SSRF-Protection': 'BLOCKED' } : undefined
+        headers: {
+          ...corsHeaders,
+          ...(validated.ssrfBlocked ? { 'X-SSRF-Protection': 'BLOCKED' } : {}),
+        },
       }
     );
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const upstreamRes = await fetch(validated.targetUrl, {
-      method: 'GET',
-      signal: controller.signal,
-      cache: 'no-store'
+    const serverConfig = await loadServerSmsGatewayConfig().catch(() => null);
+    const dispatchRes = await dispatchOutboundGatewayRequest(validated.targetUrl, {
+      outboundProxyUrl: serverConfig?.outboundProxyUrl || process.env.SMS_OUTBOUND_PROXY_URL,
+      outboundProxySecret:
+        serverConfig?.outboundProxySecret || process.env.SMS_OUTBOUND_PROXY_SECRET,
     });
-    const text = await upstreamRes.text();
-    const contentType = upstreamRes.headers.get('content-type') || 'text/plain; charset=utf-8';
-    return new NextResponse(text, {
-      status: upstreamRes.status,
+    return new NextResponse(dispatchRes.text, {
+      status: dispatchRes.status,
       headers: {
-        'Content-Type': contentType,
-        'Cache-Control': 'no-store'
-      }
+        ...corsHeaders,
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      },
     });
   } catch (err: unknown) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
     return NextResponse.json(
       {
         success: false,
-        error: isAbort ? 'SMS gateway request timed out' : 'SMS gateway proxy request failed'
+        error: isAbort ? 'SMS gateway request timed out' : 'SMS gateway proxy request failed',
       },
-      { status: isAbort ? 504 : 502 }
+      { status: isAbort ? 504 : 502, headers: corsHeaders }
     );
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
+export async function OPTIONS(request: NextRequest) {
+  const cors = buildCorsHeaders(request.headers.get('origin'));
+  return new NextResponse(null, { status: 204, headers: cors });
+}
+
 export async function GET(request: NextRequest) {
+  const cors = buildCorsHeaders(request.headers.get('origin'));
   const authResult = await authorizeSmsProxyRequest({
     method: 'GET',
     configuredSecret: process.env.SMS_PROXY_SECRET || '',
     providedSecret: request.headers.get('x-sms-proxy-secret'),
     authHeader: request.headers.get('authorization'),
   });
-  return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
+  return NextResponse.json(
+    { success: false, error: authResult.error },
+    { status: authResult.status, headers: cors }
+  );
 }
 
 export async function POST(request: NextRequest) {
+  const cors = buildCorsHeaders(request.headers.get('origin'));
   const authResult = await authorizeSmsProxyRequest({
     method: 'POST',
     configuredSecret: process.env.SMS_PROXY_SECRET || '',
@@ -195,7 +211,10 @@ export async function POST(request: NextRequest) {
     authHeader: request.headers.get('authorization'),
   });
   if (!authResult.authorized) {
-    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
+    return NextResponse.json(
+      { success: false, error: authResult.error },
+      { status: authResult.status, headers: cors }
+    );
   }
 
   try {
@@ -204,8 +223,11 @@ export async function POST(request: NextRequest) {
       (typeof body.url === 'string' && body.url) ||
       buildGatewayUrlFromStructuredBody(body) ||
       '';
-    return forwardSmsGatewayRequest(rawUrl);
+    return forwardSmsGatewayRequest(rawUrl, cors);
   } catch {
-    return NextResponse.json({ success: false, error: 'Invalid JSON payload' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Invalid JSON payload' },
+      { status: 400, headers: cors }
+    );
   }
 }
