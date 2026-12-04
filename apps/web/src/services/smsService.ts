@@ -1,6 +1,8 @@
 // ─── ENTERPRISE SMS GATEWAY SERVICE ──────────────────────────────────
 import { settingsService } from './settingsService';
-import { getActiveFirebaseIdToken } from '../lib/firebase';
+import { db, getActiveFirebaseIdToken, isFirebaseConfigured } from '../lib/firebase';
+import { buildApiUrl, canSendAuthTokenToUrl } from '../lib/apiOrigin';
+import { doc, getDoc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
 
 export interface GatewayPreset {
   apiKey: string;
@@ -19,7 +21,30 @@ export interface SMSGatewayConfig {
   customApiUrl?: string; // For generic HTTP GET/POST API gateways
   balance: number; // Remaining SMS Credits / Balance
   isMasking: boolean;
+  outboundProxyUrl?: string; // Optional Fixed-IP VPS/Cloudflare relay URL for providers enforcing IP whitelisting
+  outboundProxySecret?: string; // Optional shared secret for fixed-IP relay
+  adminRecoveryPhone?: string; // Pre-entered Admin mobile number for SMS OTP password reset
+  updatedAt?: string;
   savedGateways?: Partial<Record<SMSProviderType, GatewayPreset>>;
+}
+
+export interface ServerSmsGatewayStatus {
+  success: boolean;
+  configured: boolean;
+  source?: string;
+  outboundIp?: string | null;
+  relayActive?: boolean;
+  error?: string;
+  config?: {
+    provider?: string;
+    senderId?: string;
+    brandName?: string;
+    outboundProxyUrl?: string;
+    adminRecoveryPhone?: string;
+    hasApiKey?: boolean;
+    hasOutboundProxySecret?: boolean;
+    updatedAt?: string | null;
+  } | null;
 }
 
 export interface SMSLogRecord {
@@ -67,8 +92,10 @@ async function fetchSMSGateway(url: string): Promise<{ success: boolean; text: s
   // In browser context, always route through POST /api/sms-proxy (no insecure direct browser GET or URL query key exposure)
   if (typeof window !== 'undefined') {
     try {
-      const idToken = await getActiveFirebaseIdToken();
-      const proxyRes = await fetch('/api/sms-proxy', {
+      const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+      const proxyUrl = buildApiUrl('/api/sms-proxy', { settingsBackendUrl: apiBackendUrl });
+      const idToken = canSendAuthTokenToUrl(proxyUrl) ? await getActiveFirebaseIdToken() : null;
+      const proxyRes = await fetch(proxyUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -192,10 +219,219 @@ class SMSService {
     return DEFAULT_CONFIG;
   }
 
-  // 2. Save Gateway Config
+  // 2. Save Gateway Config (Local Cache)
   saveConfig(config: SMSGatewayConfig): void {
     if (typeof window === 'undefined') return;
     localStorage.setItem('sms_gateway_config', JSON.stringify(config));
+    if (config.adminRecoveryPhone) {
+      const digits = config.adminRecoveryPhone.replace(/\D/g, '');
+      if (digits.length >= 11) {
+        localStorage.setItem('sms_admin_recovery_phone', digits.slice(-11));
+      }
+    }
+  }
+
+  // 2b. Save Gateway Config Permanently to Admin-Only Cloud Firestore + Server API
+  async saveConfigToCloud(
+    config: SMSGatewayConfig,
+  ): Promise<{ success: boolean; savedTo: string[]; message: string }> {
+    const liveProviders: SMSProviderType[] = ['bulksmsdhaka', 'bulksmsbd', 'greenweb', 'custom_api'];
+    if (!liveProviders.includes(config.provider)) {
+      return {
+        success: false,
+        savedTo: [],
+        message: 'ডেমো মোড স্থায়ী গেটওয়ে হিসেবে সংরক্ষণ করা যাবে না। অনুগ্রহ করে একটি লাইভ SMS গেটওয়ে (BulkSMSDhaka / BulkSMSBD / GreenWeb / Custom API) নির্বাচন করুন।',
+      };
+    }
+    const cleanKey = (config.apiKey || '').trim();
+    if (!cleanKey) {
+      return {
+        success: false,
+        savedTo: [],
+        message: 'স্থায়ী সংরক্ষণের জন্য SMS গেটওয়ের API Key আবশ্যক।',
+      };
+    }
+
+    const cleanOutboundProxy = (config.outboundProxyUrl || '').trim();
+    if (cleanOutboundProxy && !/^https:\/\//i.test(cleanOutboundProxy)) {
+      return {
+        success: false,
+        savedTo: [],
+        message: 'স্থায়ী IP রিলে URL অবশ্যই https:// দিয়ে শুরু হতে হবে।',
+      };
+    }
+
+    const updatedAtIso = new Date().toISOString();
+    const normalizedConfig: SMSGatewayConfig = {
+      ...config,
+      apiKey: cleanKey,
+      senderId: (config.senderId || '').trim(),
+      brandName: (config.brandName || '').trim(),
+      customApiUrl: (config.customApiUrl || '').trim(),
+      outboundProxyUrl: cleanOutboundProxy,
+      outboundProxySecret: (config.outboundProxySecret || '').trim(),
+      adminRecoveryPhone: (config.adminRecoveryPhone || '').trim(),
+      updatedAt: updatedAtIso,
+    };
+
+    // Always persist locally first
+    this.saveConfig(normalizedConfig);
+    const savedTo: string[] = ['local'];
+
+    // 1. Persist to Admin-Only Cloud Firestore (`sms_gateway/config`)
+    if (isFirebaseConfigured && db) {
+      try {
+        const safeGateways: Record<string, GatewayPreset> = {};
+        if (normalizedConfig.savedGateways) {
+          for (const [key, preset] of Object.entries(normalizedConfig.savedGateways)) {
+            if (liveProviders.includes(key as SMSProviderType) && preset) {
+              safeGateways[key] = {
+                apiKey: String(preset.apiKey || '').trim(),
+                senderId: String(preset.senderId || '').trim(),
+                balance: Number.isFinite(Number(preset.balance)) ? Math.max(0, Number(preset.balance)) : 0,
+                ...(preset.providerUrl ? { providerUrl: String(preset.providerUrl).trim() } : {}),
+              };
+            }
+          }
+        }
+
+        const firestorePayload: Record<string, unknown> = {
+          provider: normalizedConfig.provider,
+          apiKey: normalizedConfig.apiKey,
+          senderId: normalizedConfig.senderId || '',
+          brandName: normalizedConfig.brandName || '',
+          customApiUrl: normalizedConfig.customApiUrl || '',
+          outboundProxyUrl: normalizedConfig.outboundProxyUrl || '',
+          outboundProxySecret: normalizedConfig.outboundProxySecret || '',
+          adminRecoveryPhone: normalizedConfig.adminRecoveryPhone || '',
+          balance: Number.isFinite(Number(normalizedConfig.balance)) ? Math.max(0, Number(normalizedConfig.balance)) : 0,
+          isMasking: Boolean(normalizedConfig.isMasking),
+          savedGateways: safeGateways,
+          updatedAt: serverTimestamp(),
+        };
+
+        await setDoc(doc(db as Firestore, 'sms_gateway', 'config'), firestorePayload, { merge: true });
+        savedTo.push('firestore');
+      } catch (err) {
+        console.warn('[SMSService] Cloud Firestore sms_gateway save skipped/failed:', err);
+      }
+    }
+
+    // 2. Also sync to Backend Server (`/api/sms-gateway`) when reachable with Admin Bearer token
+    if (typeof window !== 'undefined') {
+      try {
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const endpointUrl = buildApiUrl('/api/sms-gateway', { settingsBackendUrl: apiBackendUrl });
+        if (canSendAuthTokenToUrl(endpointUrl)) {
+          const idToken = await getActiveFirebaseIdToken();
+          if (idToken) {
+            const res = await fetch(endpointUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({
+                provider: normalizedConfig.provider,
+                apiKey: normalizedConfig.apiKey,
+                senderId: normalizedConfig.senderId,
+                brandName: normalizedConfig.brandName,
+                customEndpointUrl: normalizedConfig.customApiUrl,
+                outboundProxyUrl: normalizedConfig.outboundProxyUrl,
+                outboundProxySecret: normalizedConfig.outboundProxySecret,
+                adminRecoveryPhone: normalizedConfig.adminRecoveryPhone,
+                balance: normalizedConfig.balance,
+                isMasking: normalizedConfig.isMasking,
+              }),
+            });
+            if (res.ok) {
+              savedTo.push('server');
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[SMSService] Server /api/sms-gateway sync skipped:', err);
+      }
+    }
+
+    const persistedToCloud = savedTo.includes('firestore') || savedTo.includes('server');
+    return {
+      success: true,
+      savedTo,
+      message: persistedToCloud
+        ? 'SMS গেটওয়ে API স্থায়ীভাবে ক্লাউড ভল্টে সংরক্ষিত হয়েছে! এখন সব ডিভাইস ও রিলোডে এটি অক্ষুণ্ণ থাকবে।'
+        : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে। স্থায়ী ক্লাউড সিঙ্কের জন্য অ্যাডমিন গুগল/ফায়ারবেস সেশন সক্রিয় রাখুন।',
+    };
+  }
+
+  // 2c. Load Permanent Gateway Config from Admin-Only Cloud Firestore
+  async loadConfigFromCloud(): Promise<{
+    loaded: boolean;
+    source: 'firestore' | 'local';
+    config: SMSGatewayConfig;
+  }> {
+    const localConfig = this.getConfig();
+    if (!isFirebaseConfigured || !db) {
+      return { loaded: false, source: 'local', config: localConfig };
+    }
+    try {
+      const snap = await getDoc(doc(db as Firestore, 'sms_gateway', 'config'));
+      if (!snap.exists()) {
+        return { loaded: false, source: 'local', config: localConfig };
+      }
+      const data = snap.data() as Partial<SMSGatewayConfig>;
+      if (!data.provider || data.provider === 'demo_mode') {
+        return { loaded: false, source: 'local', config: localConfig };
+      }
+      const merged: SMSGatewayConfig = {
+        ...localConfig,
+        ...data,
+        savedGateways: {
+          ...(localConfig.savedGateways || {}),
+          ...(data.savedGateways || {}),
+        },
+      };
+      this.saveConfig(merged);
+      return { loaded: true, source: 'firestore', config: merged };
+    } catch {
+      return { loaded: false, source: 'local', config: localConfig };
+    }
+  }
+
+  // 2d. Check Live Server Gateway Status & Outbound Server IP (`GET /api/sms-gateway`)
+  async checkServerGatewayStatus(checkIp = false): Promise<ServerSmsGatewayStatus> {
+    if (typeof window === 'undefined') {
+      return { success: false, configured: false, error: 'Browser environment required' };
+    }
+    try {
+      const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+      const endpointUrl = buildApiUrl(
+        checkIp ? '/api/sms-gateway?checkIp=1' : '/api/sms-gateway',
+        { settingsBackendUrl: apiBackendUrl },
+      );
+      const idToken = canSendAuthTokenToUrl(endpointUrl) ? await getActiveFirebaseIdToken() : null;
+      const res = await fetch(endpointUrl, {
+        method: 'GET',
+        headers: {
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
+      });
+      const data = (await res.json().catch(() => null)) as ServerSmsGatewayStatus | null;
+      if (!res.ok || !data) {
+        return {
+          success: false,
+          configured: false,
+          error: data?.error || `সার্ভার রেসপন্স HTTP ${res.status}`,
+        };
+      }
+      return data;
+    } catch (err: any) {
+      return {
+        success: false,
+        configured: false,
+        error: err?.message || 'ব্যাকএন্ড API সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
+      };
+    }
   }
 
   // 3. Get Logs
@@ -501,21 +737,12 @@ class SMSService {
         isDemoMode: false
       };
     } else if (config.provider === 'demo_mode') {
-      this.addLog({
-        recipientName,
-        recipientCategory: 'Custom',
-        mobile: targetNumber,
-        message: otpMessage,
-        smsCount: 1,
-        status: 'Sent',
-        gatewayResponse: 'ডেমো মোড: OTP সফলভাবে সিমুলেট হয়েছে'
-      });
       return {
-        success: true,
-        otp,
-        message: `ডেমো মোড: OTP (${otp}) সিমুলেট করা হয়েছে।`,
-        gatewayResponse: 'Demo Success',
-        isDemoMode: true
+        success: false,
+        otp: '',
+        message: 'নিরাপত্তা নীতি: ডেমো মোড বা অটো-পিন অনুমোদিত নয়। সেটিংস → SMS গেটওয়ে থেকে আসল লাইভ SMS API সংরক্ষণ করুন।',
+        gatewayResponse: 'Demo mode blocked for OTP',
+        isDemoMode: false
       };
     }
 
@@ -770,10 +997,10 @@ class SMSService {
       };
     } else if (config.provider === 'demo_mode') {
       return {
-        success: true,
-        otp,
-        message: `ডেমো মোড: টেস্ট OTP (${otp}) সিমুলেট করা হয়েছে।`,
-        gatewayResponse: `Demo OTP: ${otpMessage}`
+        success: false,
+        otp: '',
+        message: 'নিরাপত্তা নীতি: ডেমো মোড টেস্ট OTP বন্ধ রাখা হয়েছে। আসল SMS গেটওয়ে API Key দিয়ে পরীক্ষা করুন।',
+        gatewayResponse: 'Demo mode blocked'
       };
     } else {
       const res = await this.sendOTP(targetNumber, 'টেস্ট ওটিপি প্রাপক', brand);

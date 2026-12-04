@@ -58,6 +58,7 @@ export type SchoolSettings = {
   phone: string;
   email: string;
   website: string;
+  apiBackendUrl?: string;
   showClassSelection: boolean;
   showSectionSelection: boolean;
   showRollInput: boolean;
@@ -583,12 +584,13 @@ export const settingsService = {
     newSettings: Partial<SchoolSettings>,
     options?: { skipCloudSync?: boolean },
   ) => {
+    const baseSettings = settingsService.getSettings();
     const padChanged =
       newSettings.uploadedPadTemplateUrl !== undefined &&
-      newSettings.uploadedPadTemplateUrl !== currentSettings.uploadedPadTemplateUrl;
+      newSettings.uploadedPadTemplateUrl !== baseSettings.uploadedPadTemplateUrl;
     const now = Date.now();
     const nextSettings: SchoolSettings = {
-      ...currentSettings,
+      ...baseSettings,
       ...newSettings,
       ...(!options?.skipCloudSync ? { clientUpdatedAt: now } : {}),
       ...(padChanged
@@ -599,16 +601,16 @@ export const settingsService = {
         : {}),
       padMargins: {
         ...DEFAULT_PAD_MARGINS,
-        ...(currentSettings.padMargins || {}),
+        ...(baseSettings.padMargins || {}),
         ...(newSettings.padMargins || {})
       },
       padHeaderFields: {
         ...DEFAULT_PAD_HEADER_FIELDS,
-        ...(currentSettings.padHeaderFields || {}),
+        ...(baseSettings.padHeaderFields || {}),
         ...(newSettings.padHeaderFields || {})
       }
     };
-    const prevClean = JSON.stringify({ ...(currentSettings as any), updatedAt: undefined, clientUpdatedAt: undefined });
+    const prevClean = JSON.stringify({ ...(baseSettings as any), updatedAt: undefined, clientUpdatedAt: undefined });
     const nextClean = JSON.stringify({ ...(nextSettings as any), updatedAt: undefined, clientUpdatedAt: undefined });
     if (prevClean === nextClean && options?.skipCloudSync) {
       return;

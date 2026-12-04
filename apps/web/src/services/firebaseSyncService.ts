@@ -38,6 +38,7 @@ import { auditTrailService } from './auditTrailService';
 import { landingPageService, LandingPageConfig } from './landingPageService';
 import { noticeService, Notice } from './noticeService';
 import { teacherAuthService, TeacherAccount } from './teacherAuthService';
+import { smsService } from './smsService';
 import { canonicalizeLocalStorageKeys } from '../lib/storageMigration';
 
 const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
@@ -623,6 +624,16 @@ class FirebaseSyncService {
       );
       markSettingsPendingCloudSync(false);
 
+      // 1b. Admin-only Permanent SMS Gateway Config (never stored in public settings/general)
+      try {
+        const localSmsConfig = smsService.getConfig();
+        if (localSmsConfig.provider !== 'demo_mode' && localSmsConfig.apiKey.trim()) {
+          await smsService.saveConfigToCloud(localSmsConfig);
+        }
+      } catch (err) {
+        console.warn('[FirebaseSync] SMS gateway cloud sync skipped:', err);
+      }
+
       reportProgress('ল্যান্ডিং পেইজ ও নোটিশ ক্লাউডে পাঠানো হচ্ছে...', 10, 100);
 
       // 2. Landing Page Published Config
@@ -928,6 +939,15 @@ class FirebaseSyncService {
       if (settingsSnap.exists()) {
         const cloudSettings = settingsSnap.data() as SchoolSettings;
         settingsService.updateSettings(cloudSettings, { skipCloudSync: true });
+      }
+
+      // 1b. Admin-only Permanent SMS Gateway Config auto-restore across devices
+      try {
+        if (auth?.currentUser && !auth.currentUser.isAnonymous) {
+          await smsService.loadConfigFromCloud();
+        }
+      } catch {
+        // Non-admin or unconfigured gateway — ignore quietly
       }
 
       // 2. Pull Landing Page Published Config

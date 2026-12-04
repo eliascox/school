@@ -16,6 +16,8 @@ import {
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
 import { showToast } from '@/components/ui/ToastProvider';
 import { getActiveFirebaseIdToken } from '@/lib/firebase';
+import { buildApiUrl, canSendAuthTokenToUrl } from '@/lib/apiOrigin';
+import { settingsService } from '@/services/settingsService';
 
 interface QrAndBiometricAttendancePanelProps {
   selectedDate: string;
@@ -264,8 +266,10 @@ export function QrAndBiometricAttendancePanel({
   const handleSyncServerPush = async () => {
     setIsSyncingPush(true);
     try {
-      const idToken = await getActiveFirebaseIdToken();
-      const response = await fetch('/api/biometric/zkteco-push?clear=1', {
+      const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+      const endpointUrl = buildApiUrl('/api/biometric/zkteco-push?clear=1', { settingsBackendUrl: apiBackendUrl });
+      const idToken = canSendAuthTokenToUrl(endpointUrl) ? await getActiveFirebaseIdToken() : null;
+      const response = await fetch(endpointUrl, {
         ...(idToken ? { headers: { Authorization: `Bearer ${idToken}` } } : {}),
       });
       if (!response.ok) {

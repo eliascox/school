@@ -5,6 +5,8 @@ import { Student } from './studentService';
 import { auditTrailService } from './auditTrailService';
 import { PaymentRecord } from '@/components/finance/financeShared';
 import { getActiveFirebaseIdToken } from '../lib/firebase';
+import { buildApiUrl, canSendAuthTokenToUrl } from '../lib/apiOrigin';
+import { settingsService } from './settingsService';
 
 export type PaymentGatewayProvider = 'bKash' | 'Nagad' | 'SSLCommerz';
 
@@ -58,8 +60,10 @@ function buildReceiptShareUrl(receiptId: string, origin?: string): string {
 }
 
 async function callGatewayEndpoint(payload: Record<string, unknown>) {
-  const idToken = await getActiveFirebaseIdToken();
-  const res = await fetch('/api/payment-gateway', {
+  const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+  const endpointUrl = buildApiUrl('/api/payment-gateway', { settingsBackendUrl: apiBackendUrl });
+  const idToken = canSendAuthTokenToUrl(endpointUrl) ? await getActiveFirebaseIdToken() : null;
+  const res = await fetch(endpointUrl, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

@@ -5,6 +5,7 @@ import { settingsService } from './settingsService';
 import { auditTrailService } from './auditTrailService';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import { isFirebaseConfigured } from '@/lib/firebase';
+import { buildApiUrl } from '@/lib/apiOrigin';
 
 export interface TeacherAccount {
   id: string; // TCH-101
@@ -597,6 +598,76 @@ export const teacherAuthService = {
       }
     }
 
+    // 2b. Cross-Device Teacher Login via Vercel Backend + Cloud Firestore (when not cached locally)
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      try {
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const loginUrl = buildApiUrl('/api/auth/teacher-login', { settingsBackendUrl: apiBackendUrl });
+        const remoteRes = await fetch(loginUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ phone: cleanInput, password: cleanPass }),
+        });
+        const remoteData = (await remoteRes.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          teacher?: Record<string, any>;
+        } | null;
+
+        if (remoteRes.ok && remoteData?.success && remoteData.teacher) {
+          const safeTeacher = { ...remoteData.teacher };
+          delete safeTeacher.passwordHash;
+          delete safeTeacher.password;
+
+          teacherAuthService.clearFailedAttempts(cleanInput);
+          try {
+            const existingRaw = localStorage.getItem('sms_rbac_teachers');
+            const existingList = existingRaw ? JSON.parse(existingRaw) : [];
+            const nextList = Array.isArray(existingList)
+              ? [
+                  ...existingList.filter((t: any) => t?.id !== safeTeacher.id),
+                  safeTeacher,
+                ]
+              : [safeTeacher];
+            localStorage.setItem('sms_rbac_teachers', JSON.stringify(nextList));
+          } catch {}
+
+          const session: UserSession = {
+            role: 'teacher',
+            teacherId: String(safeTeacher.id),
+            teacherName: String(safeTeacher.name || 'শিক্ষক'),
+            authSource: 'firebase-cloud',
+            loginAt: Date.now(),
+          };
+          teacherAuthService.setSession(session);
+          auditTrailService.addLog({
+            action: 'LOGIN_SUCCESS',
+            category: 'Security',
+            details: `শিক্ষক (${safeTeacher.name}) ক্লাউড যাচাইয়ের মাধ্যমে লগইন করেছেন।`,
+            performedBy: String(safeTeacher.name || cleanInput),
+            severity: 'info',
+            status: 'Success',
+          });
+          return {
+            success: true,
+            message: `স্বাগতম ${safeTeacher.name}! সফলভাবে লগইন হয়েছে।`,
+            role: 'teacher',
+            teacher: safeTeacher as TeacherAccount,
+          };
+        }
+
+        if (remoteRes.status === 401 || remoteRes.status === 403) {
+          teacherAuthService.recordFailedAttempt(cleanInput);
+          return {
+            success: false,
+            message: remoteData?.error || 'মোবাইল নম্বর বা পাসওয়ার্ড/পিন ভুল হয়েছে।',
+          };
+        }
+      } catch {
+        // Offline or unreachable backend — fall through to local not-found response
+      }
+    }
+
     // 3. User Not Found - Record attempt against malicious probe
     const fail = teacherAuthService.recordFailedAttempt(cleanInput);
     if (fail.isNewlyLocked) {
@@ -920,21 +991,19 @@ export const teacherAuthService = {
     return `${phone.slice(0, 3)}****${phone.slice(-4)}`;
   },
 
-  // Admin Step 1: Send 6-digit OTP strictly to Admin's own registered recovery phone via SMS Gateway
+  // Admin Step 1: Send 6-digit OTP strictly to Admin's own registered recovery phone via real SMS Gateway (Zero Auto-PIN)
   sendAdminResetOTP: async (
     rawPhone: string
-  ): Promise<{ success: boolean; message: string; maskedPhone?: string; isDemoMode?: boolean; demoOtp?: string }> => {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    maskedPhone?: string;
+    recipientName?: string;
+    challengeToken?: string;
+  }> => {
     const cleanDigits = normalizePhoneNumber(rawPhone);
     if (!cleanDigits || cleanDigits.length < 11) {
       return { success: false, message: 'অনুগ্রহ করে অ্যাডমিনের ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)।' };
-    }
-
-    const registeredAdminPhone = teacherAuthService.getAdminRecoveryPhone();
-    if (!registeredAdminPhone) {
-      return {
-        success: false,
-        message: 'সিস্টেমে এখনো অ্যাডমিন রিকভারি মোবাইল নম্বর যুক্ত করা হয়নি। সেটিংস → নিরাপত্তা অথবা প্রতিষ্ঠানের তথ্যে ১১ ডিজিটের মোবাইল নম্বর সংরক্ষণ করুন।'
-      };
     }
 
     const lockout = teacherAuthService.getLockoutStatus('admin_otp_recovery');
@@ -942,6 +1011,63 @@ export const teacherAuthService = {
       return {
         success: false,
         message: `নিরাপত্তা সতর্কতা: অতিরিক্ত ভুল OTP চেষ্টার কারণে অ্যাডমিন রিকভারি ${toBnDigits(lockout.remainingSeconds)} সেকেন্ডের জন্য লক আছে।`
+      };
+    }
+
+    // Primary path: Vercel / Server-Side OTP Engine (reads Firestore + permanent SMS gateway + zero auto-PIN)
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      try {
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+        const serverRes = await fetch(otpUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'request',
+            role: 'admin',
+            phone: cleanDigits,
+          }),
+        });
+        const serverData = (await serverRes.json().catch(() => null)) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+          maskedPhone?: string;
+          recipientName?: string;
+          challengeToken?: string;
+        } | null;
+
+        if (serverRes.ok && serverData?.success && serverData.challengeToken) {
+          auditTrailService.addLog({
+            action: 'ADMIN_OTP_SENT',
+            category: 'Security',
+            details: `অ্যাডমিন পাসওয়ার্ড রিকভারির জন্য ${serverData.maskedPhone || cleanDigits} নম্বরে সার্ভার SMS OTP পাঠানো হয়েছে।`,
+            performedBy: 'অ্যাডমিন',
+            severity: 'info',
+            status: 'Success'
+          });
+          return {
+            success: true,
+            message: serverData.message || `অ্যাডমিনের নিবন্ধিত মোবাইল নম্বরে (${serverData.maskedPhone || cleanDigits}) SMS-এর মাধ্যমে ৬ ডিজিটের OTP পাঠানো হয়েছে।`,
+            maskedPhone: serverData.maskedPhone,
+            recipientName: serverData.recipientName,
+            challengeToken: serverData.challengeToken,
+          };
+        }
+
+        if (serverRes.status >= 400 && serverRes.status < 500 && serverData?.error) {
+          return { success: false, message: serverData.error };
+        }
+      } catch {
+        // Server unreachable -> fall back cleanly ONLY if live local SMS gateway is configured
+      }
+    }
+
+    const registeredAdminPhone = teacherAuthService.getAdminRecoveryPhone();
+    if (!registeredAdminPhone) {
+      return {
+        success: false,
+        message: 'সিস্টেমে এখনো অ্যাডমিন রিকভারি মোবাইল নম্বর যুক্ত করা হয়নি। সেটিংস → SMS গেটওয়ে অথবা প্রতিষ্ঠানের তথ্যে ১১ ডিজিটের মোবাইল নম্বর সংরক্ষণ করুন।'
       };
     }
 
@@ -966,10 +1092,10 @@ export const teacherAuthService = {
 
     try {
       const otpRes = await smsService.sendOTP(registeredAdminPhone, 'প্রধান শিক্ষক / অ্যাডমিন', schoolName, 6);
-      if (!otpRes.success) {
+      if (!otpRes.success || otpRes.isDemoMode || !otpRes.otp) {
         return {
           success: false,
-          message: otpRes.message || 'SMS গেটওয়ে থেকে অ্যাডমিন OTP পাঠাতে ব্যর্থ হয়েছে। গেটওয়ে কনফিগারেশন যাচাই করুন।'
+          message: otpRes.message || 'লাইভ SMS গেটওয়ে থেকে অ্যাডমিন OTP পাঠাতে ব্যর্থ হয়েছে। সিস্টেম কোনো অটো-পিন দেয় না।'
         };
       }
 
@@ -995,13 +1121,8 @@ export const teacherAuthService = {
 
       return {
         success: true,
-        message: otpRes.isDemoMode
-          ? `ডেমো মোডে অ্যাডমিন নম্বরে (${maskedPhone}) ৬ ডিজিটের OTP তৈরি হয়েছে।`
-          : `অ্যাডমিনের নিবন্ধিত মোবাইল নম্বরে (${maskedPhone}) SMS গেটওয়ের মাধ্যমে ৬ ডিজিটের OTP পাঠানো হয়েছে।`,
+        message: `অ্যাডমিনের নিবন্ধিত মোবাইল নম্বরে (${maskedPhone}) SMS গেটওয়ের মাধ্যমে ৬ ডিজিটের OTP পাঠানো হয়েছে।`,
         maskedPhone,
-        isDemoMode: Boolean(otpRes.isDemoMode),
-        // SECURITY: Never expose live SMS Gateway OTP in UI payload; only expose in explicit demo_mode
-        demoOtp: otpRes.isDemoMode ? otpRes.otp : undefined
       };
     } catch (err: any) {
       return {
@@ -1128,22 +1249,82 @@ export const teacherAuthService = {
     };
   },
 
-  // ─── TEACHER OTP PASSWORD RESET ENGINE ─────────────────────────────────────
+  // ─── TEACHER OTP PASSWORD RESET ENGINE (6-Digit Real SMS Only, Pre-Entered Active Teachers Only) ───
 
-  // Step 1: Send OTP strictly to Teacher's own registered phone via SMS Gateway
+  // Step 1: Send 6-digit OTP strictly to Teacher's own pre-entered registered phone via real SMS Gateway
   sendTeacherResetOTP: async (
     rawPhone: string
-  ): Promise<{ success: boolean; message: string; otp?: string; isDemoMode?: boolean; teacherName?: string }> => {
+  ): Promise<{
+    success: boolean;
+    message: string;
+    maskedPhone?: string;
+    teacherName?: string;
+    recipientName?: string;
+    challengeToken?: string;
+  }> => {
     const cleanDigits = normalizePhoneNumber(rawPhone);
     if (!cleanDigits || cleanDigits.length < 11) {
       return { success: false, message: 'অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)' };
     }
 
-    const teacher = teacherAuthService.findTeacherByPhone(rawPhone);
+    // Primary path: Server-side Vercel OTP Engine (verifies pre-entered Active teacher in Firestore + sends real SMS)
+    if (typeof window !== 'undefined' && typeof fetch === 'function') {
+      try {
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+        const serverRes = await fetch(otpUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'request',
+            role: 'teacher',
+            phone: cleanDigits,
+          }),
+        });
+        const serverData = (await serverRes.json().catch(() => null)) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+          maskedPhone?: string;
+          recipientName?: string;
+          challengeToken?: string;
+        } | null;
+
+        if (serverRes.ok && serverData?.success && serverData.challengeToken) {
+          return {
+            success: true,
+            message: serverData.message || `আপনার নিবন্ধিত মোবাইল নম্বরে (${serverData.maskedPhone || cleanDigits}) ৬ ডিজিটের SMS OTP পাঠানো হয়েছে।`,
+            maskedPhone: serverData.maskedPhone,
+            teacherName: serverData.recipientName,
+            recipientName: serverData.recipientName,
+            challengeToken: serverData.challengeToken,
+          };
+        }
+
+        if (serverRes.status >= 400 && serverRes.status < 500 && serverData?.error) {
+          return { success: false, message: serverData.error };
+        }
+      } catch {
+        // Server unreachable -> fall back cleanly ONLY if pre-entered teacher exists locally & live gateway is configured
+      }
+    }
+
+    const teacher = teacherAuthService.findTeacherByPhone(rawPhone) as (TeacherAccount & { status?: string; isActive?: boolean }) | undefined;
     if (!teacher) {
       return {
         success: false,
-        message: `এই মোবাইল নম্বর (${cleanDigits}) দিয়ে কোনো শিক্ষক নিবন্ধিত নেই। অনুগ্রহ করে প্রধান শিক্ষক / অ্যাডমিনের সাথে যোগাযোগ করুন।`
+        message: `এই মোবাইল নম্বর (${cleanDigits}) দিয়ে কোনো শিক্ষক নিবন্ধিত নেই। শুধুমাত্র অ্যাডমিন কর্তৃক পূর্বে এন্ট্রি করা শিক্ষকগণ SMS OTP নিতে পারবেন।`
+      };
+    }
+
+    const teacherStatus = String(teacher.status || 'Active').trim().toLowerCase();
+    if (
+      teacher.isActive === false ||
+      ['inactive', 'disabled', 'suspended', 'terminated', 'resigned', 'archived'].includes(teacherStatus)
+    ) {
+      return {
+        success: false,
+        message: 'এই শিক্ষকের একাউন্টটি বর্তমানে নিষ্ক্রিয় (Inactive) রয়েছে। অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।'
       };
     }
 
@@ -1151,14 +1332,15 @@ export const teacherAuthService = {
     const schoolName = schoolSettings?.schoolNameEn || schoolSettings?.schoolName || 'Smart School';
 
     try {
-      const otpRes = await smsService.sendOTP(cleanDigits, teacher.name, schoolName, 4);
-      if (!otpRes.success) {
+      const otpRes = await smsService.sendOTP(cleanDigits, teacher.name, schoolName, 6);
+      if (!otpRes.success || otpRes.isDemoMode || !otpRes.otp) {
         return {
           success: false,
-          message: otpRes.message || 'SMS গেটওয়ে থেকে শিক্ষকের মোবাইলে OTP পাঠাতে ব্যর্থ হয়েছে।'
+          message: otpRes.message || 'লাইভ SMS গেটওয়ে থেকে শিক্ষকের মোবাইলে OTP পাঠাতে ব্যর্থ হয়েছে। সিস্টেম কোনো অটো-পিন দেয় না।'
         };
       }
       const generatedOtp = otpRes.otp;
+      const maskedPhone = `${cleanDigits.slice(0, 3)}****${cleanDigits.slice(-4)}`;
 
       // Store OTP in localStorage with 5 minutes TTL & attempt cap
       if (typeof window !== 'undefined') {
@@ -1174,13 +1356,10 @@ export const teacherAuthService = {
 
       return {
         success: true,
-        message: otpRes.isDemoMode
-          ? `ডেমো মোডে শিক্ষক ${teacher.name}-এর নম্বরে (${cleanDigits}) ৪ ডিজিটের OTP তৈরি হয়েছে।`
-          : `শিক্ষক ${teacher.name}-এর মোবাইল নম্বরে (${cleanDigits}) SMS গেটওয়ের মাধ্যমে ৪ ডিজিটের OTP পাঠানো হয়েছে।`,
-        // SECURITY: Only return OTP in explicit demo_mode; never leak live SMS gateway OTP to UI
-        otp: otpRes.isDemoMode ? generatedOtp : undefined,
-        isDemoMode: Boolean(otpRes.isDemoMode),
-        teacherName: teacher.name
+        message: `শিক্ষক ${teacher.name}-এর মোবাইল নম্বরে (${maskedPhone}) SMS গেটওয়ের মাধ্যমে ৬ ডিজিটের OTP পাঠানো হয়েছে।`,
+        maskedPhone,
+        teacherName: teacher.name,
+        recipientName: teacher.name,
       };
     } catch (err: any) {
       return {
@@ -1190,13 +1369,13 @@ export const teacherAuthService = {
     }
   },
 
-  // Step 2: Verify Teacher OTP
+  // Step 2: Verify 6-digit Teacher OTP (local fallback mode)
   verifyTeacherResetOTP: (rawPhone: string, enteredOtp: string): { success: boolean; message: string } => {
     const cleanDigits = normalizePhoneNumber(rawPhone);
     const cleanOtp = normalizePhoneNumber(enteredOtp);
 
-    if (!cleanOtp || cleanOtp.length !== 4) {
-      return { success: false, message: 'অনুগ্রহ করে ৪ ডিজিটের সঠিক OTP কোড লিখুন।' };
+    if (!cleanOtp || cleanOtp.length !== 6) {
+      return { success: false, message: 'অনুগ্রহ করে ৬ ডিজিটের সঠিক OTP কোড লিখুন।' };
     }
 
     if (typeof window === 'undefined') return { success: false, message: 'সেশন পাওয়া যায়নি।' };
@@ -1222,13 +1401,87 @@ export const teacherAuthService = {
         localStorage.setItem(`sms_teacher_otp_${cleanDigits}`, JSON.stringify({ ...record, attempts: nextAttempts }));
         return {
           success: false,
-          message: `ভুল OTP কোড! আপনার মোবাইলে প্রেরিত সঠিক ৪ ডিজিটের কোডটি দিন (বাকি সুযোগ: ${toBnDigits(MAX_FAILED_ATTEMPTS - nextAttempts)} বার)।`
+          message: `ভুল OTP কোড! আপনার মোবাইলে প্রেরিত সঠিক ৬ ডিজিটের কোডটি দিন (বাকি সুযোগ: ${toBnDigits(MAX_FAILED_ATTEMPTS - nextAttempts)} বার)।`
         };
       }
 
-      return { success: true, message: 'OTP সফলভাবে যাচাই হয়েছে! এবার নতুন পাসওয়ার্ড সেট করুন।' };
+      return { success: true, message: 'OTP সফলভাবে যাচাই হয়েছে! এবার নতুন পাসওয়ার্ড/পিন সেট করুন।' };
     } catch {
       return { success: false, message: 'OTP যাচাইকরণে ত্রুটি হয়েছে।' };
+    }
+  },
+
+  // Atomic Server-Side OTP Verification + Password/PIN Reset (Admin & Teacher)
+  resetPasswordWithServerOtp: async (params: {
+    role: 'admin' | 'teacher';
+    phone: string;
+    otp: string;
+    newPassword: string;
+    challengeToken: string;
+  }): Promise<{ success: boolean; message: string; loginId?: string; status?: number }> => {
+    const cleanDigits = normalizePhoneNumber(params.phone);
+    const cleanOtp = normalizePhoneNumber(params.otp);
+    const cleanPass = (params.newPassword || '').trim();
+
+    if (!cleanOtp || cleanOtp.length !== 6) {
+      return { success: false, message: 'অনুগ্রহ করে SMS-এ পাওয়া ৬ ডিজিটের সঠিক OTP কোড দিন।' };
+    }
+
+    try {
+      const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+      const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+      const res = await fetch(otpUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify_reset',
+          role: params.role,
+          phone: cleanDigits,
+          otp: cleanOtp,
+          newPassword: cleanPass,
+          challengeToken: params.challengeToken,
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        loginId?: string;
+      } | null;
+
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          status: res.status,
+          message: data?.error || data?.message || 'OTP যাচাই বা পাসওয়ার্ড রিসেট ব্যর্থ হয়েছে।',
+        };
+      }
+
+      // Keep local device cache synchronized immediately after server reset succeeds
+      if (params.role === 'admin') {
+        await teacherAuthService.setAdminPassword(cleanPass);
+        teacherAuthService.clearFailedAttempts('admin');
+        teacherAuthService.clearFailedAttempts('headmaster');
+        teacherAuthService.clearFailedAttempts(cleanDigits);
+        teacherAuthService.clearFailedAttempts('admin_otp_recovery');
+      } else {
+        const localTeacher = teacherAuthService.findTeacherByPhone(cleanDigits);
+        if (localTeacher) {
+          await teacherAuthService.setTeacherPassword(localTeacher.id, cleanPass);
+        }
+        teacherAuthService.clearFailedAttempts(cleanDigits);
+      }
+
+      return {
+        success: true,
+        message: data.message || 'অভিনন্দন! আপনার নতুন পাসওয়ার্ড/পিন সফলভাবে সেট হয়েছে।',
+        loginId: data.loginId || cleanDigits,
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+      };
     }
   },
 
