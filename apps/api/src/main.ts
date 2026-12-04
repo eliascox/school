@@ -3,9 +3,13 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { GlobalHttpExceptionFilter } from './common/filters/http-exception.filter';
 import { RateLimiterGuard } from './common/guards/rate-limiter.guard';
+import { StrictBodySanitizationPipe } from './common/pipes/strict-body-sanitization.pipe';
+import { resolveJwtSecret } from './auth/jwt-secret.util';
 import { json, urlencoded, Request, Response, NextFunction } from 'express';
 
 async function bootstrap() {
+  // Validate critical security secrets before opening HTTP listeners
+  resolveJwtSecret();
   const app = await NestFactory.create(AppModule);
 
   // 1. Enterprise Security Headers Middleware
@@ -56,9 +60,10 @@ async function bootstrap() {
   app.use(json({ limit: '10mb' }));
   app.use(urlencoded({ limit: '10mb', extended: true }));
 
-  // 4. Global Security Guards & Exception Filtering
+  // 4. Global Security Guards, Sanitization Pipe & Exception Filtering
   const reflector = app.get(Reflector);
   app.useGlobalGuards(new RateLimiterGuard(reflector));
+  app.useGlobalPipes(new StrictBodySanitizationPipe());
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
 
   // 5. OpenAPI / Swagger Documentation
@@ -70,11 +75,6 @@ async function bootstrap() {
     .build();
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, documentFactory);
-
-  // Validate critical security secrets in production
-  if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'super-secret')) {
-    throw new Error('FATAL SECURITY ERROR: JWT_SECRET environment variable must be set to a secure secret in production.');
-  }
 
   // Default Central API port is 4000 to prevent collision with web frontend on 3000
   const port = process.env.PORT ?? 4000;

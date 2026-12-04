@@ -1,6 +1,14 @@
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable } from '@nestjs/common';
+import { resolveJwtSecret } from './jwt-secret.util';
+
+export interface JwtUserPayload {
+  sub: string;
+  email: string;
+  role: string;
+  tenantId: string;
+}
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -8,11 +16,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_SECRET || 'super-secret',
+      secretOrKey: resolveJwtSecret(),
     });
   }
 
-  async validate(payload: any) {
+  async validate(payload: JwtUserPayload) {
     return { userId: payload.sub, email: payload.email, role: payload.role, tenantId: payload.tenantId };
   }
 }
