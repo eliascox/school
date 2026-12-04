@@ -108,7 +108,7 @@ export default function OmrStudioAndScannerPage() {
     };
   }, [router]);
 
-  // Close context popover on outside click
+  // Close context popover on outside click or Escape key
   useEffect(() => {
     if (!contextMenuOpen) return;
     const onDocClick = (e: MouseEvent) => {
@@ -116,8 +116,17 @@ export default function OmrStudioAndScannerPage() {
         setContextMenuOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setContextMenuOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [contextMenuOpen]);
 
   const isAdmin = userSession?.role === 'admin';
@@ -265,6 +274,13 @@ export default function OmrStudioAndScannerPage() {
     [sessionScans],
   );
 
+  const answerKeyReady = useMemo(() => {
+    if (!activeSession) return false;
+    return Object.values(activeSession.answerKeys).some(
+      (arr) => Array.isArray(arr) && arr.some((v) => v !== null),
+    );
+  }, [activeSession]);
+
   const userDisplayName =
     userSession?.teacherName || (userSession?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক');
 
@@ -332,21 +348,39 @@ export default function OmrStudioAndScannerPage() {
 
   return (
     <div className="min-h-full bg-slate-50/70 dark:bg-slate-950 print:bg-white">
-      {/* ─── SINGLE-ROW FLUSH STICKY SUB-HEADER (~56px, print:hidden) ─── */}
-      <div className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 print:hidden">
-        {/* Left: 4 Clean Segmented Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+      {/* ─── SINGLE-ROW FLUSH STICKY 4-STAGE WORKFLOW HEADER (print:hidden) ─── */}
+      <div className="sticky top-0 z-30 min-h-[56px] py-1.5 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 print:hidden">
+        {/* Left: 4 Guided Exam Workflow Tabs (WCAG role=tablist) */}
+        <div
+          role="tablist"
+          aria-label="OMR ওয়ার্কফ্লো ধাপসমূহ"
+          className="flex items-center gap-1 overflow-x-auto no-scrollbar"
+        >
           {(
             [
-              { id: 'scanner', label: 'স্ক্যানার', icon: ScanLine },
-              { id: 'key', label: 'উত্তরপত্র', icon: KeyRound },
-              { id: 'studio', label: 'শিট স্টুডিও', icon: Printer },
-              { id: 'results', label: 'ফলাফল ও সিঙ্ক', icon: BarChart3, count: sessionScans.length },
+              { id: 'studio', step: '১', label: 'শিট স্টুডিও', icon: Printer },
+              {
+                id: 'key',
+                step: '২',
+                label: 'উত্তরপত্র',
+                icon: KeyRound,
+                statusDot: answerKeyReady ? 'ready' : 'pending',
+              },
+              { id: 'scanner', step: '৩', label: 'স্ক্যানার', icon: ScanLine },
+              {
+                id: 'results',
+                step: '৪',
+                label: 'ফলাফল ও সিঙ্ক',
+                icon: BarChart3,
+                count: sessionScans.length,
+              },
             ] as Array<{
               id: OmrActiveTab;
+              step: string;
               label: string;
               icon: React.ComponentType<{ className?: string }>;
               count?: number;
+              statusDot?: 'ready' | 'pending';
             }>
           ).map((tab) => {
             const Icon = tab.icon;
@@ -355,18 +389,44 @@ export default function OmrStudioAndScannerPage() {
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`h-9 px-3 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-all ${
+                className={`min-h-[44px] sm:min-h-[38px] px-3 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                   active
                     ? 'bg-[#0B5D3B] text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
+                <span
+                  aria-hidden="true"
+                  className={`w-4 h-4 rounded-full text-[10px] font-black inline-flex items-center justify-center shrink-0 ${
+                    active
+                      ? 'bg-[#F4B400] text-slate-950'
+                      : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {tab.step}
+                </span>
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{tab.label}</span>
+                {tab.statusDot === 'ready' && (
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      active ? 'bg-emerald-300' : 'bg-emerald-500'
+                    }`}
+                    title="উত্তরপত্র প্রস্তুত"
+                  />
+                )}
+                {tab.statusDot === 'pending' && (
+                  <span
+                    className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
+                    title="উত্তরপত্র এখনো সেট হয়নি"
+                  />
+                )}
                 {typeof tab.count === 'number' && tab.count > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold font-mono tabular-nums ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300'
@@ -385,8 +445,10 @@ export default function OmrStudioAndScannerPage() {
           <div className="relative" ref={contextMenuRef}>
             <button
               type="button"
+              aria-expanded={contextMenuOpen}
+              aria-haspopup="dialog"
               onClick={() => setContextMenuOpen((o) => !o)}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 inline-flex items-center gap-2 max-w-[230px] sm:max-w-[340px] transition-colors"
+              className="min-h-[44px] sm:min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 inline-flex items-center gap-2 max-w-[230px] sm:max-w-[340px] transition-colors cursor-pointer"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
               <span className="truncate">

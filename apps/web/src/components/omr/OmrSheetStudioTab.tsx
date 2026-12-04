@@ -74,6 +74,7 @@ export default function OmrSheetStudioTab({
   const [previewSpread, setPreviewSpread] = useState<'single' | '2up'>('2up');
   const [preFillRollBubbles, setPreFillRollBubbles] = useState(true);
   const [preFillIdentityBubbles, setPreFillIdentityBubbles] = useState(true);
+  const [embedIdentityQr, setEmbedIdentityQr] = useState(true);
   const [previewStudentId, setPreviewStudentId] = useState<string>('');
 
   useEffect(() => {
@@ -178,6 +179,7 @@ export default function OmrSheetStudioTab({
       preFillSubjectCodeBubbles: Boolean(preFillIdentityBubbles && normalizedSubCode),
       preFillGrade: preFillIdentityBubbles ? session.grade : undefined,
       preFillGroup: preFillIdentityBubbles ? session.group : undefined,
+      embedIdentityQr: Boolean(student && embedIdentityQr),
     });
 
   const previewSingleSvg = useMemo(
@@ -201,6 +203,7 @@ export default function OmrSheetStudioTab({
       previewStudent1,
       preFillRollBubbles,
       preFillIdentityBubbles,
+      embedIdentityQr,
       normalizedSubCode,
     ],
   );
@@ -317,6 +320,7 @@ export default function OmrSheetStudioTab({
     eligibleStudents,
     preFillRollBubbles,
     preFillIdentityBubbles,
+    embedIdentityQr,
     normalizedSubCode,
   ]);
 
@@ -609,6 +613,16 @@ export default function OmrSheetStudioTab({
                     className="rounded border-slate-300 text-[#0B5D3B] focus:ring-[#0B5D3B]"
                   />
                   শিক্ষার্থীর রোল বাবল প্রি-ফিল রাখুন
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={embedIdentityQr}
+                    onChange={(e) => setEmbedIdentityQr(e.target.checked)}
+                    className="rounded border-slate-300 text-[#0B5D3B] focus:ring-[#0B5D3B]"
+                  />
+                  হেডারে QR কোড আইডেন্টিটি ক্রস-চেক যুক্ত করুন (জিরো রোল মিসম্যাচ)
                 </label>
 
                 {eligibleStudents.length > 0 && (

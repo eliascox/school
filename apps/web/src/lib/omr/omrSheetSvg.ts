@@ -23,6 +23,7 @@ import {
   toAsciiDigits,
   toBanglaDigits,
 } from './omrTemplates';
+import { encodeOmrSheetQrPayload, renderOmrQrSvgFragment } from './omrQrUtils';
 
 export interface OmrSheetHeaderMeta {
   schoolName: string;
@@ -60,6 +61,8 @@ export interface OmrSheetRenderOptions extends OmrLayoutConfig {
   /** Optional answer key to render a filled Answer Key preview / sheet */
   preFillAnswers?: Array<number | null>;
   preFillSetIndex?: number | null;
+  /** Optional compact QR identity cross-check badge in top-right of header (batch sheets) */
+  embedIdentityQr?: boolean;
 }
 
 function escapeXml(str: string | undefined | null): string {
@@ -234,6 +237,21 @@ export function generateOmrSheetSvg(options: OmrSheetRenderOptions): string {
   parts.push(
     `<text x="${centerX.toFixed(2)}" y="${(hy + (isA4 ? 21.8 : 17.4)).toFixed(2)}" text-anchor="middle" font-size="${subMetaFs}" font-weight="700" fill="#1e293b">${escapeXml(classSubLine)}</text>`,
   );
+
+  // Optional compact QR identity cross-check badge (top-right inside header box, personalized sheets)
+  if (options.embedIdentityQr && options.student) {
+    const qrSize = Math.min(hh - 2.6, isA4 ? 19.0 : isA5 ? 14.2 : 15.8);
+    const qrX = hx + hw - qrSize - 1.6;
+    const qrY = hy + (hh - qrSize) / 2;
+    const qrPayload = encodeOmrSheetQrPayload({
+      grade: options.preFillGrade || '9th',
+      group: options.preFillGroup || options.student.group || 'সাধারণ',
+      subjectCode: options.subjectCodeValue ?? options.header.subjectCode ?? '000',
+      roll: options.student.roll,
+      questionCount: layout.questionCount,
+    });
+    parts.push(renderOmrQrSvgFragment(qrPayload, { xMm: qrX, yMm: qrY, sizeMm: qrSize }));
+  }
 
   // ── HELPER FOR VERTICAL 0-9 DIGIT GRIDS (ROLL + SUBJECT CODE) ───────────
   const bandTitleH = isA4 ? 5.0 : isA5 ? 4.0 : 4.2;

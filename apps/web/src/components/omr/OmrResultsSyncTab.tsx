@@ -22,7 +22,7 @@ import {
 } from '@/services/omrService';
 import type { SchoolSettings } from '@/services/settingsService';
 import { OMR_OPTION_LABELS, toBanglaDigits } from '@/lib/omr/omrTemplates';
-import { showToast } from '@/components/ui/ToastProvider';
+import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
 
 interface OmrResultsSyncTabProps {
   session: OmrExamSession;
@@ -56,6 +56,7 @@ export default function OmrResultsSyncTab({
   onScansChanged,
 }: OmrResultsSyncTabProps) {
   const [subView, setSubView] = useState<'students' | 'classes' | 'analysis'>('students');
+  const [rosterFilter, setRosterFilter] = useState<'all' | 'scanned' | 'review' | 'missing'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -107,13 +108,31 @@ export default function OmrResultsSyncTab({
 
   const filteredRoster = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return roster;
-    return roster.filter(
-      (r) =>
+    return roster.filter((r) => {
+      if (rosterFilter === 'scanned' && !r.scan) return false;
+      if (rosterFilter === 'review' && !r.scan?.needsReview) return false;
+      if (rosterFilter === 'missing' && r.scan) return false;
+      if (!q) return true;
+      return (
         r.student.name.toLowerCase().includes(q) ||
-        String(r.student.roll).toLowerCase().includes(q),
-    );
-  }, [roster, searchQuery]);
+        String(r.student.roll).toLowerCase().includes(q)
+      );
+    });
+  }, [roster, searchQuery, rosterFilter]);
+
+  const handleSafeDeleteScan = async (sc: OmrScanRecord) => {
+    const confirmed = await confirmDialog({
+      title: 'OMR স্ক্যান রেকর্ড মুছবেন?',
+      message: `রোল ${sc.studentRoll} (${sc.studentName}) — প্রাপ্ত নম্বর ${sc.obtainedMarks}/${sc.totalMarks} মুছে ফেলা হবে।`,
+      confirmLabel: 'হ্যাঁ, মুছুন',
+      cancelLabel: 'বাতিল',
+      danger: true,
+    });
+    if (!confirmed) return;
+    omrService.deleteScan(sc.id);
+    onScansChanged();
+    showToast('স্ক্যান মুছে ফেলা হয়েছে।', 'info');
+  };
 
   const handleSyncToMarkEntry = () => {
     if (stats.scannedMatched === 0) {
@@ -177,13 +196,87 @@ export default function OmrResultsSyncTab({
 
       {/* Screen Content */}
       <div className="space-y-4 print:hidden">
+        {/* 4-Card Executive OMR KPI Bento Row */}
+        <section
+          aria-label="OMR ফলাফল সারসংক্ষেপ"
+          className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-[#0B5D3B] rounded-2xl p-3.5 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              স্ক্যান সম্পন্ন
+            </span>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <strong className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-white">
+                {stats.scannedMatched}/{stats.totalStudents}
+              </strong>
+              <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 font-mono tabular-nums">
+                {stats.totalStudents > 0
+                  ? `${Math.round((stats.scannedMatched / stats.totalStudents) * 100)}%`
+                  : '0%'}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-teal-600 rounded-2xl p-3.5 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              গড় ও সর্বোচ্চ MCQ
+            </span>
+            <div className="mt-1 flex items-baseline gap-2">
+              <strong className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-white">
+                {stats.avgScore}
+              </strong>
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                সর্বোচ্চ: {stats.highest}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-emerald-600 rounded-2xl p-3.5 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              পাস (≥৩৩%)
+            </span>
+            <div className="mt-1 flex items-baseline gap-2">
+              <strong className="text-xl font-black font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                {stats.passedCount}
+              </strong>
+              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                {stats.scannedMatched > 0
+                  ? `${Math.round((stats.passedCount / stats.scannedMatched) * 100)}% হার`
+                  : '—'}
+              </span>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-[#F4B400] rounded-2xl p-3.5 shadow-2xs">
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              মার্ক এন্ট্রি সিঙ্ক
+            </span>
+            <div className="mt-1 flex items-baseline gap-2">
+              <strong className="text-xl font-black font-mono tabular-nums text-slate-900 dark:text-white">
+                {stats.syncedCount}/{stats.scannedMatched}
+              </strong>
+              <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                {stats.scannedMatched > 0 && stats.syncedCount === stats.scannedMatched
+                  ? 'সম্পূর্ণ সিঙ্কড'
+                  : 'সিঙ্ক বাকি'}
+              </span>
+            </div>
+          </div>
+        </section>
+
         {/* Compact Summary & Sub-Navigation Strip */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div
+            role="tablist"
+            aria-label="OMR ফলাফল ভিউ"
+            className="inline-flex flex-wrap items-center bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={subView === 'students'}
               onClick={() => setSubView('students')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 subView === 'students'
                   ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -194,8 +287,10 @@ export default function OmrResultsSyncTab({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={subView === 'classes'}
               onClick={() => setSubView('classes')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 subView === 'classes'
                   ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -206,8 +301,10 @@ export default function OmrResultsSyncTab({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={subView === 'analysis'}
               onClick={() => setSubView('analysis')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
+              className={`min-h-[40px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
                 subView === 'analysis'
                   ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -219,18 +316,10 @@ export default function OmrResultsSyncTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="hidden xl:flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-              <span>গড়: <strong>{stats.avgScore}</strong></span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span>সর্বোচ্চ: <strong>{stats.highest}</strong></span>
-              <span className="text-slate-300 dark:text-slate-700">|</span>
-              <span>পাস: <strong className="text-emerald-700 dark:text-emerald-400">{stats.passedCount}</strong></span>
-            </div>
-
             <button
               type="button"
               onClick={handleExportExcel}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
+              className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Excel
             </button>
@@ -238,7 +327,7 @@ export default function OmrResultsSyncTab({
             <button
               type="button"
               onClick={() => window.print()}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5"
+              className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" /> A4 প্রিন্ট
             </button>
@@ -247,7 +336,7 @@ export default function OmrResultsSyncTab({
               type="button"
               disabled={isSyncing || stats.scannedMatched === 0}
               onClick={handleSyncToMarkEntry}
-              className="h-9 px-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+              className="min-h-[40px] sm:min-h-[36px] px-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               মার্ক এন্ট্রিতে সিঙ্ক ({stats.scannedMatched})
@@ -286,11 +375,9 @@ export default function OmrResultsSyncTab({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        omrService.deleteScan(sc.id);
-                        onScansChanged();
-                      }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600"
+                      onClick={() => void handleSafeDeleteScan(sc)}
+                      className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                      aria-label={`অমিল রোল ${sc.decodedRollRaw} মুছুন`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -304,9 +391,34 @@ export default function OmrResultsSyncTab({
         {/* VIEW 1: Student-Wise Class Roster */}
         {subView === 'students' && (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                {classLabelBn} ({session.grade === '9th' || session.grade === '10th' ? session.group : `শাখা ${session.branch}`}) · {session.subjectName}
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  {classLabelBn} ({session.grade === '9th' || session.grade === '10th' ? session.group : `শাখা ${session.branch}`}) · {session.subjectName}
+                </div>
+                <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-lg border border-slate-200 dark:border-slate-800">
+                  {(
+                    [
+                      { id: 'all', label: 'সকল' },
+                      { id: 'scanned', label: 'স্ক্যানড' },
+                      { id: 'review', label: 'যাচাই' },
+                      { id: 'missing', label: 'বাকি' },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setRosterFilter(f.id)}
+                      className={`px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                        rosterFilter === f.id
+                          ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="relative w-full sm:w-64">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -315,7 +427,7 @@ export default function OmrResultsSyncTab({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="নাম বা রোল খুঁজুন..."
-                  className="w-full h-8 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
+                  className="w-full h-9 pl-8 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30"
                 />
               </div>
             </div>
@@ -440,13 +552,10 @@ export default function OmrResultsSyncTab({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  omrService.deleteScan(scan.id);
-                                  onScansChanged();
-                                  showToast('স্ক্যান মুছে ফেলা হয়েছে।', 'info');
-                                }}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 hover:border-rose-300"
+                                onClick={() => void handleSafeDeleteScan(scan)}
+                                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-400 hover:text-rose-600 hover:border-rose-300 cursor-pointer"
                                 title="মুছুন"
+                                aria-label={`রোল ${student.roll} এর স্ক্যান মুছুন`}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>

@@ -20,6 +20,7 @@ import {
   OmrResolvedLayout,
   getOmrTemplateLayout,
 } from './omrTemplates';
+import { decodeOmrHeaderQrFromWarpedBuffer, OmrSheetQrIdentity } from './omrQrUtils';
 
 export interface Point2D {
   x: number;
@@ -87,6 +88,8 @@ export interface OmrDecodeResult {
   doubleMarkedQuestions: number[]; // 1-based question numbers
   overallConfidence: number; // 0..1
   warpedBuffer?: RgbaImageBuffer;
+  /** Optional QR identity decoded from personalized batch sheet header (jsQR dontInvert) */
+  qrIdentity?: OmrSheetQrIdentity | null;
 }
 
 export interface LiveFrameQualityReport {
@@ -907,21 +910,38 @@ export function decodeCanonicalOmrBuffer(
   const overallConfidence =
     questions.length > 0 ? Number((confSum / questions.length).toFixed(3)) : 0;
 
+  // Optional zero-error QR cross-check for personalized batch sheets (no-op on blank/non-QR sheets)
+  const qrIdentity = decodeOmrHeaderQrFromWarpedBuffer(warped);
+  const resolvedRollRaw =
+    qrIdentity && (rollUncertain || decodedRollRaw.includes('?'))
+      ? qrIdentity.roll.padStart(layout.rollDigits, '0')
+      : decodedRollRaw;
+  const resolvedRollUncertain = qrIdentity ? false : rollUncertain;
+  const resolvedSubCodeRaw =
+    qrIdentity && qrIdentity.subjectCode !== '000' && (!anySubColMarked || subjectCodeUncertain)
+      ? qrIdentity.subjectCode
+      : decodedSubjectCodeRaw;
+  const resolvedSubCodeFilled = anySubColMarked || Boolean(qrIdentity && qrIdentity.subjectCode !== '000');
+  const resolvedSubCodeUncertain =
+    qrIdentity && qrIdentity.subjectCode !== '000' ? false : subjectCodeUncertain;
+  const resolvedGrade = decodedGrade ?? qrIdentity?.grade ?? null;
+  const resolvedGroup = decodedGroup ?? qrIdentity?.group ?? null;
+
   return {
     success: true,
     corners,
-    decodedRollRaw,
+    decodedRollRaw: resolvedRollRaw,
     rollColumns,
-    rollUncertain,
-    decodedSubjectCodeRaw,
+    rollUncertain: resolvedRollUncertain,
+    decodedSubjectCodeRaw: resolvedSubCodeRaw,
     subjectCodeColumns,
-    subjectCodeFilled: anySubColMarked,
-    subjectCodeUncertain,
+    subjectCodeFilled: resolvedSubCodeFilled,
+    subjectCodeUncertain: resolvedSubCodeUncertain,
     decodedGradeIndex,
-    decodedGrade,
+    decodedGrade: resolvedGrade,
     gradeStatus,
     decodedGroupIndex,
-    decodedGroup,
+    decodedGroup: resolvedGroup,
     groupStatus,
     setIndex,
     setCode,
@@ -931,6 +951,7 @@ export function decodeCanonicalOmrBuffer(
     doubleMarkedQuestions,
     overallConfidence,
     warpedBuffer: warped,
+    qrIdentity,
   };
 }
 

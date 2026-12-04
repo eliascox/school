@@ -60,14 +60,16 @@ export async function loadImageFileToRgbaBuffer(
 }
 
 /**
- * Renders every page of a PDF file into RgbaImageBuffer items sequentially,
- * reporting progress so the UI can show live batch scan status.
+ * Streams every page of a PDF file sequentially through a callback, freeing
+ * each page's PDF.js resources (`page.cleanup()`) and canvas backing store
+ * immediately after processing and terminating the worker (`loadingTask.destroy()`)
+ * in a finally block so 50–100+ page batch scans run in constant memory.
  */
-export async function loadPdfPagesToRgbaBuffers(
+export async function processPdfPagesSequentially(
   file: File,
-  onPageReady?: (page: LoadedOmrPage, index: number, total: number) => void,
+  onPage: (page: LoadedOmrPage, index: number, total: number) => Promise<void> | void,
   renderScale: number = 2.0,
-): Promise<LoadedOmrPage[]> {
+): Promise<{ totalPages: number }> {
   const arrayBuffer = await file.arrayBuffer();
   const pdfjsLib = await import('pdfjs-dist');
 
@@ -86,48 +88,84 @@ export async function loadPdfPagesToRgbaBuffers(
     cMapPacked: true,
   });
 
-  const pdf = await loadingTask.promise;
-  if (pdf.numPages < 1) {
-    throw new Error('পিডিএফ ফাইলে কোনো পাতা পাওয়া যায়নি।');
-  }
+  try {
+    const pdf = await loadingTask.promise;
+    if (pdf.numPages < 1) {
+      throw new Error('পিডিএফ ফাইলে কোনো পাতা পাওয়া যায়নি।');
+    }
 
-  const pages: LoadedOmrPage[] = [];
-  for (let p = 1; p <= pdf.numPages; p++) {
-    const page = await pdf.getPage(p);
-    const viewport = page.getViewport({ scale: renderScale });
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const canvas = document.createElement('canvas');
+      try {
+        const viewport = page.getViewport({ scale: renderScale });
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('PDF পাতার জন্য Canvas তৈরি করা যায়নি।');
 
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) throw new Error('PDF পাতার জন্য Canvas তৈরি করা যায়নি।');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page
+          .render({
+            canvasContext: ctx,
+            viewport,
+            canvas,
+          } as Parameters<typeof page.render>[0])
+          .promise;
 
-    await page
-      .render({
-        canvasContext: ctx,
-        viewport,
-        canvas,
-      } as Parameters<typeof page.render>[0])
-      .promise;
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const loaded: LoadedOmrPage = {
+          label: `${file.name} (পাতা ${p})`,
+          pageNumber: p,
+          buffer: {
+            data: imgData.data,
+            width: imgData.width,
+            height: imgData.height,
+          },
+        };
+        await onPage(loaded, p, pdf.numPages);
+      } finally {
+        try {
+          page.cleanup();
+        } catch {
+          // Non-fatal cleanup guard
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    }
 
-    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const loaded: LoadedOmrPage = {
-      label: `${file.name} (পাতা ${p})`,
-      pageNumber: p,
-      buffer: {
-        data: imgData.data,
-        width: imgData.width,
-        height: imgData.height,
-      },
-    };
-    pages.push(loaded);
-    if (onPageReady) {
-      onPageReady(loaded, p, pdf.numPages);
+    return { totalPages: pdf.numPages };
+  } finally {
+    try {
+      await loadingTask.destroy();
+    } catch {
+      // Non-fatal worker teardown guard
     }
   }
+}
 
+/**
+ * Renders every page of a PDF file into RgbaImageBuffer items sequentially,
+ * reporting progress so the UI can show live batch scan status.
+ */
+export async function loadPdfPagesToRgbaBuffers(
+  file: File,
+  onPageReady?: (page: LoadedOmrPage, index: number, total: number) => void,
+  renderScale: number = 2.0,
+): Promise<LoadedOmrPage[]> {
+  const pages: LoadedOmrPage[] = [];
+  await processPdfPagesSequentially(
+    file,
+    (loaded, idx, total) => {
+      pages.push(loaded);
+      if (onPageReady) {
+        onPageReady(loaded, idx, total);
+      }
+    },
+    renderScale,
+  );
   return pages;
 }

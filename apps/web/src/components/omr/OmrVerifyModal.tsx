@@ -30,6 +30,7 @@ import {
   getOmrTemplateLayout,
   toBanglaDigits,
 } from '@/lib/omr/omrTemplates';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 
 interface OmrVerifyModalProps {
   session: OmrExamSession;
@@ -52,6 +53,8 @@ export default function OmrVerifyModal({
   onClose,
   onSave,
 }: OmrVerifyModalProps) {
+  const modalRef = useAccessibleModal<HTMLDivElement>(true, onClose);
+
   const layout = useMemo(
     () =>
       getOmrTemplateLayout({
@@ -185,12 +188,29 @@ export default function OmrVerifyModal({
     return flaggedIndices;
   }, [filterFlaggedOnly, flaggedIndices, session.questionCount]);
 
+  const modifiedCount = useMemo(
+    () => answers.filter((choice, idx) => choice !== scan.answers[idx]?.selectedIndex).length,
+    [answers, scan.answers],
+  );
+
   const vbW = layout.canonicalWidthPx;
   const vbH = layout.canonicalHeightPx;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+    <div
+      className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="omr-verify-modal-title"
+        tabIndex={-1}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden outline-none"
+      >
         {/* Top Modal Bar */}
         <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/50">
           <div className="flex items-center gap-3 min-w-0">
@@ -204,12 +224,15 @@ export default function OmrVerifyModal({
               {liveMatch.student ? <UserCheck className="w-5 h-5" /> : <UserX className="w-5 h-5" />}
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+              <h3
+                id="omr-verify-modal-title"
+                className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate"
+              >
                 OMR শিট যাচাই ও সংশোধন (Tap-to-Fix)
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {effectiveSubjectName} ({subjectCodeInput || '—'}) · রোল: {rollInput || '?'} · স্কোর:{' '}
-                <strong className="text-emerald-700 dark:text-emerald-400">
+                <strong className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                   {liveGraded.obtainedMarks}/{liveGraded.totalMarks}
                 </strong>
               </p>
@@ -219,7 +242,7 @@ export default function OmrVerifyModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             aria-label="বন্ধ করুন"
           >
             <X className="w-5 h-5" />
@@ -580,19 +603,26 @@ export default function OmrVerifyModal({
         </div>
 
         {/* Bottom Footer */}
-        <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex items-center justify-between gap-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            প্রাপ্ত নম্বর:{' '}
-            <strong className="text-sm text-slate-900 dark:text-white">
-              {liveGraded.obtainedMarks} / {liveGraded.totalMarks}
-            </strong>{' '}
-            ({liveGraded.percentage}%)
+        <div className="px-4 sm:px-6 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span>
+              প্রাপ্ত নম্বর:{' '}
+              <strong className="text-sm font-mono tabular-nums text-slate-900 dark:text-white">
+                {liveGraded.obtainedMarks} / {liveGraded.totalMarks}
+              </strong>{' '}
+              (<span className="font-mono tabular-nums">{liveGraded.percentage}%</span>)
+            </span>
+            {modifiedCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[11px] font-bold font-mono tabular-nums">
+                সংশোধিত: {modifiedCount}টি
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="h-9 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="min-h-[44px] sm:min-h-[38px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               বাতিল
             </button>
@@ -609,7 +639,7 @@ export default function OmrVerifyModal({
                   answers,
                 })
               }
-              className="h-9 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors"
+              className="min-h-[44px] sm:min-h-[38px] px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" /> সংশোধন সংরক্ষণ করুন
             </button>
