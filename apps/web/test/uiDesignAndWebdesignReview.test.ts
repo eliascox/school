@@ -38,4 +38,42 @@ describe('Enterprise UI-Design & Webdesign-Review Standards (Landing Page & Dash
     expect(footer).not.toContain('min-h-[40px]');
     expect(footer).toContain('min-h-[44px]');
   });
+
+  it('enforces single visible h1 across dashboard shell (Header owns h1, Sidebar uses non-h1 brand label) and 44px mobile touch targets', () => {
+    const sidebar = fs.readFileSync(path.join(SRC_DIR, 'components', 'Sidebar.tsx'), 'utf8');
+    expect(sidebar).not.toContain('<h1');
+    expect(sidebar).toContain('#0B5D3B');
+
+    const header = fs.readFileSync(path.join(SRC_DIR, 'components', 'Header.tsx'), 'utf8');
+    expect(header).toContain('<h1');
+    expect(header).toContain('min-w-[44px] min-h-[44px]');
+    expect(header).toContain('#0B5D3B');
+
+    const layout = fs.readFileSync(path.join(SRC_DIR, 'app', 'dashboard', 'layout.tsx'), 'utf8');
+    expect(layout).toContain('min-h-[44px]');
+    expect(layout).toContain('aria-current=');
+    expect(layout).toContain('#0B5D3B');
+  });
+
+  it('delivers an Executive Institutional Command Banner, accessible tablist, tabular numerals, and cohesive 60-30-10 brand hierarchy in /dashboard', () => {
+    const dashboard = fs.readFileSync(path.join(SRC_DIR, 'app', 'dashboard', 'page.tsx'), 'utf8');
+    expect(dashboard).toContain('role="tablist"');
+    expect(dashboard).toContain('aria-selected=');
+    expect(dashboard).toContain('/dashboard/admission');
+    expect(dashboard).toContain('নতুন ভর্তি');
+    expect(dashboard).toContain('tabular-nums');
+    expect(dashboard).toContain('#0B5D3B');
+    expect(dashboard).toContain('min-h-[44px]');
+
+    // Print-only header has the only h1 in dashboard/page.tsx (hidden on screen)
+    const h1Matches = dashboard.match(/<h1\b/g) || [];
+    expect(h1Matches.length).toBeLessThanOrEqual(1);
+
+    const quickActions = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'dashboard', 'QuickActionHub.tsx'),
+      'utf8'
+    );
+    expect(quickActions).toContain('#0B5D3B');
+    expect(quickActions).not.toContain('hover:border-indigo-300');
+  });
 });

@@ -240,22 +240,22 @@ function SidebarContent({
           className="flex items-center gap-2.5 hover:opacity-95 transition-opacity min-w-0 group"
           title={schoolSettings?.schoolName || 'মূল হোমপেজে যান'}
         >
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-emerald-400 p-[2px] shadow-sm shadow-indigo-500/20 shrink-0 group-hover:scale-105 transition-transform">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0B5D3B] via-emerald-600 to-[#F4B400] p-[2px] shadow-sm shadow-[#0B5D3B]/20 shrink-0 group-hover:scale-105 transition-transform">
             <div className="w-full h-full bg-white dark:bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden">
               {schoolSettings?.schoolLogo ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={schoolSettings.schoolLogo} alt="Logo" className="w-6 h-6 object-contain" />
               ) : (
-                <GraduationCap className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <GraduationCap className="w-5 h-5 text-[#0B5D3B] dark:text-emerald-400" />
               )}
             </div>
           </div>
 
           {!isCollapsed && (
             <div className="overflow-hidden min-w-0">
-              <h1 className="font-bold text-slate-900 dark:text-white text-[13.5px] tracking-tight leading-tight truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+              <span className="block font-bold text-slate-900 dark:text-white text-[13.5px] tracking-tight leading-tight truncate group-hover:text-[#0B5D3B] dark:group-hover:text-emerald-400 transition-colors">
                 {schoolSettings?.schoolName || 'স্মার্ট স্কুল ম্যানেজমেন্ট'}
-              </h1>
+              </span>
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 truncate">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
                 <span className="truncate">
@@ -274,7 +274,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition lg:hidden shrink-0 cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition lg:hidden shrink-0 cursor-pointer"
             aria-label="Close menu"
             title="মেনু বন্ধ করুন"
           >
@@ -349,9 +349,9 @@ function SidebarContent({
                     const linkClasses = isDirectActive
                       ? isEmeraldAccent
                         ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 font-semibold'
-                        : 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25 font-semibold'
+                        : 'bg-[#0B5D3B] text-white shadow-sm shadow-[#0B5D3B]/25 font-semibold'
                       : isPending
-                      ? 'bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-semibold'
+                      ? 'bg-emerald-50 dark:bg-emerald-500/20 text-[#0B5D3B] dark:text-emerald-200 font-semibold'
                       : isEmeraldAccent
                       ? 'bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-500/20 hover:bg-emerald-100/80 dark:hover:bg-emerald-500/15 font-semibold'
                       : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 hover:text-slate-950 dark:hover:text-white font-medium';
@@ -424,19 +424,19 @@ function SidebarContent({
                             : 'justify-between px-2.5 py-2'
                         } ${
                           isGActive
-                            ? 'bg-indigo-50/90 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold'
+                            ? 'bg-emerald-50/90 dark:bg-emerald-500/15 text-[#0B5D3B] dark:text-emerald-300 font-semibold'
                             : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100/90 dark:hover:bg-slate-800/70 hover:text-slate-950 dark:hover:text-white font-medium'
                         }`}
                       >
                         {isGActive && !isCollapsed && (
-                          <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-indigo-600 dark:bg-indigo-400" />
+                          <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[#0B5D3B] dark:bg-emerald-400" />
                         )}
 
                         <div className={`flex items-center min-w-0 ${isCollapsed ? '' : 'gap-2.5'}`}>
                           <span
                             className={`shrink-0 transition-colors ${
                               isGActive
-                                ? 'text-indigo-600 dark:text-indigo-400'
+                                ? 'text-[#0B5D3B] dark:text-emerald-400'
                                 : item.iconColor
                             }`}
                           >
@@ -493,9 +493,9 @@ function SidebarContent({
                                 onClick={(e) => handleNavLinkClick(e, sub.id, sub.href)}
                                 className={`flex items-center justify-between py-1.5 px-2.5 rounded-lg text-[12.5px] transition-all group ${
                                   subActive
-                                    ? 'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-bold'
+                                    ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#0B5D3B] dark:text-emerald-300 font-bold'
                                     : subPending
-                                    ? 'bg-indigo-50/70 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-semibold'
+                                    ? 'bg-emerald-50/70 dark:bg-emerald-500/20 text-[#0B5D3B] dark:text-emerald-200 font-semibold'
                                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-800/60 font-medium'
                                 }`}
                               >
@@ -503,12 +503,12 @@ function SidebarContent({
                                   <span
                                     className={`shrink-0 ${
                                       subActive
-                                        ? 'text-indigo-600 dark:text-indigo-400'
+                                        ? 'text-[#0B5D3B] dark:text-emerald-400'
                                         : sub.iconColor || 'text-slate-400 dark:text-slate-500'
                                     }`}
                                   >
                                     {subPending ? (
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0B5D3B] dark:text-emerald-400" />
                                     ) : (
                                       <NavIcon name={sub.icon} className="w-3.5 h-3.5" />
                                     )}

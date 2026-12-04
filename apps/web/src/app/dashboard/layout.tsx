@@ -110,9 +110,10 @@ function MobileBottomNav({
               key={tab.id}
               type="button"
               onClick={onOpenMenu}
-              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors ${
+              aria-expanded={isSidebarOpen}
+              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors cursor-pointer ${
                 isSidebarOpen
-                  ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/90 dark:bg-indigo-500/15'
+                  ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/15'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
@@ -129,6 +130,7 @@ function MobileBottomNav({
             key={tab.id}
             href={canonicalHref}
             prefetch={false}
+            aria-current={active ? 'page' : undefined}
             onMouseEnter={() => warmPrefetch(tab.href!)}
             onTouchStart={() => warmPrefetch(tab.href!)}
             onClick={(e) => {
@@ -141,9 +143,9 @@ function MobileBottomNav({
                 notifyNavigationPending(canonicalHref);
               }
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors ${
               active
-                ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50/90 dark:bg-indigo-500/15'
+                ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/15'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
