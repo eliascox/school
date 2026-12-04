@@ -128,42 +128,42 @@ export default function PublicFooter({
           <nav aria-label="তাৎক্ষণিক ডিজিটাল পোর্টাল লিংক" className="flex flex-wrap items-center gap-2">
             <Link
               href="/notices"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-600 text-teal-800 hover:text-white dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-600 text-teal-800 hover:text-white dark:bg-teal-950/60 dark:text-teal-300 border border-teal-200 dark:border-teal-800 text-xs font-bold transition"
             >
               <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               <span>নোটিশ বোর্ড</span>
             </Link>
             <Link
               href="/admission"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-[#0B5D3B] text-[#0B5D3B] hover:text-white dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-[#0B5D3B] text-[#0B5D3B] hover:text-white dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold transition"
             >
               <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>অনলাইন ভর্তি</span>
             </Link>
             <Link
               href="/result"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-800 hover:text-white dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-800 hover:text-white dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold transition"
             >
               <Award className="w-3.5 h-3.5" aria-hidden="true" />
               <span>পরীক্ষার ফলাফল</span>
             </Link>
             <Link
               href="/verify-certificate"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-900 hover:text-white dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-600 text-amber-900 hover:text-white dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition"
             >
               <FileBadge2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>সনদ যাচাই</span>
             </Link>
             <Link
               href="/mobile-app"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-600 text-sky-800 hover:text-white dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-xs font-bold transition"
             >
               <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
               <span>মোবাইল অ্যাপ</span>
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B400] text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B400] text-xs font-bold transition"
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>অ্যাডমিন / শিক্ষক লগইন</span>

@@ -113,42 +113,43 @@ export default function PublicServicesSection({ servicesConfig }: PublicServices
   return (
     <section
       id="services"
-      className="relative py-12 sm:py-16 overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-[#F8FAFC] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 border-b border-slate-200/80 dark:border-slate-800"
+      className="relative py-16 sm:py-22 overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-[#F8FAFC] dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 border-b border-slate-200/80 dark:border-slate-800"
     >
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-9 sm:mb-12 space-y-2.5">
+        <div className="text-center max-w-3xl mx-auto mb-10 sm:mb-14 space-y-2.5">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-300 text-xs font-bold">
-            <Sparkles className="w-3.5 h-3.5 text-[#F4B400]" />
+            <Sparkles className="w-3.5 h-3.5 text-[#F4B400]" aria-hidden="true" />
             <span>ডিজিটাল ই-সার্ভিস হাব</span>
           </div>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white leading-tight tracking-tight">
             {title}
           </h2>
-          <div className="flex items-center justify-center gap-1.5 pt-0.5">
+          <div aria-hidden="true" className="flex items-center justify-center gap-1.5 pt-0.5">
             <span className="w-14 h-1.5 bg-[#0B5D3B] rounded-full" />
             <span className="w-3.5 h-1.5 bg-[#F4B400] rounded-full" />
           </div>
-          <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed max-w-2xl mx-auto pt-1">
+          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base leading-relaxed max-w-[62ch] mx-auto pt-1">
             {subtitle}
           </p>
         </div>
 
-        {/* Executive Pearl Bento Cards Grid */}
+        {/* Cohesive 60-30-10 Institutional Bento Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          {cards.map((srv) => {
+          {cards.map((srv, index) => {
             const st = ACCENT_STYLES[srv.accent] || ACCENT_STYLES.emerald;
+            const isPrimaryService = index === 0 || srv.href === '/admission';
             return (
-              <div
+              <article
                 key={srv.id}
-                className={`group relative rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1.5 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_22px_45px_-16px_rgba(15,23,42,0.14)] overflow-hidden ${st.cardHover}`}
+                className={`group relative rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_22px_45px_-16px_rgba(11,93,59,0.14)] overflow-hidden hover:border-emerald-500/60 dark:hover:border-emerald-600/70`}
               >
-                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${st.topLine} opacity-80`} />
+                <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${st.topLine} opacity-85`} />
 
                 <div>
                   <div className="flex items-start justify-between gap-3 mb-5">
                     <div
-                      className={`w-13 h-13 rounded-2xl bg-gradient-to-br ${st.iconBox} flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-105`}
+                      className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${st.iconBox} flex items-center justify-center shadow-md transition-transform duration-300 group-hover:scale-105`}
                     >
                       {renderServiceIcon(srv.iconKey)}
                     </div>
@@ -156,7 +157,7 @@ export default function PublicServicesSection({ servicesConfig }: PublicServices
                     <span
                       className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full border whitespace-nowrap ${st.badge}`}
                     >
-                      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-current opacity-80" aria-hidden="true" />
                       <span>{srv.badge}</span>
                     </span>
                   </div>
@@ -166,25 +167,29 @@ export default function PublicServicesSection({ servicesConfig }: PublicServices
                       {srv.title}
                     </h3>
                     {srv.subtitleEn && (
-                      <p className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5 font-en">
+                      <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 font-en">
                         {srv.subtitleEn}
                       </p>
                     )}
                   </div>
 
-                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6 max-w-[54ch]">
                     {srv.description}
                   </p>
                 </div>
 
                 <Link
                   href={srv.href}
-                  className={`inline-flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-[0.98] shadow-sm group/btn ${st.cta}`}
+                  className={`inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 active:scale-[0.98] group/btn ${
+                    isPrimaryService
+                      ? 'bg-[#0B5D3B] hover:bg-[#08492e] text-white shadow-sm shadow-emerald-900/20'
+                      : 'bg-slate-100 hover:bg-[#0B5D3B] text-slate-900 hover:text-white dark:bg-slate-800 dark:hover:bg-emerald-600 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700'
+                  }`}
                 >
                   <span>{srv.ctaText}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1" />
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover/btn:translate-x-1" aria-hidden="true" />
                 </Link>
-              </div>
+              </article>
             );
           })}
         </div>

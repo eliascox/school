@@ -8,6 +8,17 @@
   --sidebar-width: 256px;
   --card-bg: #ffffff;
   --card-border: #e2e8f0;
+  /* Two-tier semantic brand & layout design tokens (60-30-10 system) */
+  --brand-primary: #0b5d3b;
+  --brand-primary-hover: #08492e;
+  --brand-primary-soft: #ecfdf5;
+  --brand-accent: #f4b400;
+  --brand-accent-hover: #eab308;
+  --brand-accent-soft: #fef3c7;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --spacing-section-mobile: 4rem;
+  --spacing-section-desktop: 5.5rem;
   --hero-gradient-top: rgba(248, 250, 252, 0.08);
   --hero-gradient-mid: rgba(248, 250, 252, 0.03);
   --hero-gradient-lower: rgba(248, 250, 252, 0.2);
@@ -15,10 +26,18 @@
 }
 
 .dark {
-  --background: #090d16;
-  --foreground: #f8fafc;
-  --card-bg: #0f172a;
+  --background: #0b1120;
+  --foreground: #e2e8f0;
+  --card-bg: #111827;
   --card-border: #1e293b;
+  --brand-primary: #10b981;
+  --brand-primary-hover: #059669;
+  --brand-primary-soft: rgba(16, 185, 129, 0.14);
+  --brand-accent: #facc15;
+  --brand-accent-hover: #eab308;
+  --brand-accent-soft: rgba(250, 204, 21, 0.14);
+  --surface-elevated: #111827;
+  --surface-subtle: #1e293b;
   --hero-gradient-top: rgba(15, 23, 42, 0.35);
   --hero-gradient-mid: rgba(15, 23, 42, 0.2);
   --hero-gradient-lower: rgba(15, 23, 42, 0.6);
@@ -87,6 +106,10 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
   letter-spacing: -0.01em;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
 }
 
 /* ═══════════════════════════════════════════════════════════ */

@@ -315,7 +315,7 @@ export default function PublicStats({
     <section
       id="student-stats"
       ref={sectionRef}
-      className="py-12 sm:py-16 text-slate-900 dark:text-white relative overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-emerald-50/35 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 border-b border-slate-200/80 dark:border-slate-800"
+      className="py-16 sm:py-22 text-slate-900 dark:text-white relative overflow-hidden bg-gradient-to-b from-[#F8FAFC] via-white to-emerald-50/35 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 border-b border-slate-200/80 dark:border-slate-800"
     >
       <div id="student-info" className="absolute top-0 left-0" />
       <div id="stats" className="absolute top-0 left-0" />
@@ -353,7 +353,7 @@ export default function PublicStats({
                     document.getElementById('stats-tab-classes')?.focus();
                   }
                 }}
-                className={`min-h-[44px] sm:min-h-[40px] flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === 'overview'
                     ? 'bg-[#0B5D3B] text-white shadow-sm'
                     : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'
@@ -377,7 +377,7 @@ export default function PublicStats({
                     document.getElementById('stats-tab-overview')?.focus();
                   }
                 }}
-                className={`min-h-[44px] sm:min-h-[40px] flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`min-h-[44px] flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === 'classes'
                     ? 'bg-[#0B5D3B] text-white shadow-sm'
                     : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'

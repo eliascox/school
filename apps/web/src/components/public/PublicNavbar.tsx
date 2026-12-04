@@ -448,32 +448,32 @@ export default function PublicNavbar({
             )}
           </div>
 
-          {/* Right Action Buttons */}
+          {/* Right Action Buttons (44px WCAG AA Touch Targets) */}
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <Link
               href="/result"
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition-colors"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition-colors"
             >
               <Search className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
               <span>ফলাফল</span>
             </Link>
             <Link
               href="/verify-certificate"
-              className="hidden lg:inline-flex min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 items-center gap-1.5 transition-colors"
+              className="hidden lg:inline-flex min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 items-center gap-1.5 transition-colors"
             >
               <FileBadge2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               <span>সনদ যাচাই</span>
             </Link>
             <Link
               href="/admission"
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0B5D3B] to-teal-600 hover:from-[#08492e] hover:to-teal-500 text-xs font-bold text-white shadow-md shadow-emerald-900/20 flex items-center gap-1.5 transition-all hover:-translate-y-px"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-xs font-bold text-white shadow-md shadow-emerald-900/20 flex items-center gap-1.5 transition-all hover:-translate-y-px"
             >
-              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+              <UserPlus className="w-3.5 h-3.5 text-[#F4B400]" aria-hidden="true" />
               <span>অনলাইন ভর্তি</span>
             </Link>
             <Link
               href="/login"
-              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 border border-slate-800 text-xs font-bold text-[#F4B400] flex items-center gap-1.5 transition-colors"
+              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 border border-slate-800 text-xs font-bold text-[#F4B400] flex items-center gap-1.5 transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>লগইন</span>

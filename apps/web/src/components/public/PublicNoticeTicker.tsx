@@ -75,7 +75,7 @@ export default function PublicNoticeTicker({ notices }: PublicNoticeTickerProps)
           </div>
         </div>
 
-        {/* WCAG 2.2.2 Pause / Play Toggle + All Notices Link */}
+        {/* WCAG 2.2.2 Pause / Play Toggle + All Notices Link (44×44px Touch Targets) */}
         <div className="shrink-0 flex items-center gap-1.5">
           <button
             type="button"
@@ -83,18 +83,18 @@ export default function PublicNoticeTicker({ notices }: PublicNoticeTickerProps)
             aria-pressed={isPaused}
             aria-label={isPaused ? 'নোটিশ স্ক্রল চালু করুন' : 'নোটিশ স্ক্রল থামান'}
             title={isPaused ? 'চালু করুন' : 'থামান'}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg bg-black/25 hover:bg-black/45 text-[#F4B400] border border-white/20 transition cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-black/25 hover:bg-black/45 text-[#F4B400] border border-white/20 transition cursor-pointer"
           >
             {isPaused ? (
-              <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <Play className="w-4 h-4 fill-current" aria-hidden="true" />
             ) : (
-              <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
             )}
           </button>
 
           <Link
             href="/notices"
-            className="inline-flex items-center gap-1 min-h-[36px] text-xs text-[#F4B400] hover:text-amber-200 font-bold transition-all duration-200 bg-black/25 hover:bg-black/45 px-2.5 sm:px-3 py-1 rounded-lg border border-white/20 whitespace-nowrap"
+            className="inline-flex items-center gap-1 min-h-[44px] text-xs text-[#F4B400] hover:text-amber-200 font-bold transition-all duration-200 bg-black/25 hover:bg-black/45 px-3 sm:px-3.5 py-2 rounded-xl border border-white/20 whitespace-nowrap"
           >
             <span className="hidden sm:inline">সব নোটিশ</span>
             <span className="sm:hidden">সব</span>

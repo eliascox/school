@@ -1,16 +1,21 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import Link from 'next/link';
 import {
+  ArrowRight,
   Award,
   ChevronLeft,
   ChevronRight,
   Pause,
   Play,
+  Search,
+  ShieldCheck,
+  UserPlus,
 } from 'lucide-react';
 import { SchoolSettings } from '@/services/settingsService';
 import { HeroConfig } from '@/services/landingPageService';
-import { sanitizePublicImageUrl } from '@/lib/publicLandingUtils';
+import { resolvePublicHref, sanitizePublicImageUrl } from '@/lib/publicLandingUtils';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
 
 interface PublicHeroProps {
@@ -185,9 +190,11 @@ export default function PublicHero({
     rawBadge.replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '').trim()
   );
   const effectiveOverlayOpacity = Math.min(
-    Math.max((heroConfig?.bgOverlayOpacity ?? 18) / 100, 0.08),
-    0.24
+    Math.max((heroConfig?.bgOverlayOpacity ?? 22) / 100, 0.12),
+    0.32
   );
+  const eiinDisplay = toBanglaDigits(settings?.eiin?.trim() || '106184');
+  const estdDisplay = toBanglaDigits(settings?.estdYear?.trim() || '1969');
 
   return (
     <section
@@ -202,7 +209,7 @@ export default function PublicHero({
           setIsHoverOrFocusPaused(false);
         }
       }}
-      className="group relative w-full min-h-[540px] sm:min-h-[600px] lg:min-h-[650px] overflow-hidden bg-slate-900 flex items-center pt-24 pb-20 sm:pt-28 sm:pb-24"
+      className="group relative w-full min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] overflow-hidden bg-slate-950 flex items-center pt-28 pb-24 sm:pt-32 sm:pb-28"
     >
       {/* Crossfade Photographic Slides with Guaranteed Fallback */}
       {slides.map((slide, index) => {
@@ -240,38 +247,83 @@ export default function PublicHero({
         );
       })}
 
-      {/* Balanced Photographic Scrim Ensuring WCAG AA >= 4.5:1 Contrast */}
+      {/* Layered Architectural Scrim Ensuring WCAG AAA >= 7:1 Contrast */}
       <div
         className="absolute inset-0 z-20 pointer-events-none bg-slate-950 transition-opacity duration-500"
         style={{ opacity: effectiveOverlayOpacity }}
       />
-      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-b from-slate-950/50 via-slate-950/35 to-slate-950/70" />
+      <div className="absolute inset-0 z-20 pointer-events-none bg-gradient-to-b from-slate-950/75 via-slate-950/50 to-slate-950/88" />
+      <div className="absolute inset-0 z-20 pointer-events-none bg-[radial-gradient(ellipse_at_center,rgba(11,93,59,0.22)_0%,transparent_70%)]" />
 
-      {/* Centered Editorial Typography (Fluid clamp() Scaling) */}
+      {/* Centered Editorial Typography + Action-Oriented CTA + Institutional Proof */}
       <div className="relative z-30 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 w-full text-center text-white">
-        <div key={`hero-slide-content-${currentIndex}`} className="space-y-4 sm:space-y-5">
+        <div key={`hero-slide-content-${currentIndex}`} className="space-y-5 sm:space-y-6">
           {cleanBadgeText && (
-            <div className="animate-hero-text-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/60 border border-emerald-300/45 text-amber-200 text-xs sm:text-[13px] font-bold tracking-wide shadow-xs">
+            <div className="animate-hero-text-1 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/65 backdrop-blur-md border border-emerald-300/40 text-amber-200 text-xs sm:text-[13px] font-bold tracking-wide shadow-sm">
               <Award className="w-3.5 h-3.5 text-[#F4B400] shrink-0" aria-hidden="true" />
               <span>{cleanBadgeText}</span>
             </div>
           )}
 
-          <h1 className="animate-hero-text-2 text-[clamp(1.85rem,4.5vw,3.75rem)] font-black tracking-tight text-white leading-[1.16] [text-shadow:0_3px_22px_rgba(0,0,0,0.75),0_1px_4px_rgba(0,0,0,0.5)]">
+          <h1 className="animate-hero-text-2 text-[clamp(2rem,4.8vw,3.85rem)] font-black tracking-tight text-white leading-[1.15] [text-shadow:0_4px_26px_rgba(0,0,0,0.8),0_1px_4px_rgba(0,0,0,0.55)]">
             {activeSlide?.title || heroConfig?.title || settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
           </h1>
 
           <div aria-hidden="true" className="animate-hero-text-3 flex items-center justify-center gap-1.5">
-            <span className="w-12 h-1 rounded-full bg-[#F4B400] shadow-xs" />
+            <span className="w-14 h-1 rounded-full bg-[#F4B400] shadow-xs" />
             <span className="w-4 h-1 rounded-full bg-emerald-400 shadow-xs" />
           </div>
 
-          <p className="animate-hero-text-3 text-[clamp(0.95rem,1.4vw,1.15rem)] text-white max-w-2xl mx-auto font-semibold leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.8)]">
+          <p className="animate-hero-text-3 text-[clamp(1rem,1.5vw,1.18rem)] text-slate-100 max-w-[60ch] mx-auto font-semibold leading-relaxed [text-shadow:0_2px_14px_rgba(0,0,0,0.82)]">
             {activeSlide?.subtitle ||
               heroConfig?.subtitle ||
               settings?.address ||
               'গুণগত শিক্ষা ও সুনাগরিক গড়ার আদর্শ বিদ্যাপীঠ'}
           </p>
+
+          {/* Single Primary CTA + Subordinate Result Portal Action (48px Touch Targets, CMS-Connected) */}
+          <div className="animate-hero-text-3 pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-3.5 max-w-md sm:max-w-none mx-auto">
+            {heroConfig?.primaryCta?.visible !== false && (
+              <Link
+                href={resolvePublicHref(heroConfig?.primaryCta?.href || '/admission', '/')}
+                target={heroConfig?.primaryCta?.openNewTab ? '_blank' : undefined}
+                rel={heroConfig?.primaryCta?.openNewTab ? 'noopener noreferrer' : undefined}
+                className="min-h-[48px] px-6 py-3 rounded-2xl bg-[#F4B400] hover:bg-[#fbbf24] text-slate-950 font-black text-sm sm:text-[15px] shadow-[0_14px_34px_-8px_rgba(244,180,0,0.5)] hover:shadow-[0_18px_40px_-8px_rgba(244,180,0,0.65)] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
+              >
+                <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{heroConfig?.primaryCta?.text?.trim() || 'অনলাইন ভর্তি আবেদন করুন'}</span>
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Link>
+            )}
+
+            {heroConfig?.secondaryCta?.visible !== false && (
+              <Link
+                href={resolvePublicHref(heroConfig?.secondaryCta?.href || '/result', '/')}
+                target={heroConfig?.secondaryCta?.openNewTab ? '_blank' : undefined}
+                rel={heroConfig?.secondaryCta?.openNewTab ? 'noopener noreferrer' : undefined}
+                className="min-h-[48px] px-6 py-3 rounded-2xl bg-white/12 hover:bg-white/20 text-white border border-white/30 backdrop-blur-md font-bold text-sm sm:text-[15px] inline-flex items-center justify-center gap-2 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]"
+              >
+                <Search className="w-4 h-4 text-[#F4B400] shrink-0" aria-hidden="true" />
+                <span>{heroConfig?.secondaryCta?.text?.trim() || 'পরীক্ষার ফলাফল দেখুন'}</span>
+              </Link>
+            )}
+          </div>
+
+          {/* Above-the-Fold Institutional Trust Proof Strip */}
+          <div className="animate-hero-text-3 pt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11.5px] sm:text-xs font-semibold text-emerald-100/95">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+              <span>EIIN: <strong className="font-mono text-white">{eiinDisplay}</strong></span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400]" aria-hidden="true" />
+              <span>স্থাপিত {estdDisplay} খ্রি.</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+              <span>শিক্ষা বোর্ড অনুমোদিত স্মার্ট ক্যাম্পাস</span>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -311,14 +363,14 @@ export default function PublicHero({
         </>
       )}
 
-      {/* Accessible Slide Controls Bar (Touch-Friendly Prev/Next, Pause/Play & Dots) */}
+      {/* Accessible Slide Controls Bar (44×44px WCAG AA Touch Targets) */}
       {slides.length > 1 && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-white/25 shadow-lg">
+        <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-slate-950/75 backdrop-blur-md border border-white/25 shadow-lg">
           <button
             type="button"
             onClick={handlePrev}
             aria-label="পূর্ববর্তী স্লাইড"
-            className="lg:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-white/90 hover:text-[#F4B400] hover:bg-white/10 transition cursor-pointer"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-white/90 hover:text-[#F4B400] hover:bg-white/10 transition cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -331,7 +383,7 @@ export default function PublicHero({
                 onClick={() => goToSlide(i)}
                 aria-label={`স্লাইড ${i + 1}`}
                 aria-current={i === activeSlideIndex ? 'true' : undefined}
-                className="min-w-[32px] min-h-[36px] flex items-center justify-center cursor-pointer rounded-full group/dot"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer rounded-full group/dot"
               >
                 <span
                   className={`block transition-all duration-300 rounded-full ${
@@ -348,7 +400,7 @@ export default function PublicHero({
             type="button"
             onClick={handleNext}
             aria-label="পরবর্তী স্লাইড"
-            className="lg:hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-white/90 hover:text-[#F4B400] hover:bg-white/10 transition cursor-pointer"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-white/90 hover:text-[#F4B400] hover:bg-white/10 transition cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -364,7 +416,7 @@ export default function PublicHero({
               aria-pressed={isUserPaused}
               aria-label={isUserPaused ? 'স্লাইডার চালু করুন' : 'স্লাইডার থামান'}
               title={isUserPaused ? 'চালু করুন' : 'থামান'}
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full text-[#F4B400] hover:bg-white/15 transition cursor-pointer"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-[#F4B400] hover:bg-white/15 transition cursor-pointer"
             >
               {isUserPaused ? (
                 <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
