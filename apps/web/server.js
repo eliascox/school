@@ -355,7 +355,10 @@ function verifyFirebaseTokenViaRestCjs(authHeader) {
       resolve({ valid: false, error: 'Malformed Bearer token' });
       return;
     }
-    const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY || '';
+    const apiKey =
+      process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
+      process.env.FIREBASE_WEB_API_KEY ||
+      'AIzaSyAezcd-uTdee0jfTqMVKiwJuTcDvel-zUs';
     if (!apiKey) {
       resolve({ valid: false, error: 'Firebase API key unavailable for token lookup' });
       return;
@@ -387,14 +390,29 @@ function verifyFirebaseTokenViaRestCjs(authHeader) {
               return;
             }
             let claims = {};
+            const jwtParts = idToken.split('.');
+            if (jwtParts.length === 3) {
+              try {
+                const decodedJwt = JSON.parse(Buffer.from(jwtParts[1], 'base64url').toString('utf8'));
+                const jwtSub = String(decodedJwt.user_id || decodedJwt.sub || '');
+                if (jwtSub && jwtSub === account.localId) {
+                  if (typeof decodedJwt.role === 'string') claims.role = decodedJwt.role;
+                  if (typeof decodedJwt.accountId === 'string') claims.accountId = decodedJwt.accountId;
+                  if (typeof decodedJwt.teacherId === 'string') claims.teacherId = decodedJwt.teacherId;
+                }
+              } catch {}
+            }
             if (account.customAttributes) {
-              try { claims = JSON.parse(account.customAttributes); } catch { claims = {}; }
+              try { claims = { ...claims, ...JSON.parse(account.customAttributes) }; } catch {}
             }
             const role = String(claims.role || '').toLowerCase();
             const isVerified = !account.email || Boolean(account.emailVerified);
-            const isAdmin = account.localId === DESIGNATED_FIREBASE_ADMIN_UID || (isVerified && (role === 'admin' || claims.admin === true));
+            const isAdmin =
+              account.localId === DESIGNATED_FIREBASE_ADMIN_UID ||
+              (isVerified && (role === 'super_admin' || role === 'admin' || claims.admin === true));
+            const isAccounts = isVerified && role === 'accounts';
             const isTeacher = isVerified && (role === 'teacher' || claims.teacher === true || Boolean(claims.teacherId));
-            const isStaff = isAdmin || isTeacher;
+            const isStaff = isAdmin || isAccounts || isTeacher;
             resolve({ valid: isStaff, uid: account.localId, isAdmin, isStaff });
           } catch {
             resolve({ valid: false, error: 'Invalid lookup response' });

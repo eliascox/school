@@ -2,7 +2,9 @@ import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  DEFAULT_FIREBASE_WEB_API_KEY,
   timingSafeEqualSecret,
+  verifyFirebaseTokenViaRest,
   authorizeBiometricRequest,
   resolveSafeCallbackOrigin,
   requirePaymentGatewaySecret,
@@ -10,6 +12,7 @@ import {
   authorizeSmsProxyRequest,
   signHmacHex,
 } from '../src/lib/webApiSecurity';
+import { DESIGNATED_FIREBASE_ADMIN_UID } from '../src/lib/firebaseAuthCore';
 
 describe('webApiSecurity — P0 Fail-Closed Security for Web API Routes & server.js', () => {
   describe('timingSafeEqualSecret', () => {
@@ -181,6 +184,44 @@ describe('webApiSecurity — P0 Fail-Closed Security for Web API Routes & server
       });
       expect(staffPost.authorized).toBe(true);
     });
+
+    it('verifyFirebaseTokenViaRest uses public Firebase Web API key fallback when NEXT_PUBLIC_FIREBASE_API_KEY is unset on server', async () => {
+      const prevNextKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+      const prevWebKey = process.env.FIREBASE_WEB_API_KEY;
+      delete process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+      delete process.env.FIREBASE_WEB_API_KEY;
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            users: [
+              {
+                localId: DESIGNATED_FIREBASE_ADMIN_UID,
+                email: 'admin@baraitalihs.edu.bd',
+                emailVerified: true,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+
+      try {
+        const res = await verifyFirebaseTokenViaRest('Bearer header.payload_token_1234567890.signature');
+        expect(res.valid).toBe(true);
+        expect(res.isSuperAdmin).toBe(true);
+        expect(res.isAdmin).toBe(true);
+        expect(res.isStaff).toBe(true);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(String(fetchSpy.mock.calls[0][0])).toContain(
+          `accounts:lookup?key=${encodeURIComponent(DEFAULT_FIREBASE_WEB_API_KEY)}`
+        );
+      } finally {
+        fetchSpy.mockRestore();
+        if (prevNextKey !== undefined) process.env.NEXT_PUBLIC_FIREBASE_API_KEY = prevNextKey;
+        if (prevWebKey !== undefined) process.env.FIREBASE_WEB_API_KEY = prevWebKey;
+      }
+    });
   });
 
   describe('server.js & route.ts Security Parity', () => {
@@ -196,6 +237,8 @@ describe('webApiSecurity — P0 Fail-Closed Security for Web API Routes & server
       expect(bioRoute).not.toContain('if (!expectedToken) return true;');
       expect(serverJs).not.toContain('if (expectedToken && providedToken !== expectedToken)');
       expect(smsRoute).toContain('authorizeSmsProxyRequest');
+      expect(serverJs).toContain(DEFAULT_FIREBASE_WEB_API_KEY);
+      expect(serverJs).toContain("role === 'accounts'");
     });
   });
 });

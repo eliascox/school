@@ -1,6 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { DESIGNATED_FIREBASE_ADMIN_UID, resolveFirebaseIdentity } from './firebaseAuthCore';
 
+/** Public Firebase Web API key identifier for project bhsedu-e0906 (matches src/lib/firebase.ts). */
+export const DEFAULT_FIREBASE_WEB_API_KEY = 'AIzaSyAezcd-uTdee0jfTqMVKiwJuTcDvel-zUs';
+
 export interface VerifiedFirebaseTokenResult {
   valid: boolean;
   uid?: string;
@@ -48,7 +51,8 @@ export async function verifyFirebaseTokenViaRest(
   const firebaseApiKey =
     apiKey ||
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    '';
+    process.env.FIREBASE_WEB_API_KEY ||
+    DEFAULT_FIREBASE_WEB_API_KEY;
   if (!firebaseApiKey) {
     return { valid: false, error: 'Firebase API key unavailable for token lookup' };
   }
@@ -324,6 +328,7 @@ export async function authorizeSmsProxyRequest(params: {
 }
 
 const DEFAULT_ALLOWED_CORS_ORIGINS = [
+  'https://baraitalihs.vercel.app',
   'https://bhsedu-e0906.web.app',
   'https://bhsedu-e0906.firebaseapp.com',
   'http://localhost:3000',

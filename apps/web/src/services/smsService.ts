@@ -107,6 +107,14 @@ async function fetchSMSGateway(url: string): Promise<{ success: boolean; text: s
       if (proxyRes.ok) {
         return { success: true, text };
       }
+      if (proxyRes.status === 401) {
+        return {
+          success: false,
+          text: idToken
+            ? 'ক্লাউড সেশন যাচাই ব্যর্থ হয়েছে (HTTP 401)। অনুগ্রহ করে লগআউট করে পুনরায় Firebase Admin/স্টাফ অ্যাকাউন্ট দিয়ে লগইন করুন।'
+            : 'Firebase ক্লাউড সাইন-ইন সক্রিয় নেই। SMS পাঠাতে সেটিংস → ডাটা ট্যাব থেকে অথবা লগইন পেজ থেকে আপনার Firebase Admin ইমেইল দিয়ে সাইন-ইন করুন।',
+        };
+      }
       return { success: false, text: text || `Proxy HTTP ${proxyRes.status}` };
     } catch {
       return {

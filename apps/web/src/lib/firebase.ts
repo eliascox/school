@@ -122,7 +122,14 @@ export { app, db, auth, storage };
 
 export async function getActiveFirebaseIdToken(): Promise<string | null> {
   try {
-    if (!auth?.currentUser) return null;
+    if (!auth) return null;
+    if (!auth.currentUser && typeof auth.authStateReady === 'function') {
+      await Promise.race([
+        auth.authStateReady(),
+        new Promise<void>((resolve) => setTimeout(resolve, 2500)),
+      ]);
+    }
+    if (!auth.currentUser) return null;
     return await auth.currentUser.getIdToken();
   } catch {
     return null;
