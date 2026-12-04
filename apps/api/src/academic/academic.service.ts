@@ -1,6 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateClassDto, CreateSectionDto, CreateSubjectDto } from './dto/create-academic.dto';
+import {
+  CreateClassDto,
+  CreateSectionDto,
+  CreateSubjectDto,
+} from './dto/create-academic.dto';
 
 @Injectable()
 export class AcademicService {

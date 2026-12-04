@@ -40,24 +40,32 @@ export class AppController {
       memory: {
         rssMb: Math.round(process.memoryUsage().rss / (1024 * 1024)),
         heapUsedMb: Math.round(process.memoryUsage().heapUsed / (1024 * 1024)),
-        heapTotalMb: Math.round(process.memoryUsage().heapTotal / (1024 * 1024)),
+        heapTotalMb: Math.round(
+          process.memoryUsage().heapTotal / (1024 * 1024),
+        ),
       },
     };
 
-    return res.status(isHealthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json(healthData);
+    return res
+      .status(isHealthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE)
+      .json(healthData);
   }
 
   @Get('api/v1/metrics')
   getMetrics() {
     const mem = process.memoryUsage();
+    const procWithHandles = process as NodeJS.Process & {
+      _getActiveHandles?: () => unknown[];
+    };
     return {
       node_uptime_seconds: Math.floor(process.uptime()),
       node_memory_rss_bytes: mem.rss,
       node_memory_heap_used_bytes: mem.heapUsed,
       node_memory_heap_total_bytes: mem.heapTotal,
       process_cpu_usage: process.cpuUsage(),
-      active_handles: (process as any)._getActiveHandles ? (process as any)._getActiveHandles().length : 0,
+      active_handles: procWithHandles._getActiveHandles
+        ? procWithHandles._getActiveHandles().length
+        : 0,
     };
   }
 }
-

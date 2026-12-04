@@ -1,4 +1,11 @@
-import { Controller, Get, Post, Body, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { HrService } from './hr.service';
 import { CreateStaffDto, ProcessPayrollDto } from './dto/create-hr.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
@@ -18,7 +25,10 @@ export class HrController {
   @Post('staff')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.HR)
   @ApiOperation({ summary: 'Add a new teacher/staff member' })
-  createStaff(@Request() req: AuthenticatedRequest, @Body() dto: CreateStaffDto) {
+  createStaff(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateStaffDto,
+  ) {
     return this.hrService.createStaff(req.user.tenantId, dto);
   }
 
@@ -32,7 +42,10 @@ export class HrController {
   @Post('payroll/process')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.HR, Role.ACCOUNTANT)
   @ApiOperation({ summary: 'Process monthly payroll for staff' })
-  processPayroll(@Request() req: AuthenticatedRequest, @Body() dto: ProcessPayrollDto) {
+  processPayroll(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: ProcessPayrollDto,
+  ) {
     return this.hrService.processPayroll(req.user.tenantId, dto);
   }
 }

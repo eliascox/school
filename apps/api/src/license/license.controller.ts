@@ -1,10 +1,10 @@
-import { 
-  Controller, 
-  Post, 
-  Body, 
-  Req, 
-  HttpCode, 
-  HttpStatus 
+import {
+  Controller,
+  Post,
+  Body,
+  Req,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { LicenseService } from './license.service';
 import { HeartbeatDto } from './dto/heartbeat.dto';
@@ -20,7 +20,8 @@ export class LicenseController {
   @Post('heartbeat')
   @HttpCode(HttpStatus.OK)
   async heartbeat(@Body() dto: HeartbeatDto, @Req() req: Request) {
-    const ipAddress = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
+    const ipAddress =
+      (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     return this.licenseService.processHeartbeat(dto, ipAddress);
   }
 }

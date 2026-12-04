@@ -16,9 +16,7 @@ let cachedEphemeralTestSecret: string | null = null;
  * Rejects missing, short (<16 chars), or known weak default secrets at startup,
  * while generating a process-ephemeral CSPRNG key exclusively inside Jest tests.
  */
-export function resolveJwtSecret(
-  env: NodeJS.ProcessEnv = process.env,
-): string {
+export function resolveJwtSecret(env: NodeJS.ProcessEnv = process.env): string {
   const raw = env.JWT_SECRET?.trim();
   const isTestEnv = env.NODE_ENV === 'test' || Boolean(env.JEST_WORKER_ID);
 

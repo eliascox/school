@@ -15,7 +15,7 @@ export class RegisterSchoolDto implements SchoolRegistrationRequest {
   authorizedPerson!: string;
   studentCountEstimate?: number;
   teacherCountEstimate?: number;
-  
+
   // Registering device info
   deviceFingerprint!: string;
   deviceName!: string;

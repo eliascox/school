@@ -1,11 +1,11 @@
-import { 
-  Controller, 
-  Post, 
+import {
+  Controller,
+  Post,
   Get,
-  Body, 
-  HttpCode, 
+  Body,
+  HttpCode,
   HttpStatus,
-  UseGuards
+  UseGuards,
 } from '@nestjs/common';
 import { UpdatesService } from './updates.service';
 import { CheckUpdateDto } from './dto/check-update.dto';

@@ -3,7 +3,7 @@ import { Role } from '@prisma/client';
 export interface AuthenticatedUser {
   userId: string;
   email?: string;
-  role: Role | string;
+  role: Role;
   tenantId: string;
 }
 

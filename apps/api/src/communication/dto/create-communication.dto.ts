@@ -4,10 +4,15 @@ export class CreateNoticeDto {
   @ApiProperty({ example: 'School Closed on Sunday' })
   title!: string;
 
-  @ApiProperty({ example: 'Due to national holiday, school will remain closed.' })
+  @ApiProperty({
+    example: 'Due to national holiday, school will remain closed.',
+  })
   content!: string;
 
-  @ApiProperty({ example: 'ALL', enum: ['ALL', 'STUDENTS', 'TEACHERS', 'PARENTS'] })
+  @ApiProperty({
+    example: 'ALL',
+    enum: ['ALL', 'STUDENTS', 'TEACHERS', 'PARENTS'],
+  })
   targetAudience!: string;
 }
 

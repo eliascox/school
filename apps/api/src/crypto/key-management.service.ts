@@ -9,8 +9,14 @@ export class KeyManagementService implements OnModuleInit {
   private privateKeyPem: string = '';
   private publicKeyPem: string = '';
   private readonly keysDir = path.resolve(process.cwd(), '.keys');
-  private readonly privateKeyPath = path.join(this.keysDir, 'server_ed25519_private.pem');
-  private readonly publicKeyPath = path.join(this.keysDir, 'server_ed25519_public.pem');
+  private readonly privateKeyPath = path.join(
+    this.keysDir,
+    'server_ed25519_private.pem',
+  );
+  private readonly publicKeyPath = path.join(
+    this.keysDir,
+    'server_ed25519_public.pem',
+  );
 
   onModuleInit() {
     this.initializeKeys();
@@ -19,7 +25,10 @@ export class KeyManagementService implements OnModuleInit {
   private initializeKeys() {
     // 1. Check Environment Variables
     if (process.env.ED25519_PRIVATE_KEY && process.env.ED25519_PUBLIC_KEY) {
-      this.privateKeyPem = process.env.ED25519_PRIVATE_KEY.replace(/\\n/g, '\n');
+      this.privateKeyPem = process.env.ED25519_PRIVATE_KEY.replace(
+        /\\n/g,
+        '\n',
+      );
       this.publicKeyPem = process.env.ED25519_PUBLIC_KEY.replace(/\\n/g, '\n');
       this.logger.log('Loaded Ed25519 keys from environment variables.');
       return;
@@ -30,7 +39,10 @@ export class KeyManagementService implements OnModuleInit {
       fs.mkdirSync(this.keysDir, { recursive: true });
     }
 
-    if (fs.existsSync(this.privateKeyPath) && fs.existsSync(this.publicKeyPath)) {
+    if (
+      fs.existsSync(this.privateKeyPath) &&
+      fs.existsSync(this.publicKeyPath)
+    ) {
       this.privateKeyPem = fs.readFileSync(this.privateKeyPath, 'utf8');
       this.publicKeyPem = fs.readFileSync(this.publicKeyPath, 'utf8');
       this.logger.log('Loaded persistent Ed25519 keys from .keys folder.');
@@ -38,13 +50,21 @@ export class KeyManagementService implements OnModuleInit {
     }
 
     // 3. Generate New Keypair and Persist
-    this.logger.log('Generating new persistent Ed25519 keypair for Central Server...');
+    this.logger.log(
+      'Generating new persistent Ed25519 keypair for Central Server...',
+    );
     const { publicKeyPem, privateKeyPem } = generateEd25519KeyPair();
     this.privateKeyPem = privateKeyPem;
     this.publicKeyPem = publicKeyPem;
 
-    fs.writeFileSync(this.privateKeyPath, privateKeyPem, { encoding: 'utf8', mode: 0o600 });
-    fs.writeFileSync(this.publicKeyPath, publicKeyPem, { encoding: 'utf8', mode: 0o644 });
+    fs.writeFileSync(this.privateKeyPath, privateKeyPem, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    fs.writeFileSync(this.publicKeyPath, publicKeyPem, {
+      encoding: 'utf8',
+      mode: 0o644,
+    });
     this.logger.log('Persistent Ed25519 keypair saved to .keys/');
   }
 

@@ -60,7 +60,7 @@ export interface LicenseHeartbeatResponse {
   schoolId: string;
   status: SchoolStatus;
   isAllowed: boolean;
-  signedToken: SignedEntitlementToken;
+  signedToken: SignedEntitlementToken | null;
   serverTimeUtc: string;
   revocationReason?: string;
   hasUpdate: boolean;

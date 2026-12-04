@@ -3,7 +3,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { KeyManagementService } from '../crypto/key-management.service';
 import { CheckUpdateDto } from './dto/check-update.dto';
 import { PublishReleaseDto } from './dto/publish-release.dto';
-import { CheckUpdateResponse, UpdateReleaseManifest } from '@sms/shared-types';
+import {
+  CheckUpdateResponse,
+  ReleaseChannel,
+  UpdateReleaseManifest,
+} from '@sms/shared-types';
 import { signUpdatePackageHash } from '@sms/crypto-utils';
 
 @Injectable()
@@ -12,7 +16,7 @@ export class UpdatesService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly keyManagement: KeyManagementService
+    private readonly keyManagement: KeyManagementService,
   ) {}
 
   async checkUpdate(dto: CheckUpdateDto): Promise<CheckUpdateResponse> {
@@ -29,7 +33,7 @@ export class UpdatesService {
 
     const manifest: UpdateReleaseManifest = {
       version: latestRelease.versionNumber,
-      releaseChannel: latestRelease.releaseChannel as any,
+      releaseChannel: latestRelease.releaseChannel as ReleaseChannel,
       minSupportedVersion: latestRelease.minSupportedVersion || '1.0.0',
       isCritical: latestRelease.isCritical,
       downloadUrl: latestRelease.downloadUrl,
@@ -50,8 +54,13 @@ export class UpdatesService {
     let signature = dto.signature;
     if (!signature) {
       // Auto-generate Ed25519 digital signature of package SHA-256 with Server Authority Private Key
-      this.logger.log(`Signing release v${dto.versionNumber} package SHA-256 with Server Authority Private Key...`);
-      signature = signUpdatePackageHash(dto.packageSha256, this.keyManagement.getPrivateKey());
+      this.logger.log(
+        `Signing release v${dto.versionNumber} package SHA-256 with Server Authority Private Key...`,
+      );
+      signature = signUpdatePackageHash(
+        dto.packageSha256,
+        this.keyManagement.getPrivateKey(),
+      );
     }
 
     const release = await this.prisma.softwareRelease.upsert({
@@ -65,7 +74,7 @@ export class UpdatesService {
         packageSizeBytes: BigInt(dto.packageSizeBytes || 0),
         releaseNotes: dto.releaseNotes || '',
         isCritical: dto.isCritical ?? false,
-        publishedAt: new Date()
+        publishedAt: new Date(),
       },
       create: {
         versionNumber: dto.versionNumber,
@@ -77,27 +86,29 @@ export class UpdatesService {
         packageSizeBytes: BigInt(dto.packageSizeBytes || 0),
         releaseNotes: dto.releaseNotes || '',
         isCritical: dto.isCritical ?? false,
-        publishedAt: new Date()
-      }
+        publishedAt: new Date(),
+      },
     });
 
-    this.logger.log(`Successfully published release v${release.versionNumber} (${release.releaseChannel}).`);
+    this.logger.log(
+      `Successfully published release v${release.versionNumber} (${release.releaseChannel}).`,
+    );
     return {
       success: true,
       release: {
         ...release,
-        packageSizeBytes: Number(release.packageSizeBytes)
-      }
+        packageSizeBytes: Number(release.packageSizeBytes),
+      },
     };
   }
 
   async listReleases() {
     const releases = await this.prisma.softwareRelease.findMany({
-      orderBy: { publishedAt: 'desc' }
+      orderBy: { publishedAt: 'desc' },
     });
-    return releases.map(r => ({
+    return releases.map((r) => ({
       ...r,
-      packageSizeBytes: Number(r.packageSizeBytes)
+      packageSizeBytes: Number(r.packageSizeBytes),
     }));
   }
 }

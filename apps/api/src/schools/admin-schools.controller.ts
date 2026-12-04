@@ -1,12 +1,12 @@
-import { 
-  Controller, 
-  Get, 
-  Post, 
-  Body, 
-  Param, 
-  Query, 
-  UseGuards, 
-  Req 
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
 import { SchoolsService } from './schools.service';
 import { ApprovalActionDto } from './dto/approval-action.dto';
@@ -15,6 +15,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { Role, SchoolStatus } from '@prisma/client';
 import type { Request } from 'express';
+import type { AuthenticatedUser } from '../auth/authenticated-request.interface';
 
 @Controller('api/v1/admin/schools')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -30,7 +31,7 @@ export class AdminSchoolsController {
     @Query('status') status?: SchoolStatus,
     @Query('search') search?: string,
     @Query('page') page?: string,
-    @Query('limit') limit?: string
+    @Query('limit') limit?: string,
   ) {
     const pageNum = page ? parseInt(page, 10) : 1;
     const limitNum = limit ? parseInt(limit, 10) : 20;
@@ -52,10 +53,16 @@ export class AdminSchoolsController {
   async executeAction(
     @Param('id') id: string,
     @Body() dto: ApprovalActionDto,
-    @Req() req: Request
+    @Req() req: Request & { user: AuthenticatedUser },
   ) {
-    const adminUser = (req as any).user;
-    const ipAddress = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
-    return this.schoolsService.handleApprovalAction(id, dto, adminUser, ipAddress);
+    const adminUser = req.user;
+    const ipAddress =
+      (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
+    return this.schoolsService.handleApprovalAction(
+      id,
+      dto,
+      adminUser,
+      ipAddress,
+    );
   }
 }

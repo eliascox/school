@@ -1,6 +1,19 @@
-import { Controller, Get, Post, Body, Param, Delete, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Param,
+  Delete,
+  UseGuards,
+  Request,
+} from '@nestjs/common';
 import { AcademicService } from './academic.service';
-import { CreateClassDto, CreateSectionDto, CreateSubjectDto } from './dto/create-academic.dto';
+import {
+  CreateClassDto,
+  CreateSectionDto,
+  CreateSubjectDto,
+} from './dto/create-academic.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { Role } from '@prisma/client';
@@ -19,7 +32,10 @@ export class AcademicController {
   @Post('classes')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEACHER)
   @ApiOperation({ summary: 'Create a new class' })
-  createClass(@Request() req: AuthenticatedRequest, @Body() dto: CreateClassDto) {
+  createClass(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateClassDto,
+  ) {
     return this.academicService.createClass(req.user.tenantId, dto);
   }
 
@@ -48,7 +64,10 @@ export class AcademicController {
   @Post('sections')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEACHER)
   @ApiOperation({ summary: 'Create a new section under a class' })
-  createSection(@Request() req: AuthenticatedRequest, @Body() dto: CreateSectionDto) {
+  createSection(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateSectionDto,
+  ) {
     return this.academicService.createSection(req.user.tenantId, dto);
   }
 
@@ -66,7 +85,10 @@ export class AcademicController {
   @Post('subjects')
   @Roles(Role.SUPER_ADMIN, Role.ADMIN, Role.TEACHER)
   @ApiOperation({ summary: 'Create a new subject' })
-  createSubject(@Request() req: AuthenticatedRequest, @Body() dto: CreateSubjectDto) {
+  createSubject(
+    @Request() req: AuthenticatedRequest,
+    @Body() dto: CreateSubjectDto,
+  ) {
     return this.academicService.createSubject(req.user.tenantId, dto);
   }
 

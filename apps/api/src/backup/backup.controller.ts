@@ -60,7 +60,8 @@ export class BackupController {
     });
     if (
       !tenant ||
-      tenant.schoolCode.toUpperCase() !== requestedSchoolCode.trim().toUpperCase()
+      tenant.schoolCode.toUpperCase() !==
+        requestedSchoolCode.trim().toUpperCase()
     ) {
       throw new ForbiddenException('Cross-tenant backup access denied');
     }

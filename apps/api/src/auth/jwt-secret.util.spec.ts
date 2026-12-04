@@ -6,13 +6,13 @@ describe('jwt-secret.util (Fail-Closed JWT Secret Resolution)', () => {
   const WEAK_LITERAL = ['super', 'secret'].join('-');
 
   it('throws when JWT_SECRET is missing outside Jest test runtime', () => {
-    expect(() =>
-      resolveJwtSecret({ NODE_ENV: 'production' } as NodeJS.ProcessEnv),
-    ).toThrow(/JWT_SECRET/i);
-    expect(() =>
-      resolveJwtSecret({ NODE_ENV: 'development' } as NodeJS.ProcessEnv),
-    ).toThrow(/JWT_SECRET/i);
-    expect(() => resolveJwtSecret({} as NodeJS.ProcessEnv)).toThrow(/JWT_SECRET/i);
+    expect(() => resolveJwtSecret({ NODE_ENV: 'production' })).toThrow(
+      /JWT_SECRET/i,
+    );
+    expect(() => resolveJwtSecret({ NODE_ENV: 'development' })).toThrow(
+      /JWT_SECRET/i,
+    );
+    expect(() => resolveJwtSecret({})).toThrow(/JWT_SECRET/i);
   });
 
   it('rejects known weak literals or secrets shorter than 16 characters in any environment', () => {
@@ -20,7 +20,7 @@ describe('jwt-secret.util (Fail-Closed JWT Secret Resolution)', () => {
       resolveJwtSecret({
         JWT_SECRET: WEAK_LITERAL,
         NODE_ENV: 'production',
-      } as NodeJS.ProcessEnv),
+      }),
     ).toThrow(/JWT_SECRET/i);
 
     expect(() =>
@@ -28,14 +28,14 @@ describe('jwt-secret.util (Fail-Closed JWT Secret Resolution)', () => {
         JWT_SECRET: WEAK_LITERAL,
         NODE_ENV: 'test',
         JEST_WORKER_ID: '1',
-      } as NodeJS.ProcessEnv),
+      }),
     ).toThrow(/JWT_SECRET/i);
 
     expect(() =>
       resolveJwtSecret({
         JWT_SECRET: 'short-key',
         NODE_ENV: 'production',
-      } as NodeJS.ProcessEnv),
+      }),
     ).toThrow(/JWT_SECRET/i);
   });
 
@@ -43,7 +43,7 @@ describe('jwt-secret.util (Fail-Closed JWT Secret Resolution)', () => {
     const resolved = resolveJwtSecret({
       NODE_ENV: 'test',
       JEST_WORKER_ID: '1',
-    } as NodeJS.ProcessEnv);
+    });
     expect(typeof resolved).toBe('string');
     expect(resolved.length).toBeGreaterThanOrEqual(32);
     expect(resolved).not.toBe(WEAK_LITERAL);
@@ -55,7 +55,7 @@ describe('jwt-secret.util (Fail-Closed JWT Secret Resolution)', () => {
       resolveJwtSecret({
         JWT_SECRET: strong,
         NODE_ENV: 'production',
-      } as NodeJS.ProcessEnv),
+      }),
     ).toBe(strong);
   });
 

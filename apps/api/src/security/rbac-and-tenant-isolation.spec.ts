@@ -14,6 +14,12 @@ import { SchoolsService } from '../schools/schools.service';
 import { RolesGuard } from '../auth/roles.guard';
 import { ROLES_KEY } from '../auth/roles.decorator';
 
+function getMethodRoles(proto: object, methodName: string): Role[] | undefined {
+  const fn = Object.getOwnPropertyDescriptor(proto, methodName)
+    ?.value as object;
+  return Reflect.getMetadata(ROLES_KEY, fn) as Role[] | undefined;
+}
+
 describe('API RBAC, Cross-Tenant Isolation & Secret Redaction', () => {
   it('applies RolesGuard and @Roles across protected controllers', () => {
     for (const Ctrl of [
@@ -23,20 +29,21 @@ describe('API RBAC, Cross-Tenant Isolation & Secret Redaction', () => {
       CommunicationController,
       AcademicController,
     ]) {
-      const guards = Reflect.getMetadata(GUARDS_METADATA, Ctrl) || [];
+      const guards = (Reflect.getMetadata(GUARDS_METADATA, Ctrl) ??
+        []) as unknown[];
       expect(guards).toContain(RolesGuard);
     }
 
     expect(
-      Reflect.getMetadata(ROLES_KEY, FinanceController.prototype.getFinancialReport),
+      getMethodRoles(FinanceController.prototype, 'getFinancialReport'),
     ).toEqual([Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTANT]);
 
     expect(
-      Reflect.getMetadata(ROLES_KEY, CommunicationController.prototype.createNotice),
+      getMethodRoles(CommunicationController.prototype, 'createNotice'),
     ).toEqual([Role.SUPER_ADMIN, Role.ADMIN, Role.TEACHER]);
 
     expect(
-      Reflect.getMetadata(ROLES_KEY, CommunicationController.prototype.getNotices),
+      getMethodRoles(CommunicationController.prototype, 'getNotices'),
     ).toContain(Role.STUDENT);
   });
 
@@ -169,9 +176,7 @@ describe('API RBAC, Cross-Tenant Isolation & Secret Redaction', () => {
               validUntil: new Date('2027-01-01'),
             },
           ],
-          devices: [
-            { fingerprintHash: 'trusted-hw-fp-1', isActive: true },
-          ],
+          devices: [{ fingerprintHash: 'trusted-hw-fp-1', isActive: true }],
         }),
       },
     };

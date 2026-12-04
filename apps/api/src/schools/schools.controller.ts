@@ -1,13 +1,13 @@
-import { 
-  Controller, 
-  Post, 
-  Get, 
-  Body, 
-  Param, 
-  Req, 
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Req,
   Headers,
-  HttpCode, 
-  HttpStatus 
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { SchoolsService } from './schools.service';
 import { RegisterSchoolDto } from './dto/register-school.dto';
@@ -23,7 +23,8 @@ export class SchoolsController {
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
   async registerSchool(@Body() dto: RegisterSchoolDto, @Req() req: Request) {
-    const ipAddress = (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
+    const ipAddress =
+      (req.headers['x-forwarded-for'] as string) || req.ip || '127.0.0.1';
     return this.schoolsService.registerSchool(dto, ipAddress);
   }
 

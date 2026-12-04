@@ -5,6 +5,7 @@ import { UpdateTenantDto } from './dto/update-tenant.dto';
 @Injectable()
 export class TenantService {
   create(createTenantDto: CreateTenantDto) {
+    void createTenantDto;
     return 'This action adds a new tenant';
   }
 
@@ -17,6 +18,7 @@ export class TenantService {
   }
 
   update(id: number, updateTenantDto: UpdateTenantDto) {
+    void updateTenantDto;
     return `This action updates a #${id} tenant`;
   }
 

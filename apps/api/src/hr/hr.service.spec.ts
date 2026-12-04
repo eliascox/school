@@ -18,11 +18,15 @@ describe('HrService & HrController Security', () => {
   beforeEach(async () => {
     prismaMock = {
       user: {
-        create: jest.fn().mockImplementation(async ({ data }) => ({
-          id: 'u-staff-1',
-          ...data,
-          createdAt: new Date(),
-        })),
+        create: jest
+          .fn()
+          .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+            Promise.resolve({
+              id: 'u-staff-1',
+              ...data,
+              createdAt: new Date(),
+            }),
+          ),
         findMany: jest.fn().mockResolvedValue([
           {
             id: 'u-staff-1',
@@ -62,7 +66,10 @@ describe('HrService & HrController Security', () => {
       basicSalary: 30000,
     });
 
-    const createCallArg = prismaMock.user.create.mock.calls[0][0].data;
+    const firstCall = prismaMock.user.create.mock.calls[0] as [
+      { data: { passwordHash?: string } },
+    ];
+    const createCallArg = firstCall[0].data;
     expect(createCallArg.passwordHash).toBeDefined();
     expect(createCallArg.passwordHash).not.toBe('defaultPasswordHash123');
     expect(String(createCallArg.passwordHash)).toMatch(/^\$2[aby]\$/);
@@ -72,16 +79,20 @@ describe('HrService & HrController Security', () => {
   it('strips passwordHash from findAllStaff results', async () => {
     const list = await service.findAllStaff('tenant-1');
     expect(list).toHaveLength(1);
-    expect((list[0] as unknown as Record<string, unknown>).passwordHash).toBeUndefined();
+    expect(
+      (list[0] as unknown as Record<string, unknown>).passwordHash,
+    ).toBeUndefined();
   });
 
   it('protects HrController with RolesGuard and explicit @Roles metadata', () => {
-    const guards = Reflect.getMetadata(GUARDS_METADATA, HrController) || [];
+    const guards = (Reflect.getMetadata(GUARDS_METADATA, HrController) ??
+      []) as unknown[];
     expect(guards).toContain(RolesGuard);
-    const createRoles = Reflect.getMetadata(
-      ROLES_KEY,
-      HrController.prototype.createStaff,
-    );
+    const handler = Object.getOwnPropertyDescriptor(
+      HrController.prototype,
+      'createStaff',
+    )?.value as object;
+    const createRoles = Reflect.getMetadata(ROLES_KEY, handler) as Role[];
     expect(createRoles).toEqual([Role.SUPER_ADMIN, Role.ADMIN, Role.HR]);
   });
 });

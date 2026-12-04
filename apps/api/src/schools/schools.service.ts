@@ -1,20 +1,21 @@
-import { 
-  Injectable, 
-  BadRequestException, 
-  NotFoundException, 
-  Logger 
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { KeyManagementService } from '../crypto/key-management.service';
 import { RegisterSchoolDto } from './dto/register-school.dto';
 import { ApprovalActionDto } from './dto/approval-action.dto';
-import { SchoolStatus, LicensePlan } from '@prisma/client';
-import { 
-  generateLicenseKey, 
-  signEntitlementPayload, 
-  generateNonce 
+import { Prisma, SchoolStatus, LicensePlan } from '@prisma/client';
+import type { AuthenticatedUser } from '../auth/authenticated-request.interface';
+import {
+  generateLicenseKey,
+  signEntitlementPayload,
+  generateNonce,
 } from '@sms/crypto-utils';
-import { EntitlementPayload } from '@sms/shared-types';
+import { EntitlementPayload, SignedEntitlementToken } from '@sms/shared-types';
 
 @Injectable()
 export class SchoolsService {
@@ -22,7 +23,7 @@ export class SchoolsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly keyManagement: KeyManagementService
+    private readonly keyManagement: KeyManagementService,
   ) {}
 
   /**
@@ -30,14 +31,19 @@ export class SchoolsService {
    */
   async registerSchool(dto: RegisterSchoolDto, ipAddress: string) {
     // Generate unique school code if none provided
-    const schoolCode = (dto.schoolCode?.trim() || `SCH-${Math.floor(100000 + Math.random() * 900000)}`).toUpperCase();
+    const schoolCode = (
+      dto.schoolCode?.trim() ||
+      `SCH-${Math.floor(100000 + Math.random() * 900000)}`
+    ).toUpperCase();
 
     // Check for duplicate school code
     const existingCode = await this.prisma.tenant.findUnique({
-      where: { schoolCode }
+      where: { schoolCode },
     });
     if (existingCode) {
-      throw new BadRequestException(`School Code '${schoolCode}' is already registered.`);
+      throw new BadRequestException(
+        `School Code '${schoolCode}' is already registered.`,
+      );
     }
 
     // Create the School (Tenant) in PENDING status
@@ -58,7 +64,7 @@ export class SchoolsService {
         studentCountEstimate: dto.studentCountEstimate || 0,
         teacherCountEstimate: dto.teacherCountEstimate || 0,
         status: SchoolStatus.PENDING,
-      }
+      },
     });
 
     // Register initial device for this school
@@ -72,7 +78,7 @@ export class SchoolsService {
           appVersion: dto.appVersion,
           isActive: true,
           lastHeartbeatAt: new Date(),
-        }
+        },
       });
     }
 
@@ -89,14 +95,17 @@ export class SchoolsService {
         },
         ipAddress,
         deviceFingerprint: dto.deviceFingerprint,
-      }
+      },
     });
 
-    this.logger.log(`New school registered [PENDING]: ${tenant.schoolCode} - ${tenant.name}`);
+    this.logger.log(
+      `New school registered [PENDING]: ${tenant.schoolCode} - ${tenant.name}`,
+    );
 
     return {
       success: true,
-      message: 'রেজিস্ট্রেশন সফলভাবে জমা হয়েছে। কেন্দ্রীয় সুপার অ্যাডমিনের অনুমোদনের পর সফটওয়্যার সক্রিয় হবে।',
+      message:
+        'রেজিস্ট্রেশন সফলভাবে জমা হয়েছে। কেন্দ্রীয় সুপার অ্যাডমিনের অনুমোদনের পর সফটওয়্যার সক্রিয় হবে।',
       schoolId: tenant.id,
       schoolCode: tenant.schoolCode,
       status: tenant.status,
@@ -112,16 +121,18 @@ export class SchoolsService {
       include: {
         licenses: {
           orderBy: { createdAt: 'desc' },
-          take: 1
+          take: 1,
         },
         devices: {
-          where: { isActive: true }
-        }
-      }
+          where: { isActive: true },
+        },
+      },
     });
 
     if (!tenant) {
-      throw new NotFoundException(`School with code '${schoolCode}' not found.`);
+      throw new NotFoundException(
+        `School with code '${schoolCode}' not found.`,
+      );
     }
 
     const latestLicense = tenant.licenses[0];
@@ -129,7 +140,7 @@ export class SchoolsService {
     const isBoundActiveDevice = Boolean(
       cleanFp &&
       Array.isArray(tenant.devices) &&
-      tenant.devices.some((d) => d.isActive && d.fingerprintHash === cleanFp)
+      tenant.devices.some((d) => d.isActive && d.fingerprintHash === cleanFp),
     );
 
     return {
@@ -143,7 +154,7 @@ export class SchoolsService {
       licenseKey: isBoundActiveDevice ? latestLicense?.licenseKey : undefined,
       signedToken:
         isBoundActiveDevice && latestLicense?.signedPayload
-          ? JSON.parse(latestLicense.signedPayload)
+          ? (JSON.parse(latestLicense.signedPayload) as SignedEntitlementToken)
           : null,
       validUntil: isBoundActiveDevice ? latestLicense?.validUntil : undefined,
     };
@@ -154,7 +165,7 @@ export class SchoolsService {
    */
   async findAll(status?: SchoolStatus, search?: string, page = 1, limit = 20) {
     const skip = (page - 1) * limit;
-    const where: any = {};
+    const where: Prisma.TenantWhereInput = {};
 
     if (status) {
       where.status = status;
@@ -169,7 +180,7 @@ export class SchoolsService {
       ];
     }
 
-    const [total, schools] = await Promise.all([
+    const [total, schools] = await this.prisma.$transaction([
       this.prisma.tenant.count({ where }),
       this.prisma.tenant.findMany({
         where,
@@ -179,13 +190,13 @@ export class SchoolsService {
         include: {
           licenses: {
             orderBy: { createdAt: 'desc' },
-            take: 1
+            take: 1,
           },
           _count: {
-            select: { devices: true, users: true }
-          }
-        }
-      })
+            select: { devices: true, users: true },
+          },
+        },
+      }),
     ]);
 
     return {
@@ -194,8 +205,8 @@ export class SchoolsService {
         total,
         page,
         limit,
-        totalPages: Math.ceil(total / limit)
-      }
+        totalPages: Math.ceil(total / limit),
+      },
     };
   }
 
@@ -209,7 +220,7 @@ export class SchoolsService {
         licenses: { orderBy: { createdAt: 'desc' } },
         devices: { orderBy: { createdAt: 'desc' } },
         auditLogs: { orderBy: { createdAt: 'desc' }, take: 20 },
-      }
+      },
     });
 
     if (!school) {
@@ -222,12 +233,17 @@ export class SchoolsService {
   /**
    * 5. Super Admin: Lifecycle Action (APPROVE, REJECT, SUSPEND, REACTIVATE, DEACTIVATE)
    */
-  async handleApprovalAction(id: string, dto: ApprovalActionDto, adminUser: any, ipAddress: string) {
+  async handleApprovalAction(
+    id: string,
+    dto: ApprovalActionDto,
+    adminUser: AuthenticatedUser | undefined,
+    ipAddress: string,
+  ) {
     const school = await this.prisma.tenant.findUnique({
       where: { id },
       include: {
-        licenses: { orderBy: { createdAt: 'desc' }, take: 1 }
-      }
+        licenses: { orderBy: { createdAt: 'desc' }, take: 1 },
+      },
     });
 
     if (!school) {
@@ -240,7 +256,9 @@ export class SchoolsService {
       case 'APPROVE': {
         const licenseKey = generateLicenseKey('SCH');
         const validFrom = new Date();
-        const validUntil = dto.validUntil ? new Date(dto.validUntil) : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+        const validUntil = dto.validUntil
+          ? new Date(dto.validUntil)
+          : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
         const gracePeriodDays = dto.gracePeriodDays || 7;
         const maxDevices = dto.maxDevices || 2;
         const maxStudents = dto.maxStudents || 1500;
@@ -260,7 +278,7 @@ export class SchoolsService {
           maxDevices,
           maxStudents,
           issuedAtEpochMs: Date.now(),
-          nonce: generateNonce()
+          nonce: generateNonce(),
         };
 
         const signedToken = signEntitlementPayload(payload, privateKey);
@@ -273,7 +291,7 @@ export class SchoolsService {
               status: SchoolStatus.APPROVED,
               rejectionReason: null,
               suspensionReason: null,
-            }
+            },
           });
 
           const createdLicense = await tx.schoolLicense.create({
@@ -287,7 +305,7 @@ export class SchoolsService {
               validUntil,
               gracePeriodDays,
               signedPayload: JSON.stringify(signedToken),
-            }
+            },
           });
 
           await tx.centralAuditLog.create({
@@ -303,7 +321,7 @@ export class SchoolsService {
                 maxDevices,
               },
               ipAddress,
-            }
+            },
           });
 
           return { school: updatedSchool, license: createdLicense };
@@ -313,7 +331,7 @@ export class SchoolsService {
         return {
           success: true,
           message: `School ${school.schoolCode} has been APPROVED and license issued.`,
-          data: updated
+          data: updated,
         };
       }
 
@@ -323,8 +341,9 @@ export class SchoolsService {
             where: { id },
             data: {
               status: SchoolStatus.REJECTED,
-              rejectionReason: dto.reason || 'আবেদনটির প্রয়োজনীয় তথ্য সন্তোষজনক নয়।',
-            }
+              rejectionReason:
+                dto.reason || 'আবেদনটির প্রয়োজনীয় তথ্য সন্তোষজনক নয়।',
+            },
           });
 
           await tx.centralAuditLog.create({
@@ -335,7 +354,7 @@ export class SchoolsService {
               action: 'SCHOOL_REJECTED',
               details: { reason: dto.reason },
               ipAddress,
-            }
+            },
           });
 
           return res;
@@ -345,13 +364,15 @@ export class SchoolsService {
         return {
           success: true,
           message: `School ${school.schoolCode} has been REJECTED.`,
-          data: updated
+          data: updated,
         };
       }
 
       case 'SUSPEND': {
-        const suspensionReason = dto.reason || 'সিস্টেম ব্যবহারের শর্তাবলী লঙ্ঘন বা সাবস্ক্রিপশন ফি অপরিশোধিত থাকায় স্থগিত করা হয়েছে।';
-        
+        const suspensionReason =
+          dto.reason ||
+          'সিস্টেম ব্যবহারের শর্তাবলী লঙ্ঘন বা সাবস্ক্রিপশন ফি অপরিশোধিত থাকায় স্থগিত করা হয়েছে।';
+
         // Re-sign token with SUSPENDED status
         const latestLicense = school.licenses[0];
         let signedPayload = '';
@@ -369,9 +390,11 @@ export class SchoolsService {
             maxDevices: latestLicense.maxDevices,
             maxStudents: latestLicense.maxStudents,
             issuedAtEpochMs: Date.now(),
-            nonce: generateNonce()
+            nonce: generateNonce(),
           };
-          signedPayload = JSON.stringify(signEntitlementPayload(payload, privateKey));
+          signedPayload = JSON.stringify(
+            signEntitlementPayload(payload, privateKey),
+          );
         }
 
         const updated = await this.prisma.$transaction(async (tx) => {
@@ -380,13 +403,13 @@ export class SchoolsService {
             data: {
               status: SchoolStatus.SUSPENDED,
               suspensionReason,
-            }
+            },
           });
 
           if (latestLicense && signedPayload) {
             await tx.schoolLicense.update({
               where: { id: latestLicense.id },
-              data: { signedPayload }
+              data: { signedPayload },
             });
           }
 
@@ -398,7 +421,7 @@ export class SchoolsService {
               action: 'SCHOOL_SUSPENDED',
               details: { reason: suspensionReason },
               ipAddress,
-            }
+            },
           });
 
           return res;
@@ -408,7 +431,7 @@ export class SchoolsService {
         return {
           success: true,
           message: `School ${school.schoolCode} is now SUSPENDED. Remote clients will be auto-locked.`,
-          data: updated
+          data: updated,
         };
       }
 
@@ -430,9 +453,11 @@ export class SchoolsService {
             maxDevices: latestLicense.maxDevices,
             maxStudents: latestLicense.maxStudents,
             issuedAtEpochMs: Date.now(),
-            nonce: generateNonce()
+            nonce: generateNonce(),
           };
-          signedPayload = JSON.stringify(signEntitlementPayload(payload, privateKey));
+          signedPayload = JSON.stringify(
+            signEntitlementPayload(payload, privateKey),
+          );
         }
 
         const updated = await this.prisma.$transaction(async (tx) => {
@@ -441,13 +466,13 @@ export class SchoolsService {
             data: {
               status: SchoolStatus.APPROVED,
               suspensionReason: null,
-            }
+            },
           });
 
           if (latestLicense && signedPayload) {
             await tx.schoolLicense.update({
               where: { id: latestLicense.id },
-              data: { signedPayload }
+              data: { signedPayload },
             });
           }
 
@@ -459,7 +484,7 @@ export class SchoolsService {
               action: 'SCHOOL_REACTIVATED',
               details: { reason: dto.reason || 'Reactivated by Super Admin' },
               ipAddress,
-            }
+            },
           });
 
           return res;
@@ -469,7 +494,7 @@ export class SchoolsService {
         return {
           success: true,
           message: `School ${school.schoolCode} has been REACTIVATED successfully.`,
-          data: updated
+          data: updated,
         };
       }
 
@@ -480,7 +505,7 @@ export class SchoolsService {
             data: {
               status: SchoolStatus.DEACTIVATED,
               deletedAt: new Date(),
-            }
+            },
           });
 
           await tx.centralAuditLog.create({
@@ -491,22 +516,26 @@ export class SchoolsService {
               action: 'SCHOOL_DEACTIVATED',
               details: { reason: dto.reason || 'Permanently deactivated' },
               ipAddress,
-            }
+            },
           });
 
           return res;
         });
 
-        this.logger.warn(`Super Admin DEACTIVATED school: ${school.schoolCode}`);
+        this.logger.warn(
+          `Super Admin DEACTIVATED school: ${school.schoolCode}`,
+        );
         return {
           success: true,
           message: `School ${school.schoolCode} is now DEACTIVATED.`,
-          data: updated
+          data: updated,
         };
       }
 
       default:
-        throw new BadRequestException(`Unsupported action '${dto.action}'`);
+        throw new BadRequestException(
+          `Unsupported action '${String(dto.action)}'`,
+        );
     }
   }
 }

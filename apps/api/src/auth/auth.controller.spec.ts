@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { Role } from '@prisma/client';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
@@ -11,7 +12,9 @@ describe('AuthController', () => {
 
   beforeEach(async () => {
     authServiceMock = {
-      login: jest.fn().mockResolvedValue({ access_token: 'tok', user: { id: '1' } }),
+      login: jest
+        .fn()
+        .mockResolvedValue({ access_token: 'tok', user: { id: '1' } }),
       register: jest.fn().mockResolvedValue({ id: '1', email: 'a@b.com' }),
     };
 
@@ -28,7 +31,13 @@ describe('AuthController', () => {
   });
 
   it('should return req.user from getProfile', () => {
-    const req = { user: { id: 'u1', role: 'SUPER_ADMIN' } };
+    const req = {
+      user: {
+        userId: 'u1',
+        role: Role.SUPER_ADMIN,
+        tenantId: 't-1',
+      },
+    };
     expect(controller.getProfile(req)).toEqual(req.user);
   });
 });

@@ -1,15 +1,15 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/authenticated-request.interface';
-import type { 
-  SyncPushBatchRequest, 
-  SyncPushBatchResponse, 
+import type {
+  SyncPushBatchRequest,
+  SyncPushBatchResponse,
   SyncPushItemResult,
   SyncPullRequest,
   SyncPullResponse,
   SyncAction,
-  SyncEntityType
+  SyncEntityType,
 } from '@sms/shared-types';
 
 @Injectable()
@@ -23,7 +23,9 @@ export class SyncService {
     actor?: AuthenticatedUser,
   ): void {
     if (!actor || (!actor.tenantId && actor.role !== Role.SUPER_ADMIN)) {
-      throw new ForbiddenException('Authenticated tenant context required for sync');
+      throw new ForbiddenException(
+        'Authenticated tenant context required for sync',
+      );
     }
     if (actor.role !== Role.SUPER_ADMIN && tenantId !== actor.tenantId) {
       throw new ForbiddenException('Cross-tenant sync access denied');
@@ -44,11 +46,8 @@ export class SyncService {
     // Verify Tenant / School
     const tenant = await this.prisma.tenant.findFirst({
       where: {
-        OR: [
-          { id: dto.schoolId },
-          { schoolCode: dto.schoolId }
-        ]
-      }
+        OR: [{ id: dto.schoolId }, { schoolCode: dto.schoolId }],
+      },
     });
 
     this.assertSyncTenantOwnership(tenant?.id, actor);
@@ -58,14 +57,14 @@ export class SyncService {
       return {
         batchId: dto.batchId,
         processedCount: 0,
-        results: dto.items.map(item => ({
+        results: dto.items.map((item) => ({
           queueId: item.id,
           entityId: item.entityId,
           success: false,
           status: 'REJECTED',
-          error: 'School not registered on central server'
+          error: 'School not registered on central server',
         })),
-        serverTimeUtc: nowUtc
+        serverTimeUtc: nowUtc,
       };
     }
 
@@ -74,22 +73,24 @@ export class SyncService {
       const device = await this.prisma.schoolDevice.findFirst({
         where: {
           tenantId: tenant.id,
-          fingerprintHash: dto.deviceFingerprint
-        }
+          fingerprintHash: dto.deviceFingerprint,
+        },
       });
       if (device && !device.isActive) {
-        this.logger.warn(`Sync push rejected: Device ${dto.deviceFingerprint} is revoked or deactivated`);
+        this.logger.warn(
+          `Sync push rejected: Device ${dto.deviceFingerprint} is revoked or deactivated`,
+        );
         return {
           batchId: dto.batchId,
           processedCount: 0,
-          results: dto.items.map(item => ({
+          results: dto.items.map((item) => ({
             queueId: item.id,
             entityId: item.entityId,
             success: false,
             status: 'REJECTED',
-            error: 'This device is deactivated or revoked for this school.'
+            error: 'This device is deactivated or revoked for this school.',
           })),
-          serverTimeUtc: nowUtc
+          serverTimeUtc: nowUtc,
         };
       }
     }
@@ -99,7 +100,7 @@ export class SyncService {
       try {
         // Step A: Idempotency Check
         const existingRecord = await this.prisma.centralSyncRecord.findUnique({
-          where: { idempotencyKey: item.idempotencyKey }
+          where: { idempotencyKey: item.idempotencyKey },
         });
 
         if (existingRecord) {
@@ -109,20 +110,21 @@ export class SyncService {
             entityId: item.entityId,
             success: true,
             status: 'ACCEPTED',
-            serverVersion: existingRecord.version
+            serverVersion: existingRecord.version,
           });
           continue;
         }
 
         // Step B: Conflict Resolution Check
-        const latestEntityRecord = await this.prisma.centralSyncRecord.findFirst({
-          where: {
-            tenantId: tenant.id,
-            entityType: item.entityType,
-            entityId: item.entityId
-          },
-          orderBy: { version: 'desc' }
-        });
+        const latestEntityRecord =
+          await this.prisma.centralSyncRecord.findFirst({
+            where: {
+              tenantId: tenant.id,
+              entityType: item.entityType,
+              entityId: item.entityId,
+            },
+            orderBy: { version: 'desc' },
+          });
 
         if (latestEntityRecord && latestEntityRecord.version > item.version) {
           // Server version is strictly higher -> Conflict Resolved (Server Authoritative)
@@ -132,23 +134,29 @@ export class SyncService {
             success: true,
             status: 'CONFLICT_RESOLVED',
             serverVersion: latestEntityRecord.version,
-            error: 'Server version is newer. Local mutation superseded.'
+            error: 'Server version is newer. Local mutation superseded.',
           });
           continue;
         }
 
         // Step C: Persist mutation to CentralSyncRecord
+        const parsedPayload: Prisma.InputJsonValue =
+          typeof item.payload === 'object'
+            ? (item.payload as Prisma.InputJsonValue)
+            : (JSON.parse(
+                String(item.payload || '{}'),
+              ) as Prisma.InputJsonValue);
         await this.prisma.centralSyncRecord.create({
           data: {
             tenantId: tenant.id,
             entityType: item.entityType,
             entityId: item.entityId,
             action: item.action,
-            payload: typeof item.payload === 'object' ? item.payload : JSON.parse(item.payload || '{}'),
+            payload: parsedPayload,
             version: item.version,
             idempotencyKey: item.idempotencyKey,
-            deviceFingerprint: dto.deviceFingerprint
-          }
+            deviceFingerprint: dto.deviceFingerprint,
+          },
         });
 
         // Step D: Record Central Audit Log
@@ -160,11 +168,11 @@ export class SyncService {
               entityType: item.entityType,
               entityId: item.entityId,
               action: item.action,
-              version: item.version
+              version: item.version,
             },
             deviceFingerprint: dto.deviceFingerprint,
-            ipAddress: '127.0.0.1'
-          }
+            ipAddress: '127.0.0.1',
+          },
         });
 
         results.push({
@@ -172,26 +180,31 @@ export class SyncService {
           entityId: item.entityId,
           success: true,
           status: 'ACCEPTED',
-          serverVersion: item.version
+          serverVersion: item.version,
         });
-
-      } catch (itemErr: any) {
-        this.logger.error(`Error syncing item ${item.entityId}: ${itemErr.message}`);
+      } catch (itemErr: unknown) {
+        const message =
+          itemErr instanceof Error
+            ? itemErr.message
+            : typeof itemErr === 'string'
+              ? itemErr
+              : 'Sync item error';
+        this.logger.error(`Error syncing item ${item.entityId}: ${message}`);
         results.push({
           queueId: item.id,
           entityId: item.entityId,
           success: false,
           status: 'REJECTED',
-          error: itemErr.message
+          error: message,
         });
       }
     }
 
     return {
       batchId: dto.batchId,
-      processedCount: results.filter(r => r.success).length,
+      processedCount: results.filter((r) => r.success).length,
       results,
-      serverTimeUtc: nowUtc
+      serverTimeUtc: nowUtc,
     };
   }
 
@@ -207,11 +220,8 @@ export class SyncService {
 
     const tenant = await this.prisma.tenant.findFirst({
       where: {
-        OR: [
-          { id: dto.schoolId },
-          { schoolCode: dto.schoolId }
-        ]
-      }
+        OR: [{ id: dto.schoolId }, { schoolCode: dto.schoolId }],
+      },
     });
 
     this.assertSyncTenantOwnership(tenant?.id, actor);
@@ -220,7 +230,7 @@ export class SyncService {
       return {
         changes: [],
         serverTimeUtc: nowUtc,
-        hasMore: false
+        hasMore: false,
       };
     }
 
@@ -229,56 +239,58 @@ export class SyncService {
       const device = await this.prisma.schoolDevice.findFirst({
         where: {
           tenantId: tenant.id,
-          fingerprintHash: dto.deviceFingerprint
-        }
+          fingerprintHash: dto.deviceFingerprint,
+        },
       });
       if (device && !device.isActive) {
-        this.logger.warn(`Sync pull rejected: Device ${dto.deviceFingerprint} is deactivated`);
+        this.logger.warn(
+          `Sync pull rejected: Device ${dto.deviceFingerprint} is deactivated`,
+        );
         return { changes: [], serverTimeUtc: nowUtc, hasMore: false };
       }
     }
 
-    const whereClause: any = {
+    const whereClause: Prisma.CentralSyncRecordWhereInput = {
       tenantId: tenant.id,
     };
 
     if (dto.sinceServerTimestampUtc) {
       whereClause.createdAt = {
-        gt: new Date(dto.sinceServerTimestampUtc)
+        gt: new Date(dto.sinceServerTimestampUtc),
       };
     }
 
     if (dto.deviceFingerprint) {
       whereClause.NOT = {
-        deviceFingerprint: dto.deviceFingerprint
+        deviceFingerprint: dto.deviceFingerprint,
       };
     }
 
     if (dto.entityTypes && dto.entityTypes.length > 0) {
       whereClause.entityType = {
-        in: dto.entityTypes
+        in: dto.entityTypes,
       };
     }
 
     const records = await this.prisma.centralSyncRecord.findMany({
       where: whereClause,
       orderBy: { createdAt: 'asc' },
-      take: 200 // Max 200 items per pull batch
+      take: 200, // Max 200 items per pull batch
     });
 
-    const changes = records.map(r => ({
+    const changes = records.map((r) => ({
       entityType: r.entityType as SyncEntityType,
       entityId: r.entityId,
       action: r.action as SyncAction,
-      data: r.payload,
+      data: r.payload as Record<string, unknown>,
       version: r.version,
-      updatedAt: r.createdAt.toISOString()
+      updatedAt: r.createdAt.toISOString(),
     }));
 
     return {
       changes,
       serverTimeUtc: nowUtc,
-      hasMore: records.length === 200
+      hasMore: records.length === 200,
     };
   }
 }

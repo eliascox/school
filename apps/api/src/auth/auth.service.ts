@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
-import { Role } from '@prisma/client';
+import { Role, User } from '@prisma/client';
 
 @Injectable()
 export class AuthService {
@@ -13,10 +13,14 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async validateUser(email: string, pass: string): Promise<any> {
+  async validateUser(
+    email: string,
+    pass: string,
+  ): Promise<Omit<User, 'passwordHash'> | null> {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (user && await bcrypt.compare(pass, user.passwordHash)) {
-      const { passwordHash, ...result } = user;
+    if (user && (await bcrypt.compare(pass, user.passwordHash))) {
+      const { passwordHash: _ignored, ...result } = user;
+      void _ignored;
       return result;
     }
     return null;
@@ -27,7 +31,12 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    const payload = { email: user.email, sub: user.id, role: user.role, tenantId: user.tenantId };
+    const payload = {
+      email: user.email,
+      sub: user.id,
+      role: user.role,
+      tenantId: user.tenantId,
+    };
     return {
       access_token: this.jwtService.sign(payload),
       user,
@@ -36,7 +45,7 @@ export class AuthService {
 
   async register(registerDto: RegisterDto) {
     const hashedPassword = await bcrypt.hash(registerDto.password, 10);
-    
+
     // For this example, we assume they are joining an existing tenant or creating one.
     // In a real multi-tenant app, registration logic handles tenant creation vs joining.
     // Here we'll just create a tenant for them if they are an ADMIN, or assign them to a default one.
@@ -60,7 +69,8 @@ export class AuthService {
       },
     });
 
-    const { passwordHash, ...result } = user;
+    const { passwordHash: _ignored, ...result } = user;
+    void _ignored;
     return result;
   }
 }

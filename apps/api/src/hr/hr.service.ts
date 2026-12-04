@@ -63,7 +63,9 @@ export class HrService {
         teacherProfile: true,
       },
     });
-    return users.map((u) => stripPasswordHash(u as { passwordHash?: unknown } & typeof u));
+    return users.map((u) =>
+      stripPasswordHash(u as { passwordHash?: unknown } & typeof u),
+    );
   }
 
   async processPayroll(tenantId: string, dto: ProcessPayrollDto) {
