@@ -156,4 +156,37 @@ describe('Permanent SMS Gateway Persistence, Firestore Rules, and Zero Auto-PIN'
     expect(cached[0].id).toBe('TCH-CLOUD-1');
     expect(cached[0].passwordHash).toBeUndefined();
   });
+
+  it('enforces Zero Auto-PIN and Admin+Teacher SMS OTP wiring in Login and OTP Reset UI sources', () => {
+    const modalPath = path.resolve(__dirname, '..', 'src', 'components', 'TeacherOtpResetModal.tsx');
+    const modalSrc = fs.readFileSync(modalPath, 'utf8');
+    expect(modalSrc).not.toContain('demoOtp');
+    expect(modalSrc).not.toContain('ডেমো OTP');
+    expect(modalSrc).not.toContain('isDemoMode');
+    expect(modalSrc).toContain('resetPasswordWithServerOtp');
+    expect(modalSrc).toContain('challengeToken');
+
+    const loginPath = path.resolve(__dirname, '..', 'src', 'app', 'login', 'page.tsx');
+    const loginSrc = fs.readFileSync(loginPath, 'utf8');
+    expect(loginSrc).toContain('নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?');
+    expect(loginSrc).toContain('onAdminEmailFallback={handleAdminPasswordResetEmail}');
+
+    const settingsTabPath = path.resolve(__dirname, '..', 'src', 'components', 'settings', 'AcademicAndSmsTabs.tsx');
+    const settingsTabSrc = fs.readFileSync(settingsTabPath, 'utf8');
+    expect(settingsTabSrc).not.toContain("id: 'demo_mode'");
+    expect(settingsTabSrc).toContain('saveConfigToCloud');
+    expect(settingsTabSrc).toContain('checkServerGatewayStatus');
+    expect(settingsTabSrc).toContain('outboundProxyUrl');
+    expect(settingsTabSrc).toContain('apiBackendUrl');
+
+    const smsPagePath = path.resolve(__dirname, '..', 'src', 'app', 'dashboard', 'sms', 'page.tsx');
+    const smsPageSrc = fs.readFileSync(smsPagePath, 'utf8');
+    expect(smsPageSrc).not.toContain("handleSwitchGateway('demo_mode')");
+    expect(smsPageSrc).toContain('saveConfigToCloud');
+
+    const mobileLoginPath = path.resolve(__dirname, '..', 'src', 'components', 'mobile-app', 'MobileAppLoginView.tsx');
+    const mobileLoginSrc = fs.readFileSync(mobileLoginPath, 'utf8');
+    expect(mobileLoginSrc).toContain("roleMode={roleTab === 'admin' ? 'admin' : 'teacher'}");
+    expect(mobileLoginSrc).toContain('onAdminEmailFallback={handleAdminResetEmail}');
+  });
 });

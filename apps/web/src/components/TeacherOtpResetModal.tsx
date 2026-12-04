@@ -13,11 +13,11 @@ import {
   ShieldCheck,
   RefreshCw,
   X,
-  Sparkles,
   Clock,
   Loader2,
   Check,
   MessageSquare,
+  Mail,
 } from 'lucide-react';
 import { teacherAuthService, normalizePhoneNumber } from '@/services/teacherAuthService';
 import {
@@ -35,6 +35,7 @@ interface TeacherOtpResetModalProps {
   initialPhone?: string;
   roleMode?: OtpResetRoleMode;
   allowRoleSwitch?: boolean;
+  onAdminEmailFallback?: () => void;
 }
 
 export default function TeacherOtpResetModal({
@@ -44,6 +45,7 @@ export default function TeacherOtpResetModal({
   initialPhone = '',
   roleMode = 'teacher',
   allowRoleSwitch = false,
+  onAdminEmailFallback,
 }: TeacherOtpResetModalProps) {
   const [activeMode, setActiveMode] = useState<OtpResetRoleMode>(roleMode);
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -55,11 +57,10 @@ export default function TeacherOtpResetModal({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  // State info
+  // State info (Zero Auto-PIN: OTP is strictly delivered via real SMS gateway, never displayed in UI)
   const [recipientLabel, setRecipientLabel] = useState('');
   const [maskedAdminHint, setMaskedAdminHint] = useState('');
-  const [demoOtp, setDemoOtp] = useState('');
-  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [challengeToken, setChallengeToken] = useState('');
   const [timer, setTimer] = useState(60);
   const [canResend, setCanResend] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -67,7 +68,7 @@ export default function TeacherOtpResetModal({
   const [successMsg, setSuccessMsg] = useState('');
 
   const isAdminMode = activeMode === 'admin';
-  const otpDigits = isAdminMode ? 6 : 4;
+  const otpDigits = 6;
   const minPassLen = isAdminMode ? 6 : 4;
 
   // Reset modal state on open or mode change
@@ -82,8 +83,7 @@ export default function TeacherOtpResetModal({
       setConfirmPassword('');
       setErrorMsg('');
       setSuccessMsg('');
-      setDemoOtp('');
-      setIsDemoMode(false);
+      setChallengeToken('');
       setTimer(60);
       setCanResend(false);
       setMaskedAdminHint(teacherAuthService.getMaskedAdminRecoveryPhone());
@@ -94,10 +94,9 @@ export default function TeacherOtpResetModal({
     setActiveMode(next);
     setStep(1);
     setOtp('');
+    setChallengeToken('');
     setErrorMsg('');
     setSuccessMsg('');
-    setDemoOtp('');
-    setIsDemoMode(false);
     setMaskedAdminHint(teacherAuthService.getMaskedAdminRecoveryPhone());
   };
 
@@ -118,13 +117,12 @@ export default function TeacherOtpResetModal({
 
   if (!isOpen) return null;
 
-  // ─── STEP 1: SEND OTP VIA SMS GATEWAY ─────────────────────────────
+  // ─── STEP 1: SEND REAL 6-DIGIT SMS OTP ────────────────────────────
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
-    setDemoOtp('');
-    setIsDemoMode(false);
+    setChallengeToken('');
     setIsLoading(true);
 
     const clean = normalizePhoneNumber(phone);
@@ -139,9 +137,8 @@ export default function TeacherOtpResetModal({
         const res = await teacherAuthService.sendAdminResetOTP(phone);
         setIsLoading(false);
         if (res.success) {
-          setRecipientLabel('প্রধান শিক্ষক / অ্যাডমিন');
-          setIsDemoMode(Boolean(res.isDemoMode));
-          if (res.isDemoMode && res.demoOtp) setDemoOtp(res.demoOtp);
+          setRecipientLabel(res.recipientName || 'প্রধান শিক্ষক / অ্যাডমিন');
+          setChallengeToken(res.challengeToken || '');
           setSuccessMsg(res.message);
           setStep(2);
           setTimer(60);
@@ -153,9 +150,8 @@ export default function TeacherOtpResetModal({
         const res = await teacherAuthService.sendTeacherResetOTP(phone);
         setIsLoading(false);
         if (res.success) {
-          setRecipientLabel(res.teacherName || 'শিক্ষক');
-          setIsDemoMode(Boolean(res.isDemoMode));
-          if (res.isDemoMode && res.otp) setDemoOtp(res.otp);
+          setRecipientLabel(res.teacherName || res.recipientName || 'নিবন্ধিত শিক্ষক');
+          setChallengeToken(res.challengeToken || '');
           setSuccessMsg(res.message);
           setStep(2);
           setTimer(60);
@@ -166,7 +162,7 @@ export default function TeacherOtpResetModal({
       }
     } catch (err) {
       setIsLoading(false);
-      setErrorMsg(err instanceof Error ? err.message : 'OTP পাঠাতে ব্যর্থ হয়েছে।');
+      setErrorMsg(err instanceof Error ? err.message : 'SMS OTP পাঠাতে ব্যর্থ হয়েছে।');
     }
   };
 
@@ -174,7 +170,6 @@ export default function TeacherOtpResetModal({
   const handleResendOtp = async () => {
     if (!canResend) return;
     setErrorMsg('');
-    setDemoOtp('');
     setIsLoading(true);
     try {
       const res = isAdminMode
@@ -182,12 +177,8 @@ export default function TeacherOtpResetModal({
         : await teacherAuthService.sendTeacherResetOTP(phone);
       setIsLoading(false);
       if (res.success) {
-        setIsDemoMode(Boolean(res.isDemoMode));
-        const maybeDemo = isAdminMode
-          ? (res as { demoOtp?: string }).demoOtp
-          : (res as { otp?: string }).otp;
-        if (res.isDemoMode && maybeDemo) setDemoOtp(maybeDemo);
-        setSuccessMsg('নতুন OTP কোড সফলভাবে পাঠানো হয়েছে!');
+        setChallengeToken(res.challengeToken || '');
+        setSuccessMsg('নতুন ৬ ডিজিটের SMS OTP কোড আপনার মোবাইলে পাঠানো হয়েছে!');
         setTimer(60);
         setCanResend(false);
       } else {
@@ -199,7 +190,7 @@ export default function TeacherOtpResetModal({
     }
   };
 
-  // ─── STEP 2: VERIFY OTP ───────────────────────────────────────────
+  // ─── STEP 2: ENTER / VALIDATE 6-DIGIT SMS OTP ─────────────────────
   const handleVerifyOtp = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
@@ -207,10 +198,18 @@ export default function TeacherOtpResetModal({
 
     const cleanCode = normalizePhoneNumber(otp);
     if (!cleanCode || cleanCode.length !== otpDigits) {
-      setErrorMsg(`অনুগ্রহ করে সঠিক ${otpDigits} ডিজিটের OTP কোড লিখুন।`);
+      setErrorMsg('অনুগ্রহ করে আপনার মোবাইলের SMS ইনবক্সে পাওয়া সঠিক ৬ ডিজিটের OTP কোড লিখুন।');
       return;
     }
 
+    // Server-sealed challenge mode: OTP + new password are verified atomically on server in Step 3
+    if (challengeToken) {
+      setSuccessMsg('৬ ডিজিটের কোড গৃহীত হয়েছে! এখন আপনার নতুন পিন/পাসওয়ার্ড সেট করুন।');
+      setStep(3);
+      return;
+    }
+
+    // Local live-gateway fallback mode
     const res = isAdminMode
       ? teacherAuthService.verifyAdminResetOTP(phone, cleanCode)
       : teacherAuthService.verifyTeacherResetOTP(phone, cleanCode);
@@ -223,55 +222,78 @@ export default function TeacherOtpResetModal({
     }
   };
 
-  // ─── STEP 3: RESET PASSWORD ───────────────────────────────────────
-  const handleResetPassword = (e: React.FormEvent) => {
+  // ─── STEP 3: SET / RESET PIN OR PASSWORD ──────────────────────────
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
 
     if (!newPassword.trim() || newPassword.trim().length < minPassLen) {
-      setErrorMsg(`নতুন পাসওয়ার্ড কমপক্ষে ${minPassLen} অক্ষরের হতে হবে।`);
+      setErrorMsg(`নতুন পিন/পাসওয়ার্ড কমপক্ষে ${minPassLen} অক্ষরের হতে হবে।`);
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setErrorMsg('দুই পাসওয়ার্ড একই হতে হবে! পুনরায় যাচাই করুন।');
+      setErrorMsg('দুই পিন/পাসওয়ার্ড একই হতে হবে! পুনরায় যাচাই করুন।');
       return;
     }
 
     setIsLoading(true);
-    setTimeout(async () => {
-      try {
-        if (isAdminMode) {
-          const res = await teacherAuthService.resetAdminPasswordWithOTP(phone, otp, newPassword);
-          setIsLoading(false);
-          if (res.success) {
-            setSuccessMsg(res.message);
-            setTimeout(() => {
-              onSuccess(res.loginId || 'admin', newPassword, 'admin');
-              onClose();
-            }, 1100);
-          } else {
-            setErrorMsg(res.message);
-          }
-        } else {
-          const res = await teacherAuthService.resetTeacherPasswordWithOTP(phone, otp, newPassword);
-          setIsLoading(false);
-          if (res.success) {
-            setSuccessMsg(res.message);
-            setTimeout(() => {
-              onSuccess(normalizePhoneNumber(phone), newPassword, 'teacher');
-              onClose();
-            }, 1100);
-          } else {
-            setErrorMsg(res.message);
-          }
-        }
-      } catch {
+    try {
+      if (challengeToken) {
+        const res = await teacherAuthService.resetPasswordWithServerOtp({
+          role: activeMode,
+          phone,
+          otp,
+          newPassword,
+          challengeToken,
+        });
         setIsLoading(false);
-        setErrorMsg('পাসওয়ার্ড আপডেটে সমস্যা হয়েছে।');
+        if (res.success) {
+          setSuccessMsg(res.message);
+          setTimeout(() => {
+            onSuccess(res.loginId || (isAdminMode ? 'admin' : normalizePhoneNumber(phone)), newPassword, activeMode);
+            onClose();
+          }, 1100);
+        } else {
+          // If server rejected the OTP code (400/401/403/429), bounce user back to Step 2 cleanly
+          if (res.status && [400, 401, 403, 410, 429].includes(res.status) && res.message.includes('OTP')) {
+            setStep(2);
+          }
+          setErrorMsg(res.message);
+        }
+        return;
       }
-    }, 350);
+
+      if (isAdminMode) {
+        const res = await teacherAuthService.resetAdminPasswordWithOTP(phone, otp, newPassword);
+        setIsLoading(false);
+        if (res.success) {
+          setSuccessMsg(res.message);
+          setTimeout(() => {
+            onSuccess(res.loginId || 'admin', newPassword, 'admin');
+            onClose();
+          }, 1100);
+        } else {
+          setErrorMsg(res.message);
+        }
+      } else {
+        const res = await teacherAuthService.resetTeacherPasswordWithOTP(phone, otp, newPassword);
+        setIsLoading(false);
+        if (res.success) {
+          setSuccessMsg(res.message);
+          setTimeout(() => {
+            onSuccess(normalizePhoneNumber(phone), newPassword, 'teacher');
+            onClose();
+          }, 1100);
+        } else {
+          setErrorMsg(res.message);
+        }
+      }
+    } catch {
+      setIsLoading(false);
+      setErrorMsg('পিন/পাসওয়ার্ড আপডেটে সমস্যা হয়েছে।');
+    }
   };
 
   return (
@@ -299,12 +321,14 @@ export default function TeacherOtpResetModal({
           </div>
           <div>
             <h3 className="font-extrabold text-slate-900 text-base">
-              {isAdminMode ? 'অ্যাডমিন পাসওয়ার্ড রিসেট (SMS OTP)' : 'শিক্ষক পাসওয়ার্ড রিসেট (SMS OTP)'}
+              {isAdminMode
+                ? 'অ্যাডমিন পাসওয়ার্ড রিসেট (SMS OTP)'
+                : 'শিক্ষক পিন সেট / পাসওয়ার্ড রিসেট (SMS OTP)'}
             </h3>
             <p className="text-[11px] text-slate-500 font-medium">
               {isAdminMode
-                ? 'অ্যাডমিনের নিবন্ধিত মোবাইল নম্বরে ৬ ডিজিটের SMS OTP যাচাই'
-                : 'শিক্ষকের নিবন্ধিত মোবাইল নম্বরে ৪ ডিজিটের SMS OTP যাচাই'}
+                ? 'অ্যাডমিনের নিবন্ধিত মোবাইল নম্বরে ৬ ডিজিটের আসল SMS OTP যাচাই'
+                : 'পূর্বে নিবন্ধিত সক্রিয় শিক্ষকের মোবাইল নম্বরে ৬ ডিজিটের SMS OTP যাচাই'}
             </p>
           </div>
         </div>
@@ -342,7 +366,7 @@ export default function TeacherOtpResetModal({
           {[
             { num: 1, label: 'মোবাইল নম্বর' },
             { num: 2, label: 'SMS OTP' },
-            { num: 3, label: 'নতুন পাসওয়ার্ড' },
+            { num: 3, label: 'নতুন পিন/পাসওয়ার্ড' },
           ].map((s) => (
             <div key={s.num} className="flex-1 flex flex-col items-center gap-1">
               <div
@@ -369,9 +393,24 @@ export default function TeacherOtpResetModal({
 
         {/* Alert Notifications */}
         {errorMsg && (
-          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold flex items-start gap-2">
-            <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
-            <span>{errorMsg}</span>
+          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs font-semibold space-y-2">
+            <div className="flex items-start gap-2">
+              <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+              <span>{errorMsg}</span>
+            </div>
+            {isAdminMode && onAdminEmailFallback && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onAdminEmailFallback();
+                }}
+                className="w-full py-2 px-3 rounded-lg bg-white border border-rose-200 hover:bg-rose-100/60 text-rose-800 font-bold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <Mail size={13} />
+                <span>বিকল্প: অ্যাডমিন ইমেইলে রিসেট লিংক পাঠান</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -382,31 +421,11 @@ export default function TeacherOtpResetModal({
           </div>
         )}
 
-        {/* Explicit Demo Mode Notice ONLY */}
-        {isDemoMode && demoOtp && step === 2 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl text-xs font-bold flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-amber-600 shrink-0" />
-              <span>
-                ডেমো OTP:{' '}
-                <strong className="text-slate-950 font-mono text-sm tracking-widest">{demoOtp}</strong>
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOtp(demoOtp)}
-              className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-950 rounded-lg text-[10px] font-black cursor-pointer transition"
-            >
-              বসান
-            </button>
-          </div>
-        )}
-
-        {/* Live SMS Gateway Delivery Indicator */}
-        {!isDemoMode && step === 2 && (
+        {/* Strict Live SMS Gateway Policy Indicator */}
+        {step === 2 && (
           <div className="p-2.5 bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl text-[11px] font-semibold flex items-center gap-2">
             <MessageSquare size={15} className="text-[#6366F1] shrink-0" />
-            <span>আপনার মোবাইলের SMS ইনবক্স চেক করুন — কোডটি সরাসরি SMS গেটওয়ে দিয়ে পাঠানো হয়েছে।</span>
+            <span>আপনার মোবাইলের SMS ইনবক্স চেক করুন — ৬ ডিজিটের কোড সরাসরি SMS গেটওয়ে দিয়ে পাঠানো হয়েছে (কোনো অটো-পিন নেই)।</span>
           </div>
         )}
 
@@ -440,8 +459,8 @@ export default function TeacherOtpResetModal({
               </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 {isAdminMode
-                  ? 'সেটিংসে সংরক্ষিত অ্যাডমিনের নিজস্ব ১১ ডিজিটের মোবাইল নম্বরে SMS গেটওয়ে দিয়ে OTP যাবে।'
-                  : 'শিক্ষক তালিকায় নিবন্ধিত আপনার নিজস্ব ১১ ডিজিটের মোবাইল নম্বরে SMS OTP যাবে।'}
+                  ? 'শুধুমাত্র অ্যাডমিনের পূর্বে নিবন্ধিত ১১ ডিজিটের মোবাইল নম্বরেই আসল ৬ ডিজিটের SMS OTP যাবে (সিস্টেম কোনো অটো-পিন দেয় না)।'
+                  : 'শুধুমাত্র অ্যাডমিন কর্তৃক পূর্বে নিবন্ধিত সক্রিয় শিক্ষকের মোবাইল নম্বরেই আসল ৬ ডিজিটের SMS OTP যাবে (সিস্টেম কোনো অটো-পিন দেয় না)।'}
               </p>
             </div>
 
@@ -461,14 +480,14 @@ export default function TeacherOtpResetModal({
           </form>
         )}
 
-        {/* ══ STEP 2: ENTER OTP ══ */}
+        {/* ══ STEP 2: ENTER 6-DIGIT SMS OTP ══ */}
         {step === 2 && (
           <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
             <div className="space-y-2 text-center">
               <p className="text-slate-600 font-medium">
                 <strong className="text-slate-900">{recipientLabel}</strong> — আপনার{' '}
-                <span className="font-mono text-[#6366F1] font-bold">{phone}</span> নম্বরে প্রেরিত{' '}
-                {otpDigits} ডিজিটের OTP লিখুন।
+                <span className="font-mono text-[#6366F1] font-bold">{phone}</span> নম্বরে SMS-এ পাওয়া{' '}
+                ৬ ডিজিটের OTP লিখুন।
               </p>
 
               <div className="pt-1">
@@ -480,7 +499,7 @@ export default function TeacherOtpResetModal({
                   autoFocus
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/[^0-9০-৯]/g, ''))}
-                  placeholder={isAdminMode ? '• • • • • •' : '• • • •'}
+                  placeholder="• • • • • •"
                   className="w-56 mx-auto text-center py-3 bg-[#F5F7FF] border-2 border-[#7C3AED]/55 rounded-2xl text-2xl font-mono font-black text-slate-900 tracking-[0.38em] focus:outline-none focus:bg-white focus:border-[#7C3AED] focus:ring-4 focus:ring-violet-500/15 transition"
                 />
               </div>
@@ -516,24 +535,24 @@ export default function TeacherOtpResetModal({
                 type="submit"
                 className="flex-[1.5] py-3 bg-gradient-to-r from-[#4B6BFF] via-[#8B5CF6] to-[#D946EF] hover:brightness-105 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <span>OTP যাচাই করুন</span>
+                <span>পরবর্তী ধাপ</span>
                 <CheckCircle2 size={16} />
               </button>
             </div>
           </form>
         )}
 
-        {/* ══ STEP 3: SET NEW PASSWORD ══ */}
+        {/* ══ STEP 3: SET NEW PIN / PASSWORD ══ */}
         {step === 3 && (
           <form onSubmit={handleResetPassword} className="space-y-4 text-xs">
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-emerald-800 font-semibold">
               <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
-              <span>OTP সফলভাবে যাচাই হয়েছে। এখন নতুন পাসওয়ার্ড সেট করুন।</span>
+              <span>SMS OTP গৃহীত হয়েছে। এখন আপনার নতুন পিন/পাসওয়ার্ড সেট করুন।</span>
             </div>
 
             <div className="space-y-1.5">
               <label className="text-slate-700 font-bold block">
-                নতুন পাসওয়ার্ড (কমপক্ষে {minPassLen} অক্ষর) *
+                নতুন পিন/পাসওয়ার্ড (কমপক্ষে {minPassLen} অক্ষর) *
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#6366F1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -544,7 +563,7 @@ export default function TeacherOtpResetModal({
                   autoFocus
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="নতুন শক্তিশালী পাসওয়ার্ড লিখুন"
+                  placeholder="নতুন শক্তিশালী পিন/পাসওয়ার্ড লিখুন"
                   className={AURORA_INPUT_PR10_CLASS}
                 />
                 <button
@@ -559,7 +578,7 @@ export default function TeacherOtpResetModal({
 
             <div className="space-y-1.5">
               <label className="text-slate-700 font-bold block">
-                নতুন পাসওয়ার্ড নিশ্চিত করুন *
+                নতুন পিন/পাসওয়ার্ড নিশ্চিত করুন *
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#6366F1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -569,7 +588,7 @@ export default function TeacherOtpResetModal({
                   minLength={minPassLen}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="পুনরায় পাসওয়ার্ড লিখুন"
+                  placeholder="পুনরায় পিন/পাসওয়ার্ড লিখুন"
                   className={AURORA_INPUT_CLASS}
                 />
               </div>
@@ -579,12 +598,12 @@ export default function TeacherOtpResetModal({
               {isLoading ? (
                 <>
                   <Loader2 size={17} className="animate-spin" />
-                  <span>পাসওয়ার্ড সংরক্ষণ হচ্ছে...</span>
+                  <span>পিন/পাসওয়ার্ড সংরক্ষণ হচ্ছে...</span>
                 </>
               ) : (
                 <>
                   <CheckCircle2 size={17} />
-                  <span>নতুন পাসওয়ার্ড সংরক্ষণ করুন</span>
+                  <span>নতুন পিন/পাসওয়ার্ড সংরক্ষণ করুন</span>
                 </>
               )}
             </button>

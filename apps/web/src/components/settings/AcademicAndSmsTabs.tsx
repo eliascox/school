@@ -25,8 +25,10 @@ import {
 } from 'lucide-react';
 import { AppLanguage } from '@/services/languageService';
 import { SchoolSettings, settingsService } from '@/services/settingsService';
-import { SMSGatewayConfig, SMSProviderType, smsService } from '@/services/smsService';
+import { SMSGatewayConfig, SMSProviderType, ServerSmsGatewayStatus, smsService } from '@/services/smsService';
 import { paymentGatewayService, PaymentGatewayConfig } from '@/services/paymentGatewayService';
+import { teacherAuthService } from '@/services/teacherAuthService';
+import { isTrustedApiBackendUrl } from '@/lib/apiOrigin';
 import { FormInput, SettingsCard } from './settingsShared';
 
 interface AcademicSettingsTabProps {
@@ -231,10 +233,22 @@ export function AcademicSettingsTab({
 }
 
 export function SmsGatewaySettingsTab() {
-  const [smsConfig, setSmsConfig] = useState<SMSGatewayConfig>(() => smsService.getConfig());
+  const [smsConfig, setSmsConfig] = useState<SMSGatewayConfig>(() => {
+    const cfg = smsService.getConfig();
+    return {
+      ...cfg,
+      provider: cfg.provider === 'demo_mode' ? 'bulksmsdhaka' : cfg.provider,
+      adminRecoveryPhone: cfg.adminRecoveryPhone || teacherAuthService.getAdminRecoveryPhone(),
+    };
+  });
+  const [apiBackendUrl, setApiBackendUrl] = useState<string>(() => settingsService.getSettings().apiBackendUrl || '');
   const [pgConfig, setPgConfig] = useState<PaymentGatewayConfig>(() => paymentGatewayService.getConfig());
   const [pgSavedAlert, setPgSavedAlert] = useState(false);
   const [showSmsApiKey, setShowSmsApiKey] = useState(false);
+  const [isSavingSms, setIsSavingSms] = useState(false);
+  const [cloudVaultSource, setCloudVaultSource] = useState<'firestore' | 'local'>('local');
+  const [serverDiag, setServerDiag] = useState<ServerSmsGatewayStatus | null>(null);
+  const [isCheckingIp, setIsCheckingIp] = useState(false);
   const [smsSaveAlert, setSmsSaveAlert] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [testSmsMobile, setTestSmsMobile] = useState('');
   const [testSmsMessage, setTestSmsMessage] = useState('বরইতলী উচ্চ বিদ্যালয়: এসএমএস গেটওয়ে সফলভাবে যুক্ত হয়েছে।');
@@ -243,23 +257,88 @@ export function SmsGatewaySettingsTab() {
   const [smsTestResult, setSmsTestResult] = useState<{ success: boolean; message: string; response?: string } | null>(null);
 
   useEffect(() => {
-    setSmsConfig(smsService.getConfig());
+    let mounted = true;
+    const localCfg = smsService.getConfig();
+    setSmsConfig({
+      ...localCfg,
+      provider: localCfg.provider === 'demo_mode' ? 'bulksmsdhaka' : localCfg.provider,
+      adminRecoveryPhone: localCfg.adminRecoveryPhone || teacherAuthService.getAdminRecoveryPhone(),
+    });
+    setApiBackendUrl(settingsService.getSettings().apiBackendUrl || '');
+
+    smsService.loadConfigFromCloud().then((res) => {
+      if (!mounted) return;
+      if (res.loaded) {
+        setCloudVaultSource('firestore');
+        setSmsConfig({
+          ...res.config,
+          provider: res.config.provider === 'demo_mode' ? 'bulksmsdhaka' : res.config.provider,
+          adminRecoveryPhone: res.config.adminRecoveryPhone || teacherAuthService.getAdminRecoveryPhone(),
+        });
+      }
+    }).catch(() => {});
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
-  const handleSaveSmsConfig = (e?: React.FormEvent) => {
+  const handleSaveSmsConfig = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    setIsSavingSms(true);
     try {
-      smsService.saveConfig(smsConfig);
-      setSmsSaveAlert({
-        type: 'success',
-        message: 'এসএমএস গেটওয়ে কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে!',
-      });
-      setTimeout(() => setSmsSaveAlert(null), 5000);
+      const cleanBackend = apiBackendUrl.trim().replace(/\/+$/, '');
+      if (cleanBackend && !isTrustedApiBackendUrl(cleanBackend)) {
+        setSmsSaveAlert({
+          type: 'error',
+          message: 'Vercel ব্যাকএন্ড URL অবশ্যই একটি বৈধ HTTPS ডোমেইন হতে হবে (যেমন: https://your-app.vercel.app)।',
+        });
+        setIsSavingSms(false);
+        return;
+      }
+
+      settingsService.updateSettings({ apiBackendUrl: cleanBackend });
+      if (smsConfig.adminRecoveryPhone) {
+        teacherAuthService.setAdminRecoveryPhone(smsConfig.adminRecoveryPhone);
+      }
+
+      const activeProvider: SMSProviderType =
+        smsConfig.provider === 'demo_mode' ? 'bulksmsdhaka' : smsConfig.provider;
+      const toSave: SMSGatewayConfig = { ...smsConfig, provider: activeProvider };
+      const res = await smsService.saveConfigToCloud(toSave);
+
+      if (res.success) {
+        if (res.savedTo.includes('firestore')) {
+          setCloudVaultSource('firestore');
+        }
+        setSmsSaveAlert({
+          type: 'success',
+          message: res.message,
+        });
+        setTimeout(() => setSmsSaveAlert(null), 6000);
+      } else {
+        setSmsSaveAlert({
+          type: 'error',
+          message: res.message,
+        });
+      }
     } catch (err: any) {
       setSmsSaveAlert({
         type: 'error',
         message: `সংরক্ষণে ত্রুটি: ${err?.message || 'অজানা ত্রুটি'}`,
       });
+    } finally {
+      setIsSavingSms(false);
+    }
+  };
+
+  const handleCheckServerIp = async () => {
+    setIsCheckingIp(true);
+    try {
+      const status = await smsService.checkServerGatewayStatus(true);
+      setServerDiag(status);
+    } finally {
+      setIsCheckingIp(false);
     }
   };
 
@@ -354,11 +433,12 @@ export function SmsGatewaySettingsTab() {
           <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
             গেটওয়ে প্রোভাইডার নির্বাচন করুন
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {[
               { id: 'bulksmsdhaka' as SMSProviderType, name: 'Bulk SMS Dhaka', domain: 'bulksmsdhaka.net', tag: 'প্রস্তাবিত ও ডিফল্ট', recommended: true },
               { id: 'bulksmsbd' as SMSProviderType, name: 'BulkSMSBD', domain: 'bulksmsbd.net', tag: 'বিকল্প গেটওয়ে', recommended: false },
-              { id: 'demo_mode' as SMSProviderType, name: 'টেস্টিং সিমুলেশন', domain: 'ব্যালেন্স কাটা হবে না', tag: 'টেস্টিং মোড', recommended: false },
+              { id: 'greenweb' as SMSProviderType, name: 'GreenWeb BD', domain: 'api.greenweb.com.bd', tag: 'লাইভ গেটওয়ে', recommended: false },
+              { id: 'custom_api' as SMSProviderType, name: 'কাস্টম HTTP API', domain: 'নিজস্ব HTTPS গেটওয়ে', tag: 'অ্যাডভান্সড', recommended: false },
             ].map((p) => {
               const isSelected = smsConfig.provider === p.id;
               return (
@@ -509,17 +589,130 @@ export function SmsGatewaySettingsTab() {
             </div>
           </div>
 
+          {/* Permanent Cloud Sync, Vercel Backend Bridge & Static-IP Outbound Relay */}
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-emerald-600" />
+                  স্থায়ী ক্লাউড এপিআই ভল্ট, Vercel ব্যাকএন্ড ও স্থায়ী IP রিলে (জিরো অটো-পিন)
+                </h4>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  একবার সংরক্ষণ করলে অ্যাডমিন-অনলি Cloud Firestore ভল্টে API স্থায়ী থাকবে; কেবল পূর্বে নিবন্ধিত শিক্ষক ও অ্যাডমিন আসল SMS OTP পাবেন।
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+                {cloudVaultSource === 'firestore' ? '☁️ Cloud Firestore স্থায়ী সিঙ্কড' : '💾 সংরক্ষণের জন্য প্রস্তুত'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Vercel ব্যাকএন্ড API URL (Firebase Hosting সংযোগ)
+                </label>
+                <input
+                  type="url"
+                  value={apiBackendUrl}
+                  onChange={(e) => setApiBackendUrl(e.target.value)}
+                  placeholder="https://your-schoolpro-api.vercel.app"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                />
+                <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                  Firebase Hosting (<code className="font-mono">bhsedu-e0906.web.app</code>) থেকে SMS OTP ও শিক্ষক লগইন এই Vercel ব্যাকএন্ডে যাবে।
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  অ্যাডমিন রিকভারি মোবাইল নম্বর (SMS OTP-র জন্য)
+                </label>
+                <input
+                  type="tel"
+                  value={smsConfig.adminRecoveryPhone || ''}
+                  onChange={(e) => setSmsConfig((prev) => ({ ...prev, adminRecoveryPhone: e.target.value }))}
+                  placeholder="যেমন: 018XXXXXXXX"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                />
+                <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                  অ্যাডমিন পাসওয়ার্ড ভুলে গেলে শুধুমাত্র এই নিবন্ধিত নম্বরে ৬ ডিজিটের আসল SMS OTP যাবে।
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  স্থায়ী IP আউটবাউন্ড রিলে URL (ঐচ্ছিক — IP Whitelist গেটওয়ের জন্য)
+                </label>
+                <input
+                  type="url"
+                  value={smsConfig.outboundProxyUrl || ''}
+                  onChange={(e) => setSmsConfig((prev) => ({ ...prev, outboundProxyUrl: e.target.value }))}
+                  placeholder="https://relay.yourdomain.com/relay"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                />
+                <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                  Vercel সার্ভারলেস IP বদলালে <code className="font-mono">deploy/sms-relay-worker.js</code> স্থায়ী IP VPS-এ হোস্ট করে এখানে দিন।
+                </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  রিলে সিক্রেট কী (x-relay-secret — ঐচ্ছিক)
+                </label>
+                <input
+                  type={showSmsApiKey ? 'text' : 'password'}
+                  value={smsConfig.outboundProxySecret || ''}
+                  onChange={(e) => setSmsConfig((prev) => ({ ...prev, outboundProxySecret: e.target.value }))}
+                  placeholder="রিলে সার্ভারের সিক্রেট টোকেন"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-blue-500"
+                />
+                <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                  রিলে সার্ভারে সেট করা <code className="font-mono">RELAY_SHARED_SECRET</code> এর সাথে মিল থাকতে হবে।
+                </p>
+              </div>
+            </div>
+
+            {/* Server Outbound IP Diagnostic Bar */}
+            <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="text-[11px] text-slate-600 dark:text-slate-400 space-y-0.5">
+                {serverDiag ? (
+                  serverDiag.success ? (
+                    <div className="flex flex-wrap items-center gap-2 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                      <span>সার্ভার আউটবাউন্ড IP: {serverDiag.outboundIp || 'অজানা'}</span>
+                      <span>•</span>
+                      <span>রিলে: {serverDiag.relayActive ? 'সক্রিয় (স্থায়ী IP)' : 'সরাসরি (ডাইনামিক IP)'}</span>
+                    </div>
+                  ) : (
+                    <span className="text-rose-600 dark:text-rose-400 font-bold">{serverDiag.error}</span>
+                  )
+                ) : (
+                  <span>গেটওয়ে IP Whitelist-এর জন্য সার্ভারের বর্তমান আউটবাউন্ড IP যাচাই করুন।</span>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={isCheckingIp}
+                onClick={handleCheckServerIp}
+                className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isCheckingIp ? 'animate-spin' : ''}`} />
+                <span>সার্ভারের বর্তমান IP চেক করুন</span>
+              </button>
+            </div>
+          </div>
+
           <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800">
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              সংরক্ষণ করলে ড্যাশবোর্ডের সকল এসএমএস মডিউলে এই গেটওয়ে কার্যকর হবে।
+              সংরক্ষণ করলে Cloud Firestore ভল্টে স্থায়ীভাবে সেভ হবে এবং সকল ডিভাইস ও রিলোডে কার্যকর থাকবে।
             </div>
             <button
               type="button"
+              disabled={isSavingSms}
               onClick={handleSaveSmsConfig}
-              className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+              className="w-full sm:w-auto px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
             >
               <Save className="w-4 h-4" />
-              এসএমএস গেটওয়ে সংরক্ষণ করুন
+              {isSavingSms ? 'ক্লাউডে সংরক্ষণ হচ্ছে...' : 'এসএমএস গেটওয়ে স্থায়ীভাবে সংরক্ষণ করুন'}
             </button>
           </div>
         </div>

@@ -498,7 +498,7 @@ export default function MobileAppLoginView({
                   onClick={() => setShowOtpModal(true)}
                   className="font-extrabold text-[#0B5D3B] hover:text-[#064E3B] transition cursor-pointer"
                 >
-                  পাসওয়ার্ড ভুলে গেছেন?
+                  নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?
                 </button>
               </div>
 
@@ -622,10 +622,10 @@ export default function MobileAppLoginView({
                 <button
                   type="button"
                   disabled={sendingResetEmail}
-                  onClick={handleAdminResetEmail}
+                  onClick={() => setShowOtpModal(true)}
                   className="font-extrabold text-[#0B5D3B] hover:text-[#064E3B] transition cursor-pointer disabled:opacity-50"
                 >
-                  {sendingResetEmail ? 'লিংক পাঠানো হচ্ছে...' : 'পাসওয়ার্ড রিসেট ইমেইল?'}
+                  {sendingResetEmail ? 'লিংক পাঠানো হচ্ছে...' : 'পাসওয়ার্ড ভুলে গেছেন? (SMS OTP)'}
                 </button>
               </div>
 
@@ -827,18 +827,26 @@ export default function MobileAppLoginView({
         </div>
       </div>
 
-      {/* SMS OTP Password Reset Modal (for Teachers) */}
+      {/* SMS OTP Password Reset Modal (for Teachers & Admin) */}
       {showOtpModal && (
         <TeacherOtpResetModal
           isOpen={showOtpModal}
           onClose={() => setShowOtpModal(false)}
-          initialPhone={teacherIdentifier}
-          roleMode="teacher"
+          initialPhone={roleTab === 'admin' ? '' : teacherIdentifier}
+          roleMode={roleTab === 'admin' ? 'admin' : 'teacher'}
           allowRoleSwitch={false}
-          onSuccess={(loginId, newPass) => {
-            setRoleTab('teacher');
-            setTeacherIdentifier(loginId);
-            setTeacherPassword(newPass);
+          onAdminEmailFallback={handleAdminResetEmail}
+          onSuccess={(loginId, newPass, role) => {
+            if (role === 'admin') {
+              setRoleTab('admin');
+              setAdminPassword(newPass);
+              setLoginNotice('SMS OTP-র মাধ্যমে অ্যাডমিন পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন লগইন করুন।');
+            } else {
+              setRoleTab('teacher');
+              setTeacherIdentifier(loginId);
+              setTeacherPassword(newPass);
+              setLoginNotice('নতুন পিন/পাসওয়ার্ড সফলভাবে সেট হয়েছে! এখন লগইন করুন।');
+            }
             setShowOtpModal(false);
           }}
         />

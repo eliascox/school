@@ -210,14 +210,18 @@ export default function SMSDashboardPage() {
     setSendSuccessMessage(`এসএমএস গেটওয়ে পরিবর্তন করে "${pName}" নির্বাচন করা হয়েছে!`);
   };
 
-  // Save Gateway Credentials
-  const handleSaveConfig = (e?: React.FormEvent) => {
+  // Save Gateway Credentials Permanently (Local + Admin-Only Cloud Firestore + Server API)
+  const handleSaveConfig = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+
+    const activeProvider: SMSProviderType =
+      gatewayConfig.provider === 'demo_mode' ? 'bulksmsdhaka' : gatewayConfig.provider;
 
     const updated: SMSGatewayConfig = {
       ...gatewayConfig,
-      apiKey: gatewayConfig.provider === 'bulksmsdhaka' ? dhakaApiKey : bdApiKey,
-      senderId: gatewayConfig.provider === 'bulksmsdhaka' ? dhakaSenderId : bdSenderId,
+      provider: activeProvider,
+      apiKey: activeProvider === 'bulksmsdhaka' ? dhakaApiKey : bdApiKey,
+      senderId: activeProvider === 'bulksmsdhaka' ? dhakaSenderId : bdSenderId,
       brandName: dhakaBrandName,
       savedGateways: {
         ...gatewayConfig.savedGateways,
@@ -226,9 +230,13 @@ export default function SMSDashboardPage() {
       }
     };
 
-    smsService.saveConfig(updated);
+    const res = await smsService.saveConfigToCloud(updated);
     setGatewayConfig(updated);
-    setSendSuccessMessage('গেটোয়ে এপিআই তথ্য ও কনফিগারেশন সফলভাবে সংরক্ষণ করা হয়েছে!');
+    setSendSuccessMessage(
+      res.success
+        ? res.message
+        : `সতর্কতা: ${res.message}`
+    );
   };
 
   // Handle Send Batch SMS
@@ -724,17 +732,6 @@ export default function SMSDashboardPage() {
               }`}
             >
               BulkSMSBD (bulksmsbd.net)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSwitchGateway('demo_mode')}
-              className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                gatewayConfig.provider === 'demo_mode'
-                  ? 'bg-slate-800 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              টেস্টিং সিমুলেশন
             </button>
           </div>
 

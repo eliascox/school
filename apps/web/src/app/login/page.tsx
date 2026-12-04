@@ -604,13 +604,7 @@ function LoginForm() {
                     <button
                       type="button"
                       disabled={sendingResetEmail}
-                      onClick={() => {
-                        if (activeRole === 'admin') {
-                          handleAdminPasswordResetEmail();
-                        } else {
-                          setShowOtpModal(true);
-                        }
-                      }}
+                      onClick={() => setShowOtpModal(true)}
                       className="text-xs font-bold text-[#0B5D3B] hover:text-[#064e3b] hover:underline transition cursor-pointer disabled:opacity-50"
                     >
                       {sendingResetEmail
@@ -618,8 +612,8 @@ function LoginForm() {
                           ? 'Sending reset email...'
                           : 'রিসেট লিংক পাঠানো হচ্ছে...'
                         : isEn
-                          ? 'I forgot my password'
-                          : 'পাসওয়ার্ড ভুলে গেছেন?'}
+                          ? 'Set PIN / Forgot password?'
+                          : 'নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?'}
                     </button>
                   )}
                 </div>
@@ -767,6 +761,7 @@ function LoginForm() {
         onClose={() => setShowOtpModal(false)}
         initialPhone={identifier}
         roleMode={activeRole}
+        onAdminEmailFallback={handleAdminPasswordResetEmail}
         onSuccess={(loginId, newPass, role) => {
           setIdentifier(loginId);
           setPassword(newPass);
