@@ -1,6 +1,10 @@
 {
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": ".",
+  "moduleNameMapper": {
+    "^@sms/shared-types$": "<rootDir>/../../../packages/shared-types/src/index.ts",
+    "^@sms/crypto-utils$": "<rootDir>/../../../packages/crypto-utils/src/index.ts"
+  },
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {

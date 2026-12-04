@@ -445,7 +445,10 @@ class ClientLicenseService {
 
     // 1. Try Live Central Backend API
     try {
-      const res = await fetch(`${this.apiBaseUrl}/api/v1/schools/status/${encodeURIComponent(schoolCode)}`);
+      const hwInfo = await this.getHardwareInfo();
+      const res = await fetch(`${this.apiBaseUrl}/api/v1/schools/status/${encodeURIComponent(schoolCode)}`, {
+        headers: { 'x-device-fingerprint': hwInfo.fingerprint },
+      });
       if (res.ok) {
         const data = await res.json();
         resultStatus = data.status;
@@ -625,7 +628,9 @@ class ClientLicenseService {
     // 1. Try Central License Server when configured and schoolCode is supplied
     if (centralUrl && cleanCode) {
       try {
-        const res = await fetch(`${centralUrl}/api/v1/schools/status/${encodeURIComponent(cleanCode)}`);
+        const res = await fetch(`${centralUrl}/api/v1/schools/status/${encodeURIComponent(cleanCode)}`, {
+          headers: { 'x-device-fingerprint': hwInfo.fingerprint },
+        });
         if (res.ok) {
           const data = await res.json();
           if (

@@ -1,5 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AuthenticatedUser } from '../auth/authenticated-request.interface';
 import type { 
   SyncPushBatchRequest, 
   SyncPushBatchResponse, 
@@ -16,11 +18,26 @@ export class SyncService {
 
   constructor(private readonly prisma: PrismaService) {}
 
+  private assertSyncTenantOwnership(
+    tenantId: string | undefined,
+    actor?: AuthenticatedUser,
+  ): void {
+    if (!actor || (!actor.tenantId && actor.role !== Role.SUPER_ADMIN)) {
+      throw new ForbiddenException('Authenticated tenant context required for sync');
+    }
+    if (actor.role !== Role.SUPER_ADMIN && tenantId !== actor.tenantId) {
+      throw new ForbiddenException('Cross-tenant sync access denied');
+    }
+  }
+
   /**
    * 1. Push Batch Mutations from Client to Central Server
    * Ensures Strict Idempotency & Conflict Resolution (Last-Write-Wins / Version Checks)
    */
-  async pushBatch(dto: SyncPushBatchRequest): Promise<SyncPushBatchResponse> {
+  async pushBatch(
+    dto: SyncPushBatchRequest,
+    actor?: AuthenticatedUser,
+  ): Promise<SyncPushBatchResponse> {
     const results: SyncPushItemResult[] = [];
     const nowUtc = new Date().toISOString();
 
@@ -33,6 +50,8 @@ export class SyncService {
         ]
       }
     });
+
+    this.assertSyncTenantOwnership(tenant?.id, actor);
 
     if (!tenant) {
       this.logger.warn(`Sync push rejected: Tenant ${dto.schoolId} not found`);
@@ -180,7 +199,10 @@ export class SyncService {
    * 2. Pull Changes from Central Server to Client
    * Delivers remote updates that happened since client's last sync timestamp
    */
-  async pullChanges(dto: SyncPullRequest): Promise<SyncPullResponse> {
+  async pullChanges(
+    dto: SyncPullRequest,
+    actor?: AuthenticatedUser,
+  ): Promise<SyncPullResponse> {
     const nowUtc = new Date().toISOString();
 
     const tenant = await this.prisma.tenant.findFirst({
@@ -191,6 +213,8 @@ export class SyncService {
         ]
       }
     });
+
+    this.assertSyncTenantOwnership(tenant?.id, actor);
 
     if (!tenant) {
       return {

@@ -74,6 +74,10 @@
       "ts"
     ],
     "rootDir": "src",
+    "moduleNameMapper": {
+      "^@sms/shared-types$": "<rootDir>/../../../packages/shared-types/src/index.ts",
+      "^@sms/crypto-utils$": "<rootDir>/../../../packages/crypto-utils/src/index.ts"
+    },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"

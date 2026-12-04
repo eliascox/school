@@ -104,15 +104,18 @@ export class SchoolsService {
   }
 
   /**
-   * 2. Public Status Polling Endpoint (Used by Desktop Client)
+   * 2. Status Polling Endpoint (Used by Desktop Client; redacts sensitive license artifacts for unbound callers)
    */
-  async getSchoolStatus(schoolCode: string) {
+  async getSchoolStatus(schoolCode: string, deviceFingerprint?: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { schoolCode: schoolCode.toUpperCase() },
       include: {
         licenses: {
           orderBy: { createdAt: 'desc' },
           take: 1
+        },
+        devices: {
+          where: { isActive: true }
         }
       }
     });
@@ -122,18 +125,27 @@ export class SchoolsService {
     }
 
     const latestLicense = tenant.licenses[0];
+    const cleanFp = (deviceFingerprint || '').trim();
+    const isBoundActiveDevice = Boolean(
+      cleanFp &&
+      Array.isArray(tenant.devices) &&
+      tenant.devices.some((d) => d.isActive && d.fingerprintHash === cleanFp)
+    );
 
     return {
       schoolId: tenant.id,
       schoolCode: tenant.schoolCode,
       schoolName: tenant.name,
       status: tenant.status,
-      rejectionReason: tenant.rejectionReason,
-      suspensionReason: tenant.suspensionReason,
+      rejectionReason: isBoundActiveDevice ? tenant.rejectionReason : null,
+      suspensionReason: isBoundActiveDevice ? tenant.suspensionReason : null,
       hasLicense: !!latestLicense,
-      licenseKey: latestLicense?.licenseKey,
-      signedToken: latestLicense?.signedPayload ? JSON.parse(latestLicense.signedPayload) : null,
-      validUntil: latestLicense?.validUntil,
+      licenseKey: isBoundActiveDevice ? latestLicense?.licenseKey : undefined,
+      signedToken:
+        isBoundActiveDevice && latestLicense?.signedPayload
+          ? JSON.parse(latestLicense.signedPayload)
+          : null,
+      validUntil: isBoundActiveDevice ? latestLicense?.validUntil : undefined,
     };
   }
 

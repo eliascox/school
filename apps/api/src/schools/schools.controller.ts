@@ -5,6 +5,7 @@ import {
   Body, 
   Param, 
   Req, 
+  Headers,
   HttpCode, 
   HttpStatus 
 } from '@nestjs/common';
@@ -27,10 +28,13 @@ export class SchoolsController {
   }
 
   /**
-   * Public: Check Registration Status / Fetch License Key
+   * Status Polling Endpoint (Redacts licenseKey & signedToken unless bound active device fingerprint matches)
    */
   @Get('status/:schoolCode')
-  async getSchoolStatus(@Param('schoolCode') schoolCode: string) {
-    return this.schoolsService.getSchoolStatus(schoolCode);
+  async getSchoolStatus(
+    @Param('schoolCode') schoolCode: string,
+    @Headers('x-device-fingerprint') deviceFingerprint?: string,
+  ) {
+    return this.schoolsService.getSchoolStatus(schoolCode, deviceFingerprint);
   }
 }

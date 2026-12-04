@@ -38,7 +38,8 @@ export class AcademicService {
   }
 
   // --- SECTION MANAGEMENT ---
-  async createSection(dto: CreateSectionDto) {
+  async createSection(tenantId: string, dto: CreateSectionDto) {
+    await this.findOneClass(tenantId, dto.classId);
     return this.prisma.section.create({
       data: {
         name: dto.name,
@@ -47,7 +48,8 @@ export class AcademicService {
     });
   }
 
-  async findSectionsByClass(classId: string) {
+  async findSectionsByClass(tenantId: string, classId: string) {
+    await this.findOneClass(tenantId, classId);
     return this.prisma.section.findMany({
       where: { classId },
     });
