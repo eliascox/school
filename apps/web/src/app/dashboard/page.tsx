@@ -310,7 +310,7 @@ function UnifiedDashboardContent() {
     setSyncing(true);
     try {
       const { firebaseSyncService } = await import('@/services/firebaseSyncService');
-      await firebaseSyncService.pullAllFromCloud();
+      await firebaseSyncService.pullAllFromCloud(undefined, { force: true, reason: 'dashboard-manual-sync' });
       loadDashboardData();
       showToast('ক্লাউড ডেটা সফলভাবে সিঙ্ক হয়েছে।', 'success');
     } catch {

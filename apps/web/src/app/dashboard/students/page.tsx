@@ -463,13 +463,13 @@ function StudentListPageContent() {
     loadStudentsFromStorage();
     loadSchoolSettings();
 
-    // ☁️ Fresh-PC empty-database restore ONLY (never upload entire DB on page visit!)
+    // ☁️ Fresh-PC empty-database restore ONLY (single-flight + cooldown-safe; never spams full pulls)
     if (typeof window !== 'undefined' && navigator.onLine) {
       const localCount = studentService.getAllStudents().length;
       if (localCount === 0 && sessionStorage.getItem('sms_students_cloud_pull_done') !== '1') {
         sessionStorage.setItem('sms_students_cloud_pull_done', '1');
         import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {
-          firebaseSyncService.pullAllFromCloud().then((res) => {
+          firebaseSyncService.ensureWorkspaceHydratedFromCloud({ reason: 'students-empty-fallback' }).then((res) => {
             if (res.studentCount > 0) {
               loadStudentsFromStorage();
             }

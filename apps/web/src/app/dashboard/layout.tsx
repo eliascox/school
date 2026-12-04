@@ -325,37 +325,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           }
 
           if (!navigator.onLine) return;
-          let alreadyPulledThisTab = false;
-          let hasLocalStudents = false;
+          let isFreshEmptyBrowser = false;
           try {
-            alreadyPulledThisTab = sessionStorage.getItem(CLOUD_RESTORE_ATTEMPTED_KEY) === '1';
             const rawStudents = localStorage.getItem('sms_students');
-            hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
+            const hasLocalStudents = Boolean(rawStudents && rawStudents.length > 4 && rawStudents !== '[]');
+            isFreshEmptyBrowser = !hasLocalStudents;
           } catch {
             return;
           }
-          if (alreadyPulledThisTab) return;
 
-          if (!hasLocalStudents) {
-            setCloudRestoringMsg('ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...');
-          }
+          // Smart cooldown-gated hydration: skips completely if already synced within 6h on this device
+          // (real-time `startLiveWorkspaceSync` keeps all live edits synchronized automatically).
           firebaseSyncService
-            .pullAllFromCloud((p) => {
-              if (active && !hasLocalStudents) {
-                setCloudRestoringMsg(`${p.step} (${p.percent}%)`);
-              }
+            .ensureWorkspaceHydratedFromCloud({
+              reason: 'dashboard-mount',
+              onProgress: (p) => {
+                if (active && isFreshEmptyBrowser) {
+                  setCloudRestoringMsg(`${p.step} (${p.percent}%)`);
+                }
+              },
             })
             .then((res) => {
               if (!active) return;
-              if (res.success) {
+              if (res.success && !res.skipped) {
                 try {
                   sessionStorage.setItem(CLOUD_RESTORE_ATTEMPTED_KEY, '1');
                 } catch {}
               }
             })
-            .catch(() => {
-              // Do NOT mark CLOUD_RESTORE_ATTEMPTED_KEY on failure so retry remains possible
-            })
+            .catch(() => {})
             .finally(() => {
               if (active) setCloudRestoringMsg(null);
             });

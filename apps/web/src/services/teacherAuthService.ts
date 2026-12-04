@@ -827,27 +827,30 @@ export const teacherAuthService = {
           };
           teacherAuthService.setSession(session);
 
-          // Immediately pull ALL school records from Cloud Firestore onto this PC/phone
-          let cloudSynced = false;
-          let studentCount = 0;
-          try {
-            onSyncProgress?.({ step: 'ফায়ারবেস ক্লাউড থেকে বিদ্যালয়ের সকল তথ্য সিঙ্ক হচ্ছে...', percent: 45 });
-            const pullRes = await firebaseSyncService.pullAllFromCloud((p) => {
-              onSyncProgress?.({ step: p.step, percent: Math.max(45, p.percent) });
+          // Non-blocking background hydration: NEVER stall login redirect on full-DB download.
+          // Real-time `onSnapshot` + IndexedDB persistentLocalCache keep this browser synced,
+          // and `ensureWorkspaceHydratedFromCloud` skips full pulls when local cache is already fresh.
+          onSyncProgress?.({ step: 'লগইন সফল! ড্যাশবোর্ডে প্রবেশ করা হচ্ছে...', percent: 100 });
+          void firebaseSyncService
+            .ensureWorkspaceHydratedFromCloud({ reason: 'post-cloud-admin-login' })
+            .catch((pullErr) => {
+              console.warn('[TeacherAuth] Background cloud hydration note:', pullErr);
             });
-            cloudSynced = pullRes.success;
-            studentCount = pullRes.studentCount;
+
+          const cachedStudents = (() => {
             try {
-              sessionStorage.setItem('sms_cloud_restore_checked', '1');
-            } catch {}
-          } catch (pullErr) {
-            console.warn('[TeacherAuth] Post-login cloud pull note:', pullErr);
-          }
+              const raw = localStorage.getItem('sms_students');
+              const parsed = raw ? JSON.parse(raw) : [];
+              return Array.isArray(parsed) ? parsed.length : 0;
+            } catch {
+              return 0;
+            }
+          })();
 
           auditTrailService.addLog({
             action: 'CLOUD_ADMIN_LOGIN_SUCCESS',
             category: 'Security',
-            details: `Firebase Cloud ${isSuper ? 'Super Admin' : 'Admin'} (${cloudRes.user.email || cleanInput}) সফলভাবে লগইন ও ডাটা সিঙ্ক করেছেন (${studentCount} জন শিক্ষার্থী)।`,
+            details: `Firebase Cloud ${isSuper ? 'Super Admin' : 'Admin'} (${cloudRes.user.email || cleanInput}) সফলভাবে লগইন করেছেন (লাইভ ব্যাকগ্রাউন্ড সিঙ্ক সচল)।`,
             performedBy: cloudRes.user.email || cleanInput,
             severity: 'info',
             status: 'Success',
@@ -857,11 +860,9 @@ export const teacherAuthService = {
             success: true,
             role: resolvedRole,
             redirectTo: getRoleHomeRoute(resolvedRole),
-            cloudSynced,
-            studentCount,
-            message: cloudSynced
-              ? `ক্লাউড ${isSuper ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন'} লগইন সফল! ফায়ারবেস থেকে ${toBnDigits(studentCount)} জন শিক্ষার্থী ও বিদ্যালয়ের তথ্য সিঙ্ক হয়েছে।`
-              : `ক্লাউড ${isSuper ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন'} লগইন সফল হয়েছে!`,
+            cloudSynced: true,
+            studentCount: cachedStudents,
+            message: `ক্লাউড ${isSuper ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন'} লগইন সফল! ড্যাশবোর্ড লোড হচ্ছে...`,
           };
         }
 
@@ -1066,27 +1067,30 @@ export const teacherAuthService = {
           };
           teacherAuthService.setSession(session);
 
-          let cloudSynced = false;
-          let studentCount = 0;
+          // Non-blocking background hydration: redirect immediately without stalling on full-DB pull
+          onSyncProgress?.({
+            step: 'লগইন সফল! ড্যাশবোর্ডে প্রবেশ করা হচ্ছে...',
+            percent: 100,
+          });
           if (cloudSignedIn && user.role !== 'teacher') {
-            try {
-              onSyncProgress?.({
-                step: 'ক্লাউড থেকে বিদ্যালয়ের তথ্য সিঙ্ক হচ্ছে...',
-                percent: 65,
-              });
-              const { firebaseSyncService } = await import('./firebaseSyncService');
-              const pullRes = await firebaseSyncService.pullAllFromCloud((p) => {
-                onSyncProgress?.({ step: p.step, percent: Math.max(65, p.percent) });
-              });
-              cloudSynced = pullRes.success;
-              studentCount = pullRes.studentCount;
-              try {
-                sessionStorage.setItem('sms_cloud_restore_checked', '1');
-              } catch {}
-            } catch {
-              // Non-fatal
-            }
+            void import('./firebaseSyncService')
+              .then(({ firebaseSyncService }) =>
+                firebaseSyncService.ensureWorkspaceHydratedFromCloud({
+                  reason: 'post-role-login',
+                })
+              )
+              .catch(() => {});
           }
+
+          const cachedStudents = (() => {
+            try {
+              const raw = localStorage.getItem('sms_students');
+              const parsed = raw ? JSON.parse(raw) : [];
+              return Array.isArray(parsed) ? parsed.length : 0;
+            } catch {
+              return 0;
+            }
+          })();
 
           auditTrailService.addLog({
             action: 'ROLE_LOGIN_SUCCESS',
@@ -1102,8 +1106,8 @@ export const teacherAuthService = {
             success: true,
             role: user.role,
             redirectTo,
-            cloudSynced,
-            studentCount,
+            cloudSynced: cloudSignedIn,
+            studentCount: cachedStudents,
             mustChangePassword: Boolean(user.mustChangePassword),
             message: `স্বাগতম ${user.name}! (${ROLE_LABELS_BN[user.role]}) সফলভাবে লগইন হয়েছে।`,
           };

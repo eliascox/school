@@ -86,7 +86,7 @@ export default function DashboardMobileAppHub() {
     try {
       const { firebaseSyncService } = await import('@/services/firebaseSyncService');
       await firebaseSyncService.uploadAllToCloud();
-      await firebaseSyncService.pullAllFromCloud();
+      await firebaseSyncService.pullAllFromCloud(undefined, { force: true, reason: 'mobile-qr-manual-sync' });
       loadStats();
       setSyncSuccess(true);
       setTimeout(() => setSyncSuccess(false), 3500);

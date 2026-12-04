@@ -364,8 +364,8 @@ class SMSService {
     };
   }
 
-  // 2c. Load Permanent Gateway Config from Admin-Only Cloud Firestore
-  async loadConfigFromCloud(): Promise<{
+  // 2c. Load Permanent Gateway Config from Admin-Only Cloud Firestore (timeout-bounded)
+  async loadConfigFromCloud(timeoutMs: number = 4000): Promise<{
     loaded: boolean;
     source: 'firestore' | 'local';
     config: SMSGatewayConfig;
@@ -374,8 +374,12 @@ class SMSService {
     if (!isFirebaseConfigured() || !db) {
       return { loaded: false, source: 'local', config: localConfig };
     }
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const snap = await getDoc(doc(db as Firestore, 'sms_gateway', 'config'));
+      const snap = await new Promise<Awaited<ReturnType<typeof getDoc>>>((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('SMS config cloud fetch timed out')), Math.max(500, timeoutMs));
+        getDoc(doc(db as Firestore, 'sms_gateway', 'config')).then(resolve, reject);
+      });
       if (!snap.exists()) {
         return { loaded: false, source: 'local', config: localConfig };
       }
@@ -395,6 +399,8 @@ class SMSService {
       return { loaded: true, source: 'firestore', config: merged };
     } catch {
       return { loaded: false, source: 'local', config: localConfig };
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
   }
 

@@ -125,7 +125,10 @@ export default function FirebaseCloudSyncPanel() {
         if (conn.success && studentService.getAllStudents().length === 0) {
           setIsPulling(true);
           try {
-            const pullRes = await firebaseSyncService.pullAllFromCloud((p) => setPullProgress(p));
+            const pullRes = await firebaseSyncService.ensureWorkspaceHydratedFromCloud({
+              onProgress: (p) => setPullProgress(p),
+              reason: 'settings-cloud-signin',
+            });
             setLocalStudentCount(pullRes.studentCount);
             setStatus(firebaseSyncService.getStatus());
             if (pullRes.studentCount > 0) {
@@ -240,9 +243,12 @@ export default function FirebaseCloudSyncPanel() {
     });
 
     try {
-      const res = await firebaseSyncService.pullAllFromCloud((p) => {
-        setPullProgress(p);
-      });
+      const res = await firebaseSyncService.pullAllFromCloud(
+        (p) => {
+          setPullProgress(p);
+        },
+        { force: true, reason: 'settings-manual-pull' }
+      );
       setLocalStudentCount(studentService.getAllStudents().length || res.studentCount);
       setStatus(firebaseSyncService.getStatus());
       setTestResult({ success: true, message: res.message });

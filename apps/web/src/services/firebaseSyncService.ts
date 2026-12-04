@@ -50,6 +50,15 @@ import { noticeService, Notice } from './noticeService';
 import { teacherAuthService, TeacherAccount } from './teacherAuthService';
 import { smsService } from './smsService';
 import { canonicalizeLocalStorageKeys } from '../lib/storageMigration';
+import {
+  CLOUD_SYNC_SCHEMA_VERSION,
+  hasHydratedLocalWorkspace,
+  readCloudSyncMeta,
+  writeCloudSyncMeta,
+  shouldRunBackgroundFullPull,
+  runBoundedParallel,
+  type CloudPullDecisionReason,
+} from '../lib/cloudSyncPolicy';
 
 const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
   'id', 'appId', 'studentName', 'studentNameEn', 'appliedClass',
@@ -579,6 +588,21 @@ export interface LiveSyncRuntimeState {
   lastSyncTime: string | null;
 }
 
+export interface PullAllCloudOptions {
+  force?: boolean;
+  timeoutMs?: number;
+  reason?: string;
+}
+
+export interface PullAllCloudResult {
+  success: boolean;
+  studentCount: number;
+  message: string;
+  skipped?: boolean;
+  skipReason?: CloudPullDecisionReason;
+  timedOutModules?: string[];
+}
+
 class FirebaseSyncService {
   private activeStudentsUnsub: Unsubscribe | null = null;
   private activeSettingsUnsub: Unsubscribe | null = null;
@@ -588,6 +612,8 @@ class FirebaseSyncService {
   private liveEventListeners: Array<(event: LiveSyncEvent) => void> = [];
   private storageBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
   private publicLandingSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
+  private activePullPromise: Promise<PullAllCloudResult> | null = null;
+  private activePullProgressListeners = new Set<(p: CloudSyncProgress) => void>();
 
   /**
    * Builds a fresh, schema-safe `LandingPageConfig` snapshot enriched with live
@@ -1317,260 +1343,312 @@ class FirebaseSyncService {
     }
   }
 
+  private emitPullProgress(progress: CloudSyncProgress): void {
+    this.activePullProgressListeners.forEach((listener) => {
+      try {
+        listener(progress);
+      } catch {}
+    });
+  }
+
   /**
-   * Pull all records from Google Cloud Firestore down to the local browser storage
+   * Smart, cooldown-gated, single-flight background workspace hydration.
+   * Skips redundant full-database downloads when this browser already holds
+   * a fresh hydrated workspace (real-time `onSnapshot` handles live deltas).
+   */
+  public async ensureWorkspaceHydratedFromCloud(options?: {
+    onProgress?: (p: CloudSyncProgress) => void;
+    force?: boolean;
+    timeoutMs?: number;
+    reason?: string;
+  }): Promise<PullAllCloudResult> {
+    const localCount = studentService.getAllStudents().length;
+    if (!db || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return {
+        success: false,
+        skipped: true,
+        studentCount: localCount,
+        message: 'অফলাইন অবস্থায় লোকাল ক্যাশ থেকে তথ্য দেখানো হচ্ছে।',
+      };
+    }
+
+    await this.waitForCloudAuthReady();
+    const decision = shouldRunBackgroundFullPull({
+      nowMs: Date.now(),
+      meta: readCloudSyncMeta(),
+      currentUid: auth?.currentUser?.uid,
+      hasLocalWorkspace: hasHydratedLocalWorkspace(),
+      force: options?.force,
+    });
+
+    if (!decision.shouldRun) {
+      return {
+        success: true,
+        skipped: true,
+        skipReason: decision.reason,
+        studentCount: localCount,
+        message: 'লোকাল ক্যাশ হালনাগাদ রয়েছে — রিয়েল-টাইম লাইভ সিঙ্ক চালু আছে।',
+      };
+    }
+
+    return this.pullAllFromCloud(options?.onProgress, {
+      force: options?.force,
+      timeoutMs: options?.timeoutMs,
+      reason: options?.reason || decision.reason,
+    });
+  }
+
+  /**
+   * Pull all records from Google Cloud Firestore down to local browser storage.
+   * Uses single-flight deduplication, bounded-parallel waves, and per-collection timeouts
+   * so no single slow query can ever hang login or dashboard navigation.
    */
   public async pullAllFromCloud(
-    onProgress?: (p: CloudSyncProgress) => void
-  ): Promise<{ success: boolean; studentCount: number; message: string }> {
+    onProgress?: (p: CloudSyncProgress) => void,
+    options?: PullAllCloudOptions
+  ): Promise<PullAllCloudResult> {
     if (!db) {
       throw new Error('ফায়ারবেস ডাটাবেজ অবজেক্ট পাওয়া যায়নি।');
     }
-    const firestore = db as Firestore;
+    if (onProgress) this.activePullProgressListeners.add(onProgress);
+    const cleanup = () => { if (onProgress) this.activePullProgressListeners.delete(onProgress); };
+    if (this.activePullPromise) return this.activePullPromise.finally(cleanup);
 
-    if (onProgress) {
-      onProgress({
-        step: 'ক্লাউড থেকে তথ্য নামানো হচ্ছে...',
-        current: 10,
-        total: 100,
-        percent: 10,
-        status: 'syncing'
-      });
-    }
+    const runPromise = (async (): Promise<PullAllCloudResult> => {
+      const firestore = db as Firestore;
+      const perCallTimeoutMs = Math.max(1500, options?.timeoutMs ?? 6000);
+      const timedOutModules: string[] = [];
+      let coreSuccessCount = 0;
+      this.emitPullProgress({ step: 'ক্লাউড থেকে তথ্য নামানো হচ্ছে...', current: 15, total: 100, percent: 15, status: 'syncing' });
 
-    try {
-      await this.waitForCloudAuthReady();
-      canonicalizeLocalStorageKeys();
-      // 1. Pull Settings (timestamp + non-empty field guarded so cloud never wipes newer local edits)
-      const settingsRef = doc(firestore, 'settings', 'general');
-      const settingsSnap = await getDoc(settingsRef);
-      const localSettings = settingsService.getSettings();
-      const localTs = Math.max(getLocalSettingsUpdatedAt(), localSettings.clientUpdatedAt || 0);
-      const pendingLocal = isSettingsPendingCloudSync();
-      if (settingsSnap.exists()) {
-        const cloudSettings = settingsSnap.data() as SchoolSettings;
-        if (shouldApplyCloudSettings(localSettings, cloudSettings, localTs, pendingLocal)) {
-          const merged = mergeCloudSettingsPreservingLocalPad(localSettings, cloudSettings);
-          settingsService.updateSettings(merged, { skipCloudSync: true });
-        } else if (pendingLocal || localTs > 0) {
-          void this.syncSettingsToCloud(localSettings);
-        }
-      } else if (localSettings.schoolName?.trim() || pendingLocal) {
-        void this.syncSettingsToCloud(localSettings);
-      }
-
-      // 1b. Admin-only Permanent SMS Gateway Config auto-restore across devices
       try {
-        if (auth?.currentUser && !auth.currentUser.isAnonymous) {
-          await smsService.loadConfigFromCloud();
-        }
-      } catch {
-        // Non-admin or unconfigured gateway — ignore quietly
-      }
+        await this.waitForCloudAuthReady();
+        canonicalizeLocalStorageKeys();
+        let cloudStudents: Student[] = [];
+        let studentsPulled = false;
 
-      // 2. Pull Landing Page Published Config
-      try {
-        const landingRef = doc(firestore, 'landing_page', 'published');
-        const landingSnap = await getDoc(landingRef);
-        if (landingSnap.exists()) {
-          const cloudLanding = landingSnap.data() as LandingPageConfig;
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('sms_landing_published', JSON.stringify(cloudLanding));
-            localStorage.setItem('sms_landing_draft', JSON.stringify(cloudLanding));
-          }
-        }
-      } catch (err) {
-        console.warn('[FirebaseSync] Pull landing page config skipped:', err);
-      }
-
-      // 3. Pull Notices
-      try {
-        const noticesRef = collection(firestore, 'notices');
-        const noticesSnap = await getDocs(noticesRef);
-        const cloudNotices: Notice[] = [];
-        noticesSnap.forEach((docSnap) => {
-          cloudNotices.push({ ...docSnap.data(), id: docSnap.id } as Notice);
-        });
-        if (cloudNotices.length > 0 && typeof window !== 'undefined') {
-          localStorage.setItem('sms_notices', JSON.stringify(cloudNotices));
-        }
-      } catch (err) {
-        console.warn('[FirebaseSync] Pull notices skipped:', err);
-      }
-
-      // 4. Pull Teachers (preserving any local passwordHash so teacher logins remain intact)
-      try {
-        const teachersRef = collection(firestore, 'teachers');
-        const teachersSnap = await getDocs(teachersRef);
-        const cloudTeachers: any[] = [];
-        teachersSnap.forEach((docSnap) => {
-          cloudTeachers.push({ ...docSnap.data(), id: docSnap.id });
-        });
-        if (cloudTeachers.length > 0 && typeof window !== 'undefined') {
-          const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
-          const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
-          existingLocal.forEach((t) => {
-            if (t?.id && (t.passwordHash || t.password)) {
-              localHashById.set(String(t.id), {
-                passwordHash: t.passwordHash || t.password,
-                mustChangePassword: t.mustChangePassword,
+        const wave1Tasks: Array<{ name: string; run: () => Promise<void> }> = [
+          {
+            name: 'settings',
+            run: async () => {
+              const snap = await withTimeout(getDoc(doc(firestore, 'settings', 'general')), perCallTimeoutMs);
+              const local = settingsService.getSettings();
+              const localTs = Math.max(getLocalSettingsUpdatedAt(), local.clientUpdatedAt || 0);
+              const pending = isSettingsPendingCloudSync();
+              if (snap.exists()) {
+                const cloud = snap.data() as SchoolSettings;
+                if (shouldApplyCloudSettings(local, cloud, localTs, pending)) {
+                  settingsService.updateSettings(mergeCloudSettingsPreservingLocalPad(local, cloud), { skipCloudSync: true });
+                } else if (pending || localTs > 0) {
+                  void this.syncSettingsToCloud(local);
+                }
+              } else if (local.schoolName?.trim() || pending) {
+                void this.syncSettingsToCloud(local);
+              }
+            },
+          },
+        {
+          name: 'sms_gateway',
+          run: async () => {
+            if (auth?.currentUser && !auth.currentUser.isAnonymous) {
+              await smsService.loadConfigFromCloud(Math.min(4000, perCallTimeoutMs));
+            }
+          },
+        },
+        {
+          name: 'landing_page',
+          run: async () => {
+            const landingRef = doc(firestore, 'landing_page', 'published');
+            const landingSnap = await withTimeout(getDoc(landingRef), perCallTimeoutMs);
+            if (landingSnap.exists() && typeof window !== 'undefined') {
+              const cloudLanding = landingSnap.data() as LandingPageConfig;
+              localStorage.setItem('sms_landing_published', JSON.stringify(cloudLanding));
+              localStorage.setItem('sms_landing_draft', JSON.stringify(cloudLanding));
+            }
+          },
+        },
+        {
+          name: 'notices',
+          run: async () => {
+            const noticesSnap = await withTimeout(getDocs(collection(firestore, 'notices')), perCallTimeoutMs);
+            const cloudNotices: Notice[] = [];
+            noticesSnap.forEach((docSnap) => {
+              cloudNotices.push({ ...docSnap.data(), id: docSnap.id } as Notice);
+            });
+            if (cloudNotices.length > 0 && typeof window !== 'undefined') {
+              localStorage.setItem('sms_notices', JSON.stringify(cloudNotices));
+            }
+          },
+        },
+        {
+          name: 'teachers',
+          run: async () => {
+            const teachersSnap = await withTimeout(getDocs(collection(firestore, 'teachers')), perCallTimeoutMs);
+            const cloudTeachers: any[] = [];
+            teachersSnap.forEach((docSnap) => {
+              cloudTeachers.push({ ...docSnap.data(), id: docSnap.id });
+            });
+            if (cloudTeachers.length > 0 && typeof window !== 'undefined') {
+              const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+              const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
+              existingLocal.forEach((t) => {
+                if (t?.id && (t.passwordHash || t.password)) {
+                  localHashById.set(String(t.id), {
+                    passwordHash: t.passwordHash || t.password,
+                    mustChangePassword: t.mustChangePassword,
+                  });
+                }
               });
+              const mergedTeachers = cloudTeachers.map((t) => {
+                const localCred = localHashById.get(String(t.id));
+                if (localCred && !t.passwordHash) {
+                  return { ...t, ...localCred };
+                }
+                return t;
+              });
+              localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
+              localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
             }
-          });
-          const mergedTeachers = cloudTeachers.map((t) => {
-            const localCred = localHashById.get(String(t.id));
-            if (localCred && !t.passwordHash) {
-              return { ...t, ...localCred };
+          },
+        },
+        {
+          name: 'classes',
+          run: async () => {
+            const classesSnap = await withTimeout(getDocs(collection(firestore, 'classes')), perCallTimeoutMs);
+            const cloudClasses: any[] = [];
+            classesSnap.forEach((docSnap) => {
+              cloudClasses.push({ ...docSnap.data(), id: docSnap.id });
+            });
+            if (cloudClasses.length > 0 && typeof window !== 'undefined') {
+              cloudClasses.sort((a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99));
+              localStorage.setItem('sms_academic_classes', JSON.stringify(cloudClasses));
             }
-            return t;
-          });
-          localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
-          localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
+          },
+        },
+        {
+          name: 'students',
+          run: async () => {
+            const querySnap = await withTimeout(getDocs(collection(firestore, 'students')), perCallTimeoutMs);
+            const list: Student[] = [];
+            querySnap.forEach((docSnap) => {
+              const data = docSnap.data() as Student;
+              list.push({ ...data, id: docSnap.id });
+            });
+            cloudStudents = list;
+            studentsPulled = true;
+            if (cloudStudents.length > 0 && typeof window !== 'undefined') {
+              localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
+              if (typeof studentService.notifyExternalUpdate === 'function') {
+                studentService.notifyExternalUpdate();
+              } else {
+                studentService.invalidateCache?.();
+                studentService.getAllStudents();
+              }
+            }
+          },
+        },
+      ];
+
+      if (typeof window !== 'undefined') {
+        wave1Tasks.push(
+          {
+            name: 'certificates',
+            run: async () => {
+              const certsSnap = await withTimeout(getDocs(collection(firestore, 'certificates')), perCallTimeoutMs);
+              const cloudCerts: any[] = [];
+              certsSnap.forEach((d) => cloudCerts.push({ ...d.data(), id: d.id }));
+              if (cloudCerts.length > 0) {
+                localStorage.setItem('sms_certificates_history', JSON.stringify(cloudCerts));
+              }
+            },
+          },
+          {
+            name: 'exam_setup',
+            run: async () => {
+              const examDoc = await withTimeout(doc(firestore, 'academic_data', 'exam_setup') ? getDoc(doc(firestore, 'academic_data', 'exam_setup')) : Promise.reject(new Error('invalid ref')), perCallTimeoutMs);
+              if (examDoc.exists()) {
+                const data = examDoc.data();
+                if (Array.isArray(data?.exams) && data.exams.length > 0) {
+                  localStorage.setItem('sms_exam_setup', JSON.stringify(data.exams));
+                }
+              }
+            },
+          },
+          {
+            name: 'omr_store',
+            run: async () => {
+              const omrDoc = await withTimeout(getDoc(doc(firestore, 'academic_data', 'omr_store')), perCallTimeoutMs);
+              if (omrDoc.exists()) {
+                const data = omrDoc.data();
+                if (Array.isArray(data?.sessions) && data.sessions.length > 0) {
+                  localStorage.setItem('sms_omr_sessions', JSON.stringify(data.sessions));
+                }
+                if (Array.isArray(data?.scans) && data.scans.length > 0) {
+                  localStorage.setItem('sms_omr_scans', JSON.stringify(data.scans));
+                }
+              }
+            },
+          },
+          {
+            name: 'exam_marks',
+            run: async () => {
+              const marksSnap = await withTimeout(getDocs(collection(firestore, 'exam_marks')), perCallTimeoutMs);
+              marksSnap.forEach((d) => {
+                const data = d.data();
+                if (data?.storageKey && typeof data?.value === 'string') {
+                  localStorage.setItem(data.storageKey, data.value);
+                }
+              });
+            },
+          },
+          {
+            name: 'attendance_records',
+            run: async () => {
+              const attSnap = await withTimeout(getDocs(collection(firestore, 'attendance_records')), perCallTimeoutMs);
+              attSnap.forEach((d) => {
+                const data = d.data();
+                if (data?.storageKey && typeof data?.value === 'string') {
+                  localStorage.setItem(data.storageKey, data.value);
+                }
+              });
+            },
+          },
+          {
+            name: 'online_applications',
+            run: async () => {
+              const appsSnap = await withTimeout(getDocs(collection(firestore, 'online_applications')), perCallTimeoutMs);
+              const cloudApps: any[] = [];
+              appsSnap.forEach((d) => cloudApps.push({ ...d.data(), id: d.id }));
+              if (cloudApps.length > 0) {
+                localStorage.setItem('sms_online_applications', JSON.stringify(cloudApps));
+              }
+            },
+          }
+        );
+      }
+
+      const wave1Settled = await runBoundedParallel(wave1Tasks, 6, (task) => task.run());
+      wave1Settled.forEach((res, idx) => {
+        if (res.status === 'fulfilled') {
+          coreSuccessCount++;
+        } else {
+          const modName = wave1Tasks[idx].name;
+          timedOutModules.push(modName);
+          console.warn(`[FirebaseSync] Wave 1 module '${modName}' skipped:`, res.reason);
         }
-      } catch (err) {
-        console.warn('[FirebaseSync] Pull teachers skipped:', err);
-      }
-
-      // 4b. Pull Classes & Sections
-      try {
-        const classesSnap = await getDocs(collection(firestore, 'classes'));
-        const cloudClasses: any[] = [];
-        classesSnap.forEach((docSnap) => {
-          cloudClasses.push({ ...docSnap.data(), id: docSnap.id });
-        });
-        if (cloudClasses.length > 0 && typeof window !== 'undefined') {
-          cloudClasses.sort((a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99));
-          localStorage.setItem('sms_academic_classes', JSON.stringify(cloudClasses));
-        }
-      } catch (err) {
-        console.warn('[FirebaseSync] Pull classes skipped:', err);
-      }
-
-      if (onProgress) {
-        onProgress({
-          step: 'শিক্ষার্থীদের তালিকা সংগ্রহ করা হচ্ছে...',
-          current: 40,
-          total: 100,
-          percent: 40,
-          status: 'syncing'
-        });
-      }
-
-      // 5. Pull Students
-      const studentsRef = collection(firestore, 'students');
-      const querySnap = await getDocs(studentsRef);
-      const cloudStudents: Student[] = [];
-
-      querySnap.forEach((docSnap) => {
-        const data = docSnap.data() as Student;
-        cloudStudents.push({
-          ...data,
-          id: docSnap.id
-        });
       });
 
-      if (cloudStudents.length > 0 && typeof window !== 'undefined') {
-        localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
-        if (typeof studentService.notifyExternalUpdate === 'function') {
-          studentService.notifyExternalUpdate();
-        } else {
-          studentService.invalidateCache?.();
-          studentService.getAllStudents();
-        }
-      }
+      this.emitPullProgress({
+        step: 'আর্থিক, রুটিন ও অতিরিক্ত মডিউল সিঙ্ক হচ্ছে...',
+        current: 68,
+        total: 100,
+        percent: 68,
+        status: 'syncing',
+      });
 
-      // 6. Pull Certificates, Exam Setup, Exam Marks, Attendance & Online Applications
       if (typeof window !== 'undefined') {
-        if (onProgress) {
-          onProgress({
-            step: 'পরীক্ষার ফলাফল, সনদপত্র ও হাজিরা সিঙ্ক হচ্ছে...',
-            current: 75,
-            total: 100,
-            percent: 75,
-            status: 'syncing'
-          });
-        }
-
-        // 6a. Pull Certificates
-        try {
-          const certsSnap = await getDocs(collection(firestore, 'certificates'));
-          const cloudCerts: any[] = [];
-          certsSnap.forEach((d) => cloudCerts.push({ ...d.data(), id: d.id }));
-          if (cloudCerts.length > 0) {
-            localStorage.setItem('sms_certificates_history', JSON.stringify(cloudCerts));
-          }
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull certificates skipped:', err);
-        }
-
-        // 6b. Pull Exam Setup
-        try {
-          const examDoc = await getDoc(doc(firestore, 'academic_data', 'exam_setup'));
-          if (examDoc.exists()) {
-            const data = examDoc.data();
-            if (Array.isArray(data?.exams) && data.exams.length > 0) {
-              localStorage.setItem('sms_exam_setup', JSON.stringify(data.exams));
-            }
-          }
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull exam setup skipped:', err);
-        }
-
-        // 6b-2. Pull OMR Sessions & Student-Wise Scan Records
-        try {
-          const omrDoc = await getDoc(doc(firestore, 'academic_data', 'omr_store'));
-          if (omrDoc.exists()) {
-            const data = omrDoc.data();
-            if (Array.isArray(data?.sessions) && data.sessions.length > 0) {
-              localStorage.setItem('sms_omr_sessions', JSON.stringify(data.sessions));
-            }
-            if (Array.isArray(data?.scans) && data.scans.length > 0) {
-              localStorage.setItem('sms_omr_scans', JSON.stringify(data.scans));
-            }
-          }
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull OMR store skipped:', err);
-        }
-
-        // 6c. Pull Exam Marks
-        try {
-          const marksSnap = await getDocs(collection(firestore, 'exam_marks'));
-          marksSnap.forEach((d) => {
-            const data = d.data();
-            if (data?.storageKey && typeof data?.value === 'string') {
-              localStorage.setItem(data.storageKey, data.value);
-            }
-          });
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull exam marks skipped:', err);
-        }
-
-        // 6d. Pull Attendance Records
-        try {
-          const attSnap = await getDocs(collection(firestore, 'attendance_records'));
-          attSnap.forEach((d) => {
-            const data = d.data();
-            if (data?.storageKey && typeof data?.value === 'string') {
-              localStorage.setItem(data.storageKey, data.value);
-            }
-          });
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull attendance skipped:', err);
-        }
-
-        // 6e. Pull Online Applications
-        try {
-          const appsSnap = await getDocs(collection(firestore, 'online_applications'));
-          const cloudApps: any[] = [];
-          appsSnap.forEach((d) => cloudApps.push({ ...d.data(), id: d.id }));
-          if (cloudApps.length > 0) {
-            localStorage.setItem('sms_online_applications', JSON.stringify(cloudApps));
-          }
-        } catch (err) {
-          console.warn('[FirebaseSync] Pull online applications skipped:', err);
-        }
-
-        await this.pullExtendedModulesFromCloud(firestore);
+        const extTimedOut = await this.pullExtendedModulesFromCloud(firestore, perCallTimeoutMs);
+        timedOutModules.push(...extTimedOut);
         if (typeof studentService.notifyExternalUpdate === 'function') {
           studentService.notifyExternalUpdate();
         }
@@ -1579,34 +1657,45 @@ class FirebaseSyncService {
         } catch {}
       }
 
-      const now = new Date().toISOString();
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, now);
+      const resolvedStudentCount = studentsPulled
+        ? cloudStudents.length
+        : studentService.getAllStudents().length;
+
+      const nowIso = new Date().toISOString();
+      if (typeof window !== 'undefined' && coreSuccessCount > 0) {
+        localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, nowIso);
+        writeCloudSyncMeta(undefined, {
+          lastFullPullAt: Date.now(),
+          uid: auth?.currentUser?.uid || 'anonymous',
+          version: CLOUD_SYNC_SCHEMA_VERSION,
+        });
+        try {
+          sessionStorage.setItem('sms_cloud_restore_checked', '1');
+        } catch {}
       }
 
-      if (onProgress) {
-        onProgress({
-          step: 'ক্লাউড থেকে ডাটা সিঙ্ক সম্পন্ন হয়েছে!',
-          current: 100,
-          total: 100,
-          percent: 100,
-          status: 'completed'
-        });
-      }
+      this.emitPullProgress({
+        step: 'ক্লাউড থেকে ডাটা সিঙ্ক সম্পন্ন হয়েছে!',
+        current: 100,
+        total: 100,
+        percent: 100,
+        status: 'completed',
+      });
 
       auditTrailService.addLog({
         action: 'FIREBASE_CLOUD_SYNC_PULL',
         category: 'Cloud Restore',
-        details: `ক্লাউড থেকে ${cloudStudents.length} জন শিক্ষার্থীর ডাটা লোকাল ডিভাইসে রিস্টোর করা হয়েছে।`,
+        details: `ক্লাউড থেকে ${resolvedStudentCount} জন শিক্ষার্থীর ডাটা লোকাল ডিভাইসে সিঙ্ক করা হয়েছে${timedOutModules.length > 0 ? ` (${timedOutModules.length}টি মডিউল আংশিক স্কিপড)` : ''}।`,
         performedBy: 'অ্যাডমিন',
         severity: 'info',
-        status: 'Success'
+        status: 'Success',
       });
 
       return {
-        success: true,
-        studentCount: cloudStudents.length,
-        message: `ক্লাউড থেকে ${cloudStudents.length} জন শিক্ষার্থীর তথ্য সফলভাবে ডিভাইসে সিঙ্ক করা হয়েছে।`
+        success: coreSuccessCount > 0,
+        studentCount: resolvedStudentCount,
+        timedOutModules: timedOutModules.length > 0 ? timedOutModules : undefined,
+        message: `ক্লাউড থেকে ${resolvedStudentCount} জন শিক্ষার্থীর তথ্য সফলভাবে ডিভাইসে সিঙ্ক করা হয়েছে।`,
       };
     } catch (err: any) {
       if (isOfflineOrUnavailableError(err)) {
@@ -1614,18 +1703,25 @@ class FirebaseSyncService {
       } else {
         console.error('[FirebaseSync] pullAllFromCloud failed:', err);
       }
-      if (onProgress) {
-        onProgress({
-          step: 'ক্লাউড থেকে ডাটা নামাতে ব্যর্থ হয়েছে।',
-          current: 0,
-          total: 100,
-          percent: 0,
-          status: 'error',
-          errorMessage: err?.message || 'অজানা ত্রুটি'
-        });
-      }
+      this.emitPullProgress({
+        step: 'ক্লাউড থেকে ডাটা নামাতে ব্যর্থ হয়েছে।',
+        current: 0,
+        total: 100,
+        percent: 0,
+        status: 'error',
+        errorMessage: err?.message || 'অজানা ত্রুটি',
+      });
       throw err;
     }
+    })();
+
+    this.activePullPromise = runPromise;
+    return runPromise.finally(() => {
+      if (this.activePullPromise === runPromise) {
+        this.activePullPromise = null;
+      }
+      cleanup();
+    });
   }
 
   /**
@@ -2288,10 +2384,11 @@ class FirebaseSyncService {
 
   private async pullCollectionDocs(
     firestore: Firestore,
-    collectionName: string
+    collectionName: string,
+    timeoutMs: number = 6000
   ): Promise<Array<Record<string, any>> | null> {
     try {
-      const snap = await getDocs(collection(firestore, collectionName));
+      const snap = await withTimeout(getDocs(collection(firestore, collectionName)), timeoutMs);
       const docs: Array<Record<string, any>> = [];
       snap.forEach((d) => {
         const raw = d.data();
@@ -2671,8 +2768,12 @@ class FirebaseSyncService {
     return total;
   }
 
-  private async pullExtendedModulesFromCloud(firestore: Firestore): Promise<void> {
-    if (typeof localStorage === 'undefined') return;
+  private async pullExtendedModulesFromCloud(
+    firestore: Firestore,
+    timeoutMs: number = 6000
+  ): Promise<string[]> {
+    if (typeof localStorage === 'undefined') return [];
+    const timedOut: string[] = [];
 
     const directArrayPulls: Array<[string, string]> = [
       ['fee_invoices', 'sms_fee_invoices'],
@@ -2693,66 +2794,97 @@ class FirebaseSyncService {
       ['alumni_archive', 'sms_alumni_archive'],
     ];
 
-    for (const [colName, storageKey] of directArrayPulls) {
-      const pulled = await this.pullCollectionDocs(firestore, colName);
-      if (pulled && pulled.length > 0) {
-        localStorage.setItem(storageKey, JSON.stringify(pulled));
-      }
-    }
-
-    const pulledLedgers = await this.pullCollectionDocs(firestore, 'fee_ledgers');
-    if (pulledLedgers && pulledLedgers.length > 0) {
-      const existing = this.readLocalJson<Record<string, any>>('sms_student_fee_ledgers', {});
-      const merged = { ...existing };
-      pulledLedgers.forEach((item) => {
-        const key = String(item.studentId || item.id);
-        if (key) merged[key] = item;
-      });
-      localStorage.setItem('sms_student_fee_ledgers', JSON.stringify(merged));
-    }
-
-    const pulledStipends = await this.pullCollectionDocs(firestore, 'stipend_students');
-    if (pulledStipends && pulledStipends.length > 0) {
-      localStorage.setItem('sms_stipend_students', JSON.stringify(pulledStipends));
-      const stipendById = new Map(pulledStipends.map((s) => [String(s.studentId || s.id), s]));
-      const students = this.readLocalJson<any[]>('sms_students', []);
-      if (students.length > 0) {
-        const enriched = students.map((st) => {
-          const match = stipendById.get(String(st.id));
-          if (!match) return st;
-          return {
-            ...st,
-            isStipend: match.isStipend ?? true,
-            stipendCategory: match.stipendCategory ?? st.stipendCategory,
-            stipendStatus: match.stipendStatus ?? st.stipendStatus,
-          };
-        });
-        localStorage.setItem('sms_students', JSON.stringify(enriched));
-      }
-    }
-
     const academicPulls: Array<{ docId: string; storageKey: string; fieldCandidates: string[] }> = [
       { docId: 'curriculum_subjects', storageKey: 'sms_curriculum_subjects', fieldCandidates: ['subjects', 'items', 'curriculum'] },
       { docId: 'session_setup', storageKey: 'sms_academic_sessions', fieldCandidates: ['sessions'] },
       { docId: 'class_routines', storageKey: 'sms_master_class_routine', fieldCandidates: ['routines', 'slots'] },
     ];
 
-    for (const cfg of academicPulls) {
-      try {
-        const snap = await getDoc(doc(firestore, 'academic_data', cfg.docId));
-        if (snap.exists()) {
-          const d = snap.data();
-          for (const field of cfg.fieldCandidates) {
-            if (Array.isArray(d?.[field]) && d[field].length > 0) {
-              localStorage.setItem(cfg.storageKey, JSON.stringify(d[field]));
-              break;
+    const tasks: Array<{ name: string; run: () => Promise<void> }> = [
+      ...directArrayPulls.map(([colName, storageKey]) => ({
+        name: colName,
+        run: async () => {
+          const pulled = await this.pullCollectionDocs(firestore, colName, timeoutMs);
+          if (pulled === null) {
+            timedOut.push(colName);
+            return;
+          }
+          if (pulled.length > 0) {
+            localStorage.setItem(storageKey, JSON.stringify(pulled));
+          }
+        },
+      })),
+      {
+        name: 'fee_ledgers',
+        run: async () => {
+          const pulledLedgers = await this.pullCollectionDocs(firestore, 'fee_ledgers', timeoutMs);
+          if (pulledLedgers === null) {
+            timedOut.push('fee_ledgers');
+            return;
+          }
+          if (pulledLedgers.length > 0) {
+            const existing = this.readLocalJson<Record<string, any>>('sms_student_fee_ledgers', {});
+            const merged = { ...existing };
+            pulledLedgers.forEach((item) => {
+              const key = String(item.studentId || item.id);
+              if (key) merged[key] = item;
+            });
+            localStorage.setItem('sms_student_fee_ledgers', JSON.stringify(merged));
+          }
+        },
+      },
+      {
+        name: 'stipend_students',
+        run: async () => {
+          const pulledStipends = await this.pullCollectionDocs(firestore, 'stipend_students', timeoutMs);
+          if (pulledStipends === null) {
+            timedOut.push('stipend_students');
+            return;
+          }
+          if (pulledStipends.length > 0) {
+            localStorage.setItem('sms_stipend_students', JSON.stringify(pulledStipends));
+            const stipendById = new Map(pulledStipends.map((s) => [String(s.studentId || s.id), s]));
+            const students = this.readLocalJson<any[]>('sms_students', []);
+            if (students.length > 0) {
+              const enriched = students.map((st) => {
+                const match = stipendById.get(String(st.id));
+                if (!match) return st;
+                return {
+                  ...st,
+                  isStipend: match.isStipend ?? true,
+                  stipendCategory: match.stipendCategory ?? st.stipendCategory,
+                  stipendStatus: match.stipendStatus ?? st.stipendStatus,
+                };
+              });
+              localStorage.setItem('sms_students', JSON.stringify(enriched));
             }
           }
-        }
-      } catch (err) {
-        console.warn(`[FirebaseSync] Pull academic_data/${cfg.docId} skipped:`, err);
-      }
-    }
+        },
+      },
+      ...academicPulls.map((cfg) => ({
+        name: `academic_data/${cfg.docId}`,
+        run: async () => {
+          try {
+            const snap = await withTimeout(getDoc(doc(firestore, 'academic_data', cfg.docId)), timeoutMs);
+            if (snap.exists()) {
+              const d = snap.data();
+              for (const field of cfg.fieldCandidates) {
+                if (Array.isArray(d?.[field]) && d[field].length > 0) {
+                  localStorage.setItem(cfg.storageKey, JSON.stringify(d[field]));
+                  break;
+                }
+              }
+            }
+          } catch (err) {
+            timedOut.push(`academic_data/${cfg.docId}`);
+            console.warn(`[FirebaseSync] Pull academic_data/${cfg.docId} skipped:`, err);
+          }
+        },
+      })),
+    ];
+
+    await runBoundedParallel(tasks, 6, (t) => t.run());
+    return timedOut;
   }
 
   /**

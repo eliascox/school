@@ -150,16 +150,12 @@ export default function PublicMobileAppPage() {
         }
         if (!didInitialCloudPullRef.current) {
           didInitialCloudPullRef.current = true;
-          setSyncing(true);
           firebaseSyncService
-            .pullAllFromCloud()
-            .then(() => {
-              if (active) loadLocalAppData();
+            .ensureWorkspaceHydratedFromCloud({ reason: 'mobile-app-mount' })
+            .then((res) => {
+              if (active && !res.skipped) loadLocalAppData();
             })
-            .catch(() => {})
-            .finally(() => {
-              if (active) setSyncing(false);
-            });
+            .catch(() => {});
         }
       } else {
         if (stopLiveSync) {
@@ -205,7 +201,7 @@ export default function PublicMobileAppPage() {
     if (syncing) return;
     setSyncing(true);
     try {
-      await firebaseSyncService.pullAllFromCloud();
+      await firebaseSyncService.pullAllFromCloud(undefined, { force: true, reason: 'mobile-manual-sync' });
       loadLocalAppData();
     } catch {
       // Offline fallback — local data remains intact

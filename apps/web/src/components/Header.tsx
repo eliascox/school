@@ -548,7 +548,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         await syncQueueService.syncAll();
         const { firebaseSyncService } = await import('@/services/firebaseSyncService');
         if (firebaseSyncService.getCloudAuthUser()) {
-          const pullRes = await firebaseSyncService.pullAllFromCloud();
+          const pullRes = await firebaseSyncService.pullAllFromCloud(undefined, { force: true, reason: 'header-manual-sync' });
           showToast(pullRes.message, 'success');
         }
       } catch {
