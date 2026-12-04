@@ -39,3 +39,12 @@ Thumbs.db
 */.turbo/
 
 .github/
+
+# Local SQLite databases & server keystores
+*.db
+*.db-wal
+*.db-shm
+.keys/
+*/.keys/
+cloud_vault_backups/
+*/cloud_vault_backups/

@@ -7,30 +7,54 @@ service firebase.storage {
       return request.auth != null;
     }
 
+    function isEmailVerifiedWhenPresent() {
+      return !('email' in request.auth.token) ||
+             request.auth.token.email == null ||
+             request.auth.token.email_verified == true;
+    }
+
+    function isAuthenticated() {
+      return isSignedIn() && isEmailVerifiedWhenPresent();
+    }
+
     function isAdmin() {
-      return isSignedIn() && request.auth.token.role == 'admin';
+      return (isSignedIn() && request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1') ||
+             (isAuthenticated() &&
+              ('role' in request.auth.token) &&
+              request.auth.token.role is string &&
+              request.auth.token.role == 'admin');
+    }
+
+    function isTeacher() {
+      return isAuthenticated() &&
+             ('role' in request.auth.token) &&
+             request.auth.token.role is string &&
+             request.auth.token.role == 'teacher';
     }
 
     function isStaff() {
-      return isSignedIn() && (
-        request.auth.token.role == 'admin' ||
-        request.auth.token.role == 'teacher'
-      );
+      return isAdmin() || isTeacher();
     }
 
     function isSafeImage() {
       return request.resource != null &&
         request.resource.size < 2 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)');
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
     }
 
     function isSafeDocument() {
       return request.resource != null &&
         request.resource.size < 5 * 1024 * 1024 &&
         (
-          request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)') ||
+          request.resource.contentType.matches('image/(jpeg|jpg|png|webp)') ||
           request.resource.contentType == 'application/pdf'
         );
+    }
+
+    function isValidPublicApplicationUpload(appId, fileName) {
+      return appId.matches('^APP-[A-Za-z0-9_-]{4,64}$') &&
+             fileName.matches('^[A-Za-z0-9._-]{1,120}\\.(jpg|jpeg|png|webp)$') &&
+             isSafeImage();
     }
 
     // Public school branding, hero & notice attachments (read public, write admin only)
@@ -54,17 +78,17 @@ service firebase.storage {
       allow delete: if isAdmin();
     }
 
-    // Public online admission photo uploads (bounded image-only create, staff read, admin delete)
+    // Public online admission photo uploads (strict APP-* prefix, image extension, staff read, admin update/delete)
     match /public_applications/{appId}/{fileName} {
       allow read: if isStaff();
-      allow create: if isSafeImage();
+      allow create: if isValidPublicApplicationUpload(appId, fileName) || isAdmin();
       allow update, delete: if isAdmin();
     }
 
     // Encrypted system backups (admin only)
     match /backups/{fileName} {
       allow read: if isAdmin();
-      allow write: if isAdmin() && (request.resource == null || request.resource.size < 25 * 1024 * 1024);
+      allow write: if isAdmin() && request.resource != null && request.resource.size < 25 * 1024 * 1024;
       allow delete: if isAdmin();
     }
 

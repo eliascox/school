@@ -37,4 +37,28 @@ describe('Next.js 16 + Firebase 13 UI Wiring Contracts', () => {
     const syncSvc = readSrc('services/firebaseSyncService.ts');
     expect(syncSvc).toContain('toAuthorizedCloudAdminMeta');
   });
+
+  it('keeps firestore.rules and storage.rules admin & staff guards aligned', () => {
+    const repoRoot = path.resolve(process.cwd(), '..', '..');
+    const firestoreRules = fs.readFileSync(path.join(repoRoot, 'firestore.rules'), 'utf8');
+    const storageRules = fs.readFileSync(path.join(repoRoot, 'storage.rules'), 'utf8');
+
+    for (const rulesText of [firestoreRules, storageRules]) {
+      expect(rulesText).toContain("request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1'");
+      expect(rulesText).toContain('isEmailVerifiedWhenPresent()');
+      expect(rulesText).toContain('isAuthenticated()');
+      expect(rulesText).toContain("('role' in request.auth.token)");
+      expect(rulesText).toContain('request.auth.token.role is string');
+      expect(rulesText).toContain('return isAdmin() || isTeacher();');
+    }
+
+    expect(storageRules).toContain('isValidPublicApplicationUpload(appId, fileName)');
+    expect(storageRules).toContain("^APP-[A-Za-z0-9_-]{4,64}$");
+
+    const gitignore = fs.readFileSync(path.join(repoRoot, '.gitignore'), 'utf8');
+    expect(gitignore).toContain('*.db');
+    expect(gitignore).toContain('*.db-wal');
+    expect(gitignore).toContain('*.db-shm');
+    expect(gitignore).toContain('.keys/');
+  });
 });
