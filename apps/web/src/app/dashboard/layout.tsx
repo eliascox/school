@@ -12,10 +12,14 @@ import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { shouldPauseDashboardGuardForCloudRestore } from '@/components/auth/firebaseAuthState';
 import { languageService, AppLanguage } from '@/services/languageService';
-import { getDashboardRedirect, normalizePath } from '@/lib/routeAccess';
 import {
-  ADMIN_MOBILE_BOTTOM_TABS,
-  TEACHER_MOBILE_BOTTOM_TABS,
+  getDashboardRedirect,
+  isAdminLikeRole,
+  normalizePath,
+  type SessionRole,
+} from '@/lib/routeAccess';
+import {
+  getMobileBottomTabsForRole,
   isNavHrefActive,
 } from '@/config/navigationConfig';
 import {
@@ -45,11 +49,11 @@ const HeaderFallback = () => (
 );
 
 function MobileBottomNav({
-  isAdmin,
+  role,
   isSidebarOpen,
   onOpenMenu,
 }: {
-  isAdmin: boolean;
+  role: SessionRole | null | undefined;
   isSidebarOpen: boolean;
   onOpenMenu: () => void;
 }) {
@@ -84,7 +88,7 @@ function MobileBottomNav({
   }, []);
 
   const queryLookup = createLiveQueryLookup(searchParams, liveSearch);
-  const tabs = isAdmin ? ADMIN_MOBILE_BOTTOM_TABS : TEACHER_MOBILE_BOTTOM_TABS;
+  const tabs = getMobileBottomTabsForRole(role);
 
   const warmPrefetch = (href: string) => {
     const canonical = toCanonicalRouteHref(href);
@@ -378,7 +382,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ? firebaseAuth.identity.email || firebaseAuth.identity.uid
           : null
       );
-      if (firebaseAuth.isAdmin && session === null) {
+      if (firebaseAuth.status === 'authenticated' && session === null) {
         teacherAuthService
           .tryRestoreVerifiedCloudAdminSession()
           .then((restored) => {
@@ -396,7 +400,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return () => {
       active = false;
     };
-  }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity, session]);
+  }, [firebaseAuth.ready, firebaseAuth.status, firebaseAuth.isAdmin, firebaseAuth.identity, session]);
 
   // Central route guard — evaluated synchronously on every render/navigation so a
   // forbidden page is never painted, and allowed navigation never flashes a loader.
@@ -405,7 +409,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     shouldPauseDashboardGuardForCloudRestore({
       hasSession: false,
       firebaseStatus: firebaseAuth.status,
-      firebaseIsAdmin: firebaseAuth.isAdmin,
+      firebaseIsAdmin: firebaseAuth.status === 'authenticated',
       cloudAdminRestoreAttempted,
     });
   const redirectTo =
@@ -433,7 +437,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (session === undefined || waitingForFirebaseRestore || redirectTo) return <LoadingScreen />;
 
-  const isAdmin = session?.role === 'admin';
+  const isAdmin = isAdminLikeRole(session?.role);
   const normalizedPath = normalizePath(pathname);
   const isFlushSubHeaderRoute =
     normalizedPath === '/dashboard/students' ||
@@ -533,7 +537,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <Suspense fallback={null}>
         <MobileBottomNav
-          isAdmin={isAdmin}
+          role={session?.role}
           isSidebarOpen={isSidebarOpen}
           onOpenMenu={toggleSidebar}
         />

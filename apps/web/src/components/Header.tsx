@@ -50,6 +50,12 @@ import { themeService, AppTheme } from '@/services/themeService';
 import { syncQueueService, SyncStatus } from '@/services/syncQueueService';
 import { leaveService } from '@/services/leaveService';
 import {
+  isAdminLikeRole,
+  isSuperAdminRole,
+  ROLE_LABELS_BN,
+  ROLE_LABELS_EN,
+} from '@/lib/routeAccess';
+import {
   URL_QUERY_CHANGED_EVENT,
   areSessionsEqual,
   createLiveQueryLookup,
@@ -84,6 +90,14 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
     return {
       title: lang === 'en' ? 'Analytics & Exports' : 'অ্যানালিটিক্স ও এক্সপোর্ট',
       icon: <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5 text-sky-600" />
+    };
+  }
+
+  // 1c. User & Role Management (Super Admin)
+  if (pathname.includes('/dashboard/users')) {
+    return {
+      title: lang === 'en' ? 'Users & Roles' : 'ইউজার ও রোল ম্যানেজমেন্ট',
+      icon: <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
@@ -614,7 +628,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         </button>
 
         {/* ✉️ TEACHER LEAVE APPLICATIONS ALERT BADGE (FOR PRINCIPAL/ADMIN) */}
-        {session.role === 'admin' && pendingLeavesCount > 0 && (
+        {isAdminLikeRole(session.role) && pendingLeavesCount > 0 && (
           <Link
             href="/dashboard/leaves/"
             prefetch={false}
@@ -756,28 +770,35 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
         <div className="flex items-center gap-2 lg:gap-3">
           <div
             className={`w-8 h-8 lg:w-9 lg:h-9 rounded-full flex items-center justify-center font-bold text-xs lg:text-sm shrink-0 ${
-              session.role === 'admin'
-                ? 'bg-emerald-100 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-300'
-                : 'bg-emerald-100 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+              isSuperAdminRole(session.role)
+                ? 'bg-[#0B5D3B]/15 dark:bg-emerald-950 border border-[#0B5D3B]/30 dark:border-emerald-700 text-[#0B5D3B] dark:text-emerald-300'
+                : session.role === 'accounts'
+                  ? 'bg-amber-100 dark:bg-amber-950 border border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300'
+                  : 'bg-emerald-100 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
             }`}
           >
-            {session.role === 'admin' ? 'AD' : (session.teacherName?.charAt(0).toUpperCase() || 'T')}
+            {session.role === 'super_admin'
+              ? 'SA'
+              : session.role === 'admin'
+                ? 'AD'
+                : session.role === 'accounts'
+                  ? 'AC'
+                  : session.teacherName?.charAt(0).toUpperCase() || 'T'}
           </div>
           <div className="hidden sm:block">
             <div className="flex items-center gap-1">
               <span className="font-semibold text-sm text-slate-800 dark:text-slate-200">
-                {session.role === 'admin' ? (currentLang === 'bn' ? 'অ্যাডমিন ইউজার' : 'Admin User') : session.teacherName}
+                {session.teacherName ||
+                  (currentLang === 'en' ? ROLE_LABELS_EN[session.role] : ROLE_LABELS_BN[session.role])}
               </span>
-              {session.role === 'admin' ? (
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              {isAdminLikeRole(session.role) ? (
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
               ) : (
                 <UserIcon className="w-4 h-4 text-blue-500" />
               )}
             </div>
             <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight font-medium">
-              {session.role === 'admin' 
-                ? (currentLang === 'bn' ? 'প্রধান প্রশাসক' : 'Administrator') 
-                : (currentLang === 'bn' ? 'শিক্ষক' : 'Teacher')}
+              {currentLang === 'en' ? ROLE_LABELS_EN[session.role] : ROLE_LABELS_BN[session.role]}
             </span>
           </div>
 

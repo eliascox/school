@@ -648,7 +648,7 @@ class TeacherRBACService {
   }
 
   canCreateNotice(role?: string): boolean {
-    return role === 'admin';
+    return role === 'super_admin' || role === 'admin';
   }
 
   /**
@@ -666,14 +666,14 @@ class TeacherRBACService {
   }
 
   canApproveLeave(role?: string): boolean {
-    return role === 'admin';
+    return role === 'super_admin' || role === 'admin';
   }
 
   /**
    * 8. Result Consolidation & Tabulation Finalization: Restricted to Admin / Exam Controller
    */
   canConsolidateResults(role?: string): boolean {
-    return role === 'admin';
+    return role === 'super_admin' || role === 'admin';
   }
 
   /**

@@ -181,7 +181,7 @@ function CertificatesPageContent() {
   }, [certificates, filterType, filterClass, filterStatus, listSearch]);
 
   const creatorLabel =
-    currentUser?.role === 'admin'
+    currentUser?.role === 'admin' || currentUser?.role === 'super_admin'
       ? 'প্রধান শিক্ষক / অ্যাডমিন'
       : currentUser?.teacherName
       ? `${currentUser.teacherName} (শিক্ষক)`
@@ -193,7 +193,7 @@ function CertificatesPageContent() {
       return showAlert('error', 'সনদ বাতিলের কারণ উল্লেখ করুন!');
     }
     const canceller =
-      currentUser?.role === 'admin'
+      currentUser?.role === 'admin' || currentUser?.role === 'super_admin'
         ? 'প্রধান শিক্ষক (অ্যাডমিন)'
         : currentUser?.teacherName || 'কর্তৃপক্ষ';
     certificateService.cancelCertificate(cancelModalCert.id, cancelReasonInput.trim(), canceller);

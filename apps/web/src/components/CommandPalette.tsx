@@ -146,7 +146,7 @@ export default function CommandPalette() {
   }, [isOpen]);
 
   const staticCommands: CommandItem[] = useMemo(() => {
-    const isAdmin = session?.role === 'admin';
+    const isAdmin = session?.role === 'admin' || session?.role === 'super_admin';
     const nextLang: AppLanguage = lang === 'bn' ? 'en' : 'bn';
 
     const items: CommandItem[] = [
@@ -668,7 +668,7 @@ export default function CommandPalette() {
     if (!trimmed || !isOpen) return [];
 
     const matches: CommandItem[] = [];
-    const isAdmin = session?.role === 'admin';
+    const isAdmin = session?.role === 'admin' || session?.role === 'super_admin';
 
     try {
       const students = studentService.getAllStudents();

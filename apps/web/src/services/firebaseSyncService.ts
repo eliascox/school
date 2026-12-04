@@ -23,19 +23,29 @@ import {
   DESIGNATED_FIREBASE_ADMIN_UID,
   resolveFirebaseIdentity,
   toAuthorizedCloudAdminMeta,
+  type FirebaseAuthIdentity,
 } from '../lib/firebaseAuthCore';
 import { firebaseAuthService } from './firebaseAuthService';
 import { studentService, Student } from './studentService';
 import {
   settingsService,
   SchoolSettings,
+  getLocalSettingsUpdatedAt,
   isSettingsPendingCloudSync,
   markSettingsPendingCloudSync,
+  mergeCloudSettingsPreservingLocalPad,
   shouldApplyCloudSettings,
 } from './settingsService';
 import { classSectionService } from './classSectionService';
 import { auditTrailService } from './auditTrailService';
-import { landingPageService, LandingPageConfig } from './landingPageService';
+import {
+  landingPageService,
+  LandingPageConfig,
+  DEFAULT_ACADEMIC_CONFIG,
+  buildPublicTeacherDirectory,
+  buildLiveClassStats,
+  mergeCloudSettingsIntoLandingConfig,
+} from './landingPageService';
 import { noticeService, Notice } from './noticeService';
 import { teacherAuthService, TeacherAccount } from './teacherAuthService';
 import { smsService } from './smsService';
@@ -49,6 +59,132 @@ const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
   'phone', 'email', 'birthRegNo', 'prevSchoolName', 'prevGpa',
   'currentAddress', 'permanentAddress', 'photo', 'appliedAt', 'status'
 ]);
+
+/**
+ * Exact allowlist for Firestore `landing_page/published` (`isValidLandingPageConfig` in firestore.rules).
+ */
+export const ALLOWED_LANDING_PAGE_KEYS = new Set([
+  'version', 'lastUpdatedAt', 'updatedBy', 'header', 'hero', 'sections',
+  'stats', 'services', 'about', 'achievers', 'facilities', 'gallery',
+  'academic', 'blog', 'faq', 'contact', 'mobileApp', 'footer', 'theme',
+  'seo', 'updatedAt', 'createdAt', 'schoolId',
+]);
+
+const MAX_LANDING_INLINE_MEDIA_CHARS = 160_000;
+const MAX_LANDING_CLOUD_PAYLOAD_CHARS = 820_000;
+
+function sanitizeLandingDeep(value: any, maxDataUrlLen: number): any {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === 'string') {
+    if (value.startsWith('data:') && value.length > maxDataUrlLen) {
+      return '';
+    }
+    return value;
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : 0;
+  }
+  if (typeof value === 'boolean') return value;
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => sanitizeLandingDeep(item, maxDataUrlLen))
+      .filter((item) => item !== undefined);
+  }
+  if (typeof value === 'object') {
+    // Strip Firestore Timestamp-like objects from nested maps
+    if (typeof (value as any).toDate === 'function') {
+      try {
+        return (value as any).toDate().toISOString();
+      } catch {
+        return '';
+      }
+    }
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      const cleaned = sanitizeLandingDeep(v, maxDataUrlLen);
+      if (cleaned !== undefined) {
+        out[k] = cleaned;
+      }
+    }
+    return out;
+  }
+  return undefined;
+}
+
+/**
+ * Sanitizes a `LandingPageConfig` so it strictly matches `isValidLandingPageConfig`
+ * in `firestore.rules` and stays safely beneath Firestore's 1MB document limit.
+ */
+export function sanitizeLandingConfigForCloudDoc(config: LandingPageConfig): Record<string, any> {
+  const buildPass = (maxDataUrlLen: number): Record<string, any> => {
+    const out: Record<string, any> = {};
+    for (const [key, value] of Object.entries(config as unknown as Record<string, any>)) {
+      if (!ALLOWED_LANDING_PAGE_KEYS.has(key)) continue;
+      if (key === 'updatedAt' || key === 'createdAt' || key === 'schoolId') continue;
+      if (value === undefined || value === null) continue;
+      const cleaned = sanitizeLandingDeep(value, maxDataUrlLen);
+      if (cleaned !== undefined) {
+        out[key] = cleaned;
+      }
+    }
+    return out;
+  };
+
+  let payload = buildPass(MAX_LANDING_INLINE_MEDIA_CHARS);
+  try {
+    if (JSON.stringify(payload).length > MAX_LANDING_CLOUD_PAYLOAD_CHARS) {
+      payload = buildPass(40_000);
+    }
+    if (JSON.stringify(payload).length > MAX_LANDING_CLOUD_PAYLOAD_CHARS) {
+      payload = buildPass(0);
+    }
+  } catch {
+    // Keep sanitized payload as-is
+  }
+  return payload;
+}
+
+/**
+ * Extracts sanitized public teacher directory & live student count from a
+ * `landing_page/published` Firestore document so fresh/anonymous browsers render
+ * real school data without querying protected `teachers` or `students` collections.
+ */
+export function extractPublicDirectoryFromCloudLanding(
+  landingConfig?: LandingPageConfig | null
+): { teachers?: TeacherAccount[]; totalStudents?: number } {
+  if (!landingConfig) return {};
+  const result: { teachers?: TeacherAccount[]; totalStudents?: number } = {};
+
+  const publicTeachers = landingConfig.academic?.publicTeachers;
+  if (Array.isArray(publicTeachers)) {
+    result.teachers = publicTeachers
+      .filter((t) => t && typeof t.name === 'string' && t.name.trim() !== '')
+      .map((t, idx) => ({
+        id: t.id || `TCH-${101 + idx}`,
+        name: t.name,
+        designation: t.designation || 'সহকারী শিক্ষক',
+        subject: t.subject || 'সাধারণ বিভাগ',
+        qualification: t.qualification || '',
+        mobile: '',
+        email: '',
+        ...(t.isClassTeacherOf ? { isClassTeacherOf: t.isClassTeacherOf } : {}),
+        ...(t.photo ? { photo: t.photo } : {}),
+      } as TeacherAccount & { photo?: string }));
+  }
+
+  const stats = landingConfig.stats;
+  if (stats) {
+    if (typeof stats.totalStudentsOverride === 'number' && stats.totalStudentsOverride >= 0) {
+      result.totalStudents = stats.totalStudentsOverride;
+    } else if (stats.statsSource === 'live' && Array.isArray(stats.classStats)) {
+      result.totalStudents = stats.classStats.reduce((sum, item) => sum + (Number(item?.count) || 0), 0);
+    }
+  }
+
+  return result;
+}
 
 const ALLOWED_FEE_INVOICE_KEYS = new Set([
   'id', 'invoiceNo', 'invoiceId', 'studentId', 'studentName', 'roll',
@@ -259,6 +395,52 @@ const SETTINGS_MEDIA_KEYS_BOUNDED = [
   'principalSignature',
 ] as const;
 
+const FIRESTORE_SIGNATURE_SAFE_LIMIT = 240_000;
+
+/**
+ * Exact allowlist synchronized with `firestore.rules` `isValidSchoolSettings(data)`
+ * (server-managed fields `updatedAt`, `createdAt`, `schoolId` are set explicitly in `setDoc`).
+ */
+export const ALLOWED_SCHOOL_SETTINGS_KEYS = new Set<string>([
+  'schoolName', 'schoolNameEn', 'schoolLogo', 'schoolPhoto', 'principalSignature',
+  'customBorderPng', 'customBorders', 'selectedBorderId', 'address', 'addressEn',
+  'eiin', 'estdYear', 'principalName', 'principalNameEn', 'principalTitle',
+  'principalTitleEn', 'classTeacherTitle', 'guardianTitle', 'showWatermark',
+  'watermarkText', 'watermarkOpacity', 'phone', 'email', 'website',
+  'showClassSelection', 'showSectionSelection', 'showRollInput', 'language',
+  'theme', 'onlineAdmissionEnabled', 'uploadedPadTemplateUrl', 'uploadedPadType',
+  'uploadedPadFileName', 'uploadedPadFileSize', 'uploadedPadUpdatedAt',
+  'activePadMode', 'padMargins', 'padHeaderFields', 'padFontSize',
+  'padLineHeight', 'padSignatureGap', 'padRefPrefix', 'committeeMembers',
+  'clientUpdatedAt', 'apiBackendUrl',
+]);
+
+const VALID_EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+const VALID_API_BACKEND_RE = /^https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?$/;
+const VALID_MEDIA_PATH_RE = /^(https?:\/\/|\/|data:image\/(jpeg|pjpeg|png|webp);base64,)/;
+const VALID_ATTACHMENT_PATH_RE = /^(https?:\/\/|\/|data:image\/(jpeg|pjpeg|png|webp);base64,|data:application\/pdf;base64,)/;
+
+const SETTINGS_STRING_LIMITS: Record<string, number> = {
+  schoolName: 200,
+  schoolNameEn: 200,
+  selectedBorderId: 100,
+  address: 400,
+  addressEn: 400,
+  eiin: 30,
+  estdYear: 20,
+  principalName: 120,
+  principalNameEn: 120,
+  principalTitle: 120,
+  principalTitleEn: 120,
+  classTeacherTitle: 120,
+  guardianTitle: 120,
+  watermarkText: 200,
+  phone: 50,
+  website: 250,
+  uploadedPadFileName: 200,
+  padRefPrefix: 120,
+};
+
 export function sanitizeSettingsForCloudDoc(
   settings: Partial<SchoolSettings>
 ): { payload: Record<string, any>; trimmedMediaFields: string[] } {
@@ -266,15 +448,114 @@ export function sanitizeSettingsForCloudDoc(
   const trimmedMediaFields: string[] = [];
 
   for (const [k, v] of Object.entries(settings || {})) {
-    if (v === undefined) continue;
-    if (
-      (SETTINGS_MEDIA_KEYS_BOUNDED as readonly string[]).includes(k) &&
-      typeof v === 'string' &&
-      v.length > FIRESTORE_MEDIA_FIELD_SAFE_LIMIT
-    ) {
-      trimmedMediaFields.push(k);
+    if (v === undefined || v === null) continue;
+    if (!ALLOWED_SCHOOL_SETTINGS_KEYS.has(k)) continue;
+
+    if ((SETTINGS_MEDIA_KEYS_BOUNDED as readonly string[]).includes(k)) {
+      if (typeof v !== 'string') continue;
+      const trimmedVal = v.trim();
+      const maxLimit = k === 'principalSignature' ? FIRESTORE_SIGNATURE_SAFE_LIMIT : FIRESTORE_MEDIA_FIELD_SAFE_LIMIT;
+      const pattern = k === 'uploadedPadTemplateUrl' ? VALID_ATTACHMENT_PATH_RE : VALID_MEDIA_PATH_RE;
+      if (trimmedVal.length > maxLimit || (trimmedVal !== '' && !pattern.test(trimmedVal))) {
+        trimmedMediaFields.push(k);
+        continue;
+      }
+      payload[k] = trimmedVal;
       continue;
     }
+
+    if (k === 'email') {
+      const cleanEmail = typeof v === 'string' ? v.trim() : '';
+      payload[k] = cleanEmail === '' || VALID_EMAIL_RE.test(cleanEmail) ? cleanEmail.slice(0, 160) : '';
+      continue;
+    }
+
+    if (k === 'apiBackendUrl') {
+      const cleanUrl = typeof v === 'string' ? v.trim().replace(/\/+$/, '') : '';
+      payload[k] = cleanUrl === '' || VALID_API_BACKEND_RE.test(cleanUrl) ? cleanUrl.slice(0, 200) : '';
+      continue;
+    }
+
+    if (k in SETTINGS_STRING_LIMITS) {
+      payload[k] = String(v).slice(0, SETTINGS_STRING_LIMITS[k]);
+      continue;
+    }
+
+    if (k === 'language') {
+      if (v === 'bn' || v === 'en') payload[k] = v;
+      continue;
+    }
+    if (k === 'theme') {
+      if (v === 'light' || v === 'dark') payload[k] = v;
+      continue;
+    }
+    if (k === 'uploadedPadType') {
+      if (v === 'image' || v === 'pdf') payload[k] = v;
+      continue;
+    }
+    if (k === 'activePadMode') {
+      if (v === 'uploaded' || v === 'preprinted') payload[k] = v;
+      continue;
+    }
+
+    if (k === 'watermarkOpacity') {
+      const n = Number(v);
+      if (Number.isFinite(n)) payload[k] = Math.min(1, Math.max(0, n));
+      continue;
+    }
+    if (k === 'padFontSize') {
+      const n = Number(v);
+      if (Number.isFinite(n)) payload[k] = Math.min(48, Math.max(6, n));
+      continue;
+    }
+    if (k === 'padLineHeight') {
+      const n = Number(v);
+      if (Number.isFinite(n)) payload[k] = Math.min(5, Math.max(0.5, n));
+      continue;
+    }
+    if (k === 'padSignatureGap') {
+      const n = Number(v);
+      if (Number.isFinite(n)) payload[k] = Math.min(20, Math.max(0, n));
+      continue;
+    }
+    if (k === 'uploadedPadFileSize') {
+      const n = Number(v);
+      if (Number.isFinite(n)) payload[k] = Math.min(20_000_000, Math.max(0, Math.trunc(n)));
+      continue;
+    }
+    if (k === 'clientUpdatedAt') {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0 && n <= 9_999_999_999_999) payload[k] = Math.trunc(n);
+      continue;
+    }
+
+    if (k === 'padMargins' && typeof v === 'object' && !Array.isArray(v)) {
+      const m = v as Record<string, unknown>;
+      const cleanMargins: Record<string, number> = {};
+      for (const mk of ['top', 'left', 'right', 'bottom']) {
+        const n = Number(m[mk]);
+        if (Number.isFinite(n)) cleanMargins[mk] = n;
+      }
+      payload[k] = cleanMargins;
+      continue;
+    }
+
+    if (k === 'padHeaderFields' && typeof v === 'object' && !Array.isArray(v)) {
+      const entries = Object.entries(v as Record<string, unknown>).slice(0, 20);
+      payload[k] = Object.fromEntries(entries);
+      continue;
+    }
+
+    if (k === 'customBorders' && Array.isArray(v)) {
+      payload[k] = v.slice(0, 20);
+      continue;
+    }
+
+    if (k === 'committeeMembers' && Array.isArray(v)) {
+      payload[k] = v.slice(0, 100);
+      continue;
+    }
+
     payload[k] = v;
   }
 
@@ -306,6 +587,86 @@ class FirebaseSyncService {
   private liveSyncListeners: Array<(state: LiveSyncRuntimeState) => void> = [];
   private liveEventListeners: Array<(event: LiveSyncEvent) => void> = [];
   private storageBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
+  private publicLandingSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Builds a fresh, schema-safe `LandingPageConfig` snapshot enriched with live
+   * school settings, PII-free public teacher directory, and real student counts.
+   */
+  private buildEnrichedPublishedLandingConfig(baseConfig?: LandingPageConfig): LandingPageConfig {
+    const published = baseConfig || landingPageService.getPublishedConfig();
+    const currentSettings = settingsService.getSettings();
+    const mergedWithSettings = mergeCloudSettingsIntoLandingConfig(published, currentSettings);
+
+    const students = studentService.getAllStudents();
+    const teachers = teacherAuthService.getAllTeachers();
+    const publicTeachers = buildPublicTeacherDirectory(teachers);
+
+    const nextStats = { ...mergedWithSettings.stats };
+    if (students.length > 0) {
+      const liveStats = buildLiveClassStats(students, mergedWithSettings.stats?.classStats);
+      nextStats.classStats = liveStats.classStats;
+      nextStats.totalStudentsOverride = liveStats.totalStudents;
+      nextStats.statsSource = 'live';
+    }
+    if (publicTeachers.length > 0) {
+      nextStats.totalTeachersOverride = publicTeachers.length;
+    }
+
+    const nextAcademic = {
+      ...(mergedWithSettings.academic || DEFAULT_ACADEMIC_CONFIG),
+      ...(publicTeachers.length > 0 ? { publicTeachers } : {}),
+    };
+
+    return {
+      ...mergedWithSettings,
+      stats: nextStats,
+      academic: nextAcademic,
+      lastUpdatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Debounced background publisher that refreshes `landing_page/published`
+   * whenever authenticated admin updates settings, teachers, or students so that
+   * anonymous visitors on brand-new browsers always see live school data.
+   */
+  private schedulePublicLandingSnapshotSync(): void {
+    if (typeof window === 'undefined' || !db || !auth?.currentUser) return;
+    if (this.publicLandingSnapshotTimer) {
+      clearTimeout(this.publicLandingSnapshotTimer);
+    }
+    this.publicLandingSnapshotTimer = setTimeout(() => {
+      this.publicLandingSnapshotTimer = null;
+      this.publishPublicSnapshotToCloud().catch(() => {});
+    }, 1200);
+  }
+
+  public async publishPublicSnapshotToCloud(): Promise<void> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const enriched = this.buildEnrichedPublishedLandingConfig();
+      const firestore = db as Firestore;
+      const landingRef = doc(firestore, 'landing_page', 'published');
+      const sanitized = sanitizeLandingConfigForCloudDoc(enriched);
+      await withTimeout(
+        setDoc(
+          landingRef,
+          {
+            ...sanitized,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId,
+          },
+          { merge: true }
+        ),
+        6000
+      );
+    } catch (err) {
+      console.warn('[FirebaseSync] Public landing snapshot publish warning:', err);
+    }
+  }
 
   public getCloudAuthUser(): CloudAuthUser | null {
     if (!auth?.currentUser) return null;
@@ -322,6 +683,52 @@ class FirebaseSyncService {
     return {
       uid: identity.uid,
       email: identity.email,
+    };
+  }
+
+  public async getVerifiedCloudIdentity(): Promise<FirebaseAuthIdentity | null> {
+    if (typeof window === 'undefined') return null;
+    const identity = await firebaseAuthService.waitUntilReady(3000);
+    if (!identity || identity.role === 'unauthorized') return null;
+    return identity;
+  }
+
+  public async signInWithStaffCustomToken(
+    customToken: string
+  ): Promise<{
+    success: boolean;
+    message: string;
+    identity?: FirebaseAuthIdentity | null;
+    user?: CloudAuthUser;
+    errorCode?: string;
+  }> {
+    const res = await firebaseAuthService.signInWithStaffCustomToken(customToken);
+    if (!res.success || !res.identity) {
+      return {
+        success: false,
+        errorCode: res.code,
+        message: res.message,
+      };
+    }
+
+    const user: CloudAuthUser = {
+      uid: res.identity.uid,
+      email: res.identity.email,
+    };
+    if (typeof window !== 'undefined' && res.identity.isAdmin) {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY_CLOUD_AUTH_META,
+          JSON.stringify({ ...user, signedInAt: Date.now() })
+        );
+      } catch {}
+    }
+    this.notifyLiveSyncState();
+    return {
+      success: true,
+      identity: res.identity,
+      user,
+      message: res.message,
     };
   }
 
@@ -636,12 +1043,13 @@ class FirebaseSyncService {
 
       reportProgress('ল্যান্ডিং পেইজ ও নোটিশ ক্লাউডে পাঠানো হচ্ছে...', 10, 100);
 
-      // 2. Landing Page Published Config
+      // 2. Landing Page Published Config (enriched with live settings, public teacher directory & live class stats)
       try {
-        const publishedLanding = landingPageService.getPublishedConfig();
+        const enrichedLanding = this.buildEnrichedPublishedLandingConfig();
+        const sanitizedLanding = sanitizeLandingConfigForCloudDoc(enrichedLanding);
         const landingRef = doc(firestore, 'landing_page', 'published');
         await setDoc(landingRef, {
-          ...publishedLanding,
+          ...sanitizedLanding,
           updatedAt: serverTimestamp(),
           schoolId: firebaseConfig.projectId
         }, { merge: true });
@@ -933,12 +1341,22 @@ class FirebaseSyncService {
     try {
       await this.waitForCloudAuthReady();
       canonicalizeLocalStorageKeys();
-      // 1. Pull Settings
+      // 1. Pull Settings (timestamp + non-empty field guarded so cloud never wipes newer local edits)
       const settingsRef = doc(firestore, 'settings', 'general');
       const settingsSnap = await getDoc(settingsRef);
+      const localSettings = settingsService.getSettings();
+      const localTs = Math.max(getLocalSettingsUpdatedAt(), localSettings.clientUpdatedAt || 0);
+      const pendingLocal = isSettingsPendingCloudSync();
       if (settingsSnap.exists()) {
         const cloudSettings = settingsSnap.data() as SchoolSettings;
-        settingsService.updateSettings(cloudSettings, { skipCloudSync: true });
+        if (shouldApplyCloudSettings(localSettings, cloudSettings, localTs, pendingLocal)) {
+          const merged = mergeCloudSettingsPreservingLocalPad(localSettings, cloudSettings);
+          settingsService.updateSettings(merged, { skipCloudSync: true });
+        } else if (pendingLocal || localTs > 0) {
+          void this.syncSettingsToCloud(localSettings);
+        }
+      } else if (localSettings.schoolName?.trim() || pendingLocal) {
+        void this.syncSettingsToCloud(localSettings);
       }
 
       // 1b. Admin-only Permanent SMS Gateway Config auto-restore across devices
@@ -1230,6 +1648,7 @@ class FirebaseSyncService {
         }, { merge: true }),
         5000
       );
+      this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Single student auto-sync failed (queued offline):', err);
     }
@@ -1245,6 +1664,7 @@ class FirebaseSyncService {
       const firestore = db as Firestore;
       const stRef = doc(firestore, 'students', studentId);
       await deleteDoc(stRef);
+      this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Single student deletion failed in cloud:', err);
     }
@@ -1308,6 +1728,7 @@ class FirebaseSyncService {
         5000
       );
       markSettingsPendingCloudSync(false);
+      this.schedulePublicLandingSnapshotSync();
       if (trimmedMediaFields.length > 0) {
         return {
           success: true,
@@ -1332,9 +1753,11 @@ class FirebaseSyncService {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
     try {
       await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
       const firestore = db as Firestore;
       const landingRef = doc(firestore, 'landing_page', 'published');
-      const sanitized = this.sanitizeFirestoreObject(config as unknown as Record<string, any>);
+      const enriched = this.buildEnrichedPublishedLandingConfig(config);
+      const sanitized = sanitizeLandingConfigForCloudDoc(enriched);
       await withTimeout(
         setDoc(
           landingRef,
@@ -1345,7 +1768,7 @@ class FirebaseSyncService {
           },
           { merge: true }
         ),
-        5000
+        6000
       );
     } catch (err) {
       console.warn('[FirebaseSync] Cloud landing page sync warning:', err);
@@ -1403,13 +1826,14 @@ class FirebaseSyncService {
         withTimeout(getDoc(doc(firestore, 'settings', 'general'))),
         withTimeout(getDoc(doc(firestore, 'landing_page', 'published'))),
         withTimeout(getDocs(collection(firestore, 'notices'))),
+        withTimeout(getDocs(collection(firestore, 'classes'))),
       ];
       if (options?.includeStudentCount) {
         tasks.push(withTimeout(getCountFromServer(collection(firestore, 'students'))));
       }
 
       const settled = await Promise.allSettled(tasks);
-      const [settingsRes, landingRes, noticesRes, countRes] = settled;
+      const [settingsRes, landingRes, noticesRes, classesRes, countRes] = settled;
 
       if (settingsRes?.status === 'fulfilled' && settingsRes.value.exists()) {
         result.settings = settingsRes.value.data() as SchoolSettings;
@@ -1417,6 +1841,13 @@ class FirebaseSyncService {
 
       if (landingRes?.status === 'fulfilled' && landingRes.value.exists()) {
         result.landingConfig = landingRes.value.data() as LandingPageConfig;
+        const extracted = extractPublicDirectoryFromCloudLanding(result.landingConfig);
+        if (extracted.teachers) {
+          result.teachers = extracted.teachers;
+        }
+        if (typeof extracted.totalStudents === 'number') {
+          result.totalStudents = extracted.totalStudents;
+        }
       }
 
       if (noticesRes?.status === 'fulfilled') {
@@ -1424,18 +1855,30 @@ class FirebaseSyncService {
         noticesRes.value.forEach((docSnap: any) => {
           noticesList.push({ ...docSnap.data(), id: docSnap.id } as Notice);
         });
-        if (noticesList.length > 0) {
-          noticesList.sort((a, b) => {
-            if (a.isPinned && !b.isPinned) return -1;
-            if (!a.isPinned && b.isPinned) return 1;
-            return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
-          });
-          result.notices = noticesList;
-        }
+        noticesList.sort((a, b) => {
+          if (a.isPinned && !b.isPinned) return -1;
+          if (!a.isPinned && b.isPinned) return 1;
+          return new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime();
+        });
+        result.notices = noticesList;
       }
 
       if (countRes?.status === 'fulfilled') {
         result.totalStudents = countRes.value.data().count;
+      } else if (
+        typeof result.totalStudents !== 'number' &&
+        classesRes?.status === 'fulfilled'
+      ) {
+        let sumFromClasses = 0;
+        classesRes.value.forEach((docSnap: any) => {
+          const data = docSnap.data();
+          if (typeof data?.totalStudents === 'number' && data.totalStudents > 0) {
+            sumFromClasses += data.totalStudents;
+          }
+        });
+        if (sumFromClasses > 0) {
+          result.totalStudents = sumFromClasses;
+        }
       }
 
       return result;
@@ -1476,7 +1919,15 @@ class FirebaseSyncService {
           doc(firestore, 'landing_page', 'published'),
           (snap) => {
             if (snap.exists()) {
-              callback({ landingConfig: snap.data() as LandingPageConfig });
+              const landingConfig = snap.data() as LandingPageConfig;
+              const extracted = extractPublicDirectoryFromCloudLanding(landingConfig);
+              callback({
+                landingConfig,
+                ...(extracted.teachers ? { teachers: extracted.teachers } : {}),
+                ...(typeof extracted.totalStudents === 'number'
+                  ? { totalStudents: extracted.totalStudents }
+                  : {}),
+              });
             }
           },
           (err) => console.warn('[FirebaseSync] Cloud landing snapshot warning:', err)
@@ -2361,6 +2812,7 @@ class FirebaseSyncService {
         },
         { merge: true }
       );
+      this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Teacher cloud sync warning:', err);
     }
@@ -2376,6 +2828,7 @@ class FirebaseSyncService {
       if (!auth?.currentUser) return;
       const firestore = db as Firestore;
       await deleteDoc(doc(firestore, 'teachers', String(teacherId)));
+      this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Teacher cloud delete warning:', err);
     }
@@ -2427,7 +2880,10 @@ class FirebaseSyncService {
       const firestore = db as Firestore;
       const unsubs: Unsubscribe[] = [];
 
-      // 1. Live School Settings (timestamp-guarded so newer local edits are never clobbered)
+      // 1. Live School Settings (timestamp + non-empty guarded so newer local edits are never clobbered)
+      if (isSettingsPendingCloudSync()) {
+        void this.syncSettingsToCloud(settingsService.getSettings());
+      }
       unsubs.push(
         onSnapshot(
           doc(firestore, 'settings', 'general'),
@@ -2435,16 +2891,14 @@ class FirebaseSyncService {
             if (!snap.exists()) return;
             const cloudSettings = snap.data() as Partial<SchoolSettings>;
             const localSettings = settingsService.getSettings();
-            if (
-              shouldApplyCloudSettings(
-                localSettings,
-                cloudSettings,
-                localSettings.clientUpdatedAt || 0,
-                isSettingsPendingCloudSync()
-              )
-            ) {
-              settingsService.updateSettings(cloudSettings, { skipCloudSync: true });
+            const localTs = Math.max(getLocalSettingsUpdatedAt(), localSettings.clientUpdatedAt || 0);
+            const pendingLocal = isSettingsPendingCloudSync();
+            if (shouldApplyCloudSettings(localSettings, cloudSettings, localTs, pendingLocal)) {
+              const merged = mergeCloudSettingsPreservingLocalPad(localSettings, cloudSettings);
+              settingsService.updateSettings(merged, { skipCloudSync: true });
               this.recordLiveSyncTouch('settings', 1);
+            } else if (pendingLocal) {
+              void this.syncSettingsToCloud(localSettings);
             }
           },
           (err) => console.warn('[LiveSync] settings listener note:', err?.code || err)

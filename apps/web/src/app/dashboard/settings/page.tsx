@@ -92,7 +92,7 @@ export default function SettingsPage() {
   useEffect(() => {
     const currSession = teacherAuthService.getSession();
     setSession(currSession);
-    if (currSession && currSession.role !== 'admin') {
+    if (currSession && currSession.role !== 'admin' && currSession.role !== 'super_admin') {
       router.replace('/dashboard/teacher-portal');
     }
   }, [router]);
@@ -269,7 +269,7 @@ export default function SettingsPage() {
   }
 
   // RBAC Access Guard
-  if (session && session.role !== 'admin') {
+  if (session && session.role !== 'admin' && session.role !== 'super_admin') {
     return (
       <div className="max-w-xl mx-auto my-12 bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-sm">
         <h2 className="text-xl font-black text-slate-900 dark:text-white">অনুমতি নেই</h2>
@@ -314,7 +314,7 @@ export default function SettingsPage() {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      settingsService.updateSettings(formData, { skipCloudSync: true });
+      settingsService.updateSettings(formData, { skipCloudSync: true, markLocalEdit: true });
 
       try {
         landingPageService.syncWithSchoolSettings(formData, true);
@@ -349,7 +349,7 @@ export default function SettingsPage() {
                   success: false,
                   warning: 'লোকাল ডিভাইসে সেভ হয়েছে; ক্লাউড সিঙ্ক ব্যাকগ্রাউন্ডে চলছে।',
                 }),
-              3500,
+              6500,
             ),
           ),
         ]);
@@ -376,11 +376,13 @@ export default function SettingsPage() {
       setSavedSuccess(true);
       showToast(
         cloudSyncNote
-          ? `সফলভাবে সংরক্ষিত! (${cloudSyncNote})`
+          ? cloudSynced
+            ? `সফলভাবে সংরক্ষিত! (${cloudSyncNote})`
+            : `লোকাল সেভ হয়েছে, তবে ক্লাউড সিঙ্ক সম্পন্ন হয়নি: ${cloudSyncNote}`
           : cloudSynced
-            ? 'সকল পরিবর্তন লোকাল ও ক্লাউডে সফলভাবে সংরক্ষিত হয়েছে।'
-            : 'সকল পরিবর্তন সফলভাবে সংরক্ষিত হয়েছে।',
-        'success',
+            ? 'সকল পরিবর্তন লোকাল ও ক্লাউড ফায়ারস্টোরে স্থায়ীভাবে সংরক্ষিত হয়েছে।'
+            : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে (ক্লাউড সিঙ্ক যাচাই করুন)।',
+        cloudSynced ? 'success' : 'warning',
       );
       window.setTimeout(() => setSavedSuccess(false), 4000);
     } finally {

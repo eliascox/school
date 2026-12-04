@@ -21,6 +21,7 @@ import {
   recordOtpChallengeInFirestore,
   resolveOtpSigningSecret,
   verifySealedOtpChallenge,
+  type OtpResetRole,
 } from '@/lib/smsGatewayServer';
 
 function getClientIp(req: NextRequest): string {
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
       viaRelay: Boolean(gateway?.outboundProxyUrl),
       serviceAccountConfigured: saReady,
       adminSmsResetSupported: Boolean(gateway && saReady),
+      staffSmsResetSupported: Boolean(gateway && saReady),
       teacherSmsResetSupported: Boolean(gateway && saReady),
       isVercel: Boolean(process.env.VERCEL),
     },
@@ -95,7 +97,13 @@ export async function POST(req: NextRequest) {
   }
 
   const action = body.action === 'verify_reset' ? 'verify_reset' : 'request';
-  const role: 'admin' | 'teacher' = body.role === 'admin' ? 'admin' : 'teacher';
+  const rawRole = typeof body.role === 'string' ? body.role.trim().toLowerCase() : 'teacher';
+  const role: OtpResetRole =
+    rawRole === 'admin'
+      ? 'admin'
+      : rawRole === 'staff' || rawRole === 'super_admin' || rawRole === 'accounts'
+        ? 'staff'
+        : 'teacher';
   const cleanPhone = normalizeBdPhone(typeof body.phone === 'string' ? body.phone : '');
   const clientIp = getClientIp(req);
 
@@ -150,6 +158,7 @@ export async function POST(req: NextRequest) {
       role,
       phone: cleanPhone,
       teachers: directory.teachers,
+      staffAccounts: directory.staffAccounts,
       adminRecoveryPhone: directory.adminRecoveryPhone,
       adminUid: directory.adminUid,
     });
@@ -255,21 +264,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const minPassLen = role === 'admin' ? 6 : 4;
+  const isPrivilegedRole = role === 'admin' || role === 'staff';
+  const minPassLen = isPrivilegedRole ? 6 : 4;
   if (!newPassword || newPassword.length < minPassLen) {
     return NextResponse.json(
       {
         success: false,
-        error:
-          role === 'admin'
-            ? 'অ্যাডমিন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
-            : 'নতুন পিন / পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।',
+        error: isPrivilegedRole
+          ? 'অ্যাডমিন / স্টাফ পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'
+          : 'নতুন পিন / পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে।',
       },
       { status: 400, headers: cors }
     );
   }
 
-  if (role === 'admin' && isWeakAdminPassword(newPassword)) {
+  if (isPrivilegedRole && isWeakAdminPassword(newPassword)) {
     return NextResponse.json(
       {
         success: false,
@@ -331,6 +340,31 @@ export async function POST(req: NextRequest) {
         success: true,
         loginId: updateRes.email,
         message: 'অভিনন্দন! অ্যাডমিন পাসওয়ার্ড সফলভাবে রিসেট হয়েছে। এখন নতুন পাসওয়ার্ড দিয়ে লগইন করুন।',
+      },
+      { status: 200, headers: cors }
+    );
+  }
+
+  if (role === 'staff') {
+    const secureHash = await hashPassword(newPassword);
+    const patchedStaff = await patchFirestoreDocumentAdmin('staff_accounts', verify.targetId, {
+      passwordHash: secureHash,
+      mustChangePassword: false,
+      updatedAt: new Date().toISOString(),
+    });
+    if (!patchedStaff) {
+      return NextResponse.json(
+        { success: false, error: 'স্টাফ অ্যাকাউন্টের নতুন পাসওয়ার্ড ক্লাউডে সংরক্ষণ করতে ব্যর্থ হয়েছে।' },
+        { status: 502, headers: cors }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        accountId: verify.targetId,
+        loginId: cleanPhone,
+        message: 'অভিনন্দন! আপনার স্টাফ অ্যাকাউন্টের নতুন পাসওয়ার্ড সফলভাবে সেট হয়েছে। এখন লগইন করুন।',
       },
       { status: 200, headers: cors }
     );

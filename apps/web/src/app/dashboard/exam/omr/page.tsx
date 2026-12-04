@@ -129,7 +129,7 @@ export default function OmrStudioAndScannerPage() {
     };
   }, [contextMenuOpen]);
 
-  const isAdmin = userSession?.role === 'admin';
+  const isAdmin = userSession?.role === 'admin' || userSession?.role === 'super_admin';
   const isTeacher = userSession?.role === 'teacher';
   const teacherIdentifier = userSession?.teacherId || userSession?.teacherName || '';
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
@@ -282,7 +282,7 @@ export default function OmrStudioAndScannerPage() {
   }, [activeSession]);
 
   const userDisplayName =
-    userSession?.teacherName || (userSession?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক');
+    userSession?.teacherName || (userSession?.role === 'admin' || userSession?.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক');
 
   const handleSelectExistingSession = (sess: OmrExamSession) => {
     setSelectedExamTitle(sess.examTitle);

@@ -93,7 +93,7 @@ export default function AttendancePage() {
   const classKey = `${selectedGrade}-${selectedBranch}`;
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
 
-  const isAdminRole = session?.role === 'admin';
+  const isAdminRole = session?.role === 'admin' || session?.role === 'super_admin';
   const isTeacherRole = session?.role === 'teacher';
   const teacherIdentifier = session?.teacherId || session?.teacherName || '';
   const isCurrentClassTeacher = isTeacherRole
@@ -163,7 +163,7 @@ export default function AttendancePage() {
       grade: selectedGrade,
       branch: selectedBranch,
       records: updatedList,
-      performedBy: session?.teacherName || (session?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক')
+      performedBy: session?.teacherName || (session?.role === 'admin' || session?.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক')
     });
     setAttendanceRevision((prev) => prev + 1);
     setSaveSuccessMsg(true);
@@ -568,7 +568,7 @@ export default function AttendancePage() {
           selectedDate={selectedDate}
           selectedGrade={selectedGrade}
           selectedBranch={selectedBranch}
-          performedBy={session?.teacherName || (session?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক')}
+          performedBy={session?.teacherName || (session?.role === 'admin' || session?.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক')}
           canTakeAttendance={canTakeAttendance}
           onAttendanceUpdated={loadAttendanceStudents}
         />

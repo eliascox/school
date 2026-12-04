@@ -1,4 +1,4 @@
-import { normalizePath } from '@/lib/routeAccess';
+import { normalizePath, SessionRole } from '@/lib/routeAccess';
 
 export type NavIconKey =
   | 'dashboard'
@@ -76,6 +76,7 @@ export interface MainNavItemConfig {
   badgeKey?: NavBadgeKey;
   badgeColor?: string;
   liveDot?: boolean;
+  superAdminOnly?: boolean;
   subItems?: SubNavItemConfig[];
 }
 
@@ -648,6 +649,21 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
         ],
       },
       {
+        id: 'users_rbac',
+        title: 'Users & Roles',
+        titleBn: 'ইউজার ও রোল ম্যানেজমেন্ট',
+        href: '/dashboard/users',
+        icon: 'userCheck',
+        iconColor: 'text-[#0B5D3B] dark:text-emerald-400',
+        superAdminOnly: true,
+        badge: 'Super',
+        badgeBn: 'সুপার',
+        badgeColor:
+          'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30',
+        keywords:
+          'users roles super admin accounts staff login password access permissions ইউজার রোল সুপার অ্যাডমিন একাউন্স অ্যাকাউন্ট',
+      },
+      {
         id: 'settings',
         title: 'Settings',
         titleBn: 'প্রতিষ্ঠান সেটিংস',
@@ -784,6 +800,105 @@ export const ADMIN_MOBILE_BOTTOM_TABS: MobileBottomTabConfig[] = [
   { id: 'mb_menu', label: 'Menu', labelBn: 'মেনু', icon: 'grid', action: 'openMenu' },
 ];
 
+export const ACCOUNTS_NAV_SECTIONS: NavSectionConfig[] = [
+  {
+    id: 'accounts_finance',
+    header: 'Finance & Accounts',
+    headerBn: 'হিসাব ও অর্থ ব্যবস্থাপনা',
+    items: [
+      {
+        id: 'acc_fees',
+        title: 'Student Fees & Dues',
+        titleBn: 'শিক্ষার্থী ফি আদায়',
+        href: '/dashboard/finance?tab=student_fees',
+        icon: 'wallet',
+        iconColor: 'text-[#0B5D3B] dark:text-emerald-400',
+        accent: 'emerald',
+        keywords: 'fees collection dues receipt tuition accounts ফি আদায় বকেয়া রসিদ',
+      },
+      {
+        id: 'acc_expenses',
+        title: 'Expenses & Vouchers',
+        titleBn: 'আয়-ব্যয় ও ভাউচার',
+        href: '/dashboard/finance?tab=expenses',
+        icon: 'receipt',
+        iconColor: 'text-amber-600 dark:text-amber-400',
+        keywords: 'expenses vouchers income daily cash ব্যয় ভাউচার',
+      },
+      {
+        id: 'acc_payroll',
+        title: 'Staff Payroll',
+        titleBn: 'শিক্ষক বেতন ও ভাতা',
+        href: '/dashboard/finance?tab=payroll',
+        icon: 'banknote',
+        iconColor: 'text-emerald-600 dark:text-emerald-400',
+        keywords: 'payroll salary staff teacher বেতন ভাতা',
+      },
+      {
+        id: 'acc_bank',
+        title: 'Bank & Cash',
+        titleBn: 'ব্যাংক ও ক্যাশ',
+        href: '/dashboard/finance?tab=bank',
+        icon: 'landmark',
+        iconColor: 'text-sky-600 dark:text-sky-400',
+        keywords: 'bank cash balance deposit ব্যাংক ক্যাশ',
+      },
+      {
+        id: 'acc_ledger',
+        title: 'General Ledger',
+        titleBn: 'জেনারেল লেজার ও রিপোর্ট',
+        href: '/dashboard/ledger',
+        icon: 'fileBarChart',
+        iconColor: 'text-teal-600 dark:text-teal-400',
+        keywords: 'ledger accounting statement trial balance লেজার হিসাব রিপোর্ট',
+      },
+      {
+        id: 'acc_stipend',
+        title: 'Stipend Management',
+        titleBn: 'উপবৃত্তি ব্যবস্থাপনা',
+        href: '/dashboard/stipend',
+        icon: 'award',
+        iconColor: 'text-amber-600 dark:text-amber-400',
+        keywords: 'stipend scholarship hsp উপবৃত্তি',
+      },
+    ],
+  },
+  {
+    id: 'accounts_reference',
+    header: 'Directory & Notices',
+    headerBn: 'শিক্ষার্থী ও নোটিশ',
+    items: [
+      {
+        id: 'acc_students',
+        title: 'Student Directory',
+        titleBn: 'শিক্ষার্থী তালিকা',
+        href: '/dashboard/students',
+        icon: 'users',
+        iconColor: 'text-slate-600 dark:text-slate-300',
+        badgeKey: 'students',
+        keywords: 'students directory roll lookup শিক্ষার্থী তালিকা',
+      },
+      {
+        id: 'acc_notices',
+        title: 'Notice Board',
+        titleBn: 'নোটিশ বোর্ড',
+        href: '/dashboard/notices',
+        icon: 'bell',
+        iconColor: 'text-orange-600 dark:text-orange-400',
+        keywords: 'notices announcements নোটিশ বোর্ড',
+      },
+    ],
+  },
+];
+
+export const ACCOUNTS_MOBILE_BOTTOM_TABS: MobileBottomTabConfig[] = [
+  { id: 'amb_fees', label: 'Fees', labelBn: 'ফি আদায়', href: '/dashboard/finance?tab=student_fees', icon: 'wallet' },
+  { id: 'amb_exp', label: 'Expenses', labelBn: 'ব্যয়', href: '/dashboard/finance?tab=expenses', icon: 'receipt' },
+  { id: 'amb_payroll', label: 'Payroll', labelBn: 'বেতন', href: '/dashboard/finance?tab=payroll', icon: 'banknote' },
+  { id: 'amb_ledger', label: 'Ledger', labelBn: 'লেজার', href: '/dashboard/ledger', icon: 'fileBarChart' },
+  { id: 'amb_menu', label: 'Menu', labelBn: 'মেনু', icon: 'grid', action: 'openMenu' },
+];
+
 export const TEACHER_MOBILE_BOTTOM_TABS: MobileBottomTabConfig[] = [
   { id: 'tmb_home', label: 'Home', labelBn: 'হোম', href: '/dashboard/teacher-portal?tab=home', icon: 'dashboard' },
   { id: 'tmb_attendance', label: 'Attendance', labelBn: 'হাজিরা', href: '/dashboard/academic/attendance', icon: 'attendance' },
@@ -791,6 +906,26 @@ export const TEACHER_MOBILE_BOTTOM_TABS: MobileBottomTabConfig[] = [
   { id: 'tmb_routine', label: 'Routine', labelBn: 'রুটিন', href: '/dashboard/routine', icon: 'calendar' },
   { id: 'tmb_menu', label: 'Menu', labelBn: 'মেনু', icon: 'grid', action: 'openMenu' },
 ];
+
+export function getNavSectionsForRole(role: SessionRole | null | undefined): NavSectionConfig[] {
+  if (role === 'super_admin') return ADMIN_NAV_SECTIONS;
+  if (role === 'admin') {
+    return ADMIN_NAV_SECTIONS.map((sec) => ({
+      ...sec,
+      items: sec.items.filter((item) => !item.superAdminOnly),
+    })).filter((sec) => sec.items.length > 0);
+  }
+  if (role === 'accounts') return ACCOUNTS_NAV_SECTIONS;
+  return TEACHER_NAV_SECTIONS;
+}
+
+export function getMobileBottomTabsForRole(
+  role: SessionRole | null | undefined,
+): MobileBottomTabConfig[] {
+  if (role === 'super_admin' || role === 'admin') return ADMIN_MOBILE_BOTTOM_TABS;
+  if (role === 'accounts') return ACCOUNTS_MOBILE_BOTTOM_TABS;
+  return TEACHER_MOBILE_BOTTOM_TABS;
+}
 
 export interface QueryLookup {
   get: (key: string) => string | null;

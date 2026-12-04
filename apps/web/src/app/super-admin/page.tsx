@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { teacherAuthService } from '@/services/teacherAuthService';
+import { getRoleHomeRoute, isSuperAdminRole } from '@/lib/routeAccess';
 import { 
   centralAdminService, 
   ExtendedSchoolData 
@@ -75,8 +76,8 @@ export default function SuperAdminPage() {
 
   useEffect(() => {
     const session = teacherAuthService.getSession();
-    if (!session || session.role !== 'admin') {
-      router.replace('/login');
+    if (!session || !isSuperAdminRole(session.role)) {
+      router.replace(session ? getRoleHomeRoute(session.role) : '/login');
       return;
     }
     setIsAuthorized(true);

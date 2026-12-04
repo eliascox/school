@@ -6,6 +6,12 @@ import { auditTrailService } from './auditTrailService';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { buildApiUrl } from '@/lib/apiOrigin';
+import { DESIGNATED_FIREBASE_ADMIN_UID } from '@/lib/firebaseAuthCore';
+import {
+  getRoleHomeRoute,
+  ROLE_LABELS_BN,
+  type SessionRole,
+} from '@/lib/routeAccess';
 
 export interface TeacherAccount {
   id: string; // TCH-101
@@ -22,7 +28,9 @@ export interface TeacherAccount {
 }
 
 export interface UserSession {
-  role: 'admin' | 'teacher';
+  role: SessionRole;
+  accountId?: string;
+  username?: string;
   teacherId?: string;
   teacherName?: string;
   cloudUid?: string;
@@ -84,7 +92,8 @@ function getSessionSigningSecret(): string {
 }
 
 function computeSessionSignature(s: UserSession): string {
-  const payload = `${getSessionSigningSecret()}|${s.role}|${s.teacherId || 'ROOT'}|${s.loginAt || 0}|${s.expiresAt || 0}`;
+  const actorId = s.teacherId || s.accountId || 'ROOT';
+  const payload = `${getSessionSigningSecret()}|${s.role}|${actorId}|${s.loginAt || 0}|${s.expiresAt || 0}`;
   let h1 = 0xdeadbeef ^ payload.length;
   let h2 = 0x41c6ce57 ^ payload.length;
   for (let i = 0; i < payload.length; i++) {
@@ -208,14 +217,24 @@ export const teacherAuthService = {
 
     try {
       const { firebaseSyncService } = await import('./firebaseSyncService');
-      const verifiedUser = await firebaseSyncService.getVerifiedCloudAdminUser();
-      if (!verifiedUser) return null;
+      const identity = await firebaseSyncService.getVerifiedCloudIdentity();
+      if (!identity || identity.role === 'unauthorized') return null;
+
+      const resolvedRole: SessionRole = identity.isSuperAdmin
+        ? 'super_admin'
+        : identity.role === 'accounts'
+          ? 'accounts'
+          : identity.role === 'teacher'
+            ? 'teacher'
+            : 'admin';
 
       const restored: UserSession = {
-        role: 'admin',
-        teacherName: 'প্রধান শিক্ষক / অ্যাডমিন',
-        cloudUid: verifiedUser.uid,
-        cloudEmail: verifiedUser.email || undefined,
+        role: resolvedRole,
+        accountId: identity.accountId || undefined,
+        teacherId: identity.teacherId || undefined,
+        teacherName: identity.displayName || ROLE_LABELS_BN[resolvedRole],
+        cloudUid: identity.uid,
+        cloudEmail: identity.email || undefined,
         authSource: 'firebase-cloud',
       };
       teacherAuthService.setSession(restored);
@@ -737,7 +756,8 @@ export const teacherAuthService = {
   ): Promise<{
     success: boolean;
     message: string;
-    role?: 'admin' | 'teacher';
+    role?: SessionRole;
+    redirectTo?: string;
     cloudSynced?: boolean;
     studentCount?: number;
     requiresCloudAuth?: boolean;
@@ -795,9 +815,12 @@ export const teacherAuthService = {
             // Non-fatal if storage quota is tight
           }
 
+          const isSuper = cloudRes.user.uid === DESIGNATED_FIREBASE_ADMIN_UID;
+          const resolvedRole: SessionRole = isSuper ? 'super_admin' : 'admin';
+
           const session: UserSession = {
-            role: 'admin',
-            teacherName: 'প্রধান শিক্ষক / অ্যাডমিন',
+            role: resolvedRole,
+            teacherName: isSuper ? 'সুপার অ্যাডমিন (প্রধান শিক্ষক)' : 'অ্যাডমিন',
             cloudUid: cloudRes.user.uid,
             cloudEmail: cloudRes.user.email || cleanInput,
             authSource: 'firebase-cloud',
@@ -824,7 +847,7 @@ export const teacherAuthService = {
           auditTrailService.addLog({
             action: 'CLOUD_ADMIN_LOGIN_SUCCESS',
             category: 'Security',
-            details: `Firebase Cloud Admin (${cloudRes.user.email || cleanInput}) সফলভাবে লগইন ও ডাটা সিঙ্ক করেছেন (${studentCount} জন শিক্ষার্থী)।`,
+            details: `Firebase Cloud ${isSuper ? 'Super Admin' : 'Admin'} (${cloudRes.user.email || cleanInput}) সফলভাবে লগইন ও ডাটা সিঙ্ক করেছেন (${studentCount} জন শিক্ষার্থী)।`,
             performedBy: cloudRes.user.email || cleanInput,
             severity: 'info',
             status: 'Success',
@@ -832,12 +855,13 @@ export const teacherAuthService = {
 
           return {
             success: true,
-            role: 'admin',
+            role: resolvedRole,
+            redirectTo: getRoleHomeRoute(resolvedRole),
             cloudSynced,
             studentCount,
             message: cloudSynced
-              ? `ক্লাউড অ্যাডমিন লগইন সফল! ফায়ারবেস থেকে ${toBnDigits(studentCount)} জন শিক্ষার্থী ও বিদ্যালয়ের তথ্য সিঙ্ক হয়েছে।`
-              : 'ক্লাউড অ্যাডমিন লগইন সফল হয়েছে!',
+              ? `ক্লাউড ${isSuper ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন'} লগইন সফল! ফায়ারবেস থেকে ${toBnDigits(studentCount)} জন শিক্ষার্থী ও বিদ্যালয়ের তথ্য সিঙ্ক হয়েছে।`
+              : `ক্লাউড ${isSuper ? 'সুপার অ্যাডমিন' : 'অ্যাডমিন'} লগইন সফল হয়েছে!`,
           };
         }
 
@@ -905,6 +929,268 @@ export const teacherAuthService = {
 
     // 3. Existing already-initialized trusted local PC fallback (e.g. legacy local 'admin')
     return teacherAuthService.unifiedLogin(cleanInput, cleanPass);
+  },
+
+  /**
+   * Unified 4-Role Smart Login (Super Admin, Admin, Accounts, Teacher):
+   * - Accepts Username (e.g. headmaster, accounts1) or 11-digit BD Mobile + Password/PIN.
+   * - Calls `/api/auth/staff-login`, verifies PBKDF2 hash on server, mints a real RS256 Firebase
+   *   Custom Token with verified role claims, and exchanges it via `signInWithCustomToken`
+   *   so users get full Cloud Firestore sync WITHOUT ever typing a Firebase Console Email.
+   * - Cleanly falls back to local PBKDF2 staff cache / teacher login when offline or in local dev.
+   */
+  loginWithRoleAccount: async (
+    identifier: string,
+    passwordInput: string,
+    onSyncProgress?: (progress: { step: string; percent: number }) => void
+  ): Promise<{
+    success: boolean;
+    message: string;
+    role?: SessionRole;
+    redirectTo?: string;
+    cloudSynced?: boolean;
+    studentCount?: number;
+    mustChangePassword?: boolean;
+    requiresSetup?: boolean;
+    requiresCloudAuth?: boolean;
+  }> => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি।' };
+    }
+
+    const cleanInput = identifier.trim();
+    const cleanPass = passwordInput.trim();
+    if (!cleanInput) {
+      return { success: false, message: 'অনুগ্রহ করে ইউজারনেম বা ১১ ডিজিটের মোবাইল নম্বর লিখুন।' };
+    }
+    if (!cleanPass) {
+      return { success: false, message: 'অনুগ্রহ করে পাসওয়ার্ড বা পিন লিখুন।' };
+    }
+
+    const lockout = teacherAuthService.getLockoutStatus(cleanInput);
+    if (lockout.isLocked) {
+      return {
+        success: false,
+        message: `নিরাপত্তা সতর্কতা: অতিরিক্ত ভুল চেষ্টার কারণে অ্যাকাউন্টটি সাময়িকভাবে লক আছে। আর ${toBnDigits(lockout.remainingSeconds)} সেকেন্ড পর চেষ্টা করুন।`,
+      };
+    }
+
+    // If user typed a Firebase Email directly into the unified box, route transparently to Cloud Auth!
+    if (cleanInput.includes('@') && cleanInput.includes('.')) {
+      return teacherAuthService.loginAdminWithCloudAuth(cleanInput, cleanPass, onSyncProgress);
+    }
+
+    const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+
+    // 1. Primary Cloud Path: Unified 4-Role Server Auth (`/api/auth/staff-login`)
+    if (isOnline && typeof fetch === 'function') {
+      try {
+        onSyncProgress?.({ step: 'ইউজার ও রোল যাচাই হচ্ছে...', percent: 20 });
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const staffLoginUrl = buildApiUrl('/api/auth/staff-login', {
+          settingsBackendUrl: apiBackendUrl,
+        });
+
+        const res = await fetch(staffLoginUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: cleanInput, password: cleanPass }),
+        });
+
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          error?: string;
+          customToken?: string;
+          user?: {
+            id: string;
+            name: string;
+            designation?: string;
+            username?: string;
+            mobile?: string;
+            role: SessionRole;
+            mustChangePassword?: boolean;
+          };
+        } | null;
+
+        if (res.ok && data?.success && data.user) {
+          const user = data.user;
+          teacherAuthService.clearFailedAttempts(cleanInput);
+
+          let cloudUid: string | undefined;
+          let cloudSignedIn = false;
+
+          if (data.customToken && isFirebaseConfigured()) {
+            onSyncProgress?.({ step: 'ক্লাউড সেশন সক্রিয় হচ্ছে...', percent: 40 });
+            try {
+              const { firebaseSyncService } = await import('./firebaseSyncService');
+              const tokenRes = await firebaseSyncService.signInWithStaffCustomToken(
+                data.customToken
+              );
+              if (tokenRes.success && tokenRes.user) {
+                cloudUid = tokenRes.user.uid;
+                cloudSignedIn = true;
+              }
+            } catch {
+              // Non-fatal: continue with verified session
+            }
+          }
+
+          // Cache PBKDF2 verifier locally for future offline resilience on this PC/phone
+          if (user.role === 'super_admin' || user.role === 'admin' || user.role === 'accounts') {
+            try {
+              const { staffAccountService } = await import('./staffAccountService');
+              await staffAccountService.cacheLocalStaffCredential(
+                {
+                  id: user.id,
+                  name: user.name,
+                  designation: user.designation || ROLE_LABELS_BN[user.role],
+                  username: user.username || cleanInput.toLowerCase(),
+                  mobile: user.mobile || '',
+                  role: user.role,
+                  active: true,
+                },
+                cleanPass
+              );
+            } catch {}
+          }
+
+          const session: UserSession = {
+            role: user.role,
+            accountId: user.role !== 'teacher' ? user.id : undefined,
+            teacherId: user.role === 'teacher' ? user.id : undefined,
+            username: user.username,
+            teacherName: user.name || ROLE_LABELS_BN[user.role],
+            cloudUid,
+            authSource: cloudSignedIn ? 'firebase-cloud' : 'local-offline',
+            mustChangePassword: Boolean(user.mustChangePassword),
+          };
+          teacherAuthService.setSession(session);
+
+          let cloudSynced = false;
+          let studentCount = 0;
+          if (cloudSignedIn && user.role !== 'teacher') {
+            try {
+              onSyncProgress?.({
+                step: 'ক্লাউড থেকে বিদ্যালয়ের তথ্য সিঙ্ক হচ্ছে...',
+                percent: 65,
+              });
+              const { firebaseSyncService } = await import('./firebaseSyncService');
+              const pullRes = await firebaseSyncService.pullAllFromCloud((p) => {
+                onSyncProgress?.({ step: p.step, percent: Math.max(65, p.percent) });
+              });
+              cloudSynced = pullRes.success;
+              studentCount = pullRes.studentCount;
+              try {
+                sessionStorage.setItem('sms_cloud_restore_checked', '1');
+              } catch {}
+            } catch {
+              // Non-fatal
+            }
+          }
+
+          auditTrailService.addLog({
+            action: 'ROLE_LOGIN_SUCCESS',
+            category: 'Security',
+            details: `${user.name} (${ROLE_LABELS_BN[user.role]}) ক্লাউড ভেরিফাইড লগইন সম্পন্ন করেছেন।`,
+            performedBy: user.name || cleanInput,
+            severity: 'info',
+            status: 'Success',
+          });
+
+          const redirectTo = getRoleHomeRoute(user.role);
+          return {
+            success: true,
+            role: user.role,
+            redirectTo,
+            cloudSynced,
+            studentCount,
+            mustChangePassword: Boolean(user.mustChangePassword),
+            message: `স্বাগতম ${user.name}! (${ROLE_LABELS_BN[user.role]}) সফলভাবে লগইন হয়েছে।`,
+          };
+        }
+
+        // Definite rejection (wrong password, suspended account, or rate-limited) -> do not fall through!
+        if (res.status === 401 || res.status === 403 || res.status === 429) {
+          if (res.status === 401) {
+            teacherAuthService.recordFailedAttempt(cleanInput);
+          }
+          return {
+            success: false,
+            message: data?.error || 'ইউজারনেম/মোবাইল অথবা পাসওয়ার্ড সঠিক নয়।',
+          };
+        }
+      } catch {
+        // Network error or static-only server -> cleanly fall through to local offline cache
+      }
+    }
+
+    // 2. Local Offline PBKDF2 Staff Account Fallback (super_admin / admin / accounts)
+    try {
+      const { staffAccountService } = await import('./staffAccountService');
+      const localStaff = await staffAccountService.verifyLocalStaffCredentials(
+        cleanInput,
+        cleanPass
+      );
+      if (localStaff.found) {
+        if (!localStaff.valid || !localStaff.account) {
+          teacherAuthService.recordFailedAttempt(cleanInput);
+          return {
+            success: false,
+            message: localStaff.error || 'পাসওয়ার্ডটি সঠিক নয়।',
+          };
+        }
+
+        teacherAuthService.clearFailedAttempts(cleanInput);
+        const acc = localStaff.account;
+        const session: UserSession = {
+          role: acc.role,
+          accountId: acc.id,
+          username: acc.username,
+          teacherName: acc.name || ROLE_LABELS_BN[acc.role],
+          authSource: 'local-offline',
+        };
+        teacherAuthService.setSession(session);
+        auditTrailService.addLog({
+          action: 'ROLE_LOGIN_LOCAL_SUCCESS',
+          category: 'Security',
+          details: `${acc.name} (${ROLE_LABELS_BN[acc.role]}) লোকাল ভেরিফাইড লগইন সম্পন্ন করেছেন।`,
+          performedBy: acc.name,
+          severity: 'info',
+          status: 'Success',
+        });
+        return {
+          success: true,
+          role: acc.role,
+          redirectTo: getRoleHomeRoute(acc.role),
+          cloudSynced: false,
+          message: `স্বাগতম ${acc.name}! (${ROLE_LABELS_BN[acc.role]}) সফলভাবে লগইন হয়েছে।`,
+        };
+      }
+    } catch {
+      // Fall through to legacy unifiedLogin
+    }
+
+    // 3. Fallback to Teacher / Existing Local Admin Login
+    const legacy = await teacherAuthService.unifiedLogin(cleanInput, cleanPass);
+    if (legacy.success && legacy.role) {
+      return {
+        ...legacy,
+        redirectTo: getRoleHomeRoute(legacy.role),
+        cloudSynced: false,
+      };
+    }
+
+    // If cloud is enforced and admin isn't initialized locally, never offer anonymous self-setup
+    if (legacy.requiresSetup && isFirebaseConfigured()) {
+      return {
+        success: false,
+        requiresCloudAuth: true,
+        message:
+          'ইউজারনেম বা মোবাইল নম্বরটি পাওয়া যায়নি। সুপার অ্যাডমিন হিসেবে প্রথমবার লগইন করতে নিচের "Firebase ইমেইল রিকভারি" ব্যবহার করুন অথবা সুপার অ্যাডমিনের কাছ থেকে আপনার আইডি তৈরি করিয়ে নিন।',
+      };
+    }
+
+    return legacy;
   },
 
   // Set Admin Password (Admin functionality - SEC-102: hashes before storing)

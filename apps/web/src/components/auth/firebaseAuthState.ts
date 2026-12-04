@@ -6,7 +6,9 @@ export interface FirebaseAuthStateSnapshot {
   status: FirebaseAuthStatus;
   ready: boolean;
   identity: FirebaseAuthIdentity | null;
+  isSuperAdmin: boolean;
   isAdmin: boolean;
+  isAccounts: boolean;
   isTeacher: boolean;
 }
 
@@ -14,7 +16,9 @@ export const INITIAL_FIREBASE_AUTH_STATE: FirebaseAuthStateSnapshot = {
   status: 'loading',
   ready: false,
   identity: null,
+  isSuperAdmin: false,
   isAdmin: false,
+  isAccounts: false,
   isTeacher: false,
 };
 
@@ -27,7 +31,9 @@ export function deriveFirebaseAuthState(
       status: 'loading',
       ready: false,
       identity,
+      isSuperAdmin: Boolean(identity?.isSuperAdmin),
       isAdmin: Boolean(identity?.isAdmin),
+      isAccounts: Boolean(identity?.isAccounts),
       isTeacher: Boolean(identity?.isTeacher),
     };
   }
@@ -36,7 +42,9 @@ export function deriveFirebaseAuthState(
       status: 'unauthenticated',
       ready: true,
       identity: null,
+      isSuperAdmin: false,
       isAdmin: false,
+      isAccounts: false,
       isTeacher: false,
     };
   }
@@ -44,7 +52,9 @@ export function deriveFirebaseAuthState(
     status: 'authenticated',
     ready: true,
     identity,
+    isSuperAdmin: Boolean(identity.isSuperAdmin),
     isAdmin: identity.isAdmin,
+    isAccounts: Boolean(identity.isAccounts),
     isTeacher: identity.isTeacher,
   };
 }
@@ -69,12 +79,13 @@ export function shouldPauseDashboardGuardForCloudRestore(params: {
 
 export function shouldAutoResumeLoginPage(params: {
   roleParam: string | null;
-  activeRole: 'admin' | 'teacher';
+  activeRole: 'super_admin' | 'admin' | 'accounts' | 'teacher' | 'unified';
   isLoading: boolean;
   firebaseReady: boolean;
   firebaseIsAdmin: boolean;
+  firebaseAuthenticated?: boolean;
 }): boolean {
   if (params.isLoading) return false;
   if (params.roleParam === 'teacher' || params.activeRole === 'teacher') return false;
-  return params.firebaseReady && params.firebaseIsAdmin;
+  return params.firebaseReady && Boolean(params.firebaseIsAdmin || params.firebaseAuthenticated);
 }

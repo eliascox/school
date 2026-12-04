@@ -4,7 +4,10 @@ import { DESIGNATED_FIREBASE_ADMIN_UID, resolveFirebaseIdentity } from './fireba
 export interface VerifiedFirebaseTokenResult {
   valid: boolean;
   uid?: string;
+  role?: string;
+  isSuperAdmin?: boolean;
   isAdmin?: boolean;
+  isAccounts?: boolean;
   isStaff?: boolean;
   error?: string;
 }
@@ -76,11 +79,31 @@ export async function verifyFirebaseTokenViaRest(
       return { valid: false, error: 'Firebase user not found' };
     }
     let claims: Record<string, unknown> = {};
+    // Extract claims from the Google-verified ID token payload (required for signInWithCustomToken claims)
+    const jwtParts = idToken.split('.');
+    if (jwtParts.length === 3) {
+      try {
+        const decodedJwt = JSON.parse(
+          Buffer.from(jwtParts[1], 'base64url').toString('utf8')
+        ) as Record<string, unknown>;
+        const jwtSub = String(decodedJwt.user_id || decodedJwt.sub || '');
+        if (jwtSub && jwtSub === account.localId) {
+          if (typeof decodedJwt.role === 'string') claims.role = decodedJwt.role;
+          if (typeof decodedJwt.accountId === 'string') claims.accountId = decodedJwt.accountId;
+          if (typeof decodedJwt.teacherId === 'string') claims.teacherId = decodedJwt.teacherId;
+        }
+      } catch {
+        // Non-fatal: rely on customAttributes below
+      }
+    }
     if (account.customAttributes) {
       try {
-        claims = JSON.parse(account.customAttributes) as Record<string, unknown>;
+        claims = {
+          ...claims,
+          ...(JSON.parse(account.customAttributes) as Record<string, unknown>),
+        };
       } catch {
-        claims = {};
+        // Keep previously extracted verified claims
       }
     }
     if (account.email && account.emailVerified === false) {
@@ -95,12 +118,18 @@ export async function verifyFirebaseTokenViaRest(
       },
       claims
     );
-    const isAdmin = Boolean(identity?.isAdmin) || account.localId === DESIGNATED_FIREBASE_ADMIN_UID;
-    const isStaff = isAdmin || Boolean(identity?.isTeacher);
+    const isSuperAdmin =
+      Boolean(identity?.isSuperAdmin) || account.localId === DESIGNATED_FIREBASE_ADMIN_UID;
+    const isAdmin = isSuperAdmin || Boolean(identity?.isAdmin);
+    const isAccounts = Boolean(identity?.isAccounts);
+    const isStaff = isAdmin || isAccounts || Boolean(identity?.isTeacher);
     return {
       valid: isStaff,
       uid: account.localId,
+      role: isSuperAdmin ? 'super_admin' : identity?.role || 'unauthorized',
+      isSuperAdmin,
       isAdmin,
+      isAccounts,
       isStaff,
       error: isStaff ? undefined : 'Account lacks staff/admin privileges',
     };

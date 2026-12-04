@@ -156,7 +156,7 @@ export default function ProfessionalMarkEntryPage() {
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ─── RBAC: শিক্ষক লগইন হলে শুধু assigned বিষয় দেখাবে ───
-  const isAdminRole = session?.role === 'admin';
+  const isAdminRole = session?.role === 'admin' || session?.role === 'super_admin';
   const isTeacherRole = session?.role === 'teacher';
   const teacherIdentifier = session?.teacherId || session?.teacherName || '';
 
@@ -396,7 +396,7 @@ export default function ProfessionalMarkEntryPage() {
     const markEntityId = `${selectedExam}-${selectedGrade}-${selectedBranch}-${selectedSubject}`;
     const snapUpdated = updated;
     const snapSavedKeys = savedKeys;
-    const snapPerformer = session?.teacherName || (session?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক');
+    const snapPerformer = session?.teacherName || (session?.role === 'admin' || session?.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক');
     const snapDetails = `শ্রেণি ${selectedGrade} (${selectedBranch}) এর বিষয় '${selectedSubject}' এর নম্বর আপডেট করা হয়েছে`;
     cloudSyncTimerRef.current = setTimeout(() => {
       import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {

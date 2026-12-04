@@ -10,14 +10,17 @@ rules_version = '2';
 //
 // Authority & Authentication Model:
 //   - Identity relies strictly on Firebase Authentication + Verified Custom Claims
-//     or the designated Firebase Console Email/Password Admin UID:
-//     * request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1' -> Designated Console Admin
+//     or the designated Firebase Console Email/Password Super Admin UID:
+//     * request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1' -> Designated Super Admin
 //       (recognized via isSignedIn() before email_verified enforcement)
-//     * request.auth.token.role == 'admin'   -> Full administrative authority
-//     * request.auth.token.role == 'teacher' -> Staff/teacher authority
-//     * request.auth.token.teacherId         -> Teacher document/leave binding
+//     * request.auth.token.role == 'super_admin' -> Super Admin (inherits admin & accounts; exclusive sms_gateway access)
+//     * request.auth.token.role == 'admin'       -> Full administrative authority (inherits accounts)
+//     * request.auth.token.role == 'accounts'    -> Finance/Ledger/Stipend/Payroll authority (read-only on students/classes/notices/settings/general)
+//     * request.auth.token.role == 'teacher'     -> Academic staff/teacher authority
+//     * request.auth.token.teacherId             -> Teacher document/leave binding
 //   - If an email claim is present in the ID token, email_verified == true is enforced
-//     by isAuthenticated() for all custom-claim accounts.
+//     by isAuthenticated() for all custom-claim accounts. Custom tokens without an email
+//     claim (or with email == null) are accepted cleanly.
 //   - NEVER derive privilege from user-writable Firestore documents.
 //
 // Collection: settings/{docId}
@@ -130,28 +133,29 @@ rules_version = '2';
 //   bounded applicant fields only (NO admin/review/stipend/roll fields).
 //   Admin read/create/update/delete with strict validation and immutable id/appId/appliedAt/createdAt.
 //
-// Collection: fee_invoices/{invoiceId}           (Admin only)
-// Collection: fee_ledgers/{ledgerId}             (Admin only)
-// Collection: payroll_records/{payrollId}        (Admin only)
-// Collection: expense_records/{expenseId}        (Admin only)
-// Collection: ledger_records/{ledgerId}          (Admin only)
-// Collection: stipend_students/{stipendId}       (Admin only)
+// Collection: fee_invoices/{invoiceId}           (Accounts / Admin / Super Admin)
+// Collection: fee_ledgers/{ledgerId}             (Accounts / Admin / Super Admin)
+// Collection: payroll_records/{payrollId}        (Accounts / Admin / Super Admin)
+// Collection: expense_records/{expenseId}        (Accounts / Admin / Super Admin)
+// Collection: ledger_records/{ledgerId}          (Accounts / Admin / Super Admin)
+// Collection: stipend_students/{stipendId}       (Accounts / Admin / Super Admin)
 // Collection: ssc_testimonials/{testimonialId}   (Admin only)
 // Collection: class_routines/{routineId}         (Staff read; Admin write)
-// Collection: teacher_leaves/{leaveId}           (Admin full; Staff self-read & create with status Pending/pending)
+// Collection: teacher_leaves/{leaveId}           (Admin full; Teacher self-read & create with status Pending/pending)
 // Collection: _system_health/{docId}             (Signed-in read; Admin write)
 // Collection: fcm_tokens/{tokenId}               (Admin read/update/delete; Authenticated role-scoped create)
-// Collection: routine_substitutions/{docId}      (Public/mobile read; Staff create/update; Admin delete)
-// Collection: fee_payment_transactions/{docId}   (Public single-doc get if verified; Admin list & CRUD)
+// Collection: routine_substitutions/{docId}      (Public/mobile read; Academic Staff create/update; Admin delete)
+// Collection: fee_payment_transactions/{docId}   (Public single-doc get if verified; Accounts/Admin list & CRUD)
 // Collection: exam_seat_plans/{docId}            (Signed-in read; Admin write)
-// Collection: homework_assignments/{docId}       (Public/mobile read; Staff CRUD)
-// Collection: library_books/{docId}              (Signed-in read; Staff create/update; Admin delete)
-// Collection: library_loans/{docId}              (Staff read/create/update; Admin delete — borrowerMeta may contain phone PII)
+// Collection: homework_assignments/{docId}       (Public/mobile read; Academic Staff CRUD)
+// Collection: library_books/{docId}              (Signed-in read; Academic Staff create/update; Admin delete)
+// Collection: library_loans/{docId}              (Academic Staff read/create/update; Admin delete — borrowerMeta may contain phone PII)
 // Collection: transport_routes/{docId}           (Staff read; Admin write — contains driverPhone PII)
 // Collection: hostel_allocations/{docId}         (Staff read; Admin write)
 // Collection: alumni_archive/{docId}             (Admin read/write — matches ssc_testimonials PII protection)
-// Collection: sms_gateway/{docId}                (Admin only — holds private SMS API keys & proxy secrets; excludes demo_mode)
+// Collection: sms_gateway/{docId}                (Super Admin ONLY — holds private SMS API keys & proxy secrets; excludes demo_mode)
 // Collection: otp_challenges/{docId}             (Server-only via Service Account / Admin SDK REST; zero direct client access)
+// Collection: staff_accounts/{accountId}         (Server-only via Service Account / Admin SDK REST; contains PBKDF2 passwordHash; zero direct client access)
 //
 // =============================================================================
 
@@ -183,12 +187,29 @@ service cloud.firestore {
       return isSignedIn() && isEmailVerifiedWhenPresent();
     }
 
+    function isSuperAdmin() {
+      return isSignedIn() &&
+             (request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1' ||
+              (isAuthenticated() &&
+               ('role' in request.auth.token) &&
+               request.auth.token.role is string &&
+               request.auth.token.role == 'super_admin'));
+    }
+
     function isAdmin() {
-      return (isSignedIn() && request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1') ||
+      return isSuperAdmin() ||
              (isAuthenticated() &&
               ('role' in request.auth.token) &&
               request.auth.token.role is string &&
               request.auth.token.role == 'admin');
+    }
+
+    function isAccounts() {
+      return isAdmin() ||
+             (isAuthenticated() &&
+              ('role' in request.auth.token) &&
+              request.auth.token.role is string &&
+              request.auth.token.role == 'accounts');
     }
 
     function isTeacher() {
@@ -199,11 +220,15 @@ service cloud.firestore {
     }
 
     function isStaff() {
+      return isAdmin() || isAccounts() || isTeacher();
+    }
+
+    function isAcademicStaff() {
       return isAdmin() || isTeacher();
     }
 
     function hasMatchingTeacherId(teacherId) {
-      return isStaff() &&
+      return isAcademicStaff() &&
              ('teacherId' in request.auth.token) &&
              request.auth.token.teacherId is string &&
              request.auth.token.teacherId == teacherId;
@@ -1222,7 +1247,7 @@ service cloud.firestore {
              data.keys().size() <= 8 &&
              data.keys().hasAll(['token', 'role']) &&
              isStr(data.token, 20, 500) &&
-             data.role in ['admin', 'teacher', 'guardian'] &&
+             data.role in ['super_admin', 'admin', 'accounts', 'teacher', 'guardian'] &&
              isOptStr(data, 'userAgent', 0, 500) &&
              isOptStr(data, 'platform', 0, 64) &&
              isOptStr(data, 'uid', 0, 128) &&
@@ -1534,14 +1559,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 3. Notices (public read for website & PWA; staff CRUD with schema validation)
+    // 3. Notices (public/accounts read for website & PWA; academic staff CRUD with schema validation)
     match /notices/{noticeId} {
       allow read: if true;
-      allow create: if isStaff() && isValidNotice(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidNotice(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidNotice(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isStaff();
+      allow delete: if isAcademicStaff();
     }
 
     // 4. Classes & Sections (public read for portal/admission; admin-only write)
@@ -1586,12 +1611,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 8. Certificates (public single-doc get for QR verification; no unauthenticated list; staff create/update; admin delete)
+    // 8. Certificates (public single-doc get for QR verification; no unauthenticated list; academic staff create/update; admin delete)
     match /certificates/{certId} {
       allow get: if true;
       allow list: if isStaff();
-      allow create: if isStaff() && isValidCertificate(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidCertificate(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidCertificate(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'studentId', 'createdDate', 'createdAt']) &&
                        (!('status' in resource.data) ||
@@ -1600,21 +1625,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 9. Exam Marks (staff read/create/update with score bounds; admin delete)
+    // 9. Exam Marks (staff read; academic staff create/update with score bounds; admin delete)
     match /exam_marks/{markId} {
       allow read: if isStaff();
-      allow create: if isStaff() && isValidExamMark(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidExamMark(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidExamMark(request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt', 'storageKey', 'studentId', 'examId']);
       allow delete: if isAdmin();
     }
 
-    // 10. Attendance Records (staff read/create/update with key validation; admin delete)
+    // 10. Attendance Records (staff read; academic staff create/update with key validation; admin delete)
     match /attendance_records/{recordId} {
       allow read: if isStaff();
-      allow create: if isStaff() && isValidAttendanceRecord(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidAttendanceRecord(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidAttendanceRecord(request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt', 'storageKey', 'studentId', 'date']);
       allow delete: if isAdmin();
@@ -1631,70 +1656,70 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 12. Financial & Administrative Collections (Admin only, except teacher_leaves & class_routines)
+    // 12. Financial & Administrative Collections (Accounts/Admin/SuperAdmin for finance; Admin/Teacher for leaves & routines)
     match /fee_invoices/{invoiceId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidFeeInvoice(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidFeeInvoice(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidFeeInvoice(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'studentId', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /fee_ledgers/{ledgerId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidFeeLedger(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidFeeLedger(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidFeeLedger(request.resource.data) &&
                        areImmutableFieldsUnchanged(['studentId', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /payroll_records/{payrollId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidPayrollRecord(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidPayrollRecord(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidPayrollRecord(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'teacherId', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /expense_records/{expenseId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidExpenseRecord(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidExpenseRecord(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidExpenseRecord(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /ledger_records/{ledgerId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidLedgerRecord(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidLedgerRecord(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidLedgerRecord(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /stipend_students/{stipendId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidStipendStudent(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isAccounts();
+      allow create: if isAccounts() && isValidStipendStudent(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidStipendStudent(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     match /teacher_leaves/{leaveId} {
       allow read: if isAdmin() ||
-                     (isStaff() &&
+                     (isAcademicStaff() &&
                       resource != null &&
                       ('teacherId' in resource.data) &&
                       hasMatchingTeacherId(resource.data.teacherId));
       allow create: if isValidTeacherLeave(request.resource.data) &&
                        (isAdmin() ||
-                        (isStaff() &&
+                        (isAcademicStaff() &&
                          hasMatchingTeacherId(request.resource.data.teacherId) &&
                          request.resource.data.status in ['Pending', 'pending'] &&
                          !('reviewedBy' in request.resource.data) &&
@@ -1742,8 +1767,10 @@ service cloud.firestore {
                        isValidFcmToken(request.resource.data) &&
                        uidUnchanged() &&
                        (request.resource.data.role == 'guardian' ||
-                        (request.resource.data.role == 'teacher' && isStaff()) ||
-                        (request.resource.data.role == 'admin' && isAdmin()));
+                        (request.resource.data.role == 'teacher' && isAcademicStaff()) ||
+                        (request.resource.data.role == 'accounts' && isAccounts()) ||
+                        (request.resource.data.role == 'admin' && isAdmin()) ||
+                        (request.resource.data.role == 'super_admin' && isSuperAdmin()));
       allow update: if isValidFcmToken(request.resource.data) &&
                        (isAdmin() ||
                         (isAuthenticated() &&
@@ -1761,25 +1788,25 @@ service cloud.firestore {
     // 15. Phase 3 Synced Modules
     // =========================================================================
 
-    // 15a. Routine Substitutions (public/mobile read for proxy badge; staff create/update; admin delete)
+    // 15a. Routine Substitutions (public/mobile read for proxy badge; academic staff create/update; admin delete)
     match /routine_substitutions/{docId} {
       allow read: if true;
-      allow create: if isStaff() && isValidRoutineSubstitution(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidRoutineSubstitution(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidRoutineSubstitution(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
       allow delete: if isAdmin();
     }
 
-    // 15b. Online Fee Payment Transactions (public single-doc get if verified; admin list & CRUD)
+    // 15b. Online Fee Payment Transactions (public single-doc get if verified; accounts/admin list & CRUD)
     match /fee_payment_transactions/{docId} {
-      allow get: if isAdmin() || (resource != null && resource.data.status == 'verified');
-      allow list: if isAdmin();
-      allow create: if isAdmin() && isValidFeePaymentTransaction(request.resource.data);
-      allow update: if isAdmin() &&
+      allow get: if isAccounts() || (resource != null && resource.data.status == 'verified');
+      allow list: if isAccounts();
+      allow create: if isAccounts() && isValidFeePaymentTransaction(request.resource.data);
+      allow update: if isAccounts() &&
                        isValidFeePaymentTransaction(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'receiptId', 'studentId', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAccounts();
     }
 
     // 15c. Exam Seat Plans (signed-in read; admin CRUD)
@@ -1792,31 +1819,31 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 15d. Homework Assignments (public/mobile read for /mobile-app; staff CRUD)
+    // 15d. Homework Assignments (public/mobile read for /mobile-app; academic staff CRUD)
     match /homework_assignments/{docId} {
       allow read: if true;
-      allow create: if isStaff() && isValidHomeworkAssignment(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidHomeworkAssignment(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidHomeworkAssignment(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if isStaff();
+      allow delete: if isAcademicStaff();
     }
 
-    // 15e. Library Books Catalog (signed-in read; staff create/update; admin delete)
+    // 15e. Library Books Catalog (signed-in read; academic staff create/update; admin delete)
     match /library_books/{docId} {
       allow read: if isSignedIn();
-      allow create: if isStaff() && isValidLibraryBook(request.resource.data);
-      allow update: if isStaff() &&
+      allow create: if isAcademicStaff() && isValidLibraryBook(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidLibraryBook(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'addedAt']);
       allow delete: if isAdmin();
     }
 
-    // 15f. Library Loans (staff read/create/update; admin delete — borrowerMeta may include teacher phone PII)
+    // 15f. Library Loans (academic staff read/create/update; admin delete — borrowerMeta may include teacher phone PII)
     match /library_loans/{docId} {
-      allow read: if isStaff();
-      allow create: if isStaff() && isValidLibraryLoan(request.resource.data);
-      allow update: if isStaff() &&
+      allow read: if isAcademicStaff();
+      allow create: if isAcademicStaff() && isValidLibraryLoan(request.resource.data);
+      allow update: if isAcademicStaff() &&
                        isValidLibraryLoan(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'bookId', 'borrowerId', 'issueDate']);
       allow delete: if isAdmin();
@@ -1852,18 +1879,23 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 16. SMS Gateway Configuration (strictly Admin-only — holds private SMS API keys & proxy secrets)
+    // 16. SMS Gateway Configuration (strictly Super-Admin-only — holds private SMS API keys & proxy secrets)
     match /sms_gateway/{docId} {
-      allow read: if isAdmin();
-      allow create: if isAdmin() && isValidSmsGatewayConfig(request.resource.data);
-      allow update: if isAdmin() &&
+      allow read: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidSmsGatewayConfig(request.resource.data);
+      allow update: if isSuperAdmin() &&
                        isValidSmsGatewayConfig(request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // 17. OTP Challenges (strictly server Service Account / Admin SDK REST only; zero direct client access)
     match /otp_challenges/{docId} {
+      allow read, write: if false;
+    }
+
+    // 18. Staff Accounts & PBKDF2 Password Hashes (strictly server Service Account / Admin SDK REST only; zero direct client access)
+    match /staff_accounts/{accountId} {
       allow read, write: if false;
     }
   }

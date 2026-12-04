@@ -6,7 +6,7 @@ import type { Auth, Persistence, PopupRedirectResolver } from 'firebase/auth';
  */
 export const DESIGNATED_FIREBASE_ADMIN_UID = 'sXHTp7LN7We9PxBaeCPPhcTpoXo1';
 
-export type FirebaseAuthRole = 'admin' | 'teacher' | 'unauthorized';
+export type FirebaseAuthRole = 'super_admin' | 'admin' | 'accounts' | 'teacher' | 'unauthorized';
 
 export interface MinimalFirebaseUser {
   uid: string;
@@ -23,7 +23,10 @@ export interface FirebaseAuthIdentity {
   emailVerified: boolean;
   role: FirebaseAuthRole;
   teacherId: string | null;
+  accountId?: string | null;
+  isSuperAdmin?: boolean;
   isAdmin: boolean;
+  isAccounts?: boolean;
   isTeacher: boolean;
   claims: Record<string, unknown>;
 }
@@ -85,20 +88,33 @@ export function resolveFirebaseIdentity(
     typeof safeClaims.teacherId === 'string' && safeClaims.teacherId.trim()
       ? safeClaims.teacherId.trim()
       : null;
+  const accountId =
+    typeof safeClaims.accountId === 'string' && safeClaims.accountId.trim()
+      ? safeClaims.accountId.trim()
+      : null;
 
   const hasUnverifiedClaimEmail =
     'email' in safeClaims &&
     safeClaims.email != null &&
     safeClaims.email_verified === false;
+  const isDesignatedRoot = user.uid === DESIGNATED_FIREBASE_ADMIN_UID;
+  const isSuperAdmin =
+    isDesignatedRoot || (claimRole === 'super_admin' && !hasUnverifiedClaimEmail);
   const isAdmin =
-    user.uid === DESIGNATED_FIREBASE_ADMIN_UID ||
-    (claimRole === 'admin' && !hasUnverifiedClaimEmail);
-  const isTeacher = !isAdmin && claimRole === 'teacher';
-  const role: FirebaseAuthRole = isAdmin
-    ? 'admin'
-    : isTeacher
-      ? 'teacher'
-      : 'unauthorized';
+    isSuperAdmin || (claimRole === 'admin' && !hasUnverifiedClaimEmail);
+  const isAccounts =
+    !isAdmin && claimRole === 'accounts' && !hasUnverifiedClaimEmail;
+  const isTeacher = !isAdmin && !isAccounts && claimRole === 'teacher';
+  const role: FirebaseAuthRole =
+    claimRole === 'super_admin' && !hasUnverifiedClaimEmail
+      ? 'super_admin'
+      : isAdmin
+        ? 'admin'
+        : isAccounts
+          ? 'accounts'
+          : isTeacher
+            ? 'teacher'
+            : 'unauthorized';
 
   return {
     uid: user.uid,
@@ -107,7 +123,10 @@ export function resolveFirebaseIdentity(
     emailVerified: Boolean(user.emailVerified),
     role,
     teacherId,
+    accountId,
+    isSuperAdmin,
     isAdmin,
+    isAccounts,
     isTeacher,
     claims: safeClaims,
   };

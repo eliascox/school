@@ -268,7 +268,7 @@ export function saveTeacherSubjectMarks(params: {
 } {
   const { session, exam, grade, branch, group, subject, rows, mode = 'manual', skipCloudSync = false } = params;
 
-  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) {
+  if (!session || (session.role !== 'admin' && session.role !== 'super_admin' && session.role !== 'teacher')) {
     return {
       success: false,
       message: 'অনুগ্রহ করে আগে শিক্ষক বা অ্যাডমিন অ্যাকাউন্টে লগইন করুন।',
@@ -349,7 +349,7 @@ export function saveTeacherSubjectMarks(params: {
       action: 'UPDATE_EXAM_MARKS',
       category: 'MARKS',
       details: `[মোবাইল অ্যাপ${mode === 'auto' ? ' অটো-সেভ' : ''}] শ্রেণি ${grade} (${effectiveBranch}) এর বিষয় '${subject}' এর নম্বর সংরক্ষণ করা হয়েছে`,
-      performedBy: session.teacherName || (session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'),
+      performedBy: session.teacherName || (session.role === 'admin' || session.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক'),
       status: 'SUCCESS',
     });
   }
@@ -407,7 +407,7 @@ export function saveClassTeacherDailyAttendance(params: {
 } {
   const { session, date, grade, branch, records, mode = 'manual', skipCloudSync = false } = params;
 
-  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) {
+  if (!session || (session.role !== 'admin' && session.role !== 'super_admin' && session.role !== 'teacher')) {
     return {
       success: false,
       message: 'অনুগ্রহ করে আগে শিক্ষক বা অ্যাডমিন অ্যাকাউন্টে লগইন করুন।',
@@ -438,7 +438,7 @@ export function saveClassTeacherDailyAttendance(params: {
     grade,
     branch,
     records,
-    performedBy: session.teacherName || (session.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক'),
+    performedBy: session.teacherName || (session.role === 'admin' || session.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক'),
     silentAudit,
     skipCloudSync,
   });
@@ -489,7 +489,7 @@ export function loadAuthorizedMobileMarkRows(params: {
   const { session, exam, grade, branch, group, subject } = params;
   const limits = resolveSubjectMarksConfig(subject || 'বাংলা ১ম পত্র', grade, group);
 
-  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) {
+  if (!session || (session.role !== 'admin' && session.role !== 'super_admin' && session.role !== 'teacher')) {
     return {
       authorized: false,
       rows: [],
@@ -542,7 +542,7 @@ export function getTeacherAssignedSubjectsProgress(params: {
   assignments: SubjectAssignment[];
 }): TeacherAssignedSubjectProgress[] {
   const { session, exam, assignments } = params;
-  if (!session || (session.role !== 'admin' && session.role !== 'teacher')) return [];
+  if (!session || (session.role !== 'admin' && session.role !== 'super_admin' && session.role !== 'teacher')) return [];
 
   const teacherIdentifier = session.teacherId || session.teacherName || '';
   const results: TeacherAssignedSubjectProgress[] = [];
@@ -761,8 +761,8 @@ export interface MobileRoleNavItem {
  * Teachers never receive Admin menu tabs (`manage`, `menu`) and Admin receives
  * dedicated executive management tabs.
  */
-export function getMobileNavItemsForRole(role: 'admin' | 'teacher'): MobileRoleNavItem[] {
-  if (role === 'admin') {
+export function getMobileNavItemsForRole(role: 'super_admin' | 'admin' | 'accounts' | 'teacher'): MobileRoleNavItem[] {
+  if (role === 'admin' || role === 'super_admin') {
     return [
       { id: 'home', label: 'ড্যাশবোর্ড', role: 'admin' },
       { id: 'manage', label: 'পরিচালনা', role: 'admin' },

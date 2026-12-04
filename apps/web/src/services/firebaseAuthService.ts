@@ -4,6 +4,7 @@ import {
   onIdTokenChanged,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
+  signInWithCustomToken,
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
@@ -42,6 +43,10 @@ export interface FirebaseAuthDeps {
     email: string,
     password: string
   ) => Promise<{ user: User }>;
+  signInWithCustomTokenFn?: (
+    auth: Auth,
+    customToken: string
+  ) => Promise<{ user: User }>;
   sendPasswordResetEmailFn: (auth: Auth, email: string) => Promise<void>;
   emailCredentialFn: (email: string, password: string) => AuthCredential;
   reauthenticateWithCredentialFn: (
@@ -62,6 +67,9 @@ export interface FirebaseAuthService {
     email: string,
     password: string,
     options?: { requireAdmin?: boolean }
+  ): Promise<FirebaseAuthOperationResult>;
+  signInWithStaffCustomToken(
+    customToken: string
   ): Promise<FirebaseAuthOperationResult>;
   sendPasswordReset(email: string): Promise<FirebaseAuthOperationResult>;
   changePassword(
@@ -216,6 +224,59 @@ export function createFirebaseAuthService(
     }
   };
 
+  const signInWithStaffCustomToken = async (
+    customToken: string
+  ): Promise<FirebaseAuthOperationResult> => {
+    const token = (customToken || '').trim();
+    if (!token) {
+      return {
+        success: false,
+        code: 'auth/invalid-custom-token',
+        message: 'সার্ভার থেকে সঠিক ক্লাউড টোকেন পাওয়া যায়নি।',
+      };
+    }
+
+    const authInstance = deps.getAuthInstance();
+    if (!authInstance) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Firebase Auth সক্রিয় নয়।',
+      };
+    }
+
+    const signInCustomFn = deps.signInWithCustomTokenFn ?? signInWithCustomToken;
+    try {
+      const cred = await signInCustomFn(authInstance, token);
+      const identity = await resolveUserIdentity(cred.user, deps, true);
+      if (!identity || identity.role === 'unauthorized') {
+        await deps.signOutFn(authInstance).catch(() => {});
+        return {
+          success: false,
+          code: 'auth/unauthorized-role',
+          identity: null,
+          message: 'এই অ্যাকাউন্টের জন্য অনুমোদিত ক্লাউড রোল পাওয়া যায়নি।',
+        };
+      }
+      return {
+        success: true,
+        identity,
+        message: 'ক্লাউড সেশন সফলভাবে সক্রিয় হয়েছে।',
+      };
+    } catch (error: unknown) {
+      const code =
+        typeof (error as { code?: unknown })?.code === 'string'
+          ? (error as { code: string }).code
+          : 'auth/custom-token-failed';
+      return {
+        success: false,
+        code,
+        identity: null,
+        message: mapFirebase13AuthError(error),
+      };
+    }
+  };
+
   const sendPasswordReset = async (
     email: string
   ): Promise<FirebaseAuthOperationResult> => {
@@ -321,6 +382,7 @@ export function createFirebaseAuthService(
     getCurrentIdentity,
     subscribeIdentity,
     signInWithEmail,
+    signInWithStaffCustomToken,
     sendPasswordReset,
     changePassword,
     refreshClaims,
@@ -334,6 +396,8 @@ export const firebaseAuthService: FirebaseAuthService = createFirebaseAuthServic
   getIdTokenResultFn: (user, forceRefresh) => getIdTokenResult(user, forceRefresh),
   signInWithEmailAndPasswordFn: (authInstance, email, password) =>
     signInWithEmailAndPassword(authInstance, email, password),
+  signInWithCustomTokenFn: (authInstance, token) =>
+    signInWithCustomToken(authInstance, token),
   sendPasswordResetEmailFn: (authInstance, email) =>
     sendPasswordResetEmail(authInstance, email),
   emailCredentialFn: (email, password) =>

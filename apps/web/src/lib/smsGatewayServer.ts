@@ -423,9 +423,11 @@ export function checkOtpRequestRateLimit(
   return { allowed: true };
 }
 
+export type OtpResetRole = 'admin' | 'teacher' | 'staff';
+
 interface SealedOtpPayload {
   nonce: string;
-  role: 'admin' | 'teacher';
+  role: OtpResetRole;
   targetId: string;
   phoneHash: string;
   otpHash: string;
@@ -433,7 +435,7 @@ interface SealedOtpPayload {
 }
 
 export function createSealedOtpChallenge(params: {
-  role: 'admin' | 'teacher';
+  role: OtpResetRole;
   targetId: string;
   phone: string;
   otp: string;
@@ -475,7 +477,7 @@ function timingSafeHexEq(a: string, b: string): boolean {
 
 export function verifySealedOtpChallenge(params: {
   token: string;
-  role: 'admin' | 'teacher';
+  role: OtpResetRole;
   phone: string;
   enteredOtp: string;
   signingSecret: string;
@@ -577,10 +579,20 @@ export interface PreEnteredTeacherLite {
   passwordHash?: string;
 }
 
+export interface PreEnteredStaffLite {
+  id: string;
+  name?: string;
+  username?: string;
+  mobile?: string;
+  role?: string;
+  active?: boolean;
+}
+
 export function matchPreEnteredRecipient(params: {
-  role: 'admin' | 'teacher';
+  role: OtpResetRole;
   phone: string;
   teachers: PreEnteredTeacherLite[];
+  staffAccounts?: PreEnteredStaffLite[];
   adminRecoveryPhone?: string | null;
   adminUid?: string;
 }): {
@@ -594,6 +606,26 @@ export function matchPreEnteredRecipient(params: {
     return {
       allowed: false,
       error: 'অনুগ্রহ করে সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)।',
+    };
+  }
+
+  if (params.role === 'staff') {
+    const matchedStaff = (params.staffAccounts || []).find((s) => {
+      if (s.active === false) return false;
+      const m = normalizeBdPhone(s.mobile);
+      return Boolean(m && m === cleanPhone);
+    });
+    if (!matchedStaff) {
+      return {
+        allowed: false,
+        error:
+          'এই মোবাইল নম্বরটি সক্রিয় কোনো অ্যাডমিন বা একাউন্স স্টাফ অ্যাকাউন্টের সাথে নিবন্ধিত নেই।',
+      };
+    }
+    return {
+      allowed: true,
+      targetId: matchedStaff.id,
+      recipientName: matchedStaff.name || matchedStaff.username || 'স্টাফ অ্যাকাউন্ট',
     };
   }
 
@@ -718,11 +750,13 @@ export async function loadPreEnteredDirectoryFromFirestore(
   gatewayConfig?: ServerSmsGatewayConfig | null
 ): Promise<{
   teachers: PreEnteredTeacherLite[];
+  staffAccounts: PreEnteredStaffLite[];
   adminRecoveryPhone: string;
   adminUid: string;
   schoolName: string;
 }> {
   const teachers: PreEnteredTeacherLite[] = [];
+  const staffAccounts: PreEnteredStaffLite[] = [];
   let adminRecoveryPhone = normalizeBdPhone(
     gatewayConfig?.adminRecoveryPhone || process.env.ADMIN_RECOVERY_PHONE || ''
   );
@@ -731,8 +765,9 @@ export async function loadPreEnteredDirectoryFromFirestore(
   let schoolName = gatewayConfig?.brandName || 'Boraitoli HS';
 
   if (isServiceAccountConfigured()) {
-    const [teacherDocs, settingsDoc] = await Promise.all([
+    const [teacherDocs, staffDocs, settingsDoc] = await Promise.all([
       listFirestoreCollectionAdmin('teachers').catch(() => []),
+      listFirestoreCollectionAdmin('staff_accounts').catch(() => []),
       getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
     ]);
 
@@ -748,6 +783,18 @@ export async function loadPreEnteredDirectoryFromFirestore(
       });
     }
 
+    for (const s of staffDocs) {
+      const statusStr = String(s.status || 'active').toLowerCase();
+      staffAccounts.push({
+        id: s.id,
+        name: String(s.name || ''),
+        username: String(s.username || ''),
+        mobile: String(s.mobile || ''),
+        role: String(s.role || ''),
+        active: s.active !== false && statusStr === 'active',
+      });
+    }
+
     if (!adminRecoveryPhone && settingsDoc?.phone) {
       adminRecoveryPhone = normalizeBdPhone(String(settingsDoc.phone));
     }
@@ -758,5 +805,5 @@ export async function loadPreEnteredDirectoryFromFirestore(
     }
   }
 
-  return { teachers, adminRecoveryPhone, adminUid, schoolName };
+  return { teachers, staffAccounts, adminRecoveryPhone, adminUid, schoolName };
 }

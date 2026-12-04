@@ -58,7 +58,7 @@ export default function NoticesPage() {
   const [selectedPriority, setSelectedPriority] = useState<string>('all');
   const [selectedTarget, setSelectedTarget] = useState<string>('all');
 
-  const isAdmin = session?.role === 'admin';
+  const isAdmin = session?.role === 'admin' || session?.role === 'super_admin';
 
   const [activeView, setActiveView] = useState<'list' | 'compose' | 'preview'>('list');
   const [listLayout, setListLayout] = useState<'table' | 'cards'>('table');

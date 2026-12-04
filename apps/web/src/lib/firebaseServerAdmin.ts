@@ -338,3 +338,52 @@ export async function updateFirebaseAuthPasswordAdmin(
   const data = (await res.json()) as { email?: string };
   return { ok: true, email: data.email };
 }
+
+/**
+ * Mints a standard RS256 Firebase Custom Token JWT (1-hour lifetime) using the
+ * Firebase Service Account private key. Clients pass this to `signInWithCustomToken`
+ * so Super Admin, Admin, Accounts, and Teachers get a verified Cloud Firestore
+ * session carrying server-signed custom claims without typing a Firebase Console email.
+ */
+export function createFirebaseCustomTokenAdmin(
+  uid: string,
+  claims: Record<string, unknown> = {},
+  sa?: FirebaseServiceAccount | null,
+): string | null {
+  const cleanUid = String(uid || '').trim();
+  if (!cleanUid || cleanUid.length > 128) return null;
+
+  const account = sa ?? parseServiceAccountFromEnv();
+  if (!account) return null;
+
+  try {
+    const iat = Math.floor(Date.now() / 1000);
+    const exp = iat + 3600;
+    const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const payloadObj: Record<string, unknown> = {
+      iss: account.clientEmail,
+      sub: account.clientEmail,
+      aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+      iat,
+      exp,
+      uid: cleanUid,
+    };
+    const filteredClaims: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(claims)) {
+      if (v !== undefined) filteredClaims[k] = v;
+    }
+    if (Object.keys(filteredClaims).length > 0) {
+      payloadObj.claims = filteredClaims;
+    }
+
+    const payload = base64UrlEncode(JSON.stringify(payloadObj));
+    const signingInput = `${header}.${payload}`;
+    const signer = createSign('RSA-SHA256');
+    signer.update(signingInput);
+    signer.end();
+    const signature = base64UrlEncode(signer.sign(account.privateKey));
+    return `${signingInput}.${signature}`;
+  } catch {
+    return null;
+  }
+}

@@ -106,7 +106,7 @@ export default function BulkMarkEntryPage() {
     setSession(s);
   }, [router]);
 
-  const isAdminRole = session?.role === 'admin';
+  const isAdminRole = session?.role === 'admin' || session?.role === 'super_admin';
   const isTeacherRole = session?.role === 'teacher';
   const teacherIdentifier = session?.teacherId || session?.teacherName || '';
 

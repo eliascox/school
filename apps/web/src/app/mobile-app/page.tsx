@@ -217,7 +217,7 @@ export default function PublicMobileAppPage() {
   const handleStaffLoginSuccess = (nextSession: UserSession) => {
     setSession(nextSession);
     setAppMode('workspace');
-    if (nextSession.role === 'admin') {
+    if (nextSession.role === 'admin' || nextSession.role === 'super_admin') {
       setAdminTab('home');
     } else {
       setTeacherTab('home');
@@ -253,7 +253,7 @@ export default function PublicMobileAppPage() {
     }
   };
 
-  const isAdminSession = session?.role === 'admin';
+  const isAdminSession = session?.role === 'admin' || session?.role === 'super_admin';
   const isTeacherSession = session?.role === 'teacher';
 
   // STRICT RBAC: Only Admin can preview all-student Guardian view

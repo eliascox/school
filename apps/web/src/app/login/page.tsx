@@ -25,6 +25,11 @@ import {
   Bell,
   ShieldCheck,
   Cloud,
+  ChevronDown,
+  ChevronUp,
+  UserCog,
+  Wallet,
+  GraduationCap,
 } from 'lucide-react';
 import {
   teacherAuthService,
@@ -37,6 +42,7 @@ import {
   getEnglishSchoolName,
 } from '@/services/settingsService';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
+import { getRoleHomeRoute } from '@/lib/routeAccess';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
@@ -57,12 +63,18 @@ function LoginForm() {
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const [activeRole, setActiveRole] = useState<'admin' | 'teacher'>('admin');
+  // Unified 4-role login fields
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isCapsLockOn, setIsCapsLockOn] = useState(false);
+
+  // Collapsible emergency Firebase Email Recovery (for Super Admin root bootstrap)
+  const [showFirebaseRecovery, setShowFirebaseRecovery] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryPassword, setRecoveryPassword] = useState('');
+  const [showRecoveryPassword, setShowRecoveryPassword] = useState(false);
 
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
@@ -100,30 +112,29 @@ function LoginForm() {
     window.addEventListener('storage', handleStorage);
 
     const roleParam = searchParams.get('role');
-    if (roleParam === 'teacher') {
-      setActiveRole('teacher');
-    } else {
-      setActiveRole('admin');
+    if (roleParam === 'recovery') {
+      setShowFirebaseRecovery(true);
     }
 
     if (typeof window !== 'undefined') {
       const rememberedCloud = firebaseSyncService.getRememberedCloudAuthMeta();
       const savedUser = localStorage.getItem('sms_remember_identifier');
-      if (roleParam !== 'teacher' && rememberedCloud?.email) {
-        setIdentifier(rememberedCloud.email);
-      } else if (savedUser && (roleParam === 'teacher' || savedUser.includes('@') || teacherAuthService.isAdminInitialized())) {
+      if (rememberedCloud?.email) {
+        setRecoveryEmail(rememberedCloud.email);
+      }
+      if (savedUser && !savedUser.includes('@')) {
         setIdentifier(savedUser);
       } else if (allowSelfSetup) {
         setIdentifier('admin');
       }
 
-      // Auto-resume already-signed-in verified Firebase Cloud Admin session (no repeated login!)
-      if (roleParam !== 'teacher') {
+      // Auto-resume already-signed-in verified Firebase Cloud session (any of the 4 roles!)
+      if (roleParam !== 'teacher' && roleParam !== 'switch') {
         teacherAuthService
           .tryRestoreVerifiedCloudAdminSession()
           .then((restored) => {
-            if (restored && restored.role === 'admin') {
-              router.replace('/dashboard');
+            if (restored) {
+              router.replace(getRoleHomeRoute(restored.role));
             }
           })
           .catch(() => {});
@@ -136,50 +147,52 @@ function LoginForm() {
     };
   }, [searchParams, router]);
 
-  // React immediately once root FirebaseAuthProvider settles a verified Admin session
+  // React immediately once root FirebaseAuthProvider settles a verified session
   useEffect(() => {
     if (
       !shouldAutoResumeLoginPage({
         roleParam: searchParams.get('role'),
-        activeRole,
+        activeRole: 'unified',
         isLoading,
         firebaseReady: firebaseAuth.ready,
         firebaseIsAdmin: firebaseAuth.isAdmin,
+        firebaseAuthenticated: firebaseAuth.status === 'authenticated',
       })
     ) {
       return;
     }
+    if (searchParams.get('role') === 'switch') return;
     teacherAuthService
       .tryRestoreVerifiedCloudAdminSession()
       .then((restored) => {
-        if (restored && restored.role === 'admin') {
-          router.replace('/dashboard');
+        if (restored) {
+          router.replace(getRoleHomeRoute(restored.role));
         }
       })
       .catch(() => {});
-  }, [firebaseAuth.ready, firebaseAuth.isAdmin, activeRole, isLoading, searchParams, router]);
+  }, [
+    firebaseAuth.ready,
+    firebaseAuth.status,
+    firebaseAuth.isAdmin,
+    isLoading,
+    searchParams,
+    router,
+  ]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setIsCapsLockOn(e.getModifierState('CapsLock'));
   };
 
-  const handleRoleChange = (role: 'admin' | 'teacher') => {
-    setActiveRole(role);
-    setErrorMessage('');
-    setSuccessMessage('');
-    setPassword('');
-    setSetupConfirmPassword('');
-  };
-
   const handleAdminPasswordResetEmail = async () => {
     setErrorMessage('');
     setSuccessMessage('');
-    const targetEmail = identifier.trim();
+    const targetEmail = (recoveryEmail || identifier).trim();
     if (!targetEmail || !targetEmail.includes('@')) {
+      setShowFirebaseRecovery(true);
       setErrorMessage(
         isEn
-          ? 'Enter your registered Firebase Admin email above first to receive a password reset link.'
-          : 'পাসওয়ার্ড রিসেট লিংক পেতে আগে উপরের ঘরে আপনার নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন।'
+          ? 'Enter your registered Firebase Super Admin email below to receive a password reset link.'
+          : 'পাসওয়ার্ড রিসেট লিংক পেতে নিচের Firebase রিকভারি ঘরে আপনার নিবন্ধিত ইমেইল লিখুন।'
       );
       return;
     }
@@ -196,7 +209,8 @@ function LoginForm() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Unified 4-Role Sign-In Handler (Super Admin, Admin, Accounts, Teacher)
+  const handleUnifiedSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
@@ -205,7 +219,7 @@ function LoginForm() {
 
     const cleanId = identifier.trim();
 
-    if (rememberMe && cleanId) {
+    if (rememberMe && cleanId && !cleanId.includes('@')) {
       localStorage.setItem('sms_remember_identifier', cleanId);
     } else if (!rememberMe) {
       localStorage.removeItem('sms_remember_identifier');
@@ -213,65 +227,50 @@ function LoginForm() {
 
     setTimeout(async () => {
       try {
-        if (activeRole === 'admin') {
-          if (adminNeedsSetup && canAllowPublicAdminSelfSetup()) {
-            if (password !== setupConfirmPassword) {
-              setErrorMessage('দুটি পাসওয়ার্ড মেলেনি! অনুগ্রহ করে একই পাসওয়ার্ড লিখুন।');
-              setIsLoading(false);
-              return;
-            }
-            const setupRes = await teacherAuthService.initializeAdminPassword(password, cleanId || 'admin');
-            if (!setupRes.success) {
-              setErrorMessage(setupRes.message);
-              setIsLoading(false);
-              return;
-            }
-            setAdminNeedsSetup(false);
-            const loginRes = await teacherAuthService.unifiedLogin(cleanId || 'admin', password);
-            if (loginRes.success) {
-              setSuccessMessage('অ্যাডমিন পাসওয়ার্ড সেটআপ ও লগইন সফল হয়েছে!');
-              setTimeout(() => router.push('/dashboard'), 600);
-            } else {
-              setSuccessMessage(setupRes.message);
-              setIsLoading(false);
-            }
+        if (adminNeedsSetup && canAllowPublicAdminSelfSetup()) {
+          if (password !== setupConfirmPassword) {
+            setErrorMessage('দুটি পাসওয়ার্ড মেলেনি! অনুগ্রহ করে একই পাসওয়ার্ড লিখুন।');
+            setIsLoading(false);
             return;
           }
-
-          // Enterprise Cloud-First Verified Admin Login (authenticates Firebase Auth + pulls all cloud data)
-          const res = await teacherAuthService.loginAdminWithCloudAuth(cleanId, password, (p) => {
-            setSyncProgressLabel(`${p.step} (${p.percent}%)`);
-          });
-          if (res.success) {
-            setSuccessMessage(res.message);
-            setSyncProgressLabel('');
-            setTimeout(() => {
-              if (res.role === 'teacher') {
-                router.push('/dashboard/teacher-portal');
-              } else {
-                router.push('/dashboard');
-              }
-            }, 600);
+          const setupRes = await teacherAuthService.initializeAdminPassword(
+            password,
+            cleanId || 'admin'
+          );
+          if (!setupRes.success) {
+            setErrorMessage(setupRes.message);
+            setIsLoading(false);
+            return;
+          }
+          setAdminNeedsSetup(false);
+          const loginRes = await teacherAuthService.unifiedLogin(cleanId || 'admin', password);
+          if (loginRes.success) {
+            setSuccessMessage('অ্যাডমিন পাসওয়ার্ড সেটআপ ও লগইন সফল হয়েছে!');
+            setTimeout(() => router.push('/dashboard'), 500);
           } else {
-            setErrorMessage(res.message || 'ভুল অ্যাডমিন ইমেইল অথবা পাসওয়ার্ড!');
-            setSyncProgressLabel('');
+            setSuccessMessage(setupRes.message);
             setIsLoading(false);
           }
           return;
         }
 
-        const res = await teacherAuthService.unifiedLogin(cleanId, password);
+        const res = await teacherAuthService.loginWithRoleAccount(cleanId, password, (p) => {
+          setSyncProgressLabel(`${p.step} (${p.percent}%)`);
+        });
+
         if (res.success) {
           setSuccessMessage(res.message);
+          setSyncProgressLabel('');
+          const dest = res.redirectTo || getRoleHomeRoute(res.role);
           setTimeout(() => {
-            if (res.role === 'teacher') {
-              router.push('/dashboard/teacher-portal');
-            } else {
-              router.push('/dashboard');
-            }
-          }, 600);
+            router.push(dest);
+          }, 500);
         } else {
-          setErrorMessage(res.message || 'ভুল ইউজারনেম অথবা পাসওয়ার্ড!');
+          setErrorMessage(res.message || 'ভুল ইউজারনেম/মোবাইল অথবা পাসওয়ার্ড!');
+          if (res.requiresCloudAuth) {
+            setShowFirebaseRecovery(true);
+          }
+          setSyncProgressLabel('');
           setIsLoading(false);
         }
       } catch {
@@ -279,7 +278,38 @@ function LoginForm() {
         setSyncProgressLabel('');
         setIsLoading(false);
       }
-    }, 200);
+    }, 150);
+  };
+
+  // Emergency Firebase Console Email Recovery Sign-In Handler (Super Admin root bootstrap)
+  const handleFirebaseRecoverySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+    setSyncProgressLabel('');
+    setIsLoading(true);
+
+    try {
+      const res = await teacherAuthService.loginAdminWithCloudAuth(
+        recoveryEmail.trim(),
+        recoveryPassword,
+        (p) => setSyncProgressLabel(`${p.step} (${p.percent}%)`)
+      );
+      if (res.success) {
+        setSuccessMessage(res.message);
+        setSyncProgressLabel('');
+        const dest = res.redirectTo || getRoleHomeRoute(res.role);
+        setTimeout(() => router.push(dest), 500);
+      } else {
+        setErrorMessage(res.message || 'Firebase ইমেইল বা পাসওয়ার্ড সঠিক নয়।');
+        setSyncProgressLabel('');
+        setIsLoading(false);
+      }
+    } catch {
+      setErrorMessage('ক্লাউড রিকভারি লগইনে ত্রুটি হয়েছে।');
+      setSyncProgressLabel('');
+      setIsLoading(false);
+    }
   };
 
   const isEn = schoolSettings?.language === 'en';
@@ -305,15 +335,22 @@ function LoginForm() {
 
   const portalHighlights = isEn
     ? [
-        { icon: BarChart3, label: 'Results & attendance' },
-        { icon: CreditCard, label: 'Fees & payments' },
-        { icon: Bell, label: 'Notices & updates' },
+        { icon: BarChart3, label: 'Results & digital attendance' },
+        { icon: CreditCard, label: 'Dedicated Accounts & fees' },
+        { icon: Bell, label: '4-role cloud-synced portal' },
       ]
     : [
         { icon: BarChart3, label: 'ফলাফল ও ডিজিটাল হাজিরা' },
-        { icon: CreditCard, label: 'ফি আদায় ও পেমেন্ট' },
-        { icon: Bell, label: 'নোটিশ ও আপডেট' },
+        { icon: CreditCard, label: 'আলাদা একাউন্স ও ফি আদায়' },
+        { icon: Bell, label: '৪-রোল ক্লাউড সিঙ্ক পোর্টাল' },
       ];
+
+  const supportedRoles = [
+    { icon: ShieldCheck, label: isEn ? 'Super Admin' : 'সুপার অ্যাডমিন', color: 'text-[#0B5D3B] bg-emerald-50 border-emerald-200/80' },
+    { icon: UserCog, label: isEn ? 'Admin' : 'অ্যাডমিন', color: 'text-indigo-700 bg-indigo-50 border-indigo-200/80' },
+    { icon: Wallet, label: isEn ? 'Accounts' : 'একাউন্স', color: 'text-amber-800 bg-amber-50 border-amber-200/80' },
+    { icon: GraduationCap, label: isEn ? 'Teacher' : 'শিক্ষক', color: 'text-slate-700 bg-slate-100 border-slate-200/80' },
+  ];
 
   return (
     <div className="min-h-screen w-full bg-[#F3F6F5] text-slate-900 relative overflow-x-clip flex flex-col justify-center items-center p-4 sm:p-6">
@@ -328,11 +365,10 @@ function LoginForm() {
       />
 
       {/* Main Executive Split-Panel Login Card */}
-      <main className="relative z-10 w-full max-w-[900px] my-auto">
+      <main className="relative z-10 w-full max-w-[920px] my-auto">
         <div className="rounded-[24px] overflow-hidden bg-white shadow-[0_24px_70px_-18px_rgba(15,23,42,0.18),0_4px_18px_-4px_rgba(11,93,59,0.08)] border border-slate-200/85 grid grid-cols-1 md:grid-cols-12">
           {/* ─── LEFT PANEL: INSTITUTIONAL EMERALD BRAND SHOWCASE ─── */}
           <aside className="md:col-span-5 relative overflow-hidden bg-gradient-to-br from-[#064e3b] via-[#0B5D3B] to-[#043927] text-white px-7 py-8 sm:px-8 sm:py-10 flex flex-col items-center justify-between text-center">
-            {/* Subtle Architectural Ring Accents (Matches Reference Aesthetic) */}
             <div
               className="pointer-events-none absolute -top-20 -left-20 w-56 h-56 rounded-full border border-white/10 bg-white/[0.03]"
               aria-hidden="true"
@@ -358,25 +394,21 @@ function LoginForm() {
                 )}
               </div>
 
-              {/* School Name */}
               <h1 className="text-xl sm:text-[22px] font-black tracking-tight leading-snug text-white">
                 {schoolName}
               </h1>
 
-              {/* Signature Gold Hairline Divider */}
               <div className="w-11 h-[3px] rounded-full bg-[#F4B400] my-3.5 shadow-xs" />
 
-              {/* Tagline */}
-              <p className="text-xs sm:text-[13px] text-emerald-100/90 font-medium leading-relaxed max-w-[230px]">
+              <p className="text-xs sm:text-[13px] text-emerald-100/90 font-medium leading-relaxed max-w-[235px]">
                 {isEn
-                  ? 'Secure portal for administration, teachers and staff'
-                  : 'শিক্ষার্থী, শিক্ষক ও কর্মকর্তাদের নিরাপদ পোর্টাল'}
+                  ? 'Role-based portal for Super Admin, Admin, Accounts & Teachers'
+                  : 'সুপার অ্যাডমিন, অ্যাডমিন, একাউন্স ও শিক্ষকদের একক নিরাপদ পোর্টাল'}
               </p>
               <span className="mt-1.5 text-[11px] font-bold text-amber-200/90 tracking-wide">
                 EIIN: {isEn ? eiin : toBanglaDigits(eiin)}
               </span>
 
-              {/* 3 Clean Feature Rows (Hidden on very small mobile to keep form immediately visible) */}
               <div className="hidden md:block w-full mt-7 pt-2 text-left">
                 {portalHighlights.map((item, idx) => {
                   const Icon = item.icon;
@@ -384,7 +416,9 @@ function LoginForm() {
                     <div
                       key={item.label}
                       className={`flex items-center gap-3.5 py-3 ${
-                        idx < portalHighlights.length - 1 ? 'border-b border-dashed border-white/15' : ''
+                        idx < portalHighlights.length - 1
+                          ? 'border-b border-dashed border-white/15'
+                          : ''
                       }`}
                     >
                       <span className="w-8 h-8 rounded-lg bg-white/12 border border-white/15 flex items-center justify-center shrink-0 text-[#F4B400]">
@@ -399,7 +433,6 @@ function LoginForm() {
               </div>
             </div>
 
-            {/* Bottom Back to Home Pill Button */}
             <div className="relative z-10 mt-6 md:mt-8">
               <Link
                 href="/"
@@ -411,121 +444,89 @@ function LoginForm() {
             </div>
           </aside>
 
-          {/* ─── RIGHT PANEL: CLEAN WHITE SIGN-IN FORM ─── */}
-          <section className="md:col-span-7 bg-white px-6 py-8 sm:px-10 sm:py-11 flex flex-col justify-center">
-            <div className="w-full max-w-[400px] mx-auto">
+          {/* ─── RIGHT PANEL: UNIFIED 4-ROLE SMART SIGN-IN ─── */}
+          <section className="md:col-span-7 bg-white px-6 py-8 sm:px-10 sm:py-10 flex flex-col justify-center">
+            <div className="w-full max-w-[420px] mx-auto">
               {/* Heading */}
-              <div className="mb-6">
+              <div className="mb-5">
                 <h2 className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight leading-tight">
-                  {activeRole === 'admin' && adminNeedsSetup
+                  {adminNeedsSetup
                     ? isEn
                       ? 'Admin Account Setup'
                       : 'অ্যাডমিন অ্যাকাউন্ট সেটআপ'
                     : isEn
-                      ? 'Sign in to your account'
+                      ? 'Sign in to SchoolPro'
                       : 'আপনার অ্যাকাউন্টে লগইন করুন'}
                 </h2>
-                <p className="text-xs sm:text-[13px] text-slate-500 mt-1.5 font-medium">
-                  {activeRole === 'admin' && adminNeedsSetup
+                <p className="text-xs sm:text-[13px] text-slate-500 mt-1 font-medium">
+                  {adminNeedsSetup
                     ? isEn
                       ? 'Set your secure administrator password for first-time access'
                       : 'প্রথমবার নিরাপত্তার জন্য আপনার নিজস্ব অ্যাডমিন পাসওয়ার্ড সেট করুন'
                     : isEn
-                      ? 'Use your username and password to continue'
-                      : 'চালিয়ে যেতে আপনার ইউজারনেম বা আইডি এবং পাসওয়ার্ড দিন'}
+                      ? 'Enter your username or 11-digit mobile & password — your role dashboard opens automatically.'
+                      : 'আপনার ইউজারনেম বা ১১ ডিজিটের মোবাইল ও পাসওয়ার্ড দিন — রোল অনুযায়ী ড্যাশবোর্ড স্বয়ংক্রিয়ভাবে খুলবে।'}
                 </p>
               </div>
 
-              {/* Compact Pearl-Emerald Segmented Role Switcher */}
-              <div className="bg-slate-100/90 p-1 rounded-xl flex items-center gap-1 mb-5 border border-slate-200/80">
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('admin')}
-                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    activeRole === 'admin'
-                      ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>{isEn ? 'Admin' : 'অ্যাডমিন'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRoleChange('teacher')}
-                  className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    activeRole === 'teacher'
-                      ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>{isEn ? 'Teacher' : 'সহকারী শিক্ষক'}</span>
-                </button>
+              {/* 4-Role Supported Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-5">
+                {supportedRoles.map((r) => {
+                  const Icon = r.icon;
+                  return (
+                    <div
+                      key={r.label}
+                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-extrabold flex items-center justify-center gap-1 ${r.color}`}
+                    >
+                      <Icon className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{r.label}</span>
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Cloud-Verified Admin Security Notice */}
-              {activeRole === 'admin' && !adminNeedsSetup && (
-                <div className="mb-4 px-3 py-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 text-[11px] font-semibold flex items-start gap-2 leading-relaxed">
-                  <Cloud className="w-4 h-4 text-[#0B5D3B] shrink-0 mt-0.5" />
-                  <span>
-                    {isEn
-                      ? 'Cloud-verified Admin Login: sign in with your Firebase Admin email to unlock the dashboard and automatically sync all school records on any PC.'
-                      : 'ক্লাউড ভেরিফায়েড অ্যাডমিন লগইন: আপনার নিবন্ধিত Firebase অ্যাডমিন Email ও Password দিয়ে লগইন করলেই যেকোনো পিসিতে বিদ্যালয়ের সকল তথ্য স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।'}
-                  </span>
-                </div>
-              )}
 
               {/* Feedback Messages */}
               {errorMessage && (
-                <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5">
+                <div
+                  role="alert"
+                  className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5"
+                >
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                   <span className="font-semibold leading-relaxed">{errorMessage}</span>
                 </div>
               )}
 
               {successMessage && (
-                <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5">
+                <div
+                  role="status"
+                  className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5"
+                >
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                   <span className="font-semibold leading-relaxed">{successMessage}</span>
                 </div>
               )}
 
-              {/* Form */}
-              <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Unified Smart Form */}
+              <form onSubmit={handleUnifiedSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    {activeRole === 'admin'
-                      ? isEn
-                        ? 'Admin Email (Firebase Auth)'
-                        : 'অ্যাডমিন ইমেইল (Firebase Auth)'
-                      : isEn
-                        ? 'Mobile Number or Teacher ID'
-                        : 'মোবাইল নম্বর বা শিক্ষক আইডি'}
+                    {isEn ? 'Username or 11-digit Mobile Number' : 'ইউজারনেম বা ১১-ডিজিট মোবাইল নম্বর'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                      {activeRole === 'admin' ? (
-                        <Mail className="w-4 h-4" />
-                      ) : (
-                        <Phone className="w-4 h-4" />
-                      )}
+                      <User className="w-4 h-4" />
                     </div>
                     <input
-                      type={activeRole === 'admin' ? 'text' : 'text'}
-                      name={activeRole === 'admin' ? 'admin_cloud_email' : 'teacher_login_id'}
+                      type="text"
+                      name="staff_or_teacher_login"
                       autoComplete="username"
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder={
-                        activeRole === 'admin'
-                          ? isEn
-                            ? 'Enter Firebase Admin email (e.g. admin@school.com)'
-                            : 'নিবন্ধিত Firebase অ্যাডমিন ইমেইল লিখুন'
-                          : isEn
-                            ? 'Enter mobile number or ID'
-                            : 'মোবাইল নম্বর বা আইডি লিখুন'
+                        isEn
+                          ? 'e.g. headmaster, accounts1 or 018XXXXXXXX'
+                          : 'যেমন: headmaster, accounts1 বা 018XXXXXXXX'
                       }
                       className={SPLIT_INPUT_CLASS}
                     />
@@ -534,7 +535,7 @@ function LoginForm() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    {isEn ? 'Password' : 'পাসওয়ার্ড'}
+                    {isEn ? 'Password / PIN' : 'পাসওয়ার্ড / পিন'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -547,7 +548,7 @@ function LoginForm() {
                       onChange={(e) => setPassword(e.target.value)}
                       onKeyDown={handleKeyDown}
                       onKeyUp={handleKeyDown}
-                      placeholder={isEn ? 'Enter your password' : 'আপনার পাসওয়ার্ড লিখুন'}
+                      placeholder={isEn ? 'Enter your password or PIN' : 'আপনার পাসওয়ার্ড বা পিন লিখুন'}
                       className={SPLIT_INPUT_PR11_CLASS}
                     />
                     <button
@@ -568,7 +569,7 @@ function LoginForm() {
                   )}
                 </div>
 
-                {activeRole === 'admin' && adminNeedsSetup && (
+                {adminNeedsSetup && (
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
                       {isEn
@@ -592,8 +593,8 @@ function LoginForm() {
                   </div>
                 )}
 
-                {/* Remember Me & Forgot Password */}
-                <div className="flex items-center justify-between pt-0.5 pb-1">
+                {/* Remember Me & SMS OTP Reset */}
+                <div className="flex items-center justify-between pt-0.5 pb-1 gap-2">
                   <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-600">
                     <input
                       type="checkbox"
@@ -601,28 +602,24 @@ function LoginForm() {
                       onChange={(e) => setRememberMe(e.target.checked)}
                       className="w-4 h-4 rounded border-slate-300 bg-white accent-[#0B5D3B] cursor-pointer"
                     />
-                    <span>{isEn ? 'Remember Me' : 'লগইন মনে রাখুন'}</span>
+                    <span>{isEn ? 'Remember ID' : 'আইডি মনে রাখুন'}</span>
                   </label>
 
-                  {!(activeRole === 'admin' && adminNeedsSetup) && (
+                  {!adminNeedsSetup && (
                     <button
                       type="button"
                       disabled={sendingResetEmail}
                       onClick={() => setShowOtpModal(true)}
                       className="text-xs font-bold text-[#0B5D3B] hover:text-[#064e3b] hover:underline transition cursor-pointer disabled:opacity-50"
                     >
-                      {sendingResetEmail
-                        ? isEn
-                          ? 'Sending reset email...'
-                          : 'রিসেট লিংক পাঠানো হচ্ছে...'
-                        : isEn
-                          ? 'Set PIN / Forgot password?'
-                          : 'নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?'}
+                      {isEn
+                        ? 'Set PIN / Forgot password?'
+                        : 'নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?'}
                     </button>
                   )}
                 </div>
 
-                {/* Commanding Full-Width Emerald Login CTA */}
+                {/* Primary Submit CTA */}
                 <button
                   type="submit"
                   disabled={isLoading}
@@ -639,17 +636,13 @@ function LoginForm() {
                   ) : (
                     <>
                       <span>
-                        {activeRole === 'admin'
-                          ? adminNeedsSetup
-                            ? isEn
-                              ? 'Setup & Sign In'
-                              : 'পাসওয়ার্ড সেটআপ ও প্রবেশ'
-                            : isEn
-                              ? 'Login'
-                              : 'লগইন করুন'
+                        {adminNeedsSetup
+                          ? isEn
+                            ? 'Setup & Sign In'
+                            : 'পাসওয়ার্ড সেটআপ ও প্রবেশ'
                           : isEn
-                            ? 'Teacher Login'
-                            : 'শিক্ষক লগইন'}
+                            ? 'Sign In'
+                            : 'লগইন করুন'}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </>
@@ -657,8 +650,98 @@ function LoginForm() {
                 </button>
               </form>
 
+              {/* Collapsible Super Admin Emergency Firebase Email Recovery */}
+              <div className="mt-4 pt-3.5 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setShowFirebaseRecovery((prev) => !prev)}
+                  className="w-full py-2 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-slate-600 text-[11.5px] font-bold flex items-center justify-between transition cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Cloud className="w-3.5 h-3.5 text-[#0B5D3B]" />
+                    <span>
+                      {isEn
+                        ? 'Super Admin Firebase Email Recovery (First-time / Emergency)'
+                        : 'সুপার অ্যাডমিন Firebase ইমেইল রিকভারি (প্রথমবার / জরুরি)'}
+                    </span>
+                  </span>
+                  {showFirebaseRecovery ? (
+                    <ChevronUp className="w-4 h-4 text-slate-400" />
+                  ) : (
+                    <ChevronDown className="w-4 h-4 text-slate-400" />
+                  )}
+                </button>
+
+                {showFirebaseRecovery && (
+                  <form
+                    onSubmit={handleFirebaseRecoverySubmit}
+                    className="mt-3 p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200/80 space-y-3"
+                  >
+                    <p className="text-[11px] text-emerald-950 font-medium leading-relaxed">
+                      প্রথমবার সেটআপ বা জরুরি রিকভারির জন্য আপনার Firebase কনসোল অ্যাডমিন ইমেইল দিয়ে প্রবেশ করে{' '}
+                      <strong>ইউজার ও রোল ম্যানেজমেন্ট</strong> থেকে নিজের সহজ ইউজারনেম বানিয়ে নিন।
+                    </p>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <Mail className="w-3.5 h-3.5" />
+                      </div>
+                      <input
+                        type="email"
+                        required
+                        value={recoveryEmail}
+                        onChange={(e) => setRecoveryEmail(e.target.value)}
+                        placeholder="admin@bhsedu.org (Firebase Email)"
+                        className="w-full pl-9 pr-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0B5D3B]"
+                      />
+                    </div>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                        <Lock className="w-3.5 h-3.5" />
+                      </div>
+                      <input
+                        type={showRecoveryPassword ? 'text' : 'password'}
+                        required
+                        value={recoveryPassword}
+                        onChange={(e) => setRecoveryPassword(e.target.value)}
+                        placeholder="Firebase অ্যাডমিন পাসওয়ার্ড"
+                        className="w-full pl-9 pr-9 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0B5D3B]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRecoveryPassword((prev) => !prev)}
+                        className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                        aria-label="পাসওয়ার্ড দেখুন"
+                      >
+                        {showRecoveryPassword ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        disabled={sendingResetEmail}
+                        onClick={handleAdminPasswordResetEmail}
+                        className="text-[11px] font-bold text-[#0B5D3B] hover:underline cursor-pointer"
+                      >
+                        {sendingResetEmail ? 'পাঠানো হচ্ছে...' : 'ইমেইলে রিসেট লিংক পাঠান'}
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="px-3.5 py-2 rounded-lg bg-[#0B5D3B] hover:bg-[#08472d] text-white text-xs font-extrabold transition cursor-pointer disabled:opacity-60"
+                      >
+                        Firebase দিয়ে প্রবেশ
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+
               {/* Trust Notice & Minimal Utility Links */}
-              <div className="mt-5 pt-4 border-t border-slate-100 flex flex-col items-center gap-2.5 text-center">
+              <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-col items-center gap-2 text-center">
                 <p className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-slate-500">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#0B5D3B]" />
                   <span>
@@ -726,7 +809,9 @@ function LoginForm() {
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div>
-                <h3 id="login-help-modal-title" className="text-sm font-extrabold text-slate-900">সহায়তা ও যোগাযোগ</h3>
+                <h3 id="login-help-modal-title" className="text-sm font-extrabold text-slate-900">
+                  সহায়তা ও যোগাযোগ
+                </h3>
                 <p className="text-xs text-slate-500">কারিগরি ও লগইন তথ্য</p>
               </div>
             </div>
@@ -749,7 +834,7 @@ function LoginForm() {
               </div>
 
               <div className="p-2.5 rounded-xl bg-emerald-50/80 text-emerald-950 text-[11px] leading-relaxed border border-emerald-200/80">
-                💡 অ্যাডমিন ও শিক্ষক উভয়েই পাসওয়ার্ড ভুলে গেলে <strong>&quot;পাসওয়ার্ড ভুলে গেছেন?&quot;</strong> অপশন থেকে নিজ নিজ নিবন্ধিত মোবাইল নম্বরে SMS OTP দিয়ে পাসওয়ার্ড রিসেট করতে পারবেন।
+                💡 সুপার অ্যাডমিন, অ্যাডমিন, একাউন্স ও শিক্ষক সকলেই নিজ নিজ ইউজারনেম বা ১১-ডিজিট মোবাইল নম্বর দিয়ে একই ফর্ম থেকে লগইন করতে পারবেন।
               </div>
             </div>
 
@@ -769,12 +854,12 @@ function LoginForm() {
         isOpen={showOtpModal}
         onClose={() => setShowOtpModal(false)}
         initialPhone={identifier}
-        roleMode={activeRole}
+        roleMode="teacher"
+        allowRoleSwitch={true}
         onAdminEmailFallback={handleAdminPasswordResetEmail}
         onSuccess={(loginId, newPass, role) => {
           setIdentifier(loginId);
           setPassword(newPass);
-          if (role) setActiveRole(role);
           setSuccessMessage(
             role === 'admin'
               ? 'অ্যাডমিন পাসওয়ার্ড সফলভাবে রিসেট হয়েছে! এখন প্রবেশ করুন।'

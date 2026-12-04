@@ -42,7 +42,7 @@ export default function LeaveApplicationsPage() {
     setMounted(true);
     const currSession = teacherAuthService.getSession();
     setSession(currSession);
-    if (currSession && currSession.role !== 'admin') {
+    if (currSession && currSession.role !== 'admin' && currSession.role !== 'super_admin') {
       router.replace('/dashboard/teacher-portal?tab=leaves');
       return;
     }
@@ -120,7 +120,7 @@ export default function LeaveApplicationsPage() {
     );
   }
 
-  if (session && session.role !== 'admin') {
+  if (session && session.role !== 'admin' && session.role !== 'super_admin') {
     return (
       <div className="max-w-xl mx-auto my-12 px-4" suppressHydrationWarning>
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-xs">

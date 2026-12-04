@@ -22,14 +22,18 @@ import { leaveService } from '@/services/leaveService';
 import { studentService } from '@/services/studentService';
 import { teacherRBACService } from '@/services/teacherRBACService';
 import {
-  ADMIN_NAV_SECTIONS,
-  TEACHER_NAV_SECTIONS,
+  getNavSectionsForRole,
   NavBadgeKey,
   isNavGroupActive,
   isNavHrefActive,
 } from '@/config/navigationConfig';
 import { NavIcon } from '@/components/NavIcon';
-import { normalizePath } from '@/lib/routeAccess';
+import {
+  isAdminLikeRole,
+  normalizePath,
+  ROLE_LABELS_BN,
+  ROLE_LABELS_EN,
+} from '@/lib/routeAccess';
 import {
   URL_QUERY_CHANGED_EVENT,
   areSessionsEqual,
@@ -70,7 +74,7 @@ function SidebarContent({
   const [pendingNavId, setPendingNavId] = useState<string | null>(null);
   const prefetchedHrefsRef = useRef<Set<string>>(new Set());
 
-  const isAdmin = session?.role === 'admin';
+  const isAdmin = isAdminLikeRole(session?.role);
 
   // Hydration-safe live metric counters (populated inside useEffect)
   const [studentCount, setStudentCount] = useState<number>(0);
@@ -158,7 +162,7 @@ function SidebarContent({
   }, []);
 
   const queryLookup = createLiveQueryLookup(searchParams, liveSearch);
-  const visibleSections = isAdmin ? ADMIN_NAV_SECTIONS : TEACHER_NAV_SECTIONS;
+  const visibleSections = getNavSectionsForRole(session?.role);
 
   const warmPrefetchHref = useCallback(
     (rawHref: string) => {
@@ -614,13 +618,13 @@ function SidebarContent({
                     (isAdmin ? schoolSettings?.principalName || 'Admin User' : 'Teacher')}
                 </p>
                 <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
-                  {isAdmin
+                  {session?.role
                     ? currentLang === 'en'
-                      ? 'Super Admin'
-                      : 'প্রধান প্রশাসক'
+                      ? ROLE_LABELS_EN[session.role]
+                      : ROLE_LABELS_BN[session.role]
                     : currentLang === 'en'
-                    ? 'Faculty Member'
-                    : 'সহকারী শিক্ষক'}
+                      ? 'Faculty Member'
+                      : 'সহকারী শিক্ষক'}
                 </p>
               </div>
             </div>

@@ -269,7 +269,8 @@ function TeacherPortalContent() {
   // ─── Data Loader (Strict RBAC Scoping Preserved) ──────────────────────────
   const loadAllPortalData = useCallback(() => {
     const s = teacherAuthService.getSession();
-    if (!s || (s.role !== 'teacher' && s.role !== 'admin')) {
+    const isAdminLike = s?.role === 'admin' || s?.role === 'super_admin';
+    if (!s || (s.role !== 'teacher' && !isAdminLike)) {
       router.push('/login');
       return;
     }
@@ -282,7 +283,7 @@ function TeacherPortalContent() {
           t.id === s.teacherId ||
           t.name === s.teacherName ||
           t.phone === s.teacherId
-      ) || (s.role === 'admin' ? teachers[0] : undefined);
+      ) || (isAdminLike ? teachers[0] : undefined);
     setTeacher(me || null);
 
     const myId = me?.id || s.teacherId || s.teacherName || '';
@@ -290,7 +291,7 @@ function TeacherPortalContent() {
     // 1. Scoped Subject Assignments (RBAC)
     const allAssignments = teacherRBACService.getSubjectAssignments();
     const myAssignments =
-      s.role === 'admin'
+      isAdminLike
         ? allAssignments
         : allAssignments.filter(
             (a) =>
@@ -303,7 +304,7 @@ function TeacherPortalContent() {
     // 2. Scoped Class Teacher Assignments (RBAC)
     const allCT = teacherRBACService.getClassTeachers();
     const myCT =
-      s.role === 'admin'
+      isAdminLike
         ? allCT
         : allCT.filter(
             (ct) =>
@@ -464,7 +465,7 @@ function TeacherPortalContent() {
     return <TeacherPortalSkeleton />;
   }
 
-  if (!session || (session.role !== 'teacher' && session.role !== 'admin')) {
+  if (!session || (session.role !== 'teacher' && session.role !== 'admin' && session.role !== 'super_admin')) {
     return null;
   }
 
@@ -764,7 +765,7 @@ function TeacherPortalContent() {
               assignments={assignments}
               teacherId={teacherId}
               teacherName={teacherName}
-              isAdmin={session.role === 'admin'}
+              isAdmin={session.role === 'admin' || session.role === 'super_admin'}
               onRefreshHomeworks={handleRefreshHomeworks}
               showAlert={showAlert}
             />

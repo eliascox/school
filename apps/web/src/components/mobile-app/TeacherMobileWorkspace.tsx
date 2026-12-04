@@ -82,7 +82,7 @@ export default function TeacherMobileWorkspace({
   onUncalledAbsentChange,
   onPendingLeavesChange,
 }: TeacherMobileWorkspaceProps) {
-  const isAdmin = session.role === 'admin';
+  const isAdmin = session.role === 'admin' || session.role === 'super_admin';
   const teacherIdentifier = session.teacherId || session.teacherName || '';
 
   const [teacherProfile, setTeacherProfile] = useState<TeacherRecord | null>(null);
