@@ -306,7 +306,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     import('@/services/firebaseSyncService')
       .then(({ firebaseSyncService }) => {
         if (!active) return;
-        unsubAuth = firebaseSyncService.subscribeCloudAuth((user, ready) => {
+        unsubAuth = firebaseSyncService.subscribeCloudSession((user, ready) => {
           if (!active) return;
           if (ready) setCloudAuthReady(true);
           setCloudConnectedEmail(user ? user.email || user.uid : null);
@@ -376,7 +376,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (firebaseAuth.ready) {
       setCloudAuthReady(true);
       setCloudConnectedEmail(
-        firebaseAuth.isAdmin && firebaseAuth.identity
+        firebaseAuth.identity && firebaseAuth.identity.role !== 'unauthorized'
           ? firebaseAuth.identity.email || firebaseAuth.identity.uid
           : null
       );

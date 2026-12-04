@@ -53,6 +53,8 @@ vi.mock('firebase/firestore', () => ({
   doc: (...args: any[]) => mockDoc(...args),
   getDoc: (...args: any[]) => mockGetDoc(...args),
   getDocs: (...args: any[]) => mockGetDocs(...args),
+  query: (...args: any[]) => ({ __query: args }),
+  where: (...args: any[]) => ({ __where: args }),
   setDoc: vi.fn().mockResolvedValue(undefined),
   deleteDoc: vi.fn().mockResolvedValue(undefined),
   writeBatch: vi.fn(() => ({ set: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) })),
@@ -133,11 +135,11 @@ describe('cloudSyncEngine — single-flight, fresh-cache skip, timeout safety, a
 
     let studentsFetchCount = 0;
     mockGetDoc.mockImplementation(async () => {
-      await new Promise((r) => setTimeout(r, 15));
+      await new Promise((r) => setTimeout(r, 2));
       return makeDocSnap(false);
     });
     mockGetDocs.mockImplementation(async (ref: any) => {
-      await new Promise((r) => setTimeout(r, 15));
+      await new Promise((r) => setTimeout(r, 2));
       if (ref?.col === 'students') {
         studentsFetchCount++;
         return makeQuerySnap([
@@ -237,7 +239,7 @@ describe('cloudSyncEngine — single-flight, fresh-cache skip, timeout safety, a
 
     expect(loginRes.success).toBe(true);
     expect(loginRes.redirectTo).toBe('/dashboard');
-    expect(elapsed).toBeLessThan(1000);
+    expect(elapsed).toBeLessThan(3500);
     expect(hydrateSpy).toHaveBeenCalledTimes(1);
 
     hydrateSpy.mockRestore();

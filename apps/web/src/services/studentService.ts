@@ -289,8 +289,20 @@ export const studentService = {
   // Save/Add single student
   addStudent: (data: Partial<Student>): Student => {
     const all = studentService.getAllStudents();
+    const rawAny = data as Record<string, any>;
+    const normalizedAny: Record<string, any> = { ...rawAny };
+    if (rawAny.fatherOccupation && !normalizedAny.fatherOcc) {
+      normalizedAny.fatherOcc = String(rawAny.fatherOccupation);
+    }
+    if (rawAny.motherOccupation && !normalizedAny.motherOcc) {
+      normalizedAny.motherOcc = String(rawAny.motherOccupation);
+    }
+    delete normalizedAny.fatherOccupation;
+    delete normalizedAny.motherOccupation;
+    const normalizedData = normalizedAny as Partial<Student>;
+
     const newStudent: Student = {
-      ...data,
+      ...normalizedData,
       id: data.id || `STD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
       name: data.name || 'নতুন শিক্ষার্থী',
       roll: data.roll || '01',
@@ -387,12 +399,6 @@ export const studentService = {
     }
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    if (index !== -1) {
-      const updatedTarget = all[index];
-      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.syncStudent(updatedTarget).catch(() => {});
-      }).catch(() => {});
-    }
     return true;
   },
 

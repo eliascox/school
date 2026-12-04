@@ -188,6 +188,10 @@ class LeaveService {
     window.dispatchEvent(new Event('storage'));
     this.notify();
 
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteLeaveFromCloud(leaveId).catch(() => {}))
+      .catch(() => {});
+
     return { success: true, message: 'ছুটির আবেদন সফলভাবে প্রত্যাহার করা হয়েছে!' };
   }
 

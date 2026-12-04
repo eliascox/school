@@ -206,9 +206,14 @@ class LedgerService {
     }
   }
 
-  private saveStorageRecords(records: LedgerRecord[]) {
+  private saveStorageRecords(records: LedgerRecord[], skipCloudSync = false) {
     if (typeof window === 'undefined') return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    if (!skipCloudSync) {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.scheduleFinanceCloudSync())
+        .catch(() => {});
+    }
   }
 
   // Clear all ledger records (Fresh start)
@@ -272,7 +277,10 @@ class LedgerService {
     const filtered = records.filter((r) => r.id !== id);
     if (filtered.length === records.length) return false;
 
-    this.saveStorageRecords(filtered);
+    this.saveStorageRecords(filtered, true);
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteFinanceDocFromCloud('ledger_records', id))
+      .catch(() => {});
     return true;
   }
 
@@ -301,18 +309,30 @@ class LedgerService {
   deleteByVoucherNo(voucherNo?: string): boolean {
     if (!voucherNo) return false;
     const records = this.getStorageRecords();
+    const removed = records.filter((r) => r.voucherNo === voucherNo);
     const filtered = records.filter((r) => r.voucherNo !== voucherNo);
     if (filtered.length === records.length) return false;
-    this.saveStorageRecords(filtered);
+    this.saveStorageRecords(filtered, true);
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        removed.forEach((r) => void firebaseSyncService.deleteFinanceDocFromCloud('ledger_records', r.id));
+      })
+      .catch(() => {});
     return true;
   }
 
   deleteBySourceId(sourceId?: string): boolean {
     if (!sourceId) return false;
     const records = this.getStorageRecords();
+    const removed = records.filter((r) => r.sourceId === sourceId);
     const filtered = records.filter((r) => r.sourceId !== sourceId);
     if (filtered.length === records.length) return false;
-    this.saveStorageRecords(filtered);
+    this.saveStorageRecords(filtered, true);
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        removed.forEach((r) => void firebaseSyncService.deleteFinanceDocFromCloud('ledger_records', r.id));
+      })
+      .catch(() => {});
     return true;
   }
 

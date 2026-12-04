@@ -284,6 +284,9 @@ class CurriculumService {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
       localStorage.setItem(HINDU_MIGRATION_FLAG, '1');
       this.notifyListeners();
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncCurriculumToCloud().catch(() => {}))
+        .catch(() => {});
     } catch (e) {
       console.error('Failed to save curriculum subjects', e);
     }

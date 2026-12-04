@@ -389,6 +389,12 @@ export const paymentGatewayService = {
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => {
+          void firebaseSyncService.syncPaymentTransactionToCloud(tx);
+          firebaseSyncService.scheduleFinanceCloudSync();
+        })
+        .catch(() => {});
     }
 
     return {

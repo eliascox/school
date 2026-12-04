@@ -33,6 +33,7 @@ import { studentService } from '@/services/studentService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { curriculumService } from '@/services/curriculumService';
 import { smsService } from '@/services/smsService';
+import { buildApiUrl } from '@/lib/apiOrigin';
 import OfficialAdmissionForm, { AdmissionFormData } from '@/components/OfficialAdmissionForm';
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
@@ -247,16 +248,14 @@ export default function PublicOnlineAdmissionPage() {
       permanentAddress: (isSameAddress ? currentAddress : permanentAddress).trim(),
       photo,
       appliedAt: new Date().toISOString(),
-      status: 'Admitted',
+      status: 'pending',
       isStipend,
       stipendCategory: isStipend ? stipendCategory : undefined,
     };
 
-    // 1. Save to Central Student Database
-    const registeredStudent = studentService.addStudent(studentData);
+    // 1. Prepare Public Application Slip (do NOT directly insert into official `students` collection before Admin review)
     setApplicationRecord({
       ...studentData,
-      ...registeredStudent,
       appId: autoAppId,
       nameEn: fullNameEn.trim(),
       fatherOccupation: fatherOcc.trim(),
@@ -392,7 +391,7 @@ export default function PublicOnlineAdmissionPage() {
     setSmsDeliveryStatus(null);
   };
 
-  const handleTrackSearch = (e: React.FormEvent) => {
+  const handleTrackSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = trackQuery.trim();
     if (!q) return;
@@ -410,6 +409,27 @@ export default function PublicOnlineAdmissionPage() {
       }
     }
 
+    // Fetch live status from server-side Cloud Firestore API (works across any browser/incognito phone)
+    let cloudApps: OnlineApplicationRecord[] = [];
+    try {
+      const trackUrl = buildApiUrl('/api/public/admission-track', {
+        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+      });
+      const res = await fetch(trackUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: q }),
+      });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload?.success && Array.isArray(payload.matches)) {
+          cloudApps = payload.matches;
+        }
+      }
+    } catch {
+      // Offline fallback — use localStorage below
+    }
+
     // Also include students registered via online admission (APP-*)
     const studentApps: OnlineApplicationRecord[] = studentService
       .getAllStudents()
@@ -420,7 +440,7 @@ export default function PublicOnlineAdmissionPage() {
       }));
 
     const dedupMap = new Map<string, OnlineApplicationRecord>();
-    [...storedApps, ...studentApps].forEach((rec) => {
+    [...cloudApps, ...storedApps, ...studentApps].forEach((rec) => {
       const key = (rec.appId || rec.id || `${rec.name}-${rec.mobile}`).toLowerCase();
       if (!dedupMap.has(key)) dedupMap.set(key, rec);
     });

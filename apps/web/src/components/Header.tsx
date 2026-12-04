@@ -509,13 +509,15 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
 
   const handleLanguageChange = (lang: AppLanguage) => {
     languageService.setLanguage(lang);
-    settingsService.updateSettings({ language: lang });
+    const isAdminSession = session?.role === 'super_admin' || session?.role === 'admin';
+    settingsService.updateSettings({ language: lang }, { skipCloudSync: !isAdminSession });
   };
 
   const handleToggleTheme = () => {
     const newTheme = themeService.toggleTheme();
     setCurrentTheme(newTheme);
-    settingsService.updateSettings({ theme: newTheme });
+    const isAdminSession = session?.role === 'super_admin' || session?.role === 'admin';
+    settingsService.updateSettings({ theme: newTheme }, { skipCloudSync: !isAdminSession });
   };
 
   const handleSyncClick = async () => {

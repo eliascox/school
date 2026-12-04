@@ -13,6 +13,8 @@ import {
   deleteDoc,
   writeBatch,
   onSnapshot,
+  query,
+  where,
   serverTimestamp,
   getCountFromServer,
   Unsubscribe,
@@ -23,7 +25,9 @@ import {
   DESIGNATED_FIREBASE_ADMIN_UID,
   resolveFirebaseIdentity,
   toAuthorizedCloudAdminMeta,
+  toAuthenticatedCloudSessionMeta,
   type FirebaseAuthIdentity,
+  type AuthenticatedCloudSessionMeta,
 } from '../lib/firebaseAuthCore';
 import { firebaseAuthService } from './firebaseAuthService';
 import { studentService, Student } from './studentService';
@@ -59,6 +63,35 @@ import {
   runBoundedParallel,
   type CloudPullDecisionReason,
 } from '../lib/cloudSyncPolicy';
+import {
+  enqueuePendingCloudDomain,
+  clearPendingCloudDomain,
+  flushPendingCloudDomains,
+} from '../lib/cloudOfflineRetryQueue';
+
+const ALLOWED_STUDENT_KEYS = new Set([
+  'id', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
+  'group', 'optionalSubject', 'guardian', 'fatherName', 'fatherNameEn', 'fatherNid',
+  'fatherOcc', 'motherName', 'motherNameEn', 'motherNid', 'motherOcc',
+  'session', 'studyStartYear', 'studyEndYear',
+  'mobile', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
+  'sscRoll', 'prevRoll', 'dob', 'gender', 'religion', 'bloodGroup',
+  'currentAddress', 'permanentAddress', 'photo', 'remarks', 'isStipend',
+  'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
+  'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
+  'status', 'version',
+]);
+
+const ALLOWED_CERTIFICATE_KEYS = new Set([
+  'id', 'type', 'studentId', 'studentName', 'studentNameEn', 'fatherName', 'fatherNameEn',
+  'motherName', 'motherNameEn', 'grade', 'gradeBn', 'section', 'group', 'roll', 'session',
+  'gpa', 'gradeLetter', 'examType', 'boardName', 'studyPeriod', 'passingYear', 'birthDate', 'dob',
+  'issueDate', 'issuedAt', 'issuedBy', 'refNo', 'verificationCode', 'qrData', 'status',
+  'language', 'canvasMode', 'orientation', 'traits', 'purposeCode', 'showHeader',
+  'showWatermark', 'showSignature', 'showBorder', 'borderId', 'customBody', 'customTitle',
+  'recipientName', 'recipientNameEn', 'templateId', 'revokedAt', 'revokedReason',
+  'registrationNo', 'sscRoll', 'reason', 'remarks',
+]);
 
 const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
   'id', 'appId', 'studentName', 'studentNameEn', 'appliedClass',
@@ -612,8 +645,12 @@ class FirebaseSyncService {
   private liveEventListeners: Array<(event: LiveSyncEvent) => void> = [];
   private storageBroadcastTimer: ReturnType<typeof setTimeout> | null = null;
   private publicLandingSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
+  private financeSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private routineSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private onlineReconnectCleanup: (() => void) | null = null;
   private activePullPromise: Promise<PullAllCloudResult> | null = null;
   private activePullProgressListeners = new Set<(p: CloudSyncProgress) => void>();
+  private latestCloudSession: AuthenticatedCloudSessionMeta | null = null;
 
   /**
    * Builds a fresh, schema-safe `LandingPageConfig` snapshot enriched with live
@@ -835,6 +872,65 @@ class FirebaseSyncService {
   public async waitForCloudAuthReady(timeoutMs: number = 2000): Promise<void> {
     if (typeof window === 'undefined') return;
     await firebaseAuthService.waitUntilReady(timeoutMs);
+  }
+
+  public getCloudSessionUser(): AuthenticatedCloudSessionMeta | null {
+    if (this.latestCloudSession) return this.latestCloudSession;
+    const currentUser = auth?.currentUser;
+    if (!currentUser || currentUser.isAnonymous) return null;
+    const localSess = teacherAuthService.getSession();
+    const isRoot = currentUser.uid === DESIGNATED_FIREBASE_ADMIN_UID;
+    const role = isRoot
+      ? 'super_admin'
+      : localSess?.role === 'super_admin' ||
+          localSess?.role === 'admin' ||
+          localSess?.role === 'accounts' ||
+          localSess?.role === 'teacher'
+        ? localSess.role
+        : 'admin';
+    return {
+      uid: currentUser.uid,
+      email: currentUser.email || null,
+      role,
+      isSuperAdmin: role === 'super_admin',
+      isAdmin: role === 'super_admin' || role === 'admin',
+      isAccounts: role === 'accounts',
+      isTeacher: role === 'teacher',
+      teacherId: localSess?.teacherId || null,
+      accountId: localSess?.accountId || null,
+    };
+  }
+
+  /**
+   * 4-role cloud session subscription (Super Admin, Admin, Accounts, Teacher).
+   * Enables all authenticated staff roles to run role-scoped live sync and background hydration.
+   */
+  public subscribeCloudSession(
+    callback: (user: AuthenticatedCloudSessionMeta | null, ready?: boolean) => void
+  ): () => void {
+    if (typeof window === 'undefined') {
+      callback(null, true);
+      return () => {};
+    }
+    return firebaseAuthService.subscribeIdentity((identity, ready) => {
+      const mapped = toAuthenticatedCloudSessionMeta(identity);
+      this.latestCloudSession = mapped;
+      if (mapped) {
+        if (mapped.isAdmin) {
+          try {
+            localStorage.setItem(
+              STORAGE_KEY_CLOUD_AUTH_META,
+              JSON.stringify({ uid: mapped.uid, email: mapped.email, signedInAt: Date.now() })
+            );
+          } catch {}
+          if (isSettingsPendingCloudSync()) {
+            this.syncSettingsToCloud(settingsService.getSettings()).catch(() => {});
+          }
+        }
+        void this.flushPendingCloudMutations().catch(() => {});
+      }
+      callback(mapped, ready);
+    });
   }
 
   public subscribeCloudAuth(
@@ -1265,10 +1361,13 @@ class FirebaseSyncService {
                 .filter((ap) => ap && (ap.studentName || ap.name))
                 .map((ap) => {
                   const docId = String(ap.appId || ap.id || `app_${Date.now()}`);
-                  const rawStatus = String(ap.status || 'pending').toLowerCase();
-                  const status = ['pending', 'approved', 'rejected', 'admitted'].includes(rawStatus)
-                    ? rawStatus
-                    : 'pending';
+                  const rawStatus = String(ap.status || 'pending').trim().toLowerCase();
+                  const status =
+                    rawStatus === 'admitted'
+                      ? 'Admitted'
+                      : ['pending', 'under_review', 'approved', 'rejected'].includes(rawStatus)
+                        ? rawStatus
+                        : 'pending';
                   const candidate = {
                     ...ap,
                     id: docId,
@@ -1728,13 +1827,27 @@ class FirebaseSyncService {
    * Instant single student auto-sync to Firestore
    */
   public async syncStudent(student: Student): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('students');
+      return;
+    }
     try {
       await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('students');
+        return;
+      }
       const firestore = db as Firestore;
       const studentId = student.id || `st_${student.grade}_${student.roll}_${Date.now()}`;
       const stRef = doc(firestore, 'students', studentId);
-      const sanitized = this.sanitizeFirestoreObject(student as Record<string, any>);
+      const rawObj: Record<string, any> = { ...(student as Record<string, any>) };
+      if (rawObj.fatherOccupation && !rawObj.fatherOcc) {
+        rawObj.fatherOcc = String(rawObj.fatherOccupation);
+      }
+      if (rawObj.motherOccupation && !rawObj.motherOcc) {
+        rawObj.motherOcc = String(rawObj.motherOccupation);
+      }
+      const sanitized = this.sanitizeFirestoreObject(rawObj, ALLOWED_STUDENT_KEYS);
       await withTimeout(
         setDoc(stRef, {
           ...sanitized,
@@ -1746,6 +1859,7 @@ class FirebaseSyncService {
       );
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
+      enqueuePendingCloudDomain('students');
       console.warn('[FirebaseSync] Single student auto-sync failed (queued offline):', err);
     }
   }
@@ -1880,17 +1994,29 @@ class FirebaseSyncService {
    * Instant notice auto-sync to Firestore collection 'notices'
    */
   public async syncNoticeToCloud(notice: Notice): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('notices');
+      return;
+    }
     try {
       await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('notices');
+        return;
+      }
       const firestore = db as Firestore;
       const noticeRef = doc(firestore, 'notices', notice.id);
-      await setDoc(noticeRef, {
-        ...notice,
-        updatedAt: serverTimestamp(),
-        schoolId: firebaseConfig.projectId
-      }, { merge: true });
+      const cleanNotice = this.sanitizeFirestoreObject(notice as Record<string, any>);
+      await withTimeout(
+        setDoc(noticeRef, {
+          ...cleanNotice,
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId
+        }, { merge: true }),
+        5000
+      );
     } catch (err) {
+      enqueuePendingCloudDomain('notices');
       console.warn('[FirebaseSync] Cloud notice sync warning:', err);
     }
   }
@@ -2075,19 +2201,34 @@ class FirebaseSyncService {
    * 📜 Instant Certificate Auto-Sync to Firestore ('certificates' collection)
    */
   public async syncCertificateToCloud(cert: any): Promise<void> {
-    if (!db || !cert?.id || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || !cert?.id || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('certificates');
+      return;
+    }
     try {
       await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('certificates');
+        return;
+      }
       const firestore = db as Firestore;
       const safeDocId = String(cert.id).replace(/\//g, '_');
       const certRef = doc(firestore, 'certificates', safeDocId);
-      const cleanCert = JSON.parse(JSON.stringify(cert));
-      await setDoc(certRef, {
-        ...cleanCert,
-        updatedAt: serverTimestamp(),
-        schoolId: firebaseConfig.projectId
-      }, { merge: true });
+      const cleanCert = this.sanitizeFirestoreObject(
+        JSON.parse(JSON.stringify(cert)),
+        ALLOWED_CERTIFICATE_KEYS
+      );
+      await withTimeout(
+        setDoc(certRef, {
+          ...cleanCert,
+          id: String(cert.id),
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId
+        }, { merge: true }),
+        5000
+      );
     } catch (err) {
+      enqueuePendingCloudDomain('certificates');
       console.warn('[FirebaseSync] Certificate cloud sync warning:', err);
     }
   }
@@ -2158,15 +2299,28 @@ class FirebaseSyncService {
    * 📝 Sync Exam Setup (sms_exam_setup) to Firestore
    */
   public async syncExamsToCloud(exams: any[]): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('exams');
+      return;
+    }
     try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('exams');
+        return;
+      }
       const firestore = db as Firestore;
-      await setDoc(doc(firestore, 'academic_data', 'exam_setup'), {
-        exams,
-        updatedAt: serverTimestamp(),
-        schoolId: firebaseConfig.projectId
-      }, { merge: true });
+      const cleanExams = this.sanitizeFirestoreObject({ list: exams }).list || [];
+      await withTimeout(
+        setDoc(doc(firestore, 'academic_data', 'exam_setup'), {
+          exams: cleanExams,
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId
+        }, { merge: true }),
+        5000
+      );
     } catch (err) {
+      enqueuePendingCloudDomain('exams');
       console.warn('[FirebaseSync] Exam setup cloud sync warning:', err);
     }
   }
@@ -2175,21 +2329,37 @@ class FirebaseSyncService {
    * 🎯 Sync OMR Sessions & Student-Wise Scan Records to Firestore (thumbnails stripped)
    */
   public async syncOmrStoreToCloud(sessions: any[], scans: any[]): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('omr');
+      return;
+    }
     try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('omr');
+        return;
+      }
       const firestore = db as Firestore;
       const cleanScans = scans.slice(0, 600).map((sc) => {
         const copy = { ...sc };
         delete copy.warpedThumbnail;
         return copy;
       });
-      await setDoc(doc(firestore, 'academic_data', 'omr_store'), {
+      const sanitized = this.sanitizeFirestoreObject({
         sessions: sessions.slice(0, 150),
         scans: cleanScans,
-        updatedAt: serverTimestamp(),
-        schoolId: firebaseConfig.projectId
-      }, { merge: true });
+      });
+      await withTimeout(
+        setDoc(doc(firestore, 'academic_data', 'omr_store'), {
+          sessions: sanitized.sessions || [],
+          scans: sanitized.scans || [],
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId
+        }, { merge: true }),
+        6000
+      );
     } catch (err) {
+      enqueuePendingCloudDomain('omr');
       console.warn('[FirebaseSync] OMR store cloud sync warning:', err);
     }
   }
@@ -2198,8 +2368,16 @@ class FirebaseSyncService {
    * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore
    */
   public async syncMarksKeysToCloud(keys: string[]): Promise<void> {
-    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('marks');
+      return;
+    }
     try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('marks');
+        return;
+      }
       const firestore = db as Firestore;
       const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_'));
       if (uniqueKeys.length === 0) return;
@@ -2218,8 +2396,9 @@ class FirebaseSyncService {
           }, { merge: true });
         }
       });
-      await batch.commit();
+      await withTimeout(batch.commit(), 6000);
     } catch (err) {
+      enqueuePendingCloudDomain('marks');
       console.warn('[FirebaseSync] Marks cloud sync warning:', err);
     }
   }
@@ -2228,8 +2407,16 @@ class FirebaseSyncService {
    * 📋 Sync specific Attendance keys (sms_attendance_*) to Firestore
    */
   public async syncAttendanceKeysToCloud(keys: string[]): Promise<void> {
-    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('attendance');
+      return;
+    }
     try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('attendance');
+        return;
+      }
       const firestore = db as Firestore;
       const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_attendance_'));
       if (uniqueKeys.length === 0) return;
@@ -2248,8 +2435,9 @@ class FirebaseSyncService {
           }, { merge: true });
         }
       });
-      await batch.commit();
+      await withTimeout(batch.commit(), 6000);
     } catch (err) {
+      enqueuePendingCloudDomain('attendance');
       console.warn('[FirebaseSync] Attendance cloud sync warning:', err);
     }
   }
@@ -2881,76 +3069,291 @@ class FirebaseSyncService {
           }
         },
       })),
+      ...(['finance_config', 'routine_config', 'rbac_assignments', 'exam_logistics', 'sms_meta'] as const).map(
+        (docId) => ({
+          name: `workspace_config/${docId}`,
+          run: async () => {
+            try {
+              const snap = await withTimeout(getDoc(doc(firestore, 'workspace_config', docId)), timeoutMs);
+              if (snap.exists()) {
+                this.applyWorkspaceConfigSnapshot(docId, snap.data() as Record<string, any>);
+              }
+            } catch (err) {
+              timedOut.push(`workspace_config/${docId}`);
+              console.warn(`[FirebaseSync] Pull workspace_config/${docId} skipped:`, err);
+            }
+          },
+        })
+      ),
     ];
 
     await runBoundedParallel(tasks, 6, (t) => t.run());
     return timedOut;
   }
 
+  private applyWorkspaceConfigSnapshot(docId: string, data: Record<string, any>): void {
+    if (typeof localStorage === 'undefined' || !data) return;
+    const writeIfNonEmpty = (storageKey: string, val: unknown) => {
+      if (val === undefined || val === null) return;
+      if (Array.isArray(val) && val.length === 0) return;
+      if (typeof val === 'object' && !Array.isArray(val) && Object.keys(val as object).length === 0) return;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(val));
+      } catch {}
+    };
+
+    if (docId === 'finance_config') {
+      writeIfNonEmpty('sms_class_fees_config', data.classFeesConfig);
+      writeIfNonEmpty('sms_fee_sectors', data.feeSectors);
+      writeIfNonEmpty('sms_bank_accounts', data.bankAccounts);
+      writeIfNonEmpty('sms_student_waivers', data.studentWaivers);
+      writeIfNonEmpty('sms_fee_refunds', data.feeRefunds);
+      writeIfNonEmpty('sms_chart_of_accounts', data.chartOfAccounts);
+      writeIfNonEmpty('sms_vouchers_ledger', data.vouchersLedger);
+      writeIfNonEmpty('sms_payment_history', data.paymentHistory);
+      writeIfNonEmpty('sms_finance_settings', data.financeSettings);
+      writeIfNonEmpty('sms_payroll_salary_profiles', data.salaryProfiles);
+    } else if (docId === 'routine_config') {
+      writeIfNonEmpty('sms_routine_periods_config', data.periods);
+      writeIfNonEmpty('sms_routine_days_config', data.days);
+    } else if (docId === 'rbac_assignments') {
+      writeIfNonEmpty('sms_rbac_subject_assignments', data.subjectAssignments);
+      writeIfNonEmpty('sms_rbac_class_teachers', data.classTeachers);
+    } else if (docId === 'exam_logistics') {
+      writeIfNonEmpty('sms_exam_rooms', data.rooms);
+      writeIfNonEmpty('sms_invigilator_duties', data.invigilatorDuties);
+    } else if (docId === 'sms_meta') {
+      writeIfNonEmpty('sms_templates', data.templates);
+      writeIfNonEmpty('sms_logs_history', data.recentLogs);
+    }
+  }
+
+  public async syncWorkspaceConfigDoc(docId: string, payload: Record<string, any>): Promise<void> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('workspace_config');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('workspace_config');
+        return;
+      }
+      const firestore = db as Firestore;
+      const cleaned = this.sanitizeFirestoreObject(payload);
+      await withTimeout(
+        setDoc(
+          doc(firestore, 'workspace_config', docId),
+          {
+            ...cleaned,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId,
+          },
+          { merge: true }
+        ),
+        6000
+      );
+    } catch (err) {
+      enqueuePendingCloudDomain('workspace_config');
+      console.warn(`[FirebaseSync] workspace_config/${docId} sync warning:`, err);
+    }
+  }
+
+  public async syncFinanceConfigToCloud(): Promise<void> {
+    if (typeof localStorage === 'undefined') return;
+    await this.syncWorkspaceConfigDoc('finance_config', {
+      classFeesConfig: this.readLocalJson('sms_class_fees_config', null),
+      feeSectors: this.readLocalJson('sms_fee_sectors', []),
+      bankAccounts: this.readLocalJson('sms_bank_accounts', []),
+      studentWaivers: this.readLocalJson('sms_student_waivers', []),
+      feeRefunds: this.readLocalJson('sms_fee_refunds', []),
+      chartOfAccounts: this.readLocalJson('sms_chart_of_accounts', []),
+      vouchersLedger: this.readLocalJson<any[]>('sms_vouchers_ledger', []).slice(0, 400),
+      paymentHistory: this.readLocalJson<any[]>('sms_payment_history', []).slice(0, 400),
+      financeSettings: this.readLocalJson('sms_finance_settings', null),
+      salaryProfiles: this.readLocalJson('sms_payroll_salary_profiles', []),
+    });
+  }
+
+  public async syncRbacAssignmentsToCloud(): Promise<void> {
+    if (typeof localStorage === 'undefined') return;
+    await this.syncWorkspaceConfigDoc('rbac_assignments', {
+      subjectAssignments: this.readLocalJson('sms_rbac_subject_assignments', []),
+      classTeachers: this.readLocalJson('sms_rbac_class_teachers', []),
+    });
+  }
+
+  public async syncSmsMetaToCloud(): Promise<void> {
+    if (typeof localStorage === 'undefined') return;
+    await this.syncWorkspaceConfigDoc('sms_meta', {
+      templates: this.readLocalJson('sms_templates', []),
+      recentLogs: this.readLocalJson<any[]>('sms_logs_history', []).slice(0, 150),
+    });
+  }
+
   /**
-   * Sync Finance, Payroll, Expenses, School Ledger and Stipend records to Firestore.
+   * Sync Finance, Payroll, Expenses, School Ledger, Stipend & Finance Config to Firestore.
    */
   public async syncFinanceToCloud(): Promise<{ uploadedCount: number }> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('finance');
       return { uploadedCount: 0 };
     }
-    await this.waitForCloudAuthReady();
-    canonicalizeLocalStorageKeys();
-    const firestore = db as Firestore;
-    const data = this.buildExtendedModuleEntries();
-    let uploadedCount = 0;
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'fee_invoices', data.invoices);
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'fee_ledgers', data.feeLedgers);
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'payroll_records', data.payrollRecords);
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'expense_records', data.expenseRecords);
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'ledger_records', data.ledgerRecords);
-    uploadedCount += await this.uploadCollectionDocs(firestore, 'stipend_students', data.stipendStudents);
-    return { uploadedCount };
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('finance');
+        return { uploadedCount: 0 };
+      }
+      canonicalizeLocalStorageKeys();
+      const firestore = db as Firestore;
+      const data = this.buildExtendedModuleEntries();
+      let uploadedCount = 0;
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'fee_invoices', data.invoices);
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'fee_ledgers', data.feeLedgers);
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'payroll_records', data.payrollRecords);
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'expense_records', data.expenseRecords);
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'ledger_records', data.ledgerRecords);
+      uploadedCount += await this.uploadCollectionDocs(firestore, 'stipend_students', data.stipendStudents);
+      await this.syncFinanceConfigToCloud();
+      clearPendingCloudDomain('finance');
+      return { uploadedCount };
+    } catch (err) {
+      enqueuePendingCloudDomain('finance');
+      console.warn('[FirebaseSync] syncFinanceToCloud warning:', err);
+      return { uploadedCount: 0 };
+    }
+  }
+
+  public scheduleFinanceCloudSync(): void {
+    if (typeof window === 'undefined') return;
+    if (this.financeSyncTimer) clearTimeout(this.financeSyncTimer);
+    this.financeSyncTimer = setTimeout(() => {
+      this.financeSyncTimer = null;
+      void this.syncFinanceToCloud().catch(() => {});
+    }, 650);
+  }
+
+  public async deleteFinanceDocFromCloud(
+    colName: 'fee_invoices' | 'fee_ledgers' | 'payroll_records' | 'expense_records' | 'ledger_records' | 'stipend_students',
+    docId: string
+  ): Promise<void> {
+    if (!db || !docId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, colName, String(docId))), 5000);
+    } catch (err) {
+      console.warn(`[FirebaseSync] Delete ${colName}/${docId} warning:`, err);
+    }
+  }
+
+  public async syncPaymentTransactionToCloud(tx: Record<string, any>): Promise<void> {
+    if (!db || !tx || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('finance');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const docId = String(tx.receiptId || tx.trxId || tx.id || `tx_${Date.now()}`);
+      const cleaned = this.sanitizeFirestoreObject({ ...tx, id: docId });
+      await withTimeout(
+        setDoc(
+          doc(db as Firestore, 'fee_payment_transactions', docId),
+          {
+            ...cleaned,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId,
+          },
+          { merge: true }
+        ),
+        5000
+      );
+    } catch (err) {
+      enqueuePendingCloudDomain('finance');
+      console.warn('[FirebaseSync] Payment transaction sync warning:', err);
+    }
   }
 
   /**
    * Sync all or single Teacher Leave application to Firestore.
    */
   public async syncLeaveToCloud(leave?: Record<string, any>): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
-    await this.waitForCloudAuthReady();
-    const firestore = db as Firestore;
-    if (leave && leave.id) {
-      const sanitized = this.normalizeLeavePayload(leave);
-      await this.uploadCollectionDocs(firestore, 'teacher_leaves', [{ docId: String(leave.id), data: sanitized }]);
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('leaves');
       return;
     }
-    const { teacherLeaves } = this.buildExtendedModuleEntries();
-    await this.uploadCollectionDocs(firestore, 'teacher_leaves', teacherLeaves);
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('leaves');
+        return;
+      }
+      const firestore = db as Firestore;
+      if (leave && leave.id) {
+        const sanitized = this.normalizeLeavePayload(leave);
+        await this.uploadCollectionDocs(firestore, 'teacher_leaves', [{ docId: String(leave.id), data: sanitized }]);
+        return;
+      }
+      const { teacherLeaves } = this.buildExtendedModuleEntries();
+      await this.uploadCollectionDocs(firestore, 'teacher_leaves', teacherLeaves);
+    } catch (err) {
+      enqueuePendingCloudDomain('leaves');
+      console.warn('[FirebaseSync] syncLeaveToCloud warning:', err);
+    }
+  }
+
+  public async deleteLeaveFromCloud(leaveId: string): Promise<void> {
+    if (!db || !leaveId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'teacher_leaves', String(leaveId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete leave cloud warning:', err);
+    }
   }
 
   /**
    * Instant single Teacher auto-sync to Firestore ('teachers' collection, strict schema-safe).
    */
   public async syncTeacherToCloud(teacher: Record<string, any>): Promise<void> {
-    if (!db || !teacher?.id || typeof navigator === 'undefined' || !navigator.onLine) return;
+    if (!db || !teacher?.id || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('teachers');
+      return;
+    }
     try {
       await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) return;
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('teachers');
+        return;
+      }
       const firestore = db as Firestore;
       const allowed = new Set([
         'id', 'name', 'designation', 'subject', 'qualification',
         'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo',
         'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash', 'uid',
+        'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
+        'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
       ]);
       const cleaned = this.sanitizeFirestoreObject(teacher, allowed);
       if (!cleaned.id || !cleaned.name) return;
-      await setDoc(
-        doc(firestore, 'teachers', String(cleaned.id)),
-        {
-          ...cleaned,
-          updatedAt: serverTimestamp(),
-          schoolId: firebaseConfig.projectId,
-        },
-        { merge: true }
+      await withTimeout(
+        setDoc(
+          doc(firestore, 'teachers', String(cleaned.id)),
+          {
+            ...cleaned,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId,
+          },
+          { merge: true }
+        ),
+        5000
       );
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
+      enqueuePendingCloudDomain('teachers');
       console.warn('[FirebaseSync] Teacher cloud sync warning:', err);
     }
   }
@@ -3107,47 +3510,58 @@ class FirebaseSyncService {
         )
       );
 
-      // 5. Live Teachers Directory (preserves local PBKDF2 password hashes)
-      unsubs.push(
-        onSnapshot(
-          collection(firestore, 'teachers'),
-          (snap) => {
-            const list: any[] = [];
-            snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
-            if (list.length > 0) {
-              const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
-              const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
-              existingLocal.forEach((t) => {
-                if (t?.id && (t.passwordHash || t.password)) {
-                  localHashById.set(String(t.id), {
-                    passwordHash: t.passwordHash || t.password,
-                    mustChangePassword: t.mustChangePassword,
-                  });
-                }
-              });
-              const merged = list.map((t) => {
-                const localCred = localHashById.get(String(t.id));
-                return localCred && !t.passwordHash ? { ...t, ...localCred } : t;
-              });
-              try {
-                localStorage.setItem('sms_rbac_teachers', JSON.stringify(merged));
-                localStorage.setItem('sms_teachers_list', JSON.stringify(merged));
-              } catch {}
-              this.recordLiveSyncTouch('teachers', merged.length);
-            }
-          },
-          (err) => console.warn('[LiveSync] teachers listener note:', err?.code || err)
-        )
-      );
+      const currentSession = this.getCloudSessionUser();
+      const canReadTeachers = Boolean(!currentSession || currentSession.isAdmin || currentSession.isAccounts);
+      const isAdminRole = Boolean(!currentSession || currentSession.isAdmin);
+      const isFinanceRole = Boolean(!currentSession || currentSession.isAdmin || currentSession.isAccounts);
 
-      // 6. Live Classes & Sections
+      // 5. Live Teachers Directory (Admin & Accounts; preserves local PBKDF2 hashes + propagates deletes)
+      if (canReadTeachers) {
+        unsubs.push(
+          onSnapshot(
+            collection(firestore, 'teachers'),
+            (snap) => {
+              const list: any[] = [];
+              snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
+              const hasExplicitRemoval =
+                !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+              if (list.length > 0 || hasExplicitRemoval) {
+                const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+                const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
+                existingLocal.forEach((t) => {
+                  if (t?.id && (t.passwordHash || t.password)) {
+                    localHashById.set(String(t.id), {
+                      passwordHash: t.passwordHash || t.password,
+                      mustChangePassword: t.mustChangePassword,
+                    });
+                  }
+                });
+                const merged = list.map((t) => {
+                  const localCred = localHashById.get(String(t.id));
+                  return localCred && !t.passwordHash ? { ...t, ...localCred } : t;
+                });
+                try {
+                  localStorage.setItem('sms_rbac_teachers', JSON.stringify(merged));
+                  localStorage.setItem('sms_teachers_list', JSON.stringify(merged));
+                } catch {}
+                this.recordLiveSyncTouch('teachers', merged.length);
+              }
+            },
+            (err) => console.warn('[LiveSync] teachers listener note:', err?.code || err)
+          )
+        );
+      }
+
+      // 6. Live Classes & Sections (with deletion propagation)
       unsubs.push(
         onSnapshot(
           collection(firestore, 'classes'),
           (snap) => {
             const list: any[] = [];
             snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
-            if (list.length > 0) {
+            const hasExplicitRemoval =
+              !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+            if (list.length > 0 || hasExplicitRemoval) {
               list.sort((a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99));
               try {
                 localStorage.setItem('sms_academic_classes', JSON.stringify(list));
@@ -3159,28 +3573,33 @@ class FirebaseSyncService {
         )
       );
 
-      // 7. Live Teacher Leave Applications (instant Mobile <-> PC approval sync)
-      unsubs.push(
-        onSnapshot(
-          collection(firestore, 'teacher_leaves'),
-          (snap) => {
-            const list: any[] = [];
-            snap.forEach((d) => {
-              const raw = d.data();
-              list.push({ ...raw, id: d.id });
-            });
-            const hasExplicitRemoval =
-              !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
-            if (list.length > 0 || hasExplicitRemoval) {
-              try {
-                localStorage.setItem('sms_teacher_leave_applications', JSON.stringify(list));
-              } catch {}
-              this.recordLiveSyncTouch('teacher_leaves', list.length);
-            }
-          },
-          (err) => console.warn('[LiveSync] teacher_leaves listener note:', err?.code || err)
-        )
-      );
+      // 7. Live Teacher Leave Applications (role-scoped so Teachers never get permission-denied)
+      if (isAdminRole || (currentSession?.isTeacher && currentSession.teacherId)) {
+        const leavesTarget = isAdminRole
+          ? collection(firestore, 'teacher_leaves')
+          : query(collection(firestore, 'teacher_leaves'), where('teacherId', '==', currentSession!.teacherId));
+        unsubs.push(
+          onSnapshot(
+            leavesTarget,
+            (snap) => {
+              const list: any[] = [];
+              snap.forEach((d) => {
+                const raw = d.data();
+                list.push({ ...raw, id: d.id });
+              });
+              const hasExplicitRemoval =
+                !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+              if (list.length > 0 || hasExplicitRemoval) {
+                try {
+                  localStorage.setItem('sms_teacher_leave_applications', JSON.stringify(list));
+                } catch {}
+                this.recordLiveSyncTouch('teacher_leaves', list.length);
+              }
+            },
+            (err) => console.warn('[LiveSync] teacher_leaves listener note:', err?.code || err)
+          )
+        );
+      }
 
       // 8. Live Exam Marks & Daily Attendance Records
       unsubs.push(
@@ -3227,6 +3646,142 @@ class FirebaseSyncService {
         )
       );
 
+      // 9. Live Academic Config Docs (exam_setup, curriculum_subjects, session_setup, class_routines, omr_store)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'academic_data'),
+          (snap) => {
+            let touched = 0;
+            snap.forEach((d) => {
+              const data = d.data();
+              try {
+                if (d.id === 'exam_setup' && Array.isArray(data?.exams)) {
+                  localStorage.setItem('sms_exam_setup', JSON.stringify(data.exams));
+                  window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: data.exams }));
+                  touched++;
+                } else if (d.id === 'curriculum_subjects' && Array.isArray(data?.subjects)) {
+                  localStorage.setItem('sms_curriculum_subjects', JSON.stringify(data.subjects));
+                  touched++;
+                } else if (d.id === 'session_setup' && Array.isArray(data?.sessions)) {
+                  localStorage.setItem('sms_academic_sessions', JSON.stringify(data.sessions));
+                  touched++;
+                } else if (d.id === 'class_routines' && Array.isArray(data?.routines)) {
+                  localStorage.setItem('sms_master_class_routine', JSON.stringify(data.routines));
+                  touched++;
+                } else if (d.id === 'omr_store') {
+                  if (Array.isArray(data?.sessions)) {
+                    localStorage.setItem('sms_omr_sessions', JSON.stringify(data.sessions));
+                  }
+                  if (Array.isArray(data?.scans)) {
+                    localStorage.setItem('sms_omr_scans', JSON.stringify(data.scans));
+                  }
+                  touched++;
+                }
+              } catch {}
+            });
+            if (touched > 0) this.recordLiveSyncTouch('academic_data', touched);
+          },
+          (err) => console.warn('[LiveSync] academic_data listener note:', err?.code || err)
+        )
+      );
+
+      // 10. Live Workspace Config Docs (finance_config, routine_config, rbac_assignments, exam_logistics, sms_meta)
+      unsubs.push(
+        onSnapshot(
+          collection(firestore, 'workspace_config'),
+          (snap) => {
+            let touched = 0;
+            snap.forEach((d) => {
+              this.applyWorkspaceConfigSnapshot(d.id, d.data() as Record<string, any>);
+              touched++;
+            });
+            if (touched > 0) this.recordLiveSyncTouch('workspace_config', touched);
+          },
+          (err) => console.warn('[LiveSync] workspace_config listener note:', err?.code || err)
+        )
+      );
+
+      // Helper for live array collections with explicit deletion propagation
+      const attachLiveArrayCollection = (colName: string, storageKey: string) => {
+        unsubs.push(
+          onSnapshot(
+            collection(firestore, colName),
+            (snap) => {
+              const list: any[] = [];
+              snap.forEach((d) => list.push({ ...d.data(), id: d.id }));
+              const hasExplicitRemoval =
+                !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+              if (list.length > 0 || hasExplicitRemoval) {
+                try {
+                  localStorage.setItem(storageKey, JSON.stringify(list));
+                } catch {}
+                this.recordLiveSyncTouch(colName, list.length);
+              }
+            },
+            (err) => console.warn(`[LiveSync] ${colName} listener note:`, err?.code || err)
+          )
+        );
+      };
+
+      // 11. Live Routine, Substitutions & Homework (all staff)
+      attachLiveArrayCollection('class_routines', 'sms_master_class_routine');
+      attachLiveArrayCollection('routine_substitutions', 'sms_routine_substitutions');
+      attachLiveArrayCollection('homework_assignments', 'sms_homework_assignments');
+
+      // 12. Live Finance, Payroll, Expenses, Ledger, Stipend & Payment Receipts (Admin + Accounts)
+      if (isFinanceRole) {
+        attachLiveArrayCollection('fee_invoices', 'sms_fee_invoices');
+        attachLiveArrayCollection('payroll_records', 'sms_payroll_records');
+        attachLiveArrayCollection('expense_records', 'sms_expenses');
+        attachLiveArrayCollection('ledger_records', 'school_ledger_records');
+        attachLiveArrayCollection('stipend_students', 'sms_stipend_students');
+        attachLiveArrayCollection('fee_payment_transactions', 'sms_payment_transactions');
+        unsubs.push(
+          onSnapshot(
+            collection(firestore, 'fee_ledgers'),
+            (snap) => {
+              const map: Record<string, any> = {};
+              let count = 0;
+              snap.forEach((d) => {
+                const raw = { ...d.data(), id: d.id } as Record<string, any>;
+                const key = String(raw.studentId || d.id);
+                if (key) {
+                  map[key] = raw;
+                  count++;
+                }
+              });
+              const hasExplicitRemoval =
+                !snap.metadata.fromCache && snap.docChanges().some((c) => c.type === 'removed');
+              if (count > 0 || hasExplicitRemoval) {
+                try {
+                  localStorage.setItem('sms_student_fee_ledgers', JSON.stringify(map));
+                } catch {}
+                this.recordLiveSyncTouch('fee_ledgers', count);
+              }
+            },
+            (err) => console.warn('[LiveSync] fee_ledgers listener note:', err?.code || err)
+          )
+        );
+      }
+
+      // 13. Live Certificates, Applications, Seat Plans, Library & Alumni (Admin)
+      if (isAdminRole) {
+        attachLiveArrayCollection('certificates', 'sms_certificates_history');
+        attachLiveArrayCollection('online_applications', 'sms_online_applications');
+        attachLiveArrayCollection('exam_seat_plans', 'sms_exam_seat_plans');
+        attachLiveArrayCollection('library_books', 'sms_library_books');
+        attachLiveArrayCollection('library_loans', 'sms_library_loans');
+        attachLiveArrayCollection('alumni_archive', 'sms_alumni_archive');
+        attachLiveArrayCollection('ssc_testimonials', 'sms_ssc_testimonials');
+      }
+
+      // 14. Auto-flush offline pending cloud mutations immediately on browser reconnect
+      const handleOnlineFlush = () => {
+        void this.flushPendingCloudMutations().catch(() => {});
+      };
+      window.addEventListener('online', handleOnlineFlush);
+      this.onlineReconnectCleanup = () => window.removeEventListener('online', handleOnlineFlush);
+
       this.liveWorkspaceUnsubs = unsubs;
       this.notifyLiveSyncState();
     }
@@ -3252,33 +3807,148 @@ class FirebaseSyncService {
       } catch {}
     });
     this.liveWorkspaceUnsubs = [];
+    if (this.onlineReconnectCleanup) {
+      try {
+        this.onlineReconnectCleanup();
+      } catch {}
+      this.onlineReconnectCleanup = null;
+    }
     this.liveWorkspaceRefCount = 0;
     this.notifyLiveSyncState();
   }
 
   /**
-   * Sync Master Class Routine to `academic_data/class_routines` and `class_routines/*`.
+   * Flush any queued offline domain mutations back to Firestore on reconnect.
+   */
+  public async flushPendingCloudMutations(): Promise<{ flushed: string[]; failed: string[] }> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      return { flushed: [], failed: [] };
+    }
+    await this.waitForCloudAuthReady();
+    if (!auth?.currentUser) return { flushed: [], failed: [] };
+    const firestore = db as Firestore;
+
+    return flushPendingCloudDomains({
+      settings: async () => {
+        const res = await this.syncSettingsToCloud(settingsService.getSettings());
+        if (!res.success) throw new Error(res.warning || 'settings sync failed');
+      },
+      finance: async () => {
+        await this.syncFinanceToCloud();
+      },
+      routine: async () => {
+        await this.syncRoutineToCloud();
+      },
+      curriculum: async () => {
+        await this.syncCurriculumToCloud();
+      },
+      sessions: async () => {
+        await this.syncCurriculumToCloud();
+      },
+      exams: async () => {
+        const exams = this.readLocalJson<any[]>('sms_exam_setup', []);
+        if (exams.length > 0) await this.syncExamsToCloud(exams);
+      },
+      leaves: async () => {
+        await this.syncLeaveToCloud();
+      },
+      workspace_config: async () => {
+        await this.syncFinanceConfigToCloud();
+        await this.syncRbacAssignmentsToCloud();
+        await this.syncSmsMetaToCloud();
+      },
+      seat_plans: async () => {
+        await this.syncExamSeatPlansToCloud();
+      },
+      homework: async () => {
+        const { homeworkAssignments } = this.buildExtendedModuleEntries();
+        await this.uploadCollectionDocs(firestore, 'homework_assignments', homeworkAssignments);
+      },
+      library: async () => {
+        const { libraryBooks, libraryLoans } = this.buildExtendedModuleEntries();
+        await this.uploadCollectionDocs(firestore, 'library_books', libraryBooks);
+        await this.uploadCollectionDocs(firestore, 'library_loans', libraryLoans);
+      },
+      alumni: async () => {
+        const { alumniArchive } = this.buildExtendedModuleEntries();
+        await this.uploadCollectionDocs(firestore, 'alumni_archive', alumniArchive);
+      },
+    });
+  }
+
+  public async deleteClassFromCloud(classId: string): Promise<void> {
+    if (!db || !classId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'classes', String(classId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete class warning:', err);
+    }
+  }
+
+  /**
+   * Sync Master Class Routine, Substitutions, Periods & Days to Firestore.
    */
   public async syncRoutineToCloud(): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
-    const firestore = db as Firestore;
-    const { classRoutines } = this.buildExtendedModuleEntries();
-    await this.uploadCollectionDocs(firestore, 'class_routines', classRoutines);
-    const routines = this.readLocalJson<any[]>('sms_master_class_routine', []);
-    if (routines.length > 0) {
-      try {
-        await setDoc(
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('routine');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('routine');
+        return;
+      }
+      const firestore = db as Firestore;
+      const { classRoutines, routineSubstitutions } = this.buildExtendedModuleEntries();
+      await this.uploadCollectionDocs(firestore, 'class_routines', classRoutines);
+      await this.uploadCollectionDocs(firestore, 'routine_substitutions', routineSubstitutions);
+      const routines = this.readLocalJson<any[]>('sms_master_class_routine', []);
+      await withTimeout(
+        setDoc(
           doc(firestore, 'academic_data', 'class_routines'),
           {
-            routines: this.sanitizeFirestoreObject({ list: routines.slice(0, 1000) }).list,
+            routines: this.sanitizeFirestoreObject({ list: routines.slice(0, 1000) }).list || [],
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId,
           },
           { merge: true }
-        );
-      } catch (err) {
-        console.warn('[FirebaseSync] syncRoutineToCloud warning:', err);
-      }
+        ),
+        5000
+      );
+      await this.syncWorkspaceConfigDoc('routine_config', {
+        periods: this.readLocalJson('sms_routine_periods_config', []),
+        days: this.readLocalJson('sms_routine_days_config', []),
+      });
+      clearPendingCloudDomain('routine');
+    } catch (err) {
+      enqueuePendingCloudDomain('routine');
+      console.warn('[FirebaseSync] syncRoutineToCloud warning:', err);
+    }
+  }
+
+  public scheduleRoutineCloudSync(): void {
+    if (typeof window === 'undefined') return;
+    if (this.routineSyncTimer) clearTimeout(this.routineSyncTimer);
+    this.routineSyncTimer = setTimeout(() => {
+      this.routineSyncTimer = null;
+      void this.syncRoutineToCloud().catch(() => {});
+    }, 500);
+  }
+
+  public async deleteRoutineDocFromCloud(
+    colName: 'class_routines' | 'routine_substitutions',
+    docId: string
+  ): Promise<void> {
+    if (!db || !docId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, colName, String(docId))), 5000);
+    } catch (err) {
+      console.warn(`[FirebaseSync] Delete ${colName}/${docId} warning:`, err);
     }
   }
 
@@ -3286,9 +3956,223 @@ class FirebaseSyncService {
    * Sync NCTB Curriculum Subjects & Academic Sessions to `academic_data/*`.
    */
   public async syncCurriculumToCloud(): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
-    const firestore = db as Firestore;
-    await this.uploadAcademicConfigDocs(firestore);
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('curriculum');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('curriculum');
+        return;
+      }
+      const firestore = db as Firestore;
+      await this.uploadAcademicConfigDocs(firestore);
+      clearPendingCloudDomain('curriculum');
+    } catch (err) {
+      enqueuePendingCloudDomain('curriculum');
+      console.warn('[FirebaseSync] syncCurriculumToCloud warning:', err);
+    }
+  }
+
+  public async syncExamSeatPlansToCloud(): Promise<void> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('seat_plans');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      const { examSeatPlans } = this.buildExtendedModuleEntries();
+      await this.uploadCollectionDocs(firestore, 'exam_seat_plans', examSeatPlans);
+      await this.syncWorkspaceConfigDoc('exam_logistics', {
+        rooms: this.readLocalJson('sms_exam_rooms', []),
+        invigilatorDuties: this.readLocalJson('sms_invigilator_duties', []),
+      });
+    } catch (err) {
+      enqueuePendingCloudDomain('seat_plans');
+      console.warn('[FirebaseSync] syncExamSeatPlansToCloud warning:', err);
+    }
+  }
+
+  public async deleteExamSeatPlanFromCloud(planId: string): Promise<void> {
+    if (!db || !planId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'exam_seat_plans', String(planId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete exam seat plan warning:', err);
+    }
+  }
+
+  public async syncHomeworkToCloud(hw?: Record<string, any>): Promise<void> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('homework');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      if (hw?.id) {
+        await this.uploadCollectionDocs(firestore, 'homework_assignments', [
+          { docId: String(hw.id), data: this.sanitizeFirestoreObject(hw) },
+        ]);
+        return;
+      }
+      const { homeworkAssignments } = this.buildExtendedModuleEntries();
+      await this.uploadCollectionDocs(firestore, 'homework_assignments', homeworkAssignments);
+    } catch (err) {
+      enqueuePendingCloudDomain('homework');
+      console.warn('[FirebaseSync] syncHomeworkToCloud warning:', err);
+    }
+  }
+
+  public async deleteHomeworkFromCloud(hwId: string): Promise<void> {
+    if (!db || !hwId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'homework_assignments', String(hwId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete homework warning:', err);
+    }
+  }
+
+  public async syncLibraryBookToCloud(book: Record<string, any>): Promise<void> {
+    if (!db || !book?.id || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('library');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await this.uploadCollectionDocs(db as Firestore, 'library_books', [
+        { docId: String(book.id), data: this.sanitizeFirestoreObject(book) },
+      ]);
+    } catch (err) {
+      enqueuePendingCloudDomain('library');
+      console.warn('[FirebaseSync] syncLibraryBookToCloud warning:', err);
+    }
+  }
+
+  public async deleteLibraryBookFromCloud(bookId: string): Promise<void> {
+    if (!db || !bookId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'library_books', String(bookId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete library book warning:', err);
+    }
+  }
+
+  public async syncLibraryLoanToCloud(loan: Record<string, any>): Promise<void> {
+    if (!db || !loan?.id || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('library');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await this.uploadCollectionDocs(db as Firestore, 'library_loans', [
+        { docId: String(loan.id), data: this.sanitizeFirestoreObject(loan) },
+      ]);
+    } catch (err) {
+      enqueuePendingCloudDomain('library');
+      console.warn('[FirebaseSync] syncLibraryLoanToCloud warning:', err);
+    }
+  }
+
+  public async syncAlumniToCloud(record?: Record<string, any>): Promise<void> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('alumni');
+      return;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      if (record?.id) {
+        await this.uploadCollectionDocs(firestore, 'alumni_archive', [
+          { docId: String(record.id), data: this.sanitizeFirestoreObject(record) },
+        ]);
+        return;
+      }
+      const { alumniArchive } = this.buildExtendedModuleEntries();
+      await this.uploadCollectionDocs(firestore, 'alumni_archive', alumniArchive);
+    } catch (err) {
+      enqueuePendingCloudDomain('alumni');
+      console.warn('[FirebaseSync] syncAlumniToCloud warning:', err);
+    }
+  }
+
+  public async deleteAlumniFromCloud(recordId: string): Promise<void> {
+    if (!db || !recordId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'alumni_archive', String(recordId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete alumni warning:', err);
+    }
+  }
+
+  public async syncOnlineApplicationStatusToCloud(appData: Record<string, any>): Promise<void> {
+    if (!db || !appData || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      const firestore = db as Firestore;
+      const docId = String(appData.appId || appData.id || `app_${Date.now()}`);
+      const rawStatus = String(appData.status || 'pending').trim().toLowerCase();
+      const status =
+        rawStatus === 'admitted'
+          ? 'Admitted'
+          : ['pending', 'under_review', 'approved', 'rejected'].includes(rawStatus)
+            ? rawStatus
+            : 'pending';
+      const adminAppAllowed = new Set([
+        ...ALLOWED_PUBLIC_APPLICATION_KEYS,
+        'reviewedBy', 'reviewedAt', 'adminRemarks', 'admittedStudentId',
+      ]);
+      const candidate = {
+        ...appData,
+        id: docId,
+        appId: String(appData.appId || docId),
+        studentName: String(appData.studentName || appData.name || 'Applicant').trim(),
+        appliedClass: String(appData.appliedClass || appData.grade || '6th').trim(),
+        status,
+      };
+      const sanitized = this.sanitizeFirestoreObject(candidate, adminAppAllowed);
+      await withTimeout(
+        setDoc(
+          doc(firestore, 'online_applications', docId),
+          {
+            ...sanitized,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId,
+          },
+          { merge: true }
+        ),
+        5000
+      );
+    } catch (err) {
+      console.warn('[FirebaseSync] Online application status cloud sync warning:', err);
+    }
+  }
+
+  public async deleteOnlineApplicationFromCloud(appId: string): Promise<void> {
+    if (!db || !appId || typeof navigator === 'undefined' || !navigator.onLine) return;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return;
+      await withTimeout(deleteDoc(doc(db as Firestore, 'online_applications', String(appId))), 5000);
+    } catch (err) {
+      console.warn('[FirebaseSync] Delete online application warning:', err);
+    }
   }
 
   /**
@@ -3311,11 +4195,14 @@ class FirebaseSyncService {
         status: 'pending',
       };
       const sanitized = this.sanitizeFirestoreObject(candidate, ALLOWED_PUBLIC_APPLICATION_KEYS);
-      await setDoc(doc(firestore, 'online_applications', docId), {
-        ...sanitized,
-        updatedAt: serverTimestamp(),
-        schoolId: firebaseConfig.projectId
-      }, { merge: true });
+      await withTimeout(
+        setDoc(doc(firestore, 'online_applications', docId), {
+          ...sanitized,
+          updatedAt: serverTimestamp(),
+          schoolId: firebaseConfig.projectId
+        }, { merge: true }),
+        5000
+      );
     } catch (err) {
       console.warn('[FirebaseSync] Online application cloud sync warning:', err);
     }

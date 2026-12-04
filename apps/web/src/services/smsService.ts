@@ -472,6 +472,9 @@ class SMSService {
     const updated = [newRecord, ...logs].slice(0, 500);
     if (typeof window !== 'undefined') {
       localStorage.setItem('sms_logs_history', JSON.stringify(updated));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncSmsMetaToCloud().catch(() => {}))
+        .catch(() => {});
     }
     return newRecord;
   }

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { buildApiUrl } from '@/lib/apiOrigin';
 import {
   Search,
   Printer,
@@ -164,8 +165,24 @@ function ResultSearchContent() {
 
     loadExams(true);
     setIsSyncingCloud(true);
-    firebaseSyncService
-      .fetchPublicResultDataFromCloud()
+    Promise.allSettled([
+      firebaseSyncService.fetchPublicResultDataFromCloud(),
+      fetch(
+        buildApiUrl('/api/public/result', {
+          settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+        })
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((payload) => {
+          if (payload?.success && Array.isArray(payload.exams) && payload.exams.length > 0) {
+            try {
+              localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
+              window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
+            } catch {}
+          }
+        })
+        .catch(() => {}),
+    ])
       .then(() => {
         loadExams(Boolean(initialUrlExam));
         const freshSettings = settingsService.getSettings();
@@ -232,9 +249,52 @@ function ResultSearchContent() {
 
       if (!params.skipCloud) {
         try {
-          await firebaseSyncService.fetchPublicResultDataFromCloud();
+          const apiUrl = buildApiUrl('/api/public/result', {
+            settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+          });
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              exam: params.exam,
+              grade: params.grade,
+              group: params.group,
+              roll: cleanRoll,
+            }),
+          });
+          if (res.ok) {
+            const payload = await res.json();
+            if (payload?.success && payload.student) {
+              if (Array.isArray(payload.exams) && payload.exams.length > 0) {
+                localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
+              }
+              const existingRaw = localStorage.getItem('sms_students');
+              const existingList: Array<{ id?: string }> = existingRaw ? JSON.parse(existingRaw) : [];
+              const mergedStudents = [
+                payload.student,
+                ...(Array.isArray(existingList)
+                  ? existingList.filter((s) => s?.id !== payload.student.id)
+                  : []),
+              ];
+              localStorage.setItem('sms_students', JSON.stringify(mergedStudents));
+              studentService.notifyExternalUpdate?.();
+              if (payload.markEntries && typeof payload.markEntries === 'object') {
+                for (const [k, v] of Object.entries(payload.markEntries)) {
+                  if (k.startsWith('sms_marks_') && typeof v === 'string') {
+                    localStorage.setItem(k, v);
+                  }
+                }
+              }
+            }
+          } else if (res.status !== 403 && res.status !== 404) {
+            await firebaseSyncService.fetchPublicResultDataFromCloud();
+          }
         } catch {
-          // Offline / cached fallback is allowed
+          try {
+            await firebaseSyncService.fetchPublicResultDataFromCloud();
+          } catch {
+            // Offline / cached fallback is allowed
+          }
         }
       }
 

@@ -294,10 +294,19 @@ export default function ClassesClient() {
   );
 
   const saveClasses = (updated: ClassItem[]) => {
+    const prevIds = new Set(classes.map((c) => c.id));
+    const nextIds = new Set(updated.map((c) => c.id));
+    const deletedIds = Array.from(prevIds).filter((id) => !nextIds.has(id));
     setClasses(updated);
     if (typeof window !== 'undefined') {
       localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(updated));
       window.dispatchEvent(new CustomEvent('sms_academic_classes_changed', { detail: updated }));
+      import('@/services/firebaseSyncService')
+        .then(({ firebaseSyncService }) => {
+          updated.forEach((cls) => void firebaseSyncService.syncClassToCloud(cls));
+          deletedIds.forEach((id) => void firebaseSyncService.deleteClassFromCloud(id));
+        })
+        .catch(() => {});
     }
   };
 

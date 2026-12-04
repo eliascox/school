@@ -142,6 +142,9 @@ export function saveStaffSalaryProfile(profile: StaffSalaryProfile): Record<stri
     try {
       localStorage.setItem(SALARY_PROFILES_STORAGE_KEY, JSON.stringify(all));
       window.dispatchEvent(new Event('storage'));
+      import('../services/firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.scheduleFinanceCloudSync())
+        .catch(() => {});
     } catch {
       // Ignore quota errors
     }

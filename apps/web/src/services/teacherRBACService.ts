@@ -189,6 +189,10 @@ class TeacherRBACService {
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
 
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(teachers[idx]).catch(() => {}))
+      .catch(() => {});
+
     return { success: true, message: 'পাসওয়ার্ড রিসেট সফল হয়েছে! প্রথম লগইনে পরিবর্তনের ফ্ল্যাগ অ্যাক্টিভ হয়েছে।' };
   }
 
@@ -300,6 +304,9 @@ class TeacherRBACService {
       status: 'SUCCESS'
     });
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
+      .catch(() => {});
     return { success: true, message: 'বিষয়ভিত্তিক ক্লাস বণ্টন সফল হয়েছে!' };
   }
 
@@ -318,6 +325,9 @@ class TeacherRBACService {
       });
     }
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
+      .catch(() => {});
     return { success: true, message: 'বিষয় বণ্টন সফলভাবে বাতিল করা হয়েছে!' };
   }
 
@@ -345,6 +355,12 @@ class TeacherRBACService {
     });
 
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        void firebaseSyncService.deleteTeacherFromCloud(id);
+        void firebaseSyncService.syncRbacAssignmentsToCloud();
+      })
+      .catch(() => {});
     return { success: true, message: 'শিক্ষকের তথ্য ও সকল অ্যাসাইনমেন্ট সফলভাবে মুছে ফেলা হয়েছে!' };
   }
 
@@ -417,6 +433,9 @@ class TeacherRBACService {
       status: 'SUCCESS'
     });
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
+      .catch(() => {});
     return { success: true, message: `উক্ত শ্রেণির জন্য শ্রেণি শিক্ষক সফলভাবে নির্বাচন করা হয়েছে!` };
   }
 

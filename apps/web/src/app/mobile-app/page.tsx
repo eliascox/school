@@ -140,7 +140,7 @@ export default function PublicMobileAppPage() {
       })
       .catch(() => {});
 
-    unsubCloudAuth = firebaseSyncService.subscribeCloudAuth((cloudUser) => {
+    unsubCloudAuth = firebaseSyncService.subscribeCloudSession((cloudUser) => {
       if (!active) return;
       if (cloudUser) {
         if (!stopLiveSync) {

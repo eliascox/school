@@ -88,10 +88,14 @@ try {
         db = initializeFirestore(app, {
           localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
           experimentalForceLongPolling: true,
+          ignoreUndefinedProperties: true,
         });
       } catch {
         try {
-          db = initializeFirestore(app, { experimentalForceLongPolling: true });
+          db = initializeFirestore(app, {
+            experimentalForceLongPolling: true,
+            ignoreUndefinedProperties: true,
+          });
         } catch {
           db = getFirestore(app);
         }

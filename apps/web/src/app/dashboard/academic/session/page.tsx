@@ -163,13 +163,16 @@ export default function SessionManagementPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isAddModalOpen, editSessionModal, showExportMenu]);
 
-  // Save Sessions safely to localStorage
+  // Save Sessions safely to localStorage + Cloud Firestore
   const saveSessions = useCallback((updated: AcademicSession[]) => {
     const normalized = normalizeLoadedSessions(updated);
     setSessions(normalized);
     if (typeof window !== 'undefined') {
       try {
         localStorage.setItem(ACADEMIC_SESSIONS_STORAGE_KEY, JSON.stringify(normalized));
+        import('@/services/firebaseSyncService')
+          .then(({ firebaseSyncService }) => firebaseSyncService.syncCurriculumToCloud().catch(() => {}))
+          .catch(() => {});
       } catch {
         showToast('লোকাল স্টোরেজে সেশন সংরক্ষণ করা যায়নি।', 'error');
       }

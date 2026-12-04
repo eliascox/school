@@ -644,9 +644,17 @@ export const resultService = {
     // Save to primary and normalized storage keys
     const primaryKey = `sms_marks_${examId}_${grade}_${branch}_${group}_${subjectName}`;
     localStorage.setItem(primaryKey, jsonVal);
+    const syncedKeys = [primaryKey];
     if (subjectCode && subjectCode !== subjectName) {
-      localStorage.setItem(`sms_marks_${examId}_${grade}_${branch}_${group}_${subjectCode}`, jsonVal);
+      const altKey = `sms_marks_${examId}_${grade}_${branch}_${group}_${subjectCode}`;
+      localStorage.setItem(altKey, jsonVal);
+      syncedKeys.push(altKey);
     }
+
+    // Immediate Cloud Firestore sync for exam marks
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncMarksKeysToCloud(syncedKeys).catch(() => {}))
+      .catch(() => {});
 
     // Audit trail log
     auditTrailService.addLog({

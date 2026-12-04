@@ -69,6 +69,9 @@ export const homeworkService = {
       status: 'Success',
     });
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncHomeworkToCloud(hw).catch(() => {}))
+      .catch(() => {});
     return { success: true, message: 'হোমওয়ার্ক ও লেকচার সফলভাবে প্রকাশিত হয়েছে!', homework: hw };
   },
 
@@ -89,16 +92,31 @@ export const homeworkService = {
     });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('storage'));
+    if (updatedItem) {
+      const target = updatedItem;
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncHomeworkToCloud(target).catch(() => {}))
+        .catch(() => {});
+    }
     return updatedItem;
   },
 
   toggleArchive(homeworkId: string): void {
     if (typeof window === 'undefined') return;
-    const next = this.getHomeworks({ includeArchived: true }).map((hw) =>
-      hw.id === homeworkId ? { ...hw, status: hw.status === 'active' ? 'archived' : 'active' } : hw
-    );
+    let updated: HomeworkAssignment | undefined;
+    const next = this.getHomeworks({ includeArchived: true }).map((hw) => {
+      if (hw.id !== homeworkId) return hw;
+      updated = { ...hw, status: hw.status === 'active' ? 'archived' : 'active' };
+      return updated;
+    });
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('storage'));
+    if (updated) {
+      const target = updated;
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncHomeworkToCloud(target).catch(() => {}))
+        .catch(() => {});
+    }
   },
 
   deleteHomework(homeworkId: string): void {
@@ -106,5 +124,8 @@ export const homeworkService = {
     const next = this.getHomeworks({ includeArchived: true }).filter((hw) => hw.id !== homeworkId);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteHomeworkFromCloud(homeworkId).catch(() => {}))
+      .catch(() => {});
   },
 };

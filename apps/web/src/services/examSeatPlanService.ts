@@ -190,6 +190,9 @@ export const examSeatPlanService = {
     if (typeof window !== 'undefined') {
       localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
     return next;
   },
@@ -199,6 +202,9 @@ export const examSeatPlanService = {
     if (typeof window !== 'undefined') {
       localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(safeRooms));
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
     return safeRooms;
   },
@@ -208,6 +214,9 @@ export const examSeatPlanService = {
     if (typeof window !== 'undefined') {
       localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
     return next;
   },
@@ -293,9 +302,15 @@ export const examSeatPlanService = {
 
   clearExamSeatPlan(examId: string): void {
     if (typeof window === 'undefined') return;
+    const removed = this.getSeatPlans().filter((s) => s.examId === examId);
     const next = this.getSeatPlans().filter((s) => s.examId !== examId);
     localStorage.setItem(SEATS_STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        removed.forEach((s) => void firebaseSyncService.deleteExamSeatPlanFromCloud(s.id));
+      })
+      .catch(() => {});
   },
 
   swapSeats(
@@ -454,6 +469,9 @@ export const examSeatPlanService = {
         status: 'Success',
       });
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
 
     return {
@@ -879,6 +897,9 @@ export const examSeatPlanService = {
         status: 'Success',
       });
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
 
     const usedRoomCount = new Set(generated.map((e) => e.roomId)).size;
@@ -989,6 +1010,9 @@ export const examSeatPlanService = {
       );
       localStorage.setItem(DUTY_STORAGE_KEY, JSON.stringify([...others, ...duties]));
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncExamSeatPlansToCloud().catch(() => {}))
+        .catch(() => {});
     }
 
     return {

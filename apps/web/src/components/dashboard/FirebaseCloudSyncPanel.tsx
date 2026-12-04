@@ -67,12 +67,12 @@ export default function FirebaseCloudSyncPanel() {
     if (firebaseAuth.ready) {
       setAuthReady(true);
       setCloudUser(
-        firebaseAuth.isAdmin && firebaseAuth.identity
-          ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email }
+        firebaseAuth.identity && firebaseAuth.identity.role !== 'unauthorized'
+          ? { uid: firebaseAuth.identity.uid, email: firebaseAuth.identity.email || firebaseAuth.identity.uid }
           : null
       );
     }
-  }, [firebaseAuth.ready, firebaseAuth.isAdmin, firebaseAuth.identity]);
+  }, [firebaseAuth.ready, firebaseAuth.identity]);
 
   useEffect(() => {
     setLocalStudentCount(studentService.getAllStudents().length);
@@ -81,8 +81,8 @@ export default function FirebaseCloudSyncPanel() {
     if (rememberedMeta?.email) {
       setAuthEmail((prev) => prev || rememberedMeta.email || '');
     }
-    const unsubAuth = firebaseSyncService.subscribeCloudAuth((user, ready) => {
-      setCloudUser(user);
+    const unsubAuth = firebaseSyncService.subscribeCloudSession((user, ready) => {
+      setCloudUser(user ? { uid: user.uid, email: user.email || user.uid } : null);
       if (ready) setAuthReady(true);
     });
     const unsubStudents = studentService.subscribe(() => {

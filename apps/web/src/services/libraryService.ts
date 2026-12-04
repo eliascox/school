@@ -79,6 +79,9 @@ export const libraryService = {
     };
     localStorage.setItem(BOOKS_KEY, JSON.stringify([book, ...books]));
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.syncLibraryBookToCloud(book).catch(() => {}))
+      .catch(() => {});
     return { success: true, message: 'বইটি লাইব্রেরি ক্যাটালগে যুক্ত হয়েছে!', book };
   },
 
@@ -90,6 +93,9 @@ export const libraryService = {
     }
     localStorage.setItem(BOOKS_KEY, JSON.stringify(this.getBooks().filter((b) => b.id !== bookId)));
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteLibraryBookFromCloud(bookId).catch(() => {}))
+      .catch(() => {});
     return { success: true, message: 'বইটি তালিকা থেকে অপসারণ করা হয়েছে।' };
   },
 
@@ -151,6 +157,12 @@ export const libraryService = {
       status: 'Success',
     });
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        void firebaseSyncService.syncLibraryBookToCloud(books[bookIdx]);
+        void firebaseSyncService.syncLibraryLoanToCloud(loan);
+      })
+      .catch(() => {});
     return { success: true, message: 'বই সফলভাবে ইস্যু করা হয়েছে!', loan };
   },
 
@@ -220,6 +232,13 @@ export const libraryService = {
     }
 
     window.dispatchEvent(new Event('storage'));
+    const updatedBook = books.find((b) => b.id === loan.bookId);
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        if (updatedBook) void firebaseSyncService.syncLibraryBookToCloud(updatedBook);
+        void firebaseSyncService.syncLibraryLoanToCloud(loans[loanIdx]);
+      })
+      .catch(() => {});
     return {
       success: true,
       message:

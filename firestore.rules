@@ -13,9 +13,9 @@ rules_version = '2';
 //     or the designated Firebase Console Email/Password Super Admin UID:
 //     * request.auth.uid == 'sXHTp7LN7We9PxBaeCPPhcTpoXo1' -> Designated Super Admin
 //       (recognized via isSignedIn() before email_verified enforcement)
-//     * request.auth.token.role == 'super_admin' -> Super Admin (inherits admin & accounts; exclusive sms_gateway access)
-//     * request.auth.token.role == 'admin'       -> Full administrative authority (inherits accounts)
-//     * request.auth.token.role == 'accounts'    -> Finance/Ledger/Stipend/Payroll authority (read-only on students/classes/notices/settings/general)
+//     * request.auth.token.role == 'super_admin' -> Super Admin (inherits admin & accounts; exclusive sms_gateway & workspace_config delete)
+//     * request.auth.token.role == 'admin'       -> Full administrative authority (inherits accounts; sms_gateway read/create/update)
+//     * request.auth.token.role == 'accounts'    -> Finance/Ledger/Stipend/Payroll authority (read teachers/students/classes/notices/settings/general; stipend-only student updates; workspace_config finance/payroll writes)
 //     * request.auth.token.role == 'teacher'     -> Academic staff/teacher authority
 //     * request.auth.token.teacherId             -> Teacher document/leave binding
 //   - If an email claim is present in the ID token, email_verified == true is enforced
@@ -81,8 +81,10 @@ rules_version = '2';
 //   Document ID: string (e.g. TCH-101)
 //   Fields:
 //     - id: string (required, immutable, 1..64), name: string (required, 1..120)
-//     - designation, subject, qualification, isClassTeacherOf: string (optional, <= 160)
-//     - mobile, phone, dob: string (optional, <= 40), email: email string | '' (optional, <= 160)
+//     - designation, subject, qualification, isClassTeacherOf, subjectSpecialty, department: string (optional, <= 200)
+//     - mobile, phone, dob, indexNo, joiningDate, bloodGroup, nid, mpoStatus: string (optional, <= 64)
+//     - address: string (optional, <= 400), salary, basicSalary: string (<= 40) | number (0..10000000) (optional)
+//     - email: email string | '' (optional, <= 160)
 //     - photoUrl, photo: media/path string (optional, <= 500000)
 //     - status: 'active' | 'inactive' (optional), mustChangePassword: bool (optional)
 //     - passwordHash: string (optional, <= 256) [plaintext 'password' & 'role' disallowed]
@@ -93,10 +95,11 @@ rules_version = '2';
 //   Fields:
 //     - id: string (required, immutable, 1..120), name: string (required, 1..120), grade: string (required, 1..30), roll: string (required, 1..30)
 //     - nameEn, section, branch, group, optionalSubject, guardian, fatherName, fatherNameEn, motherName, motherNameEn, session, studyStartYear, studyEndYear, dob, gender, religion, bloodGroup,
-//       fatherNid, motherNid, mobile, birthRegNo, registrationNo, sscRoll, prevRoll, gpa, fatherOcc, motherOcc, prevSchoolName,
-//       prevGpa, appId, appliedAt, status, stipendCategory, stipendStartMonth, stipendMonth: string (optional, <= 200)
-//     - currentAddress, permanentAddress, remarks: string (optional, <= 400)
-//     - photo: media/path string (optional, <= 500000)
+//       fatherNid, motherNid, mobile, phone, guardianPhone, birthRegNo, registrationNo, sscRoll, prevRoll, gpa, fatherOcc, motherOcc, prevSchoolName,
+//       prevGpa, appId, appliedAt, status, stipendCategory, stipendStartMonth, stipendMonth, stipendAccountNo: string (optional, <= 200)
+//     - stipendAmount: string (<= 40) | number (0..1000000) (optional)
+//     - currentAddress, permanentAddress, address, remarks: string (optional, <= 400)
+//     - photo, photoUrl: media/path string (optional, <= 500000)
 //     - attendance: number (optional, 0..500), examMarkAvg: number (optional, 0..100), version: number (optional, >= 0)
 //     - isStipend: bool (optional), stipendStatus: 'Active' | 'Suspended' | 'Revoked' (optional)
 //     - schoolId: string (optional, <= 64), updatedAt: timestamp (optional), createdAt: timestamp (optional, immutable)
@@ -141,7 +144,7 @@ rules_version = '2';
 // Collection: stipend_students/{stipendId}       (Accounts / Admin / Super Admin)
 // Collection: ssc_testimonials/{testimonialId}   (Admin only)
 // Collection: class_routines/{routineId}         (Staff read; Admin write)
-// Collection: teacher_leaves/{leaveId}           (Admin full; Teacher self-read & create with status Pending/pending)
+// Collection: teacher_leaves/{leaveId}           (Admin full; Teacher self-read, create Pending/pending, & cancel/delete own pending leaves)
 // Collection: _system_health/{docId}             (Signed-in read; Admin write)
 // Collection: fcm_tokens/{tokenId}               (Admin read/update/delete; Authenticated role-scoped create)
 // Collection: routine_substitutions/{docId}      (Public/mobile read; Academic Staff create/update; Admin delete)
@@ -153,9 +156,10 @@ rules_version = '2';
 // Collection: transport_routes/{docId}           (Staff read; Admin write — contains driverPhone PII)
 // Collection: hostel_allocations/{docId}         (Staff read; Admin write)
 // Collection: alumni_archive/{docId}             (Admin read/write — matches ssc_testimonials PII protection)
-// Collection: sms_gateway/{docId}                (Super Admin ONLY — holds private SMS API keys & proxy secrets; excludes demo_mode)
+// Collection: sms_gateway/{docId}                (Admin/Super Admin read/create/update; Super Admin delete — holds private SMS API keys & proxy secrets)
 // Collection: otp_challenges/{docId}             (Server-only via Service Account / Admin SDK REST; zero direct client access)
 // Collection: staff_accounts/{accountId}         (Server-only via Service Account / Admin SDK REST; contains PBKDF2 passwordHash; zero direct client access)
+// Collection: workspace_config/{docId}           (Staff read; Admin create/update; Accounts create/update for finance_config & payroll_profiles; Super Admin delete)
 //
 // =============================================================================
 
@@ -557,10 +561,12 @@ service cloud.firestore {
         'id', 'name', 'designation', 'subject', 'qualification',
         'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo',
         'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash',
+        'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
+        'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
         'uid', 'updatedAt', 'createdAt', 'schoolId'
       ];
       return data.keys().hasOnly(allowed) &&
-             data.keys().size() <= 20 &&
+             data.keys().size() <= 30 &&
              data.keys().hasAll(['id', 'name']) &&
              isStr(data.id, 1, 64) &&
              isStr(data.name, 1, 120) &&
@@ -577,6 +583,16 @@ service cloud.firestore {
              isOptStr(data, 'isClassTeacherOf', 0, 100) &&
              isOptBool(data, 'mustChangePassword') &&
              isOptStr(data, 'passwordHash', 0, 256) &&
+             isOptStr(data, 'indexNo', 0, 64) &&
+             isOptStr(data, 'joiningDate', 0, 40) &&
+             isOptStr(data, 'bloodGroup', 0, 20) &&
+             isOptStr(data, 'subjectSpecialty', 0, 160) &&
+             isOptStr(data, 'department', 0, 120) &&
+             isOptStr(data, 'address', 0, 400) &&
+             isOptStr(data, 'nid', 0, 40) &&
+             (!('salary' in data) || isStr(data.salary, 0, 40) || (data.salary is number && data.salary >= 0 && data.salary <= 10000000)) &&
+             (!('basicSalary' in data) || isStr(data.basicSalary, 0, 40) || (data.basicSalary is number && data.basicSalary >= 0 && data.basicSalary <= 10000000)) &&
+             isOptStr(data, 'mpoStatus', 0, 64) &&
              isOptStr(data, 'uid', 0, 128) &&
              isOptStr(data, 'schoolId', 0, 64) &&
              isOptTimestamp(data, 'updatedAt') &&
@@ -589,15 +605,16 @@ service cloud.firestore {
         'group', 'optionalSubject', 'guardian', 'fatherName', 'fatherNameEn', 'fatherNid',
         'fatherOcc', 'motherName', 'motherNameEn', 'motherNid', 'motherOcc',
         'session', 'studyStartYear', 'studyEndYear',
-        'mobile', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
+        'mobile', 'phone', 'guardianPhone', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
         'sscRoll', 'prevRoll', 'dob', 'gender', 'religion', 'bloodGroup',
-        'currentAddress', 'permanentAddress', 'photo', 'remarks', 'isStipend',
+        'currentAddress', 'permanentAddress', 'address', 'photo', 'photoUrl', 'remarks', 'isStipend',
         'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
+        'stipendAmount', 'stipendAccountNo',
         'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
         'status', 'version', 'updatedAt', 'createdAt', 'schoolId'
       ];
       return data.keys().hasOnly(allowed) &&
-             data.keys().size() <= 54 &&
+             data.keys().size() <= 60 &&
              data.keys().hasAll(['id', 'name', 'grade', 'roll']) &&
              isStr(data.id, 1, 120) &&
              isStr(data.name, 1, 120) &&
@@ -622,6 +639,8 @@ service cloud.firestore {
              isOptStr(data, 'studyStartYear', 0, 200) &&
              isOptStr(data, 'studyEndYear', 0, 200) &&
              isOptStr(data, 'mobile', 0, 40) &&
+             isOptStr(data, 'phone', 0, 40) &&
+             isOptStr(data, 'guardianPhone', 0, 40) &&
              isOptNum(data, 'attendance', 0, 500) &&
              isOptStr(data, 'gpa', 0, 20) &&
              isOptStr(data, 'birthRegNo', 0, 40) &&
@@ -634,13 +653,17 @@ service cloud.firestore {
              isOptStr(data, 'bloodGroup', 0, 20) &&
              isOptStr(data, 'currentAddress', 0, 400) &&
              isOptStr(data, 'permanentAddress', 0, 400) &&
+             isOptStr(data, 'address', 0, 400) &&
              (!('photo' in data) || isValidMediaOrPath(data.photo, 500000)) &&
+             (!('photoUrl' in data) || isValidMediaOrPath(data.photoUrl, 500000)) &&
              isOptStr(data, 'remarks', 0, 400) &&
              isOptBool(data, 'isStipend') &&
              isOptStr(data, 'stipendCategory', 0, 100) &&
              (!('stipendStatus' in data) || data.stipendStatus in ['Active', 'Suspended', 'Revoked']) &&
              isOptStr(data, 'stipendStartMonth', 0, 40) &&
              isOptStr(data, 'stipendMonth', 0, 40) &&
+             (!('stipendAmount' in data) || isStr(data.stipendAmount, 0, 40) || (data.stipendAmount is number && data.stipendAmount >= 0 && data.stipendAmount <= 1000000)) &&
+             isOptStr(data, 'stipendAccountNo', 0, 80) &&
              isOptNum(data, 'examMarkAvg', 0, 100) &&
              isOptStr(data, 'prevSchoolName', 0, 160) &&
              isOptStr(data, 'prevGpa', 0, 20) &&
@@ -655,16 +678,23 @@ service cloud.firestore {
 
     function isValidCertificate(data) {
       let allowed = [
-        'id', 'verificationCode', 'type', 'title', 'refNo', 'issueDate', 'status',
-        'layoutStyle', 'studentId', 'studentName', 'studentNameEn', 'fatherName',
-        'fatherNameEn', 'motherName', 'motherNameEn', 'guardian', 'admissionNo',
-        'roll', 'grade', 'section', 'group', 'session', 'dob', 'gender', 'religion',
-        'bloodGroup', 'birthRegNo', 'village', 'postOffice', 'upazila', 'district',
-        'address', 'boardRoll', 'boardReg', 'passingYear', 'gpa', 'isAlumni',
-        'achievementTitle', 'characterRemarks', 'customBody', 'templateId',
-        'padType', 'principalTitle', 'authorizedPersonTitle', 'cancelledAt',
-        'cancelledBy', 'cancellationReason', 'createdBy', 'createdDate',
-        'updatedDate', 'auditTrail', 'updatedAt', 'createdAt', 'schoolId'
+        'id', 'verificationCode', 'type', 'title', 'customTitle', 'refNo', 'issueDate', 'status',
+        'layoutStyle', 'canvasMode', 'language', 'orientation',
+        'studentId', 'studentName', 'studentNameEn', 'recipientName', 'recipientNameEn',
+        'fatherName', 'fatherNameEn', 'motherName', 'motherNameEn', 'guardian', 'admissionNo',
+        'roll', 'grade', 'gradeBn', 'section', 'group', 'session', 'dob', 'birthDate',
+        'gender', 'religion', 'bloodGroup', 'birthRegNo', 'village', 'postOffice', 'upazila',
+        'district', 'address', 'boardRoll', 'boardReg', 'passingYear', 'gpa', 'gradeLetter',
+        'gpaScale', 'examType', 'boardName', 'studyPeriod', 'currentlyStudying', 'isAlumni',
+        'achievementTitle', 'characterRemarks', 'customBody', 'templateId', 'traits',
+        'purposeCode', 'purposeText', 'hideTitle', 'customRecipientMode', 'themeColor',
+        'titleVariant', 'borderPreset', 'borderId', 'customBorderUrl', 'showHeader',
+        'showWatermark', 'showSignature', 'showBorder', 'showPhotoBox', 'photoUrl',
+        'showOfficeStub', 'showCornerBands', 'fontSize', 'showQrCode', 'qrData', 'cursiveNames',
+        'padType', 'principalTitle', 'authorizedPersonTitle', 'showSecondarySigner',
+        'secondarySignerName', 'secondarySignerTitle', 'issuedBy',
+        'cancelledAt', 'cancelledBy', 'cancellationReason', 'revokedAt', 'revokedReason',
+        'createdBy', 'createdDate', 'updatedDate', 'auditTrail', 'updatedAt', 'createdAt', 'schoolId'
       ];
       let validTypes = [
         'ssc_testimonial', 'character_certificate', 'transfer_certificate',
@@ -673,19 +703,25 @@ service cloud.firestore {
         'custom_certificate'
       ];
       return data.keys().hasOnly(allowed) &&
-             data.keys().size() <= 55 &&
+             data.keys().size() <= 100 &&
              data.keys().hasAll(['id', 'type', 'studentId', 'studentName', 'refNo', 'issueDate', 'createdDate']) &&
              isStr(data.id, 1, 120) &&
              isOptStr(data, 'verificationCode', 0, 120) &&
              data.type in validTypes &&
              isOptStr(data, 'title', 0, 200) &&
+             isOptStr(data, 'customTitle', 0, 200) &&
              isStr(data.refNo, 1, 160) &&
              isStr(data.issueDate, 1, 64) &&
-             (!('status' in data) || data.status in ['valid', 'cancelled']) &&
+             (!('status' in data) || data.status in ['valid', 'cancelled', 'revoked']) &&
              (!('layoutStyle' in data) || data.layoutStyle in ['pad', 'royal_border', 'modern_clean']) &&
+             (!('canvasMode' in data) || data.canvasMode in ['uploaded_pad', 'preprinted_pad', 'digital_frame']) &&
+             (!('language' in data) || data.language in ['bn', 'en']) &&
+             (!('orientation' in data) || data.orientation in ['portrait', 'landscape']) &&
              isStr(data.studentId, 1, 120) &&
              isStr(data.studentName, 1, 120) &&
              isOptStr(data, 'studentNameEn', 0, 120) &&
+             isOptStr(data, 'recipientName', 0, 160) &&
+             isOptStr(data, 'recipientNameEn', 0, 160) &&
              isOptStr(data, 'fatherName', 0, 120) &&
              isOptStr(data, 'fatherNameEn', 0, 120) &&
              isOptStr(data, 'motherName', 0, 120) &&
@@ -694,10 +730,12 @@ service cloud.firestore {
              isOptStr(data, 'admissionNo', 0, 64) &&
              isOptStr(data, 'roll', 0, 30) &&
              isOptStr(data, 'grade', 0, 40) &&
+             isOptStr(data, 'gradeBn', 0, 40) &&
              isOptStr(data, 'section', 0, 40) &&
              isOptStr(data, 'group', 0, 60) &&
              isOptStr(data, 'session', 0, 40) &&
              isOptStr(data, 'dob', 0, 40) &&
+             isOptStr(data, 'birthDate', 0, 40) &&
              isOptStr(data, 'gender', 0, 30) &&
              isOptStr(data, 'religion', 0, 40) &&
              isOptStr(data, 'bloodGroup', 0, 20) &&
@@ -711,17 +749,51 @@ service cloud.firestore {
              isOptStr(data, 'boardReg', 0, 40) &&
              isOptStr(data, 'passingYear', 0, 20) &&
              isOptStr(data, 'gpa', 0, 20) &&
+             isOptStr(data, 'gradeLetter', 0, 20) &&
+             isOptStr(data, 'gpaScale', 0, 20) &&
+             isOptStr(data, 'examType', 0, 80) &&
+             isOptStr(data, 'boardName', 0, 120) &&
+             isOptStr(data, 'studyPeriod', 0, 100) &&
+             isOptBool(data, 'currentlyStudying') &&
              isOptBool(data, 'isAlumni') &&
              isOptStr(data, 'achievementTitle', 0, 300) &&
              isOptStr(data, 'characterRemarks', 0, 1000) &&
              isOptStr(data, 'customBody', 0, 10000) &&
              isOptStr(data, 'templateId', 0, 100) &&
+             isOptList(data, 'traits', 30) &&
+             isOptStr(data, 'purposeCode', 0, 80) &&
+             isOptStr(data, 'purposeText', 0, 500) &&
+             isOptBool(data, 'hideTitle') &&
+             (!('customRecipientMode' in data) || data.customRecipientMode in ['structured', 'freeform']) &&
+             isOptStr(data, 'themeColor', 0, 40) &&
+             (!('titleVariant' in data) || data.titleVariant in ['ribbon', 'underline', 'minimal', 'boxed']) &&
+             isOptStr(data, 'borderPreset', 0, 100) &&
+             isOptStr(data, 'borderId', 0, 100) &&
+             (!('customBorderUrl' in data) || isValidMediaOrPath(data.customBorderUrl, 700000)) &&
+             isOptBool(data, 'showHeader') &&
+             isOptBool(data, 'showWatermark') &&
+             isOptBool(data, 'showSignature') &&
+             isOptBool(data, 'showBorder') &&
+             isOptBool(data, 'showPhotoBox') &&
+             (!('photoUrl' in data) || isValidMediaOrPath(data.photoUrl, 500000)) &&
+             isOptBool(data, 'showOfficeStub') &&
+             isOptBool(data, 'showCornerBands') &&
+             isOptNum(data, 'fontSize', 6, 48) &&
+             isOptBool(data, 'showQrCode') &&
+             isOptStr(data, 'qrData', 0, 2048) &&
+             isOptBool(data, 'cursiveNames') &&
              (!('padType' in data) || data.padType in ['digital_server', 'manual_printed', 'blank_pad']) &&
              isOptStr(data, 'principalTitle', 0, 120) &&
              isOptStr(data, 'authorizedPersonTitle', 0, 120) &&
+             isOptBool(data, 'showSecondarySigner') &&
+             isOptStr(data, 'secondarySignerName', 0, 120) &&
+             isOptStr(data, 'secondarySignerTitle', 0, 120) &&
+             isOptStr(data, 'issuedBy', 0, 120) &&
              isOptStr(data, 'cancelledAt', 0, 64) &&
              isOptStr(data, 'cancelledBy', 0, 120) &&
              isOptStr(data, 'cancellationReason', 0, 500) &&
+             isOptStr(data, 'revokedAt', 0, 64) &&
+             isOptStr(data, 'revokedReason', 0, 500) &&
              isOptStr(data, 'createdBy', 0, 120) &&
              isStr(data.createdDate, 1, 64) &&
              isOptStr(data, 'updatedDate', 0, 64) &&
@@ -1535,6 +1607,49 @@ service cloud.firestore {
              isOptTimestamp(data, 'createdAt');
     }
 
+    function isValidWorkspaceConfig(docId, data) {
+      let allowedDocIds = [
+        'finance_config', 'payroll_profiles', 'routine_config',
+        'rbac_assignments', 'exam_logistics', 'sms_meta'
+      ];
+      return docId is string &&
+             docId in allowedDocIds &&
+             data.keys().size() >= 1 &&
+             data.keys().size() <= 40 &&
+             !data.keys().hasAny(['password', 'passwordHash', 'role', 'roles', 'apiKey', 'secret', 'outboundProxySecret']) &&
+             isOptStr(data, 'schoolId', 0, 64) &&
+             isOptStr(data, 'updatedBy', 0, 120) &&
+             isOptNum(data, 'version', 0, 1000000) &&
+             isOptNum(data, 'clientUpdatedAt', 0, 9999999999999) &&
+             isOptTimestamp(data, 'updatedAt') &&
+             (isOptTimestamp(data, 'createdAt') || isOptStr(data, 'createdAt', 0, 64)) &&
+             (!('classFees' in data) || (data.classFees is list && data.classFees.size() <= 100) || (data.classFees is map && data.classFees.keys().size() <= 100)) &&
+             isOptList(data, 'sectors', 200) &&
+             isOptList(data, 'feeSectors', 200) &&
+             isOptList(data, 'bankAccounts', 100) &&
+             isOptList(data, 'coa', 500) &&
+             isOptList(data, 'chartOfAccounts', 500) &&
+             (!('waivers' in data) || (data.waivers is list && data.waivers.size() <= 1000) || (data.waivers is map && data.waivers.keys().size() <= 1000)) &&
+             isOptList(data, 'refunds', 1000) &&
+             isOptList(data, 'vouchers', 1000) &&
+             isOptList(data, 'paymentHistory', 1000) &&
+             isOptMap(data, 'settings', 50) &&
+             isOptMap(data, 'financeSettings', 50) &&
+             (!('salaryProfiles' in data) || (data.salaryProfiles is list && data.salaryProfiles.size() <= 500) || (data.salaryProfiles is map && data.salaryProfiles.keys().size() <= 500)) &&
+             isOptList(data, 'periods', 50) &&
+             isOptList(data, 'days', 14) &&
+             isOptList(data, 'subjectAssignments', 1000) &&
+             isOptList(data, 'classTeachers', 200) &&
+             isOptList(data, 'classTeacherAssignments', 200) &&
+             isOptList(data, 'examRooms', 200) &&
+             isOptList(data, 'rooms', 200) &&
+             isOptList(data, 'invigilatorDuties', 1000) &&
+             isOptList(data, 'duties', 1000) &&
+             isOptList(data, 'templates', 100) &&
+             isOptList(data, 'recentLogs', 500) &&
+             isOptList(data, 'logs', 500);
+    }
+
     // =========================================================================
     // Collection Rules
     // =========================================================================
@@ -1579,21 +1694,22 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 5. Academic Data (public single-doc get for 4 published docs; staff list; admin write)
+    // 5. Academic Data (public single-doc get for 4 published docs; staff list; admin write; teacher write for omr_store only)
     match /academic_data/{docId} {
       allow get: if docId in ['exam_setup', 'curriculum_subjects', 'session_setup', 'class_routines'] || isStaff();
       allow list: if isStaff();
-      allow create: if isAdmin() && isValidAcademicDataDoc(docId, request.resource.data);
-      allow update: if isAdmin() &&
+      allow create: if (isAdmin() || (isTeacher() && docId == 'omr_store')) &&
+                       isValidAcademicDataDoc(docId, request.resource.data);
+      allow update: if (isAdmin() || (isTeacher() && docId == 'omr_store')) &&
                        isValidAcademicDataDoc(docId, request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isAdmin();
     }
 
-    // 6. Teachers Directory & Credentials (sensitive: admin full; self get by teacherId claim; no public list)
+    // 6. Teachers Directory & Credentials (sensitive: admin & accounts read for payroll; self get by teacherId claim; admin-only write; no public list)
     match /teachers/{teacherId} {
-      allow get: if isAdmin() || hasMatchingTeacherId(teacherId);
-      allow list: if isAdmin();
+      allow get: if isAdmin() || isAccounts() || hasMatchingTeacherId(teacherId);
+      allow list: if isAdmin() || isAccounts();
       allow create: if isAdmin() && isValidTeacher(request.resource.data);
       allow update: if isAdmin() &&
                        isValidTeacher(request.resource.data) &&
@@ -1601,13 +1717,24 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 7. Students Roster (PII: staff read; admin-only CRUD with strict validation)
+    // 7. Students Roster (PII: staff read; admin full CRUD; accounts stipend-only updates; teacher demographic/contact-only updates; no public read/list)
     match /students/{studentId} {
       allow read: if isStaff();
       allow create: if isAdmin() && isValidStudent(request.resource.data);
-      allow update: if isAdmin() &&
-                       isValidStudent(request.resource.data) &&
-                       areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow update: if isValidStudent(request.resource.data) &&
+                       areImmutableFieldsUnchanged(['id', 'createdAt']) &&
+                       (isAdmin() ||
+                        (isAccounts() &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'isStipend', 'stipendCategory', 'stipendStatus',
+                           'stipendAmount', 'stipendAccountNo', 'updatedAt', 'schoolId'
+                         ])) ||
+                        (isTeacher() &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'phone', 'mobile', 'guardianPhone', 'currentAddress',
+                           'permanentAddress', 'address', 'bloodGroup', 'dob',
+                           'photo', 'photoUrl', 'updatedAt', 'schoolId'
+                         ])));
       allow delete: if isAdmin();
     }
 
@@ -1620,8 +1747,8 @@ service cloud.firestore {
                        isValidCertificate(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'studentId', 'createdDate', 'createdAt']) &&
                        (!('status' in resource.data) ||
-                        resource.data.status != 'cancelled' ||
-                        (('status' in request.resource.data) && request.resource.data.status == 'cancelled'));
+                        !(resource.data.status in ['cancelled', 'revoked']) ||
+                        (('status' in request.resource.data) && request.resource.data.status == resource.data.status));
       allow delete: if isAdmin();
     }
 
@@ -1729,7 +1856,13 @@ service cloud.firestore {
       allow update: if isAdmin() &&
                        isValidTeacherLeave(request.resource.data) &&
                        areImmutableFieldsUnchanged(['id', 'teacherId', 'appliedAt', 'createdAt']);
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() ||
+                       (isTeacher() &&
+                        resource != null &&
+                        ('teacherId' in resource.data) &&
+                        ('status' in resource.data) &&
+                        hasMatchingTeacherId(resource.data.teacherId) &&
+                        resource.data.status in ['Pending', 'pending']);
     }
 
     match /ssc_testimonials/{testimonialId} {
@@ -1879,11 +2012,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 16. SMS Gateway Configuration (strictly Super-Admin-only — holds private SMS API keys & proxy secrets)
+    // 16. SMS Gateway Configuration (Admin/Super-Admin read/create/update; Super-Admin-only delete — holds private SMS API keys & proxy secrets)
     match /sms_gateway/{docId} {
-      allow read: if isSuperAdmin();
-      allow create: if isSuperAdmin() && isValidSmsGatewayConfig(request.resource.data);
-      allow update: if isSuperAdmin() &&
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isValidSmsGatewayConfig(request.resource.data);
+      allow update: if isAdmin() &&
                        isValidSmsGatewayConfig(request.resource.data) &&
                        areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isSuperAdmin();
@@ -1897,6 +2030,17 @@ service cloud.firestore {
     // 18. Staff Accounts & PBKDF2 Password Hashes (strictly server Service Account / Admin SDK REST only; zero direct client access)
     match /staff_accounts/{accountId} {
       allow read, write: if false;
+    }
+
+    // 19. Institutional Workspace Configuration (staff read; admin create/update; accounts finance/payroll config only; super-admin delete)
+    match /workspace_config/{docId} {
+      allow read: if isStaff();
+      allow create: if (isAdmin() || (isAccounts() && docId in ['finance_config', 'payroll_profiles'])) &&
+                       isValidWorkspaceConfig(docId, request.resource.data);
+      allow update: if (isAdmin() || (isAccounts() && docId in ['finance_config', 'payroll_profiles'])) &&
+                       isValidWorkspaceConfig(docId, request.resource.data) &&
+                       areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isSuperAdmin();
     }
   }
 }

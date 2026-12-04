@@ -13,6 +13,7 @@
 import React, { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import { buildApiUrl } from '@/lib/apiOrigin';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -206,22 +207,49 @@ function VerificationContent() {
         setVerificationSource('qr_payload');
       }
 
-      // 2. Always verify / fetch latest status from Google Cloud Firestore (for mobile QR scans & revocation status)
+      // 2. Always verify / fetch latest status from Server Cloud API & Firestore (for mobile QR scans, verificationCode/refNo, receipts & revocation status)
       setIsVerifyingCloud(true);
       try {
-        const cloudCert = await firebaseSyncService.fetchCertificateFromCloudById(cleanQuery);
-        if (cloudCert) {
-          setCert(cloudCert as CertificateRecord);
-          setVerificationSource('cloud');
-        } else if (!localFound && !qrFallback) {
-          const foundRec = paymentGatewayService.findReceiptById(cleanQuery);
-          if (foundRec) {
-            setReceipt(foundRec);
-            setCert(null);
-            setVerificationSource('registry');
-          } else {
-            setCert(null);
-            setVerificationSource(null);
+        let verifiedViaApi = false;
+        try {
+          const verifyUrl = buildApiUrl(
+            `/api/public/verify?code=${encodeURIComponent(cleanQuery)}${typeParam ? `&type=${encodeURIComponent(typeParam)}` : ''}`,
+            { settingsBackendUrl: settingsService.getSettings().apiBackendUrl }
+          );
+          const apiRes = await fetch(verifyUrl);
+          if (apiRes.ok) {
+            const payload = await apiRes.json();
+            if (payload?.success && payload.record) {
+              if (payload.kind === 'receipt') {
+                setReceipt(payload.record);
+                setCert(null);
+              } else {
+                setCert(payload.record as CertificateRecord);
+                setReceipt(null);
+              }
+              setVerificationSource('cloud');
+              verifiedViaApi = true;
+            }
+          }
+        } catch {
+          // Fall through to direct Firestore lookup
+        }
+
+        if (!verifiedViaApi) {
+          const cloudCert = await firebaseSyncService.fetchCertificateFromCloudById(cleanQuery);
+          if (cloudCert) {
+            setCert(cloudCert as CertificateRecord);
+            setVerificationSource('cloud');
+          } else if (!localFound && !qrFallback) {
+            const foundRec = paymentGatewayService.findReceiptById(cleanQuery);
+            if (foundRec) {
+              setReceipt(foundRec);
+              setCert(null);
+              setVerificationSource('registry');
+            } else {
+              setCert(null);
+              setVerificationSource(null);
+            }
           }
         }
       } catch {

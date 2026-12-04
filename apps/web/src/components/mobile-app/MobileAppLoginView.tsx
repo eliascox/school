@@ -139,7 +139,7 @@ export default function MobileAppLoginView({
         return;
       }
 
-      const res = await teacherAuthService.unifiedLogin(cleanId, cleanPass);
+      const res = await teacherAuthService.loginWithRoleAccount(cleanId, cleanPass);
       if (!res.success) {
         if (res.requiresSetup) {
           setRoleTab('admin');

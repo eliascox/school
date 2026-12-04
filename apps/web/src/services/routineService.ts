@@ -141,6 +141,9 @@ const dispatchStorageSync = () => {
     } catch {
       // Ignore synthetic Event issues in non-DOM test runtimes
     }
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.scheduleRoutineCloudSync())
+      .catch(() => {});
   }
 };
 
@@ -677,6 +680,9 @@ class RoutineService {
     }
     localStorage.setItem(ROUTINE_STORAGE_KEY, JSON.stringify(next));
     dispatchStorageSync();
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteRoutineDocFromCloud('class_routines', slotId))
+      .catch(() => {});
     return { success: true, message: 'রুটিন স্লট মুছে ফেলা হয়েছে।' };
   }
 
@@ -830,6 +836,11 @@ class RoutineService {
     const next = this.getSubstitutions().filter((s) => s.id !== subId);
     localStorage.setItem(SUBSTITUTION_STORAGE_KEY, JSON.stringify(next));
     dispatchStorageSync();
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) =>
+        firebaseSyncService.deleteRoutineDocFromCloud('routine_substitutions', subId)
+      )
+      .catch(() => {});
   }
 
   autoAssignSubstitutesForDate(dateIso: string): { assignedCount: number; message: string } {

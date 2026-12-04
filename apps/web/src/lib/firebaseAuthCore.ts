@@ -142,6 +142,35 @@ export function toAuthorizedCloudAdminMeta(
   };
 }
 
+export interface AuthenticatedCloudSessionMeta {
+  uid: string;
+  email: string | null;
+  role: FirebaseAuthRole;
+  isSuperAdmin: boolean;
+  isAdmin: boolean;
+  isAccounts: boolean;
+  isTeacher: boolean;
+  teacherId: string | null;
+  accountId: string | null;
+}
+
+export function toAuthenticatedCloudSessionMeta(
+  identity: FirebaseAuthIdentity | null | undefined
+): AuthenticatedCloudSessionMeta | null {
+  if (!identity || identity.role === 'unauthorized') return null;
+  return {
+    uid: identity.uid,
+    email: identity.email,
+    role: identity.role,
+    isSuperAdmin: Boolean(identity.isSuperAdmin),
+    isAdmin: Boolean(identity.isAdmin),
+    isAccounts: Boolean(identity.isAccounts),
+    isTeacher: Boolean(identity.isTeacher),
+    teacherId: identity.teacherId ?? null,
+    accountId: identity.accountId ?? null,
+  };
+}
+
 export function validateFirebaseEmailInput(rawEmail: string): EmailValidationResult {
   const normalizedEmail = (rawEmail || '').trim().toLowerCase();
   if (!normalizedEmail) {

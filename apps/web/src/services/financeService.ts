@@ -508,6 +508,11 @@ function notifyFinanceListeners(): void {
       // Ignore subscriber errors
     }
   });
+  if (typeof window !== 'undefined') {
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.scheduleFinanceCloudSync())
+      .catch(() => {});
+  }
 }
 
 function resolveActiveStipendFlag(studentData: any, fallbackFlag?: boolean): boolean {
@@ -952,6 +957,11 @@ export const financeService = {
       status: 'Success'
     });
     listeners.forEach(fn => fn(currentConfig));
+    if (typeof window !== 'undefined') {
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.scheduleFinanceCloudSync())
+        .catch(() => {});
+    }
     return settings;
   },
 
@@ -1146,6 +1156,9 @@ export const financeService = {
       try {
         localStorage.setItem(INVOICES_STORAGE_KEY, JSON.stringify(invoices));
       } catch (e) {}
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.scheduleFinanceCloudSync())
+        .catch(() => {});
     }
     return invoices;
   },
@@ -2574,6 +2587,9 @@ export const financeService = {
       } catch (e) {}
     }
     notifyFinanceListeners();
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteFinanceDocFromCloud('payroll_records', id))
+      .catch(() => {});
     return list;
   },
 
@@ -2641,6 +2657,9 @@ export const financeService = {
       } catch (e) {}
     }
     notifyFinanceListeners();
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteFinanceDocFromCloud('expense_records', id))
+      .catch(() => {});
     return list;
   },
 

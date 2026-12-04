@@ -49,6 +49,9 @@ export const alumniService = {
     if (typeof window !== 'undefined') {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncAlumniToCloud(saved).catch(() => {}))
+        .catch(() => {});
     }
     return saved;
   },
@@ -90,6 +93,9 @@ export const alumniService = {
         status: 'Success',
       });
       window.dispatchEvent(new Event('storage'));
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncAlumniToCloud().catch(() => {}))
+        .catch(() => {});
     }
     return newlyAdded.length;
   },
@@ -98,5 +104,8 @@ export const alumniService = {
     if (typeof window === 'undefined') return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.getAlumni().filter((a) => a.id !== id)));
     window.dispatchEvent(new Event('storage'));
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => firebaseSyncService.deleteAlumniFromCloud(id).catch(() => {}))
+      .catch(() => {});
   },
 };
