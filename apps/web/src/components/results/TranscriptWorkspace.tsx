@@ -436,6 +436,9 @@ export function TranscriptWorkspace({
                   data={marksheetData}
                   borderImageUrl={activeBorder}
                   lang={lang}
+                  headerLang={lang}
+                  studentAttendancePct={st.attendance ?? null}
+                  conductTraits={mode === 'single_transcript' ? selectedTraits : undefined}
                   includePrintStyles={false}
                 />
               </div>

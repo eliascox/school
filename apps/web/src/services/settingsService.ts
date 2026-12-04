@@ -131,7 +131,7 @@ const DEFAULT_SETTINGS: SchoolSettings = {
   address: '',  // ← Set in Settings
   addressEn: '',
   eiin: '',  // ← Set in Settings
-  estdYear: '1969',
+  estdYear: '',  // ← Set in Settings (loaded dynamically from Cloud Firestore)
   principalName: '',  // ← Set in Settings
   principalNameEn: '',
   principalTitle: 'প্রধান শিক্ষক',
@@ -709,7 +709,7 @@ export const getEnglishSchoolName = (
  */
 export const getEnglishAddress = (
   settings?: Partial<SchoolSettings> | null,
-  fallback: string = 'Bangladesh'
+  fallback: string = ''
 ): string => {
   if (settings?.addressEn?.trim()) return settings.addressEn.trim();
   const bn = settings?.address?.trim() || '';

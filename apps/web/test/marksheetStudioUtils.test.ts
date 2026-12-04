@@ -21,6 +21,7 @@ const memStore: Record<string, string> = {};
 (globalThis as unknown as { window: unknown }).window = globalThis;
 
 import {
+  buildMarksheetEvaluationMeta,
   buildMarksheetQrPayload,
   evaluateClassMarksheetsWithMerit,
   filterMarksheetBatchStudents,
@@ -30,6 +31,8 @@ import {
   generateQrSvgPath,
   normalizeMarksheetRollNumber,
   resolveBranchForGradeAndGroup,
+  resolveMarksheetHeaderIdentity,
+  resolveStudentAttendanceSummary,
 } from '@/lib/marksheetStudioUtils';
 import {
   StudentProfile,
@@ -189,5 +192,99 @@ describe('marksheetStudioUtils — Auto-Sync Group/Branch, Merit Position, Selec
     expect(qrSvg).not.toBeNull();
     expect(qrSvg!.size).toBeGreaterThanOrEqual(21);
     expect(qrSvg!.path.length).toBeGreaterThan(100);
+  });
+
+  it('resolves 4-line server-synced marksheet header in Bangla and English without fake Bangladesh/1969/EIIN--- defaults', () => {
+    const emptyBn = resolveMarksheetHeaderIdentity({}, 'bn');
+    expect(emptyBn.hasServerData).toBe(false);
+    expect(emptyBn.schoolName).toBe('');
+    expect(emptyBn.address).toBe('');
+    expect(emptyBn.metaLine).toBe('');
+    expect(emptyBn.phoneDisplay).toBe('');
+
+    const emptyEn = resolveMarksheetHeaderIdentity({}, 'en');
+    expect(emptyEn.address).toBe('');
+    expect(emptyEn.metaLine).toBe('');
+
+    const liveSettings = {
+      schoolName: 'বরইতলী উচ্চ বিদ্যালয়',
+      schoolNameEn: 'Baraitali High School',
+      address: 'বরইতলী, চকরিয়া, কক্সবাজার।',
+      addressEn: "Baraitoli, Chakaria, Cox's Bazar",
+      estdYear: '1996',
+      eiin: '106184',
+      phone: '01812-345678',
+    };
+
+    const bnHeader = resolveMarksheetHeaderIdentity(liveSettings, 'bn');
+    expect(bnHeader.hasServerData).toBe(true);
+    expect(bnHeader.schoolName).toBe('বরইতলী উচ্চ বিদ্যালয়');
+    expect(bnHeader.address).toBe('বরইতলী, চকরিয়া, কক্সবাজার।');
+    expect(bnHeader.metaLine).toBe('স্থাপিত: ১৯৯৬, EIIN: 106184');
+    expect(bnHeader.mobileLabel).toBe('মোবাইল নম্বর:');
+    expect(bnHeader.phoneDisplay).toBe('01812-345678');
+
+    const enHeader = resolveMarksheetHeaderIdentity(liveSettings, 'en');
+    expect(enHeader.schoolName).toBe('BARAITALI HIGH SCHOOL');
+    expect(enHeader.address).toBe("Baraitoli, Chakaria, Cox's Bazar");
+    expect(enHeader.metaLine).toBe('Estd: 1996  |  EIIN: 106184');
+    expect(enHeader.mobileLabel).toBe('Mobile:');
+    expect(enHeader.phoneDisplay).toBe('01812-345678');
+  });
+
+  it('builds authentic evaluation meta (passed, failed, pending) and reads real attendance without inventing fake days', () => {
+    const pending = buildMarksheetEvaluationMeta({
+      grade: '9th',
+      hasFailed: true,
+      finalGPA: 0,
+      overallGrade: 'F',
+      totalObtained: 0,
+      hasEnteredAnyMarks: false,
+    });
+    expect(pending.statusCode).toBe('pending');
+    expect(pending.isBlankRemarkLines).toBe(true);
+
+    const passedAPlus = buildMarksheetEvaluationMeta({
+      grade: '9th',
+      hasFailed: false,
+      finalGPA: 5.0,
+      overallGrade: 'A+',
+      totalObtained: 1060,
+      hasEnteredAnyMarks: true,
+    });
+    expect(passedAPlus.statusCode).toBe('passed');
+    expect(passedAPlus.promotionLabelEn).toBe('Promoted to Class Ten (10th)');
+    expect(passedAPlus.teacherRemarkEn).toContain('Outstanding');
+
+    const failed = buildMarksheetEvaluationMeta({
+      grade: '8th',
+      hasFailed: true,
+      finalGPA: 0,
+      overallGrade: 'F',
+      totalObtained: 420,
+      hasEnteredAnyMarks: true,
+      failedCount: 2,
+    });
+    expect(failed.statusCode).toBe('failed');
+    expect(failed.statusLabelEn).toContain('2 Subjects');
+
+    const noAtt = resolveStudentAttendanceSummary({ studentId: 'st-999', roll: '99', grade: '9th' });
+    expect(noAtt.hasRecordedData).toBe(false);
+    expect(noAtt.totalWorkingDays).toBeNull();
+
+    localStorage.setItem(
+      'sms_attendance_2026-11-01_9th-Science',
+      JSON.stringify([{ id: 'st-01', roll: '01', status: 'Present' }]),
+    );
+    localStorage.setItem(
+      'sms_attendance_2026-11-02_9th-Science',
+      JSON.stringify([{ id: 'st-01', roll: '01', status: 'Absent' }]),
+    );
+    const liveAtt = resolveStudentAttendanceSummary({ studentId: 'st-01', roll: '01', grade: '9th' });
+    expect(liveAtt.hasRecordedData).toBe(true);
+    expect(liveAtt.totalWorkingDays).toBe(2);
+    expect(liveAtt.presentDays).toBe(1);
+    expect(liveAtt.absentDays).toBe(1);
+    expect(liveAtt.attendancePercent).toBe(50);
   });
 });

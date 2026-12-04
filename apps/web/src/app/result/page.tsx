@@ -1488,6 +1488,7 @@ function ResultSearchContent() {
                     data={foundMarksheetData}
                     borderImageUrl={borderImageUrl}
                     lang="en"
+                    headerLang={isBn ? 'bn' : 'en'}
                   />
                 </div>
               </div>

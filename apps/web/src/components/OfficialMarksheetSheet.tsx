@@ -9,8 +9,6 @@ import { getUniversalStudentMark } from '@/lib/markStorageUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { studentService } from '@/services/studentService';
 import {
-  getEnglishSchoolName as resolveEnglishSchoolName,
-  getEnglishAddress as resolveEnglishAddress,
   getEnglishPrincipalNameFromSettings,
   getEnglishPrincipalTitleFromSettings,
   getSchoolInitials,
@@ -22,11 +20,15 @@ import {
 } from '@/services/resultService';
 import {
   MarksheetBorderPreset,
+  MarksheetHeaderLang,
+  buildMarksheetEvaluationMeta,
   buildMarksheetQrPayload,
   formatMeritPositionEn,
   generateQrSvgPath,
   normalizeMarksheetRollNumber,
   resolveBranchForGradeAndGroup,
+  resolveMarksheetHeaderIdentity,
+  resolveStudentAttendanceSummary,
 } from '@/lib/marksheetStudioUtils';
 
 export interface StudentProfile {
@@ -728,9 +730,12 @@ function MarksheetSheetCardInner({
   examName,
   data,
   borderImageUrl = '',
+  headerLang = 'bn',
   borderPreset,
   meritPosition = null,
   totalClassStudents,
+  studentAttendancePct = null,
+  conductTraits,
   showWatermark,
   showQrCode = true,
   includePrintStyles = true,
@@ -741,9 +746,12 @@ function MarksheetSheetCardInner({
   data: any;
   borderImageUrl?: string;
   lang?: 'bn' | 'en';
+  headerLang?: MarksheetHeaderLang;
   borderPreset?: MarksheetBorderPreset;
   meritPosition?: number | null;
   totalClassStudents?: number;
+  studentAttendancePct?: number | null;
+  conductTraits?: string[];
   showWatermark?: boolean;
   showQrCode?: boolean;
   includePrintStyles?: boolean;
@@ -768,12 +776,7 @@ function MarksheetSheetCardInner({
     return g;
   };
 
-  const getEnglishSchoolName = (name: string | undefined): string =>
-    resolveEnglishSchoolName({ ...settings, schoolName: name || settings?.schoolName }).toUpperCase();
-
-  const getEnglishAddress = (addr: string | undefined): string =>
-    resolveEnglishAddress({ ...settings, address: addr || settings?.address });
-
+  const headerIdentity = resolveMarksheetHeaderIdentity(settings, headerLang);
   const schoolInitials = getSchoolInitials(settings);
 
   const formatGrade = (grade: string, gradeBn: string): string => {
@@ -857,10 +860,38 @@ function MarksheetSheetCardInner({
     showWatermark !== undefined ? showWatermark : settings?.showWatermark !== false;
 
   const isCompactTable = (data?.subjects?.length || 0) >= 11;
-  const cellPadY = isCompactTable ? 'py-[2.5px]' : 'py-[4px]';
+  const cellPadY = isCompactTable ? 'py-[3.5px]' : 'py-[5.5px]';
   const isClass9or10 = student.grade === '9th' || student.grade === '10th';
   const percentageVal =
     data?.totalFull > 0 ? Number(((data.totalObtained / data.totalFull) * 100).toFixed(1)) : 0;
+  const hasEnteredAnyMarks = Boolean(
+    Array.isArray(data?.subjects) &&
+      data.subjects.some((s: any) => s?.hasEnteredMarks || Number(s?.totalMarks || 0) > 0),
+  );
+  const failedSubjectsCount = Array.isArray(data?.subjects)
+    ? data.subjects.filter((s: any) => !s?.isJointSlave && s?.isPassed === false).length
+    : 0;
+  const evaluationMeta = buildMarksheetEvaluationMeta({
+    grade: student.grade,
+    hasFailed: Boolean(data?.hasFailed),
+    finalGPA: Number(data?.finalGPA || 0),
+    overallGrade: String(data?.overallGrade || 'F'),
+    totalObtained: Number(data?.totalObtained || 0),
+    hasEnteredAnyMarks,
+    failedCount: failedSubjectsCount,
+    customTraits: conductTraits,
+  });
+  const attendanceSummary = React.useMemo(
+    () =>
+      resolveStudentAttendanceSummary({
+        studentId: student.id,
+        roll: student.roll,
+        grade: student.grade,
+        branch: student.section,
+        fallbackPercent: studentAttendancePct,
+      }),
+    [student.id, student.roll, student.grade, student.section, studentAttendancePct],
+  );
   const meritFormatted =
     !data?.hasFailed && meritPosition
       ? totalClassStudents
@@ -1005,10 +1036,13 @@ function MarksheetSheetCardInner({
 
         {/* ══ TOP & BODY CONTENT ══ */}
         <div className="relative z-10 px-2 pt-1.5">
-          {/* 1. SCHOOL IDENTITY BANNER */}
+          {/* 1. SERVER-SYNCED 4-LINE SCHOOL IDENTITY BANNER */}
           <div className="mb-2.5">
-            <div className="flex items-center justify-center gap-3">
-              <div className="w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center overflow-hidden shrink-0">
+            <div className="flex items-center justify-center gap-3.5">
+              <div
+                className="w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-full flex items-center justify-center overflow-hidden shrink-0 bg-white p-1"
+                style={{ border: `1.5px solid ${palette.innerBorderColor}` }}
+              >
                 {settings?.schoolLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1018,8 +1052,8 @@ function MarksheetSheetCardInner({
                   />
                 ) : (
                   <div
-                    className="w-12 h-12 rounded-full flex flex-col items-center justify-center p-1"
-                    style={{ border: `1.5px solid ${palette.outerBorderColor}` }}
+                    className="w-full h-full rounded-full flex flex-col items-center justify-center p-1"
+                    style={{ border: `1px solid ${palette.outerBorderColor}` }}
                   >
                     <span className="text-[10px] font-bold" style={{ color: palette.innerBorderColor }}>
                       ★
@@ -1031,17 +1065,30 @@ function MarksheetSheetCardInner({
                 )}
               </div>
 
-              <div className="text-center">
-                <h1 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight uppercase leading-tight">
-                  {getEnglishSchoolName(settings?.schoolName)}
+              <div className="text-center space-y-[1.5px]">
+                <h1
+                  className={`text-xl sm:text-[23px] font-black tracking-tight leading-tight ${
+                    headerLang === 'en' ? 'uppercase' : ''
+                  }`}
+                  style={{ color: palette.outerBorderColor }}
+                >
+                  {headerIdentity.schoolName || (headerLang === 'bn' ? 'প্রতিষ্ঠানের নাম (সেটিংস থেকে সিঙ্ক হবে)' : 'INSTITUTION NAME')}
                 </h1>
-                {getEnglishAddress(settings?.address) && (
-                  <p className="text-[11px] font-bold text-slate-800 leading-snug">
-                    {getEnglishAddress(settings?.address)}
+                {headerIdentity.address && (
+                  <p className="text-[11.5px] font-bold text-slate-800 leading-snug">
+                    {headerIdentity.address}
                   </p>
                 )}
-                <p className="text-[10px] font-bold text-slate-700 font-mono">
-                  {`${settings?.estdYear ? `Estd: ${toEnNumber(settings.estdYear)}  |  ` : ''}EIIN: ${toEnNumber(settings?.eiin || '---')}`}
+                {headerIdentity.metaLine && (
+                  <p className="text-[10.5px] font-bold text-slate-700 leading-snug tabular-nums">
+                    {headerIdentity.metaLine}
+                  </p>
+                )}
+                <p className="text-[10px] font-bold text-slate-700 leading-snug tabular-nums">
+                  <span>{headerIdentity.mobileLabel}</span>{' '}
+                  <span className="font-mono text-slate-900">
+                    {headerIdentity.phoneDisplay || '—'}
+                  </span>
                 </p>
               </div>
             </div>
@@ -1050,9 +1097,9 @@ function MarksheetSheetCardInner({
             <div
               className="w-full mt-2"
               style={{
-                borderTop: `1.8px solid ${palette.outerBorderColor}`,
-                borderBottom: `0.7px solid ${palette.innerBorderColor}`,
-                height: '3px',
+                borderTop: `2px solid ${palette.outerBorderColor}`,
+                borderBottom: `0.9px solid ${palette.innerBorderColor}`,
+                height: '3.5px',
               }}
             />
           </div>
@@ -1174,17 +1221,17 @@ function MarksheetSheetCardInner({
           <div className="mb-2.5 border border-slate-950 overflow-hidden">
             <table className="w-full text-left text-[10.5px] border-collapse font-sans table-fixed">
               <colgroup>
-                <col className="w-[34px]" />
+                <col className="w-[28px]" />
                 <col className="w-auto" />
+                <col className="w-[38px]" />
+                <col className="w-[34px]" />
+                <col className="w-[34px]" />
                 <col className="w-[42px]" />
+                <col className="w-[48px]" />
                 <col className="w-[36px]" />
                 <col className="w-[36px]" />
-                <col className="w-[44px]" />
-                <col className="w-[52px]" />
-                <col className="w-[38px]" />
-                <col className="w-[38px]" />
-                <col className="w-[74px]" />
-                <col className="w-[64px]" />
+                <col className="w-[62px]" />
+                <col className="w-[60px]" />
               </colgroup>
               <thead>
                 <tr className="bg-slate-200/90 text-slate-950 font-black uppercase text-[8.5px] border-b border-slate-950">
@@ -1216,7 +1263,7 @@ function MarksheetSheetCardInner({
                     <td className={`${cellPadY} px-1 text-center font-bold font-mono border-r border-slate-900`}>
                       {idx + 1}
                     </td>
-                    <td className={`${cellPadY} px-1.5 font-bold border-r border-slate-900 truncate`}>
+                    <td className={`${cellPadY} px-1.5 font-bold border-r border-slate-900 leading-tight text-[10px]`}>
                       {translateSubject(sub.name)}
                     </td>
                     <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
@@ -1329,7 +1376,7 @@ function MarksheetSheetCardInner({
                       <td className={`${cellPadY} px-1 text-center font-bold font-mono border-r border-slate-900`}>
                         {data.subjects.length + 1}
                       </td>
-                      <td className={`${cellPadY} px-1.5 font-bold border-r border-slate-900 truncate`}>
+                      <td className={`${cellPadY} px-1.5 font-bold border-r border-slate-900 leading-tight text-[10px]`}>
                         {translateSubject(data.optionalSubject.name)}
                       </td>
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
@@ -1467,10 +1514,138 @@ function MarksheetSheetCardInner({
               </div>
             </div>
           </div>
+
+          {/* 5. ATTENDANCE, CO-CURRICULAR CONDUCT & ACADEMIC EVALUATION (BALANCED A4 LOWER SECTION) */}
+          <div className="mt-3 grid grid-cols-12 gap-2.5">
+            {/* Left Panel: Attendance & Promotion Record */}
+            <div className="col-span-5 border border-slate-800 bg-white overflow-hidden flex flex-col">
+              <div
+                className="text-[8.5px] font-black text-white uppercase tracking-wider px-2 py-1 text-center"
+                style={{ backgroundColor: palette.bannerBg }}
+              >
+                ATTENDANCE &amp; PROMOTION RECORD
+              </div>
+              <div className="divide-y divide-slate-200 text-[9.5px] flex-1">
+                <div className="flex items-center justify-between px-2.5 py-1.5">
+                  <span className="font-bold text-slate-600">Total Working Days</span>
+                  <span className="font-black font-mono text-slate-950 tabular-nums">
+                    {attendanceSummary.totalWorkingDays !== null
+                      ? attendanceSummary.totalWorkingDays
+                      : '________'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-2.5 py-1.5 bg-slate-50/60">
+                  <span className="font-bold text-slate-600">Days Present</span>
+                  <span className="font-black font-mono text-slate-950 tabular-nums">
+                    {attendanceSummary.presentDays !== null
+                      ? attendanceSummary.presentDays
+                      : '________'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-2.5 py-1.5">
+                  <span className="font-bold text-slate-600">Attendance Rate</span>
+                  <span className="font-black font-mono text-slate-950 tabular-nums">
+                    {attendanceSummary.attendancePercent !== null
+                      ? `${attendanceSummary.attendancePercent}%`
+                      : '______ %'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-2.5 py-1.5 bg-slate-50/60">
+                  <span className="font-bold text-slate-600">Result Status</span>
+                  <span
+                    className={`px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-wide ${
+                      evaluationMeta.statusCode === 'passed'
+                        ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                        : evaluationMeta.statusCode === 'failed'
+                          ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                          : 'bg-slate-200 text-slate-700 border border-slate-300'
+                    }`}
+                  >
+                    {evaluationMeta.statusLabelEn}
+                  </span>
+                </div>
+                <div className="px-2.5 py-1.5">
+                  <span className="block text-[8px] font-extrabold uppercase tracking-wide text-slate-500">
+                    Promotion / Next Step
+                  </span>
+                  <span
+                    className="block text-[9.5px] font-black leading-snug mt-0.5"
+                    style={{ color: palette.accentText }}
+                  >
+                    {evaluationMeta.promotionLabelEn}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Panel: Conduct, Co-Curricular & Teacher's Remarks */}
+            <div className="col-span-7 border border-slate-800 bg-white overflow-hidden flex flex-col">
+              <div
+                className="text-[8.5px] font-black text-white uppercase tracking-wider px-2 py-1 text-center"
+                style={{ backgroundColor: palette.bannerBg }}
+              >
+                CONDUCT, CO-CURRICULAR &amp; TEACHER&apos;S REMARKS
+              </div>
+              <div className="p-2 flex-1 flex flex-col justify-between gap-2">
+                <table className="w-full border-collapse text-[9px]">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800 border-b border-slate-300 font-extrabold uppercase text-[8px]">
+                      <th className="py-1 px-1.5 text-left">Evaluation Area</th>
+                      <th className="py-1 px-1 text-center w-[54px]">Excellent</th>
+                      <th className="py-1 px-1 text-center w-[44px]">Good</th>
+                      <th className="py-1 px-1 text-center w-[44px]">Fair</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 text-slate-800 font-semibold">
+                    {[
+                      'Discipline & Punctuality',
+                      'Class Participation & Homework',
+                      'Co-Curricular & Sports',
+                      'Moral Conduct & Neatness',
+                    ].map((area) => (
+                      <tr key={area}>
+                        <td className="py-1 px-1.5">{area}</td>
+                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
+                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
+                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Class Teacher's Remarks Box */}
+                <div className="border-t border-slate-300 pt-1.5">
+                  <div className="text-[8px] font-black uppercase tracking-wide text-slate-600 mb-1">
+                    Class Teacher&apos;s Remarks :
+                  </div>
+                  {evaluationMeta.isBlankRemarkLines ? (
+                    <div className="space-y-3 pt-1">
+                      <div className="border-b border-dashed border-slate-400 w-full" />
+                      <div className="border-b border-dashed border-slate-400 w-full" />
+                    </div>
+                  ) : (
+                    <p className="text-[9.5px] font-semibold italic text-slate-900 leading-snug bg-slate-50/80 border border-slate-200 px-2 py-1.5">
+                      &ldquo;{evaluationMeta.teacherRemarkEn}&rdquo;
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 6. COMPACT OFFICIAL TRANSCRIPT LEGEND & NOTE */}
+          <div className="mt-2.5 px-2.5 py-1.5 bg-slate-50/90 border border-slate-300 text-[8px] text-slate-700 leading-relaxed flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+            <span>
+              <strong className="text-slate-900 uppercase">Note:</strong> Pass Mark is <strong>33%</strong> in each subject (Joint pass applies to Bangla 1st+2nd &amp; English 1st+2nd). 4th Subject GP above <strong>2.00</strong> adds to Final GPA (max <strong>5.00</strong>).
+            </span>
+            <span className="font-mono font-bold text-slate-600">
+              Official Computer-Generated Transcript
+            </span>
+          </div>
         </div>
 
-        {/* ══ 5. OFFICIAL QR VERIFICATION & THREE-SIGNATURE FOOTER ══ */}
-        <div className="relative z-10 px-2 pb-1.5 pt-3">
+        {/* ══ 7. OFFICIAL QR VERIFICATION & THREE-SIGNATURE FOOTER ══ */}
+        <div className="relative z-10 px-2 pb-1.5 pt-2.5">
           <div className="flex items-end justify-between gap-4">
             {/* Synchronous Vector QR Verification Seal */}
             {qrData ? (
@@ -1490,6 +1665,9 @@ function MarksheetSheetCardInner({
                   <div className="font-black text-slate-950 uppercase tracking-wide">
                     Verified Transcript
                   </div>
+                  {settings?.eiin && (
+                    <div className="font-mono">EIIN: {toEnNumber(settings.eiin)}</div>
+                  )}
                   <div className="font-mono">Roll: {toEnNumber(student.roll)}</div>
                   <div>Date: {issueDateEn}</div>
                 </div>
@@ -1501,16 +1679,28 @@ function MarksheetSheetCardInner({
             )}
 
             {/* 3 Official Signatures */}
-            <div className="flex-1 grid grid-cols-3 gap-4 text-center text-[10.5px] font-bold text-slate-950 pt-4">
-              <div>
+            <div className="flex-1 grid grid-cols-3 gap-4 text-center text-[10.5px] font-bold text-slate-950 pt-3">
+              <div className="flex flex-col justify-end">
+                <div className="h-7" />
                 <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
                 <p className="mt-1">Class Teacher</p>
               </div>
-              <div>
+              <div className="flex flex-col justify-end">
+                <div className="h-7" />
                 <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
                 <p className="mt-1">Guardian&apos;s Signature</p>
               </div>
-              <div>
+              <div className="flex flex-col justify-end">
+                <div className="h-7 flex items-end justify-center pb-0.5">
+                  {settings?.principalSignature && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={settings.principalSignature}
+                      alt="Headmaster Signature"
+                      className="max-h-7 max-w-[110px] object-contain"
+                    />
+                  )}
+                </div>
                 <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
                 <p className="mt-1 font-black">
                   {getEnglishPrincipalTitleFromSettings(settings, 'Headmaster')}

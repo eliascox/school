@@ -11,6 +11,11 @@ import QRCode from 'qrcode';
 import { toAsciiDigits, toBanglaDigits } from '@/lib/omr/omrTemplates';
 import type { PassEvaluationMode } from '@/services/resultService';
 import type { StudentProfile } from '@/components/OfficialMarksheetSheet';
+import {
+  getEnglishAddress,
+  getEnglishSchoolName,
+  type SchoolSettings,
+} from '@/services/settingsService';
 
 export type MarksheetBorderPreset =
   | 'classic_double'
@@ -335,4 +340,256 @@ export function generateQrSvgPath(payload: string): { size: number; path: string
   } catch {
     return null;
   }
+}
+
+export type MarksheetHeaderLang = 'bn' | 'en';
+
+export interface MarksheetHeaderIdentity {
+  schoolName: string;
+  address: string;
+  estdLabel: string;
+  eiinLabel: string;
+  metaLine: string;
+  mobileLabel: string;
+  phoneDisplay: string;
+  hasServerData: boolean;
+}
+
+/**
+ * Resolves the 4-line institutional marksheet header strictly from live server/settings data.
+ * Never injects fake hardcoded defaults like 'Bangladesh', '1969', or 'EIIN: ---'.
+ */
+export function resolveMarksheetHeaderIdentity(
+  settings?: Partial<SchoolSettings> | null,
+  headerLang: MarksheetHeaderLang = 'bn',
+): MarksheetHeaderIdentity {
+  const rawNameBn = (settings?.schoolName || '').trim();
+  const rawNameEn = (settings?.schoolNameEn || '').trim();
+  const rawAddrBn = (settings?.address || '').trim();
+  const rawAddrEn = (settings?.addressEn || '').trim();
+  const rawEstd = (settings?.estdYear || '').trim();
+  const rawEiin = (settings?.eiin || '').trim();
+  const rawPhone = (settings?.phone || '').trim();
+
+  const hasServerData = Boolean(rawNameBn || rawNameEn || rawAddrBn || rawAddrEn || rawEiin || rawPhone);
+
+  if (headerLang === 'en') {
+    const schoolName = getEnglishSchoolName(settings, '').toUpperCase();
+    const address = getEnglishAddress(settings, '');
+    const estdLabel = rawEstd ? `Estd: ${toAsciiDigits(rawEstd)}` : '';
+    const eiinLabel = rawEiin ? `EIIN: ${toAsciiDigits(rawEiin)}` : '';
+    const metaLine = [estdLabel, eiinLabel].filter(Boolean).join('  |  ');
+    const phoneDisplay = rawPhone ? toAsciiDigits(rawPhone) : '';
+
+    return {
+      schoolName,
+      address,
+      estdLabel,
+      eiinLabel,
+      metaLine,
+      mobileLabel: 'Mobile:',
+      phoneDisplay,
+      hasServerData,
+    };
+  }
+
+  // Default Bangla 4-line institutional header synchronized with server settings
+  const schoolName = rawNameBn || rawNameEn;
+  const address = rawAddrBn || rawAddrEn;
+  const estdLabel = rawEstd ? `স্থাপিত: ${toBanglaDigits(toAsciiDigits(rawEstd))}` : '';
+  const eiinLabel = rawEiin ? `EIIN: ${toAsciiDigits(rawEiin)}` : '';
+  const metaLine = [estdLabel, eiinLabel].filter(Boolean).join(', ');
+  const phoneDisplay = rawPhone;
+
+  return {
+    schoolName,
+    address,
+    estdLabel,
+    eiinLabel,
+    metaLine,
+    mobileLabel: 'মোবাইল নম্বর:',
+    phoneDisplay,
+    hasServerData,
+  };
+}
+
+export interface StudentAttendanceSummary {
+  totalWorkingDays: number | null;
+  presentDays: number | null;
+  absentDays: number | null;
+  attendancePercent: number | null;
+  hasRecordedData: boolean;
+}
+
+/**
+ * Reads genuine recorded attendance for a student from `sms_attendance_*` logs (or explicit student percentage).
+ * Never fabricates synthetic attendance numbers when no attendance records exist.
+ */
+export function resolveStudentAttendanceSummary(params: {
+  studentId?: string;
+  roll?: string;
+  grade?: string;
+  branch?: string;
+  fallbackPercent?: number | null;
+}): StudentAttendanceSummary {
+  let totalWorkingDays = 0;
+  let presentDays = 0;
+  let absentDays = 0;
+
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    try {
+      const targetId = (params.studentId || '').trim();
+      const targetRoll = normalizeMarksheetRollNumber(params.roll);
+      const targetGrade = (params.grade || '').trim().toLowerCase();
+
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith('sms_attendance_')) continue;
+        if (targetGrade && !key.toLowerCase().includes(`_${targetGrade}-`)) continue;
+
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) continue;
+
+        const matched = parsed.find((rec: Record<string, unknown>) => {
+          if (targetId && String(rec.id || '').trim() === targetId) return true;
+          if (targetRoll !== Number.MAX_SAFE_INTEGER) {
+            return normalizeMarksheetRollNumber(String(rec.roll || '')) === targetRoll;
+          }
+          return false;
+        });
+
+        if (matched) {
+          totalWorkingDays += 1;
+          const st = String(matched.status || '').toLowerCase();
+          if (st === 'present' || st === 'late') {
+            presentDays += 1;
+          } else if (st === 'absent') {
+            absentDays += 1;
+          }
+        }
+      }
+    } catch {
+      // Non-fatal if storage cannot be parsed
+    }
+  }
+
+  if (totalWorkingDays > 0) {
+    return {
+      totalWorkingDays,
+      presentDays,
+      absentDays,
+      attendancePercent: Number(((presentDays / totalWorkingDays) * 100).toFixed(1)),
+      hasRecordedData: true,
+    };
+  }
+
+  if (
+    typeof params.fallbackPercent === 'number' &&
+    Number.isFinite(params.fallbackPercent) &&
+    params.fallbackPercent >= 0 &&
+    params.fallbackPercent <= 100
+  ) {
+    return {
+      totalWorkingDays: null,
+      presentDays: null,
+      absentDays: null,
+      attendancePercent: Number(params.fallbackPercent.toFixed(1)),
+      hasRecordedData: true,
+    };
+  }
+
+  return {
+    totalWorkingDays: null,
+    presentDays: null,
+    absentDays: null,
+    attendancePercent: null,
+    hasRecordedData: false,
+  };
+}
+
+export interface MarksheetEvaluationMeta {
+  statusCode: 'passed' | 'failed' | 'pending';
+  statusLabelEn: string;
+  promotionLabelEn: string;
+  teacherRemarkEn: string;
+  isBlankRemarkLines: boolean;
+}
+
+const NEXT_CLASS_MAP: Record<string, string> = {
+  '6th': 'Class Seven (7th)',
+  '7th': 'Class Eight (8th)',
+  '8th': 'Class Nine (9th)',
+  '9th': 'Class Ten (10th)',
+  '10th': 'SSC Board Examination',
+};
+
+/**
+ * Generates authentic institutional status, promotion eligibility, and constructive teacher remarks
+ * for the lower evaluation panel of the A4 Academic Transcript.
+ */
+export function buildMarksheetEvaluationMeta(params: {
+  grade: string;
+  hasFailed: boolean;
+  finalGPA: number;
+  overallGrade: string;
+  totalObtained: number;
+  hasEnteredAnyMarks?: boolean;
+  failedCount?: number;
+  customTraits?: string[];
+}): MarksheetEvaluationMeta {
+  const entered =
+    params.hasEnteredAnyMarks !== undefined
+      ? params.hasEnteredAnyMarks
+      : params.totalObtained > 0;
+
+  if (!entered && params.totalObtained <= 0) {
+    return {
+      statusCode: 'pending',
+      statusLabelEn: 'Marks Pending',
+      promotionLabelEn: 'Pending Final Evaluation',
+      teacherRemarkEn: '',
+      isBlankRemarkLines: true,
+    };
+  }
+
+  const nextClass = NEXT_CLASS_MAP[params.grade] || 'Next Academic Class';
+  const traitSuffix =
+    params.customTraits && params.customTraits.length > 0
+      ? ` (${params.customTraits.slice(0, 2).join(', ')})`
+      : '';
+
+  if (params.hasFailed) {
+    const fCount = params.failedCount && params.failedCount > 0 ? params.failedCount : 1;
+    return {
+      statusCode: 'failed',
+      statusLabelEn: `Failed (${fCount} ${fCount === 1 ? 'Subject' : 'Subjects'})`,
+      promotionLabelEn: 'Needs Improvement / Conditional',
+      teacherRemarkEn: `Requires focused attention and regular practice in weaker subjects.${traitSuffix}`,
+      isBlankRemarkLines: false,
+    };
+  }
+
+  const promoText =
+    params.grade === '10th'
+      ? `Qualified for ${nextClass}`
+      : `Promoted to ${nextClass}`;
+
+  let remark = `Satisfactory performance. Consistent effort will bring even stronger results.${traitSuffix}`;
+  if (params.finalGPA >= 5.0 || params.overallGrade === 'A+') {
+    remark = `Outstanding academic excellence! Keep up the remarkable dedication.${traitSuffix}`;
+  } else if (params.finalGPA >= 4.0) {
+    remark = `Very good academic performance with strong potential for achieving A+.${traitSuffix}`;
+  } else if (params.finalGPA >= 3.5) {
+    remark = `Good performance overall. Continued focus can elevate results further.${traitSuffix}`;
+  }
+
+  return {
+    statusCode: 'passed',
+    statusLabelEn: 'PASSED',
+    promotionLabelEn: promoText,
+    teacherRemarkEn: remark,
+    isBlankRemarkLines: false,
+  };
 }

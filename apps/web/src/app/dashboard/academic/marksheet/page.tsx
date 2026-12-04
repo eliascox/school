@@ -22,7 +22,13 @@ import {
   X,
   Sparkles,
 } from 'lucide-react';
-import { settingsService, SchoolSettings } from '@/services/settingsService';
+import {
+  settingsService,
+  SchoolSettings,
+  shouldApplyCloudSettings,
+  mergeCloudSettingsPreservingLocalPad,
+} from '@/services/settingsService';
+import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { examService, ExamItem } from '@/services/examService';
 import {
   MarksheetSheetCard,
@@ -35,6 +41,7 @@ import {
   MARKSHEET_BORDER_PRESETS,
   MarksheetBatchFilterMode,
   MarksheetBorderPreset,
+  MarksheetHeaderLang,
   MarksheetStatusFilter,
   evaluateClassMarksheetsWithMerit,
   filterMarksheetBatchStudents,
@@ -71,6 +78,7 @@ const FALLBACK_EXAMS = [
 const BORDER_PRESET_KEY = 'sms_marksheet_border_preset';
 const WATERMARK_TOGGLE_KEY = 'sms_marksheet_show_watermark';
 const QR_TOGGLE_KEY = 'sms_marksheet_show_qr';
+const HEADER_LANG_KEY = 'sms_marksheet_header_lang';
 
 export default function AcademicMarksheetPage() {
   const [mounted, setMounted] = useState(false);
@@ -98,9 +106,10 @@ export default function AcademicMarksheetPage() {
   const [rollRangeFrom, setRollRangeFrom] = useState<string>('1');
   const [rollRangeTo, setRollRangeTo] = useState<string>('20');
 
-  // Border Preset, Custom PNG Border, Watermark & QR Toggles
+  // Border Preset, Custom PNG Border, Header Language, Watermark & QR Toggles
   const [borderPreset, setBorderPreset] = useState<MarksheetBorderPreset>('emerald_gold');
   const [borderImageUrl, setBorderImageUrl] = useState<string>('');
+  const [headerLang, setHeaderLang] = useState<MarksheetHeaderLang>('bn');
   const [showWatermark, setShowWatermark] = useState<boolean>(true);
   const [showQrCode, setShowQrCode] = useState<boolean>(true);
 
@@ -148,6 +157,34 @@ export default function AcademicMarksheetPage() {
       if (savedQr !== null) {
         setShowQrCode(savedQr === 'true');
       }
+
+      const savedHeaderLang = localStorage.getItem(HEADER_LANG_KEY);
+      if (savedHeaderLang === 'bn' || savedHeaderLang === 'en') {
+        setHeaderLang(savedHeaderLang);
+      }
+    }
+
+    // Fetch fresh live school identity (schoolName, address, estdYear, eiin, phone) from server/Cloud Firestore
+    let active = true;
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      firebaseSyncService
+        .fetchLandingPageCloudData({ includeStudentCount: false })
+        .then((cloudData) => {
+          if (!active || !cloudData?.settings) return;
+          const localNow = settingsService.getSettings();
+          const missingLocalMeta =
+            !localNow.schoolName?.trim() ||
+            !localNow.address?.trim() ||
+            !localNow.eiin?.trim() ||
+            !localNow.estdYear?.trim() ||
+            !localNow.phone?.trim();
+          if (missingLocalMeta || shouldApplyCloudSettings(localNow, cloudData.settings)) {
+            const merged = mergeCloudSettingsPreservingLocalPad(localNow, cloudData.settings);
+            settingsService.updateSettings(merged, { skipCloudSync: true });
+            setSettings(merged);
+          }
+        })
+        .catch(() => {});
     }
 
     const unsubSettings = settingsService.subscribe((s) => setSettings(s));
@@ -155,6 +192,7 @@ export default function AcademicMarksheetPage() {
       setExams(updated.filter((ex) => ex.isActive !== false)),
     );
     return () => {
+      active = false;
       unsubSettings();
       unsubExams();
     };
@@ -939,6 +977,44 @@ export default function AcademicMarksheetPage() {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      <div
+                        className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
+                        role="group"
+                        aria-label="স্কুল হেডার ভাষা"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderLang('bn');
+                            try {
+                              localStorage.setItem(HEADER_LANG_KEY, 'bn');
+                            } catch {}
+                          }}
+                          className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                            headerLang === 'bn'
+                              ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          }`}
+                        >
+                          বাংলা হেডার
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHeaderLang('en');
+                            try {
+                              localStorage.setItem(HEADER_LANG_KEY, 'en');
+                            } catch {}
+                          }}
+                          className={`px-2 py-1 rounded-md transition cursor-pointer ${
+                            headerLang === 'en'
+                              ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                          }`}
+                        >
+                          EN
+                        </button>
+                      </div>
                       <button
                         type="button"
                         disabled={directoryList.length <= 1}
@@ -978,6 +1054,7 @@ export default function AcademicMarksheetPage() {
                       data={activeItem.marksheetData}
                       meritPosition={activeItem.meritPosition}
                       totalClassStudents={activeItem.totalClassStudents}
+                      headerLang={headerLang}
                       borderImageUrl={borderImageUrl}
                       borderPreset={borderPreset}
                       showWatermark={showWatermark}
@@ -1105,6 +1182,7 @@ export default function AcademicMarksheetPage() {
                         data={item.marksheetData}
                         meritPosition={item.meritPosition}
                         totalClassStudents={item.totalClassStudents}
+                        headerLang={headerLang}
                         borderImageUrl={borderImageUrl}
                         borderPreset={borderPreset}
                         showWatermark={showWatermark}
