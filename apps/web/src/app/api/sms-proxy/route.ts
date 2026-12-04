@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeSmsProxyRequest } from '@/lib/webApiSecurity';
 
 const ALLOWED_SMS_PROXY_HOSTS = new Set([
   'bulksmsdhaka.net',
@@ -177,11 +178,26 @@ async function forwardSmsGatewayRequest(targetUrl: string): Promise<NextResponse
 }
 
 export async function GET(request: NextRequest) {
-  const targetUrl = request.nextUrl.searchParams.get('url') || '';
-  return forwardSmsGatewayRequest(targetUrl);
+  const authResult = await authorizeSmsProxyRequest({
+    method: 'GET',
+    configuredSecret: process.env.SMS_PROXY_SECRET || '',
+    providedSecret: request.headers.get('x-sms-proxy-secret'),
+    authHeader: request.headers.get('authorization'),
+  });
+  return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
 }
 
 export async function POST(request: NextRequest) {
+  const authResult = await authorizeSmsProxyRequest({
+    method: 'POST',
+    configuredSecret: process.env.SMS_PROXY_SECRET || '',
+    providedSecret: request.headers.get('x-sms-proxy-secret'),
+    authHeader: request.headers.get('authorization'),
+  });
+  if (!authResult.authorized) {
+    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
+  }
+
   try {
     const body = (await request.json()) as Record<string, unknown>;
     const rawUrl =

@@ -1,5 +1,6 @@
 // ─── ENTERPRISE SMS GATEWAY SERVICE ──────────────────────────────────
 import { settingsService } from './settingsService';
+import { getActiveFirebaseIdToken } from '../lib/firebase';
 
 export interface GatewayPreset {
   apiKey: string;
@@ -66,9 +67,13 @@ async function fetchSMSGateway(url: string): Promise<{ success: boolean; text: s
   // In browser context, always route through POST /api/sms-proxy (no insecure direct browser GET or URL query key exposure)
   if (typeof window !== 'undefined') {
     try {
+      const idToken = await getActiveFirebaseIdToken();
       const proxyRes = await fetch('/api/sms-proxy', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+        },
         body: JSON.stringify({ url })
       });
       const text = await proxyRes.text();

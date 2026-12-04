@@ -120,6 +120,15 @@ try {
 
 export { app, db, auth, storage };
 
+export async function getActiveFirebaseIdToken(): Promise<string | null> {
+  try {
+    if (!auth?.currentUser) return null;
+    return await auth.currentUser.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
 export const isFirebaseConfigured = (): boolean => {
   return Boolean(firebaseConfig.projectId && firebaseConfig.apiKey);
 };

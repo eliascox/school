@@ -4,6 +4,7 @@ import { financeService, normalizeGradeKey } from './financeService';
 import { Student } from './studentService';
 import { auditTrailService } from './auditTrailService';
 import { PaymentRecord } from '@/components/finance/financeShared';
+import { getActiveFirebaseIdToken } from '../lib/firebase';
 
 export type PaymentGatewayProvider = 'bKash' | 'Nagad' | 'SSLCommerz';
 
@@ -57,9 +58,13 @@ function buildReceiptShareUrl(receiptId: string, origin?: string): string {
 }
 
 async function callGatewayEndpoint(payload: Record<string, unknown>) {
+  const idToken = await getActiveFirebaseIdToken();
   const res = await fetch('/api/payment-gateway', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+    },
     body: JSON.stringify(payload),
   });
   return res.json() as Promise<{
@@ -255,6 +260,10 @@ export const paymentGatewayService = {
     let mode: 'live' | 'sandbox' | 'manual' = 'manual';
     let signature = `VER-${cleanTrx.slice(0, 8)}`;
 
+    const matchedTx = this.getTransactions().find(
+      (t) => t.trxId.toUpperCase() === cleanTrx && t.studentId === params.student.id
+    );
+
     try {
       const apiRes = await callGatewayEndpoint({
         action: 'verify',
@@ -262,6 +271,7 @@ export const paymentGatewayService = {
         amount: params.amount,
         studentId: params.student.id,
         trxId: cleanTrx,
+        ...(matchedTx?.signature ? { checkoutSignature: matchedTx.signature } : {}),
       });
       if (!apiRes.success) {
         return { success: false, message: apiRes.error || 'ট্রানজেকশন যাচাই ব্যর্থ হয়েছে।' };

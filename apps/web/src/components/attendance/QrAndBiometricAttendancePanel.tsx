@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
 import { showToast } from '@/components/ui/ToastProvider';
+import { getActiveFirebaseIdToken } from '@/lib/firebase';
 
 interface QrAndBiometricAttendancePanelProps {
   selectedDate: string;
@@ -263,7 +264,10 @@ export function QrAndBiometricAttendancePanel({
   const handleSyncServerPush = async () => {
     setIsSyncingPush(true);
     try {
-      const response = await fetch('/api/biometric/zkteco-push?clear=1');
+      const idToken = await getActiveFirebaseIdToken();
+      const response = await fetch('/api/biometric/zkteco-push?clear=1', {
+        ...(idToken ? { headers: { Authorization: `Bearer ${idToken}` } } : {}),
+      });
       if (!response.ok) {
         showToast('সার্ভার বায়োমেট্রিক পুশ এন্ডপয়েন্ট সাড়া দেয়নি।', 'error');
         return;

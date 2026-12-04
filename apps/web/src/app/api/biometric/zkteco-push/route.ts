@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { authorizeBiometricRequest } from '@/lib/webApiSecurity';
 
 export interface BiometricPunchItem {
   userId: string;
@@ -20,17 +21,17 @@ function getPunchQueue(): BiometricPunchItem[] {
   return globalThis.__smsNextBiometricQueue;
 }
 
-function isAuthorizedDevice(req: NextRequest): boolean {
-  const expectedToken = process.env.ZKTECO_PUSH_TOKEN || '';
-  if (!expectedToken) return true;
-  const provided = req.headers.get('x-device-token') || '';
-  return provided === expectedToken;
-}
-
 export async function GET(req: NextRequest) {
-  if (!isAuthorizedDevice(req)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized device token' }, { status: 401 });
+  const authResult = await authorizeBiometricRequest({
+    method: 'GET',
+    expectedToken: process.env.ZKTECO_PUSH_TOKEN || '',
+    providedDeviceToken: req.headers.get('x-device-token'),
+    authHeader: req.headers.get('authorization'),
+  });
+  if (!authResult.authorized) {
+    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
   }
+
   const queue = getPunchQueue();
   const shouldClear = req.nextUrl.searchParams.get('clear') === '1';
   const punches = [...queue];
@@ -41,8 +42,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAuthorizedDevice(req)) {
-    return NextResponse.json({ success: false, error: 'Unauthorized device token' }, { status: 401 });
+  const authResult = await authorizeBiometricRequest({
+    method: 'POST',
+    expectedToken: process.env.ZKTECO_PUSH_TOKEN || '',
+    providedDeviceToken: req.headers.get('x-device-token'),
+    authHeader: req.headers.get('authorization'),
+  });
+  if (!authResult.authorized) {
+    return NextResponse.json({ success: false, error: authResult.error }, { status: authResult.status });
   }
 
   let rawBody = '';

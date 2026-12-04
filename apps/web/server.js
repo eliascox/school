@@ -215,6 +215,137 @@ function isSafeExternalUrl(targetUrl) {
   }
 }
 
+// ─── API ROUTE SECURITY HELPERS (Parity with webApiSecurity.ts) ──────────────
+const DESIGNATED_FIREBASE_ADMIN_UID = 'sXHTp7LN7We9PxBaeCPPhcTpoXo1';
+const DISALLOWED_PAYMENT_FALLBACK_HASHES = new Set([
+  '4be2de2027647f9185a8e61b2cbe24678f58c74b9c18529daf617c704c215b2c',
+  'aec8084845b41a6952d46cbaa1c9b798659487ffd133796d95d05ba45d9096c2',
+  '057ba03d6c44104863dc7361fe4578965d1887360f90a0895882e58a6248fc86',
+]);
+const ALLOWED_SMS_PROXY_HOSTS = new Set([
+  'bulksmsdhaka.net',
+  'www.bulksmsdhaka.net',
+  'bulksmsbd.net',
+  'www.bulksmsbd.net',
+  'portal.bulksmsbd.com',
+  'api.greenweb.com.bd'
+]);
+
+function timingSafeEqualSecretCjs(provided, expected) {
+  if (!provided || !expected) return false;
+  const a = crypto.createHash('sha256').update(String(provided), 'utf8').digest();
+  const b = crypto.createHash('sha256').update(String(expected), 'utf8').digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function signHmacHexCjs(secret, data, length = 16) {
+  return crypto.createHmac('sha256', secret).update(data).digest('hex').slice(0, length).toUpperCase();
+}
+
+function requirePaymentGatewaySecretCjs(rawSecret) {
+  const secret = String(rawSecret || '').trim();
+  const secretHash = secret ? crypto.createHash('sha256').update(secret, 'utf8').digest('hex') : '';
+  if (!secret || DISALLOWED_PAYMENT_FALLBACK_HASHES.has(secretHash) || secret.length < 16) {
+    return { ok: false, status: 503, error: 'PAYMENT_GATEWAY_SECRET is not configured on server.' };
+  }
+  return { ok: true, secret };
+}
+
+function resolveSafeCallbackOriginCjs(rawOrigin, requestOrigin) {
+  const candidate = String(rawOrigin || '').trim();
+  if (!candidate) return { ok: true, origin: requestOrigin };
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, status: 400, error: 'Untrusted callbackOrigin rejected.' };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, status: 400, error: 'Untrusted callbackOrigin rejected.' };
+  }
+  const trusted = new Set([
+    requestOrigin,
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'https://bhsedu-e0906.web.app',
+    'https://bhsedu-e0906.firebaseapp.com',
+  ]);
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    try {
+      trusted.add(new URL(process.env.NEXT_PUBLIC_APP_URL).origin);
+    } catch {}
+  }
+  if (!trusted.has(parsed.origin)) {
+    return { ok: false, status: 400, error: 'Untrusted callbackOrigin rejected.' };
+  }
+  return { ok: true, origin: parsed.origin };
+}
+
+function verifyFirebaseTokenViaRestCjs(authHeader) {
+  return new Promise((resolve) => {
+    if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+      resolve({ valid: false, error: 'Missing Bearer token' });
+      return;
+    }
+    const idToken = authHeader.slice(7).trim();
+    if (!idToken || idToken.length < 20) {
+      resolve({ valid: false, error: 'Malformed Bearer token' });
+      return;
+    }
+    const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || process.env.FIREBASE_WEB_API_KEY || '';
+    if (!apiKey) {
+      resolve({ valid: false, error: 'Firebase API key unavailable for token lookup' });
+      return;
+    }
+    const body = JSON.stringify({ idToken });
+    const upstreamReq = https.request(
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+        },
+        timeout: 5000,
+      },
+      (resp) => {
+        let raw = '';
+        resp.on('data', (c) => { raw += c; });
+        resp.on('end', () => {
+          if (!resp.statusCode || resp.statusCode < 200 || resp.statusCode >= 300) {
+            resolve({ valid: false, error: 'Invalid or expired Firebase ID token' });
+            return;
+          }
+          try {
+            const parsed = JSON.parse(raw);
+            const account = parsed.users && parsed.users[0];
+            if (!account || !account.localId) {
+              resolve({ valid: false, error: 'Firebase user not found' });
+              return;
+            }
+            let claims = {};
+            if (account.customAttributes) {
+              try { claims = JSON.parse(account.customAttributes); } catch { claims = {}; }
+            }
+            const role = String(claims.role || '').toLowerCase();
+            const isVerified = !account.email || Boolean(account.emailVerified);
+            const isAdmin = account.localId === DESIGNATED_FIREBASE_ADMIN_UID || (isVerified && (role === 'admin' || claims.admin === true));
+            const isTeacher = isVerified && (role === 'teacher' || claims.teacher === true || Boolean(claims.teacherId));
+            const isStaff = isAdmin || isTeacher;
+            resolve({ valid: isStaff, uid: account.localId, isAdmin, isStaff });
+          } catch {
+            resolve({ valid: false, error: 'Invalid lookup response' });
+          }
+        });
+      }
+    );
+    upstreamReq.on('timeout', () => { upstreamReq.destroy(); resolve({ valid: false, error: 'Timeout' }); });
+    upstreamReq.on('error', () => { resolve({ valid: false, error: 'Request failed' }); });
+    upstreamReq.write(body);
+    upstreamReq.end();
+  });
+}
+
 // ─── DUAL-STACK SERVER INITIALIZATION ─────────────────────────────────────────
 function createDualStackServer(port, requestHandler, label) {
   // 1. IPv4 Listener (0.0.0.0)
@@ -339,22 +470,26 @@ function startServers() {
       return;
     }
 
-const ALLOWED_SMS_PROXY_HOSTS = new Set([
-  'bulksmsdhaka.net',
-  'www.bulksmsdhaka.net',
-  'bulksmsbd.net',
-  'www.bulksmsbd.net',
-  'portal.bulksmsbd.com',
-  'api.greenweb.com.bd'
-]);
-
-    // ─── SMS API GATEWAY PROXY (SSRF Guarded & Prevents CORS / Query Key Exposure) ─
+    // ─── SMS API GATEWAY PROXY (SSRF Guarded & Authenticated Staff Only) ────────
     if (req.url.startsWith('/api/sms-proxy')) {
+      if (req.method === 'GET') {
+        sendResponse(res, 405, {
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({ success: false, error: 'Method Not Allowed. Use POST /api/sms-proxy with authentication.' }));
+        return;
+      }
+
+      if (req.method !== 'POST') {
+        sendResponse(res, 405, {
+          'Content-Type': 'application/json; charset=utf-8'
+        }, JSON.stringify({ success: false, error: 'Method Not Allowed' }));
+        return;
+      }
+
       const handleSmsProxyTarget = (targetUrl) => {
         if (!targetUrl) {
           sendResponse(res, 400, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*'
+            'Content-Type': 'application/json; charset=utf-8'
           }, JSON.stringify({ success: false, error: 'Missing target url parameter' }));
           return;
         }
@@ -364,7 +499,6 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
           console.warn(`[SSRF BLOCKED] Attacker IP: ${clientIp} attempted target: ${targetUrl}`);
           sendResponse(res, 400, {
             'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*',
             'X-SSRF-Protection': 'BLOCKED'
           }, JSON.stringify({ success: false, error: 'Security Violation: Private or loopback SSRF targets are strictly disallowed.' }));
           return;
@@ -374,8 +508,7 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
           const urlObj = new URL(targetUrl);
           if (!ALLOWED_SMS_PROXY_HOSTS.has(urlObj.hostname.toLowerCase())) {
             sendResponse(res, 403, {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Access-Control-Allow-Origin': '*'
+              'Content-Type': 'application/json; charset=utf-8'
             }, JSON.stringify({ success: false, error: 'Forbidden SMS gateway hostname' }));
             return;
           }
@@ -391,8 +524,7 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
           const proxyReq = client.get(safeTargetUrl, { timeout: 8000 }, (proxyRes) => {
             const proxyHeaders = {
               ...SECURITY_HEADERS,
-              'Content-Type': proxyRes.headers['content-type'] || 'application/json; charset=utf-8',
-              'Access-Control-Allow-Origin': '*'
+              'Content-Type': proxyRes.headers['content-type'] || 'application/json; charset=utf-8'
             };
             res.writeHead(proxyRes.statusCode || 200, proxyHeaders);
             proxyRes.pipe(res);
@@ -401,26 +533,37 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
           proxyReq.on('timeout', () => {
             proxyReq.destroy();
             sendResponse(res, 504, {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Access-Control-Allow-Origin': '*'
+              'Content-Type': 'application/json; charset=utf-8'
             }, JSON.stringify({ success: false, error: 'Proxy request timed out' }));
           });
 
           proxyReq.on('error', (err) => {
             sendResponse(res, 502, {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Access-Control-Allow-Origin': '*'
+              'Content-Type': 'application/json; charset=utf-8'
             }, JSON.stringify({ success: false, error: 'Proxy request failed: ' + err.message }));
           });
         } catch (e) {
           sendResponse(res, 400, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*'
+            'Content-Type': 'application/json; charset=utf-8'
           }, JSON.stringify({ success: false, error: 'Invalid URL format' }));
         }
       };
 
-      if (req.method === 'POST') {
+      (async () => {
+        const configuredSecret = process.env.SMS_PROXY_SECRET || '';
+        const providedSecret = req.headers['x-sms-proxy-secret'];
+        let authorized = Boolean(configuredSecret && timingSafeEqualSecretCjs(providedSecret, configuredSecret));
+        if (!authorized && req.headers.authorization) {
+          const verified = await verifyFirebaseTokenViaRestCjs(req.headers.authorization);
+          authorized = Boolean(verified.valid && verified.isStaff);
+        }
+        if (!authorized) {
+          sendResponse(res, 401, {
+            'Content-Type': 'application/json; charset=utf-8'
+          }, JSON.stringify({ success: false, error: 'Unauthorized SMS gateway proxy call. Staff/Admin authentication required.' }));
+          return;
+        }
+
         let bodyData = '';
         req.on('data', (chunk) => {
           if (bodyData.length < 32768) bodyData += chunk;
@@ -431,26 +574,27 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
             handleSmsProxyTarget(parsed.url || '');
           } catch {
             sendResponse(res, 400, {
-              'Content-Type': 'application/json; charset=utf-8',
-              'Access-Control-Allow-Origin': '*'
+              'Content-Type': 'application/json; charset=utf-8'
             }, JSON.stringify({ success: false, error: 'Invalid JSON payload' }));
           }
         });
-        return;
-      }
-
-      const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-      handleSmsProxyTarget(parsedUrl.searchParams.get('url'));
+      })();
       return;
     }
 
     // ─── ONLINE PAYMENT GATEWAY SANDBOX / VERIFICATION HANDLER ────────────────
     if (req.url.startsWith('/api/payment-gateway') && req.method === 'POST') {
+      const secretCheck = requirePaymentGatewaySecretCjs(process.env.PAYMENT_GATEWAY_SECRET);
+      if (!secretCheck.ok) {
+        sendResponse(res, secretCheck.status, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: secretCheck.error }));
+        return;
+      }
+
       let bodyData = '';
       req.on('data', (chunk) => {
         if (bodyData.length < 32768) bodyData += chunk;
       });
-      req.on('end', () => {
+      req.on('end', async () => {
         try {
           const body = JSON.parse(bodyData || '{}');
           const provider = body.provider;
@@ -462,17 +606,40 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
             sendResponse(res, 400, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Invalid payment payload' }));
             return;
           }
+
+          const requestOrigin = `http://${req.headers.host || 'localhost:3000'}`;
+          const originCheck = resolveSafeCallbackOriginCjs(body.callbackOrigin, requestOrigin);
+          if (!originCheck.ok) {
+            sendResponse(res, originCheck.status, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: originCheck.error }));
+            return;
+          }
+
           const cleanTrx = String(body.trxId || '').trim().toUpperCase();
           if (action === 'verify' && cleanTrx.length < 6) {
             sendResponse(res, 400, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Invalid transaction ID' }));
             return;
           }
+
+          if (action === 'verify') {
+            let authorized = timingSafeEqualSecretCjs(req.headers['x-payment-secret'], secretCheck.secret);
+            if (!authorized && req.headers.authorization) {
+              const verified = await verifyFirebaseTokenViaRestCjs(req.headers.authorization);
+              authorized = Boolean(verified.valid && verified.isStaff);
+            }
+            if (!authorized && process.env.PAYMENT_GATEWAY_SANDBOX !== 'false' && body.checkoutSignature) {
+              const expectedSig = signHmacHexCjs(secretCheck.secret, [provider, studentId, amount, cleanTrx].join('|'));
+              authorized = timingSafeEqualSecretCjs(String(body.checkoutSignature), expectedSig);
+            }
+            if (!authorized) {
+              sendResponse(res, 401, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Unauthorized payment verification attempt.' }));
+              return;
+            }
+          }
+
           const trxId = cleanTrx || `${provider.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
-          const secret = process.env.PAYMENT_GATEWAY_SECRET || 'sms-local-gateway-verify-2026';
-          const signature = crypto.createHmac('sha256', secret).update([provider, studentId, amount, trxId].join('|')).digest('hex').slice(0, 16).toUpperCase();
+          const signature = signHmacHexCjs(secretCheck.secret, [provider, studentId, amount, trxId].join('|'));
           sendResponse(res, 200, {
-            'Content-Type': 'application/json; charset=utf-8',
-            'Access-Control-Allow-Origin': '*'
+            'Content-Type': 'application/json; charset=utf-8'
           }, JSON.stringify({ success: true, mode: 'sandbox', verified: action === 'verify', provider, amount, studentId, trxId, signature }));
         } catch {
           sendResponse(res, 400, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Malformed JSON payload' }));
@@ -487,23 +654,39 @@ const ALLOWED_SMS_PROXY_HOSTS = new Set([
       const queue = global.__smsBiometricPunchQueue;
       const expectedToken = process.env.ZKTECO_PUSH_TOKEN || '';
       const providedToken = req.headers['x-device-token'] || '';
-      if (expectedToken && providedToken !== expectedToken) {
-        sendResponse(res, 401, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Unauthorized device token' }));
-        return;
-      }
 
       if (req.method === 'GET') {
-        const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-        const shouldClear = parsedUrl.searchParams.get('clear') === '1';
-        const punches = [...queue];
-        if (shouldClear) {
-          queue.length = 0;
-        }
-        sendResponse(res, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: true, punches }));
+        (async () => {
+          let authorized = Boolean(expectedToken && timingSafeEqualSecretCjs(providedToken, expectedToken));
+          if (!authorized && req.headers.authorization) {
+            const verified = await verifyFirebaseTokenViaRestCjs(req.headers.authorization);
+            authorized = Boolean(verified.valid && verified.isStaff);
+          }
+          if (!authorized) {
+            sendResponse(res, 401, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Unauthorized: valid device token or authenticated staff Bearer token required.' }));
+            return;
+          }
+
+          const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+          const shouldClear = parsedUrl.searchParams.get('clear') === '1';
+          const punches = [...queue];
+          if (shouldClear) {
+            queue.length = 0;
+          }
+          sendResponse(res, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: true, punches }));
+        })();
         return;
       }
 
       if (req.method === 'POST') {
+        if (!expectedToken) {
+          sendResponse(res, 503, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Server biometric push token (ZKTECO_PUSH_TOKEN) is not configured.' }));
+          return;
+        }
+        if (!timingSafeEqualSecretCjs(providedToken, expectedToken)) {
+          sendResponse(res, 401, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify({ success: false, error: 'Unauthorized device token' }));
+          return;
+        }
         let bodyData = '';
         req.on('data', (chunk) => {
           if (bodyData.length < 262144) bodyData += chunk;

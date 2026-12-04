@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createHmac } from 'node:crypto';
+import {
+  authorizePaymentVerify,
+  requirePaymentGatewaySecret,
+  resolveSafeCallbackOrigin,
+  signHmacHex,
+} from '@/lib/webApiSecurity';
 
 type GatewayProvider = 'bKash' | 'Nagad' | 'SSLCommerz';
 type GatewayAction = 'initiate' | 'verify';
@@ -12,17 +17,19 @@ interface GatewayRequestBody {
   studentName?: string;
   invoiceNo?: string;
   trxId?: string;
+  valId?: string;
+  checkoutSignature?: string;
   callbackOrigin?: string;
 }
 
 const VALID_PROVIDERS = new Set<GatewayProvider>(['bKash', 'Nagad', 'SSLCommerz']);
 
-function signGatewayPayload(parts: Array<string | number>): string {
-  const secret = process.env.PAYMENT_GATEWAY_SECRET || 'sms-local-gateway-verify-2026';
-  return createHmac('sha256', secret).update(parts.join('|')).digest('hex').slice(0, 16).toUpperCase();
-}
-
 export async function POST(req: NextRequest) {
+  const secretCheck = requirePaymentGatewaySecret(process.env.PAYMENT_GATEWAY_SECRET);
+  if (!secretCheck.ok) {
+    return NextResponse.json({ success: false, error: secretCheck.error }, { status: secretCheck.status });
+  }
+
   let body: GatewayRequestBody;
   try {
     body = await req.json();
@@ -45,23 +52,51 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: 'Student ID is required' }, { status: 400 });
   }
 
+  const originCheck = resolveSafeCallbackOrigin(body.callbackOrigin, req.nextUrl.origin);
+  if (!originCheck.ok) {
+    return NextResponse.json({ success: false, error: originCheck.error }, { status: originCheck.status });
+  }
+
+  const cleanTrx = (body.trxId || '').trim().toUpperCase();
+  if (action === 'verify' && (!cleanTrx || cleanTrx.length < 6)) {
+    return NextResponse.json(
+      { success: false, error: 'সঠিক ট্রানজেকশন আইডি (কমপক্ষে ৬ অক্ষর) প্রদান করুন।' },
+      { status: 400 }
+    );
+  }
+
+  const hasLiveSslCredentials = Boolean(
+    process.env.SSLCOMMERZ_STORE_ID && process.env.SSLCOMMERZ_STORE_PASSWD
+  );
+
+  if (action === 'verify') {
+    const verifyAuth = await authorizePaymentVerify({
+      authHeader: req.headers.get('authorization'),
+      providedPaymentSecret: req.headers.get('x-payment-secret'),
+      configuredSecret: secretCheck.secret,
+      sandboxModeEnabled: process.env.PAYMENT_GATEWAY_SANDBOX !== 'false' && (!hasLiveSslCredentials || provider !== 'SSLCommerz'),
+      provider,
+      studentId,
+      amount,
+      trxId: cleanTrx,
+      checkoutSignature: body.checkoutSignature,
+    });
+    if (!verifyAuth.authorized) {
+      return NextResponse.json({ success: false, error: verifyAuth.error }, { status: verifyAuth.status });
+    }
+  }
+
   // Live SSLCommerz integration when credentials exist in server environment
-  if (
-    provider === 'SSLCommerz' &&
-    process.env.SSLCOMMERZ_STORE_ID &&
-    process.env.SSLCOMMERZ_STORE_PASSWD
-  ) {
+  if (provider === 'SSLCommerz' && hasLiveSslCredentials) {
     const isLive = process.env.SSLCOMMERZ_SANDBOX === 'false';
-    const tranId = body.invoiceNo || `SMS-${Date.now()}`;
+    const tranId = body.invoiceNo || cleanTrx || `SMS-${Date.now()}`;
 
     if (action === 'initiate') {
       try {
-        const origin = body.callbackOrigin && body.callbackOrigin.startsWith('http')
-          ? body.callbackOrigin
-          : 'http://localhost:3000';
+        const origin = originCheck.origin;
         const form = new URLSearchParams({
-          store_id: process.env.SSLCOMMERZ_STORE_ID,
-          store_passwd: process.env.SSLCOMMERZ_STORE_PASSWD,
+          store_id: process.env.SSLCOMMERZ_STORE_ID!,
+          store_passwd: process.env.SSLCOMMERZ_STORE_PASSWD!,
           total_amount: String(amount),
           currency: 'BDT',
           tran_id: tranId,
@@ -98,7 +133,7 @@ export async function POST(req: NextRequest) {
             provider,
             gatewayUrl: data.GatewayPageURL,
             trxId: tranId,
-            signature: signGatewayPayload([provider, studentId, amount, tranId]),
+            signature: signHmacHex(secretCheck.secret, [provider, studentId, amount, tranId].join('|')),
           });
         }
         return NextResponse.json(
@@ -112,19 +147,56 @@ export async function POST(req: NextRequest) {
         );
       }
     }
+
+    // action === 'verify' with live/configured SSLCommerz: validate directly with SSLCommerz Order Validation API
+    try {
+      const host = isLive ? 'https://securepay.sslcommerz.com' : 'https://sandbox.sslcommerz.com';
+      const valId = (body.valId || '').trim();
+      const validationUrl = valId
+        ? `${host}/validator/api/validationserverAPI.php?val_id=${encodeURIComponent(valId)}&store_id=${encodeURIComponent(process.env.SSLCOMMERZ_STORE_ID!)}&store_passwd=${encodeURIComponent(process.env.SSLCOMMERZ_STORE_PASSWD!)}&v=1&format=json`
+        : `${host}/validator/api/merchantTransIDvalidationAPI.php?tran_id=${encodeURIComponent(cleanTrx)}&store_id=${encodeURIComponent(process.env.SSLCOMMERZ_STORE_ID!)}&store_passwd=${encodeURIComponent(process.env.SSLCOMMERZ_STORE_PASSWD!)}&format=json`;
+
+      const upstream = await fetch(validationUrl, { signal: AbortSignal.timeout(10000) });
+      const data = (await upstream.json()) as {
+        status?: string;
+        amount?: string | number;
+        element?: Array<{ status?: string; amount?: string | number }>;
+      };
+      const record = Array.isArray(data.element) && data.element.length > 0 ? data.element[0] : data;
+      const upstreamStatus = String(record.status || '').toUpperCase();
+      const upstreamAmount = Number(record.amount || 0);
+      const isValidStatus = upstreamStatus === 'VALID' || upstreamStatus === 'VALIDATED';
+
+      if (!isValidStatus || Math.abs(upstreamAmount - amount) > 1) {
+        return NextResponse.json(
+          { success: false, error: 'SSLCommerz transaction validation failed or amount mismatch' },
+          { status: 400 }
+        );
+      }
+
+      const signature = signHmacHex(secretCheck.secret, [provider, studentId, amount, cleanTrx].join('|'));
+      return NextResponse.json({
+        success: true,
+        mode: isLive ? 'live' : 'sandbox',
+        verified: true,
+        provider,
+        amount,
+        studentId,
+        trxId: cleanTrx,
+        signature,
+        message: `${provider} লেনদেন (${cleanTrx}) SSLCommerz সার্ভারে যাচাই সম্পন্ন হয়েছে।`,
+      });
+    } catch (err) {
+      return NextResponse.json(
+        { success: false, error: err instanceof Error ? err.message : 'SSLCommerz validation upstream error' },
+        { status: 502 }
+      );
+    }
   }
 
   // Sandbox / Manual Merchant TrxID fallback when live provider keys are not configured
-  const cleanTrx = (body.trxId || '').trim().toUpperCase();
-  if (action === 'verify' && (!cleanTrx || cleanTrx.length < 6)) {
-    return NextResponse.json(
-      { success: false, error: 'সঠিক ট্রানজেকশন আইডি (কমপক্ষে ৬ অক্ষর) প্রদান করুন।' },
-      { status: 400 }
-    );
-  }
-
   const generatedTrx = cleanTrx || `${provider.slice(0, 3).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
-  const signature = signGatewayPayload([provider, studentId, amount, generatedTrx]);
+  const signature = signHmacHex(secretCheck.secret, [provider, studentId, amount, generatedTrx].join('|'));
 
   return NextResponse.json({
     success: true,
