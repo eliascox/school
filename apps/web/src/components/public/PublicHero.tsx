@@ -375,7 +375,7 @@ export default function PublicHero({
             <ChevronLeft className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <div className="flex items-center">
+          <div className="hidden sm:flex items-center">
             {slides.map((_, i) => (
               <button
                 key={i}
