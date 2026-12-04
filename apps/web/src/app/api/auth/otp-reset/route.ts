@@ -215,7 +215,16 @@ export async function POST(req: NextRequest) {
       otp,
       signingSecret,
     });
-    await recordOtpChallengeInFirestore(sealed.nonce, sealed.expiresAt);
+    const recorded = await recordOtpChallengeInFirestore(sealed.nonce, sealed.expiresAt);
+    if (!recorded) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'সার্ভার OTP চ্যালেঞ্জ ক্লাউডে সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
+        },
+        { status: 503, headers: cors }
+      );
+    }
 
     const maskedPhone = maskBdPhone(cleanPhone);
     return NextResponse.json(

@@ -20,6 +20,7 @@ import {
   Mail,
 } from 'lucide-react';
 import { teacherAuthService, normalizePhoneNumber } from '@/services/teacherAuthService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import {
   AURORA_INPUT_CLASS,
   AURORA_INPUT_PR10_CLASS,
@@ -70,6 +71,9 @@ export default function TeacherOtpResetModal({
   const isAdminMode = activeMode === 'admin';
   const otpDigits = 6;
   const minPassLen = isAdminMode ? 6 : 4;
+  const dialogRef = useAccessibleModal<HTMLDivElement>(isOpen, onClose, {
+    initialFocusSelector: 'input',
+  });
 
   // Reset modal state on open or mode change
   useEffect(() => {
@@ -297,30 +301,39 @@ export default function TeacherOtpResetModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      onClick={onClose}
+    >
       <div
-        className="relative w-full max-w-md rounded-[26px] border border-indigo-200/80 shadow-[0_24px_64px_-16px_rgba(79,70,229,0.22)] p-6 sm:p-7 space-y-5 text-slate-900 overflow-hidden"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="otp-reset-modal-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md rounded-[26px] border border-emerald-200/80 shadow-[0_24px_64px_-16px_rgba(11,93,59,0.24)] p-6 sm:p-7 space-y-5 text-slate-900 overflow-hidden outline-none"
         style={{
-          background: 'linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 75%, #F7F4FF 100%)',
+          background: 'linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 75%, #F4F9F6 100%)',
         }}
       >
-        {/* Close Button */}
+        {/* Close Button (44x44px WCAG AA Touch Target) */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+          className="absolute right-3 top-3 min-w-[44px] min-h-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
           aria-label="বন্ধ করুন"
         >
           <X size={18} />
         </button>
 
         {/* Header Badge & Title */}
-        <div className="flex items-center gap-3 pr-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#4B6BFF] via-[#8B5CF6] to-[#D946EF] flex items-center justify-center text-white shadow-md shadow-violet-500/30 shrink-0">
+        <div className="flex items-center gap-3 pr-10">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#0B5D3B] via-[#0D7A4E] to-teal-600 flex items-center justify-center text-white shadow-md shadow-emerald-900/25 shrink-0">
             <Key size={22} />
           </div>
           <div>
-            <h3 className="font-extrabold text-slate-900 text-base">
+            <h3 id="otp-reset-modal-title" className="font-extrabold text-slate-900 text-base">
               {isAdminMode
                 ? 'অ্যাডমিন পাসওয়ার্ড রিসেট (SMS OTP)'
                 : 'শিক্ষক পিন সেট / পাসওয়ার্ড রিসেট (SMS OTP)'}

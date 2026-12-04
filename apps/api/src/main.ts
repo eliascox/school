@@ -104,4 +104,4 @@ async function bootstrap() {
   await app.listen(port);
   console.log(`[SchoolPro Central API] Running securely on port ${port}`);
 }
-bootstrap();
+void bootstrap();

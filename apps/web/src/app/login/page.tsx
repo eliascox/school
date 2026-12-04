@@ -38,6 +38,7 @@ import {
 } from '@/services/settingsService';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { shouldAutoResumeLoginPage } from '@/components/auth/firebaseAuthState';
 
@@ -65,6 +66,9 @@ function LoginForm() {
 
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
+  const helpModalRef = useAccessibleModal<HTMLDivElement>(showHelpModal, () =>
+    setShowHelpModal(false),
+  );
 
   const [isLoading, setIsLoading] = useState(false);
   const [syncProgressLabel, setSyncProgressLabel] = useState('');
@@ -700,24 +704,29 @@ function LoginForm() {
           onClick={() => setShowHelpModal(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200 relative text-slate-900"
+            ref={helpModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="login-help-modal-title"
+            tabIndex={-1}
+            className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200 relative text-slate-900 outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setShowHelpModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
               aria-label="বন্ধ করুন"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex items-center gap-3 mb-4 pr-8">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-[#0B5D3B] flex items-center justify-center">
                 <HelpCircle className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">সহায়তা ও যোগাযোগ</h3>
+                <h3 id="login-help-modal-title" className="text-sm font-extrabold text-slate-900">সহায়তা ও যোগাযোগ</h3>
                 <p className="text-xs text-slate-500">কারিগরি ও লগইন তথ্য</p>
               </div>
             </div>

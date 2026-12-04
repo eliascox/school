@@ -115,6 +115,15 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
         }),
       })
     );
+
+    fetchMock.mockClear();
+    const blockedDirectSsrf = await dispatchOutboundGatewayRequest(
+      'http://169.254.169.254/latest/meta-data/',
+      undefined,
+      fetchMock as unknown as typeof fetch
+    );
+    expect(blockedDirectSsrf.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('generates 6-digit OTPs, seals challenges without plaintext OTP, and enforces expiry, tamper & 5-attempt lockout', () => {
@@ -173,7 +182,8 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
       }).valid
     ).toBe(false);
 
-    // 5 wrong guesses lock out the challenge even if the 6th guess is right
+    // 5 wrong guesses lock out the challenge even if the 6th guess is right,
+    // AND every wrong attempt MUST return `nonce` so Firestore cross-instance attempt tracking increments!
     for (let i = 0; i < 5; i++) {
       const wrong = verifySealedOtpChallenge({
         token: challenge.token,
@@ -184,6 +194,7 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
         nowMs: now + 10_000,
       });
       expect(wrong.valid).toBe(false);
+      expect(wrong.nonce).toBe(challenge.nonce);
     }
     const afterLockout = verifySealedOtpChallenge({
       token: challenge.token,

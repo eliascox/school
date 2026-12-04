@@ -285,6 +285,16 @@ export async function dispatchOutboundGatewayRequest(
   relay?: { outboundProxyUrl?: string; outboundProxySecret?: string },
   fetchFn: typeof fetch = fetch
 ): Promise<{ ok: boolean; status: number; text: string; viaRelay: boolean }> {
+  // Always enforce SSRF protection on the target SMS gateway URL itself (especially for custom_api)
+  if (!isSafeOutboundProxyUrl(targetUrl)) {
+    return {
+      ok: false,
+      status: 400,
+      text: 'Blocked unsafe SMS gateway targetUrl (must be a public HTTPS endpoint).',
+      viaRelay: false,
+    };
+  }
+
   const proxyUrl = (relay?.outboundProxyUrl || '').trim();
 
   if (proxyUrl) {
@@ -525,6 +535,7 @@ export function verifySealedOtpChallenge(params: {
   if (attemptRecord.attempts >= maxAttempts) {
     return {
       valid: false,
+      nonce: payload.nonce,
       locked: true,
       remainingAttempts: 0,
       error: 'পরপর ৫ বার ভুল OTP দেওয়ার কারণে এই কোডটি বাতিল করা হয়েছে। অনুগ্রহ করে নতুন OTP পাঠান।',
@@ -542,6 +553,7 @@ export function verifySealedOtpChallenge(params: {
     const remaining = Math.max(0, maxAttempts - attemptRecord.attempts);
     return {
       valid: false,
+      nonce: payload.nonce,
       locked: remaining === 0,
       remainingAttempts: remaining,
       error:
@@ -635,14 +647,14 @@ export function matchPreEnteredRecipient(params: {
 export async function recordOtpChallengeInFirestore(
   nonce: string,
   expiresAt: number
-): Promise<void> {
-  if (!isServiceAccountConfigured()) return;
-  await patchFirestoreDocumentAdmin('otp_challenges', nonce, {
+): Promise<boolean> {
+  if (!isServiceAccountConfigured()) return true;
+  return patchFirestoreDocumentAdmin('otp_challenges', nonce, {
     attempts: 0,
     used: false,
     expiresAt,
     createdAt: new Date().toISOString(),
-  }).catch(() => {});
+  }).catch(() => false);
 }
 
 export async function checkAndConsumeFirestoreChallenge(
@@ -675,15 +687,30 @@ export async function checkAndConsumeFirestoreChallenge(
       };
     }
     if (!isCorrectOtp) {
-      await patchFirestoreDocumentAdmin('otp_challenges', nonce, {
+      const updated = await patchFirestoreDocumentAdmin('otp_challenges', nonce, {
         attempts: attempts + 1,
       });
+      if (!updated) {
+        return {
+          allowed: false,
+          error: 'OTP নিরাপত্তা যাচাইকরণ সাময়িকভাবে অপ্রাপ্য। অনুগ্রহ করে আবার চেষ্টা করুন।',
+        };
+      }
       return { allowed: true };
     }
-    await deleteFirestoreDocumentAdmin('otp_challenges', nonce);
+    const deleted = await deleteFirestoreDocumentAdmin('otp_challenges', nonce);
+    if (!deleted) {
+      return {
+        allowed: false,
+        error: 'OTP নিরাপত্তা ভল্ট আপডেট করতে ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।',
+      };
+    }
     return { allowed: true };
   } catch {
-    return { allowed: true };
+    return {
+      allowed: false,
+      error: 'OTP নিরাপত্তা ভল্ট সাময়িকভাবে অপ্রাপ্য। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
+    };
   }
 }
 

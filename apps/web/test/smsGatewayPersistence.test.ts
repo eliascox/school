@@ -165,6 +165,9 @@ describe('Permanent SMS Gateway Persistence, Firestore Rules, and Zero Auto-PIN'
     expect(modalSrc).not.toContain('isDemoMode');
     expect(modalSrc).toContain('resetPasswordWithServerOtp');
     expect(modalSrc).toContain('challengeToken');
+    expect(modalSrc).toContain('useAccessibleModal');
+    expect(modalSrc).toContain('role="dialog"');
+    expect(modalSrc).toContain('aria-modal="true"');
 
     const loginPath = path.resolve(__dirname, '..', 'src', 'app', 'login', 'page.tsx');
     const loginSrc = fs.readFileSync(loginPath, 'utf8');
