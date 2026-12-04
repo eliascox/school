@@ -279,7 +279,7 @@ class SMSService {
     const savedTo: string[] = ['local'];
 
     // 1. Persist to Admin-Only Cloud Firestore (`sms_gateway/config`)
-    if (isFirebaseConfigured && db) {
+    if (isFirebaseConfigured() && db) {
       try {
         const safeGateways: Record<string, GatewayPreset> = {};
         if (normalizedConfig.savedGateways) {
@@ -371,7 +371,7 @@ class SMSService {
     config: SMSGatewayConfig;
   }> {
     const localConfig = this.getConfig();
-    if (!isFirebaseConfigured || !db) {
+    if (!isFirebaseConfigured() || !db) {
       return { loaded: false, source: 'local', config: localConfig };
     }
     try {

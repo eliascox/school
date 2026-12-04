@@ -34,14 +34,14 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
       resolveLiveGatewayFromEnv({
         SMS_GATEWAY_PROVIDER: 'demo_mode',
         BULKSMSDHAKA_API_KEY: 'abc123',
-      } as NodeJS.ProcessEnv)
+      } as unknown as NodeJS.ProcessEnv)
     ).toBeNull();
 
     expect(
       resolveLiveGatewayFromEnv({
         SMS_GATEWAY_PROVIDER: 'bulksmsdhaka',
         BULKSMSDHAKA_API_KEY: '',
-      } as NodeJS.ProcessEnv)
+      } as unknown as NodeJS.ProcessEnv)
     ).toBeNull();
 
     const live = resolveLiveGatewayFromEnv({
@@ -49,7 +49,7 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
       BULKSMSDHAKA_API_KEY: 'live-api-key-999',
       SMS_SENDER_ID: '1234',
       SMS_BRAND_NAME: 'Boraitoli HS',
-    } as NodeJS.ProcessEnv);
+    } as unknown as NodeJS.ProcessEnv);
     expect(live).not.toBeNull();
     expect(live?.provider).toBe('bulksmsdhaka');
     expect(live?.apiKey).toBe('live-api-key-999');
@@ -288,7 +288,7 @@ describe('smsGatewayServer & firebaseServerAdmin — Strict SMS-Only OTP & Relay
         client_email: 'sa@bhsedu-e0906.iam.gserviceaccount.com',
         private_key: '-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n',
       }),
-    } as NodeJS.ProcessEnv);
+    } as unknown as NodeJS.ProcessEnv);
     expect(sa?.projectId).toBe('bhsedu-e0906');
     expect(sa?.privateKey).toContain('\nABC\n');
   });
