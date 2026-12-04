@@ -349,51 +349,59 @@ export default function PublicFooter({
                 <span className="leading-relaxed">{info.address}</span>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2.5">
-                  <Phone className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                  <a
-                    href={cleanTelHref(info.phone1)}
-                    className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold"
-                  >
-                    {info.phone1}
-                  </a>
+              {(info.phone1 || info.phone2) && (
+                <div className="space-y-1.5">
+                  {info.phone1 && (
+                    <div className="flex items-center gap-2.5">
+                      <Phone className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <a
+                        href={cleanTelHref(info.phone1)}
+                        className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold"
+                      >
+                        {info.phone1}
+                      </a>
+                    </div>
+                  )}
+                  {info.phone2 && (
+                    <div className="flex items-center gap-2.5">
+                      <Phone className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                      <a
+                        href={cleanTelHref(info.phone2)}
+                        className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold"
+                      >
+                        {info.phone2}
+                      </a>
+                    </div>
+                  )}
                 </div>
-                {info.phone2 && (
-                  <div className="flex items-center gap-2.5">
-                    <Phone className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
-                    <a
-                      href={cleanTelHref(info.phone2)}
-                      className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold"
-                    >
-                      {info.phone2}
-                    </a>
-                  </div>
-                )}
-              </div>
+              )}
 
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2.5">
-                  <Mail className="w-4 h-4 text-[#F4B400] shrink-0" aria-hidden="true" />
-                  <a
-                    href={`mailto:${info.email1}`}
-                    className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors truncate"
-                  >
-                    {info.email1}
-                  </a>
+              {(info.email1 || info.email2) && (
+                <div className="space-y-1.5">
+                  {info.email1 && (
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="w-4 h-4 text-[#F4B400] shrink-0" aria-hidden="true" />
+                      <a
+                        href={`mailto:${info.email1}`}
+                        className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors truncate"
+                      >
+                        {info.email1}
+                      </a>
+                    </div>
+                  )}
+                  {info.email2 && (
+                    <div className="flex items-center gap-2.5">
+                      <Mail className="w-4 h-4 text-[#F4B400] shrink-0" aria-hidden="true" />
+                      <a
+                        href={`mailto:${info.email2}`}
+                        className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors truncate"
+                      >
+                        {info.email2}
+                      </a>
+                    </div>
+                  )}
                 </div>
-                {info.email2 && (
-                  <div className="flex items-center gap-2.5">
-                    <Mail className="w-4 h-4 text-[#F4B400] shrink-0" aria-hidden="true" />
-                    <a
-                      href={`mailto:${info.email2}`}
-                      className="py-0.5 hover:text-slate-950 dark:hover:text-white transition-colors truncate"
-                    >
-                      {info.email2}
-                    </a>
-                  </div>
-                )}
-              </div>
+              )}
 
               <div className="flex items-start gap-2.5 pt-1 text-xs text-slate-600 dark:text-slate-300">
                 <Clock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />

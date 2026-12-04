@@ -9,6 +9,7 @@ import {
   landingPageService,
   LandingPageConfig,
   DEFAULT_LANDING_CONFIG,
+  mergeCloudSettingsIntoLandingConfig,
 } from '@/services/landingPageService';
 import { firebaseSyncService, LandingPageCloudData } from '@/services/firebaseSyncService';
 import { resolvePublicNotices } from '@/lib/publicLandingUtils';
@@ -68,8 +69,10 @@ export default function PublicSchoolHomePage() {
       const currentSettings = settingsService.getSettings();
       setSettings(currentSettings);
 
-      landingPageService.syncWithSchoolSettings(currentSettings);
-      const currentConfig = landingPageService.getPublishedConfig();
+      const currentConfig = mergeCloudSettingsIntoLandingConfig(
+        landingPageService.getPublishedConfig(),
+        currentSettings
+      );
       setLandingConfig(currentConfig);
 
       const allNotices = noticeService.getNotices();
@@ -86,18 +89,29 @@ export default function PublicSchoolHomePage() {
     loadData();
 
     const applyCloudData = (cloudData: LandingPageCloudData) => {
+      let nextSettings: SchoolSettings | null = null;
       if (cloudData.settings) {
         settingsService.updateSettings(cloudData.settings, { skipCloudSync: true });
-        setSettings((prev) => ({ ...(prev || {}), ...cloudData.settings } as SchoolSettings));
+        nextSettings = settingsService.getSettings();
+        setSettings(nextSettings);
       }
+
       if (cloudData.landingConfig) {
-        setLandingConfig(cloudData.landingConfig);
+        const normalizedCloud = landingPageService.normalizeConfig(cloudData.landingConfig);
+        const mergedConfig = mergeCloudSettingsIntoLandingConfig(
+          normalizedCloud,
+          nextSettings || settingsService.getSettings()
+        );
+        setLandingConfig(mergedConfig);
         try {
           if (typeof window !== 'undefined') {
-            localStorage.setItem('sms_landing_published', JSON.stringify(cloudData.landingConfig));
+            localStorage.setItem('sms_landing_published', JSON.stringify(normalizedCloud));
           }
         } catch {}
+      } else if (nextSettings) {
+        setLandingConfig((prev) => mergeCloudSettingsIntoLandingConfig(prev, nextSettings));
       }
+
       if (Array.isArray(cloudData.notices)) {
         setNotices(cloudData.notices);
         try {
@@ -106,11 +120,17 @@ export default function PublicSchoolHomePage() {
           }
         } catch {}
       }
-      if (cloudData.teachers && cloudData.teachers.length > 0) {
-        setTeachers(cloudData.teachers);
+
+      if (Array.isArray(cloudData.teachers)) {
+        if (cloudData.teachers.length > 0 || teacherAuthService.getAllTeachers().length === 0) {
+          setTeachers(cloudData.teachers);
+        }
       }
-      if (typeof cloudData.totalStudents === 'number' && cloudData.totalStudents > 0) {
-        setTotalStudents(cloudData.totalStudents);
+
+      if (typeof cloudData.totalStudents === 'number' && cloudData.totalStudents >= 0) {
+        if (cloudData.totalStudents > 0 || studentService.getAllStudents().length === 0) {
+          setTotalStudents(cloudData.totalStudents);
+        }
       }
     };
 
@@ -125,8 +145,13 @@ export default function PublicSchoolHomePage() {
       applyCloudData(cloudUpdate);
     });
 
-    const unsubSettings = settingsService.subscribe((s) => setSettings(s));
-    const unsubLanding = landingPageService.subscribePublished((cfg) => setLandingConfig(cfg));
+    const unsubSettings = settingsService.subscribe((s) => {
+      setSettings(s);
+      setLandingConfig((prev) => mergeCloudSettingsIntoLandingConfig(prev, s));
+    });
+    const unsubLanding = landingPageService.subscribePublished((cfg) => {
+      setLandingConfig(mergeCloudSettingsIntoLandingConfig(cfg, settingsService.getSettings()));
+    });
     const unsubNotices = noticeService.subscribe(() => setNotices(noticeService.getNotices()));
     const unsubStudents = studentService.subscribe(() => {
       const allStudents = studentService.getAllStudents();

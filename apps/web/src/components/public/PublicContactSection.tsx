@@ -114,9 +114,13 @@ export default function PublicContactSection({
                   টেলিফোন ও মোবাইল হেল্পলাইন
                 </h3>
                 <p className="text-xs text-slate-700 dark:text-slate-200 font-semibold">
-                  <a href={cleanTelHref(info.phone1)} className="hover:text-[#0B5D3B] transition">
-                    {info.phone1}
-                  </a>
+                  {info.phone1 ? (
+                    <a href={cleanTelHref(info.phone1)} className="hover:text-[#0B5D3B] transition">
+                      {info.phone1}
+                    </a>
+                  ) : (
+                    <span>অফিস কক্ষে যোগাযোগ করুন</span>
+                  )}
                   {info.phone2 && (
                     <>
                       <br />
@@ -141,9 +145,13 @@ export default function PublicContactSection({
                   অফিশিয়াল ইমেইল
                 </h3>
                 <p className="text-xs text-slate-700 dark:text-slate-200 font-semibold break-all">
-                  <a href={`mailto:${info.email1}`} className="hover:text-[#0B5D3B] transition">
-                    {info.email1}
-                  </a>
+                  {info.email1 ? (
+                    <a href={`mailto:${info.email1}`} className="hover:text-[#0B5D3B] transition">
+                      {info.email1}
+                    </a>
+                  ) : (
+                    <span>ইমেইল সেটিংস থেকে হালনাগাদ করা হবে</span>
+                  )}
                   {info.email2 && (
                     <>
                       <br />

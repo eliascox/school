@@ -36,14 +36,17 @@ export default function PublicHeadmasterMessage({
 
   const presidentVisible = aboutConfig?.president?.visible !== false;
   const presidentName =
-    anySettings?.presidentName ||
-    aboutConfig?.president?.name ||
-    committeePresident?.name ||
-    'আলহাজ্ব মোস্তফা কামাল';
+    anySettings?.presidentName?.trim() ||
+    committeePresident?.name?.trim() ||
+    aboutConfig?.president?.name?.trim() ||
+    'সভাপতি মহোদয়';
   const presidentTitle =
-    anySettings?.presidentTitle || aboutConfig?.president?.title || 'সভাপতি, পরিচালনা পর্ষদ';
+    anySettings?.presidentTitle?.trim() ||
+    committeePresident?.role?.trim() ||
+    aboutConfig?.president?.title?.trim() ||
+    'সভাপতি, পরিচালনা পর্ষদ';
   const presidentPhoto =
-    anySettings?.presidentPhoto || aboutConfig?.president?.photo || committeePresident?.photo || '';
+    anySettings?.presidentPhoto || committeePresident?.photo || aboutConfig?.president?.photo || '';
   const presidentMessage =
     anySettings?.presidentMessage ||
     aboutConfig?.president?.message ||
@@ -56,9 +59,9 @@ export default function PublicHeadmasterMessage({
 
   const principalVisible = aboutConfig?.headmaster?.visible !== false;
   const principalName =
-    settings?.principalName?.trim() || aboutConfig?.headmaster?.name || 'মোহাম্মদ রফিকুল ইসলাম';
+    settings?.principalName?.trim() || aboutConfig?.headmaster?.name?.trim() || 'প্রধান শিক্ষক মহোদয়';
   const principalTitle =
-    settings?.principalTitle?.trim() || aboutConfig?.headmaster?.title || 'প্রধান শিক্ষক';
+    settings?.principalTitle?.trim() || aboutConfig?.headmaster?.title?.trim() || 'প্রধান শিক্ষক';
   const principalPhoto = anySettings?.principalPhoto || aboutConfig?.headmaster?.photo || '';
   const principalMessage =
     anySettings?.principalMessage ||

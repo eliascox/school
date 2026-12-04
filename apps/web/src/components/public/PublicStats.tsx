@@ -93,41 +93,41 @@ export default function PublicStats({
       ? realCount10
       : statsConfig?.classStats?.find(
           (s) => s.id === 'stat-10' || s.className.includes('দশম') || s.className.includes('১০')
-        )?.count ?? 120;
+        )?.count ?? 0;
   const count9 =
     realCount9 > 0
       ? realCount9
       : statsConfig?.classStats?.find(
           (s) => s.id === 'stat-9' || s.className.includes('নবম') || s.className.includes('৯')
-        )?.count ?? 95;
+        )?.count ?? 0;
   const count8 =
     realCount8 > 0
       ? realCount8
       : statsConfig?.classStats?.find(
           (s) => s.id === 'stat-8' || s.className.includes('অষ্টম') || s.className.includes('৮')
-        )?.count ?? 80;
+        )?.count ?? 0;
   const count7 =
     realCount7 > 0
       ? realCount7
       : statsConfig?.classStats?.find(
           (s) => s.id === 'stat-7' || s.className.includes('সপ্তম') || s.className.includes('৭')
-        )?.count ?? 160;
+        )?.count ?? 0;
   const count6 =
     realCount6 > 0
       ? realCount6
       : statsConfig?.classStats?.find(
           (s) => s.id === 'stat-6' || s.className.includes('ষষ্ঠ') || s.className.includes('৬')
-        )?.count ?? 110;
+        )?.count ?? 0;
 
   const targetEstd = parseInt(String(estdYear || settings?.estdYear || '1969').replace(/\D/g, ''), 10) || 1969;
   const targetTeachers =
     totalTeachers && totalTeachers > 0
       ? totalTeachers
-      : statsConfig?.totalTeachersOverride || 25;
+      : statsConfig?.totalTeachersOverride || 0;
   const targetStudents =
     totalStudents && totalStudents > 0
       ? totalStudents
-      : statsConfig?.totalStudentsOverride || count10 + count9 + count8 + count7 + count6 || 565;
+      : statsConfig?.totalStudentsOverride || count10 + count9 + count8 + count7 + count6 || 0;
   const passRateClean =
     parseInt((statsConfig?.passingRate || '100').replace(/[^0-9]/g, ''), 10) || 100;
 

@@ -6,7 +6,7 @@
  * and rollback functionality for the public landing page.
  */
 
-import { settingsService } from './settingsService';
+import { settingsService, SchoolSettings } from './settingsService';
 
 export interface NavMenuItem {
   id: string;
@@ -104,6 +104,7 @@ export interface StatsConfig {
   totalStudentsOverride?: number;
   totalTeachersOverride?: number;
   passingRate: string;
+  statsSource?: 'live' | 'manual';
 }
 
 export interface ServiceCard {
@@ -212,6 +213,16 @@ export interface AcademicStreamItem {
   visible?: boolean;
 }
 
+export interface PublicTeacherDirectoryItem {
+  id: string;
+  name: string;
+  designation: string;
+  subject: string;
+  qualification: string;
+  photo?: string;
+  isClassTeacherOf?: string;
+}
+
 export interface AcademicConfig {
   enabled: boolean;
   eyebrow: string;
@@ -220,6 +231,7 @@ export interface AcademicConfig {
   departmentsTitle: string;
   programs: AcademicProgramItem[];
   streams: AcademicStreamItem[];
+  publicTeachers?: PublicTeacherDirectoryItem[];
 }
 
 export interface FacilitiesConfig {
@@ -585,38 +597,7 @@ export const DEFAULT_GALLERY_CONFIG: GalleryConfig = {
   eyebrow: 'ক্যাম্পাস লাইফ ও স্মৃতি',
   title: 'ছবি এবং ভিডিও গ্যালারী',
   subtitle: 'বিদ্যালয়ের প্রাণবন্ত পাঠদান, ক্রীড়া ও সাংস্কৃতিক উৎসব এবং বিজ্ঞান প্রদর্শনীর স্মরণীয় মুহূর্তসমূহ।',
-  items: [
-    {
-      id: 'gal-1',
-      type: 'image',
-      title: 'স্মার্ট মাল্টিমিডিয়া ক্লাসরুমে আনন্দময় পাঠদান',
-      category: 'অ্যাকাডেমিক',
-      thumbnail: 'https://images.unsplash.com/photo-1577896851231-70ef18881754?q=80&w=800&auto=format&fit=crop',
-      date: '১২ অক্টোবর ২০২৬',
-      caption: 'শিক্ষার্থীদের ডিজিটাল কনটেন্ট ও ইন্টারেক্টিভ স্মার্টবোর্ডের মাধ্যমে পাঠদান কার্যক্রম।',
-      visible: true
-    },
-    {
-      id: 'gal-2',
-      type: 'image',
-      title: 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬',
-      category: 'ক্রীড়া ও সহশিক্ষা',
-      thumbnail: 'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=800&auto=format&fit=crop',
-      date: '০৫ অক্টোবর ২০২৬',
-      caption: 'বিদ্যালয়ের বার্ষিক ক্রীড়া প্রতিযোগিতা ও মনোজ্ঞ সাংস্কৃতিক অনুষ্ঠানের সেরা মুহূর্তসমূহ।',
-      visible: true
-    },
-    {
-      id: 'gal-3',
-      type: 'image',
-      title: 'বিজ্ঞান মেলা ও শিক্ষার্থীদের রোবটিক্স প্রজেক্ট প্রদর্শনী',
-      category: 'বিজ্ঞান ও প্রযুক্তি',
-      thumbnail: 'https://images.unsplash.com/photo-1581092921461-eab62e97a780?q=80&w=800&auto=format&fit=crop',
-      date: '২৮ সেপ্টেম্বর ২০২৬',
-      caption: 'শেখ রাসেল ডিজিটাল ল্যাবে খুদে বিজ্ঞানীদের উদ্ভাবনী রোবটিক্স এবং বিজ্ঞান প্রজেক্ট প্রদর্শনী।',
-      visible: true
-    }
-  ]
+  items: []
 };
 
 /* =====================================================================
@@ -632,8 +613,8 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     logoUrl: '/logo.png',
     showLogo: true,
     showTopbar: true,
-    topbarPhone: '+৮৮০১৭১২৩৪৫৬৭৮',
-    topbarEmail: 'baraitalihighschool@gmail.com',
+    topbarPhone: '',
+    topbarEmail: '',
     topbarAddress: 'বরইতলী, চকরিয়া, কক্সবাজার',
     topbarNotice: '২০২৬ শিক্ষাবর্ষে ৬ষ্ঠ থেকে ৯ম শ্রেণিতে ভর্তি চলছে! অনলাইন বা সরাসরি যোগাযোগ করুন।',
     showNoticeTicker: true,
@@ -747,14 +728,12 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     textColor: '#ffffff',
     animatedCounter: true,
     passingRate: '১০০%',
-    totalTeachersOverride: 25,
-    totalStudentsOverride: 565,
     classStats: [
-      { id: 'stat-10', className: 'দশম শ্রেণি', count: 120, icon: 'GraduationCap', visible: true },
-      { id: 'stat-9', className: 'নবম শ্রেণি', count: 95, icon: 'BookOpen', visible: true },
-      { id: 'stat-8', className: 'অষ্টম শ্রেণি', count: 80, icon: 'Award', visible: true },
-      { id: 'stat-7', className: 'সপ্তম শ্রেণি', count: 160, icon: 'Users', visible: true },
-      { id: 'stat-6', className: 'ষষ্ঠ শ্রেণি', count: 110, icon: 'School', visible: true },
+      { id: 'stat-10', className: 'দশম শ্রেণি', count: 0, icon: 'GraduationCap', visible: true },
+      { id: 'stat-9', className: 'নবম শ্রেণি', count: 0, icon: 'BookOpen', visible: true },
+      { id: 'stat-8', className: 'অষ্টম শ্রেণি', count: 0, icon: 'Award', visible: true },
+      { id: 'stat-7', className: 'সপ্তম শ্রেণি', count: 0, icon: 'Users', visible: true },
+      { id: 'stat-6', className: 'ষষ্ঠ শ্রেণি', count: 0, icon: 'School', visible: true },
     ],
   },
   services: {
@@ -779,21 +758,21 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     eiin: '106184',
     campusPhoto: '/school-campus.jpg',
     president: {
-      name: 'আলহাজ্ব মোস্তফা কামাল',
-      title: 'সভাপতি, ম্যানেজিং কমিটি',
-      photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400&auto=format&fit=crop',
-      message: 'শিক্ষার আলো ছড়িয়ে দিতে এবং আদর্শ মানবিক গুণাবলিসম্পন্ন ভবিষ্যৎ প্রজন্ম গড়ে তুলতে বরইতলী উচ্চ বিদ্যালয় বদ্ধপরিকর। পরিচালনা পর্ষদ, শিক্ষক এবং অভিভাবকদের সম্মিলিত প্রচেষ্টায় আমরা প্রতিষ্ঠানটিকে একটি আদর্শ মডেল বিদ্যাপীঠ হিসেবে গড়ে তুলছি। আধুনিক শ্রেণিকক্ষ, বিজ্ঞানাগার ও সহশিক্ষা কার্যক্রমের সুষ্ঠু বিকাশে আমরা নিরলস কাজ করছি।',
+      name: '',
+      title: 'সভাপতি, পরিচালনা পর্ষদ',
+      photo: '',
+      message: 'শিক্ষার আলো ছড়িয়ে দিতে এবং আদর্শ মানবিক গুণাবলিসম্পন্ন ভবিষ্যৎ প্রজন্ম গড়ে তুলতে বিদ্যালয় পরিচালনা পর্ষদ বদ্ধপরিকর। পরিচালনা পর্ষদ, শিক্ষক এবং অভিভাবকদের সম্মিলিত প্রচেষ্টায় আমরা প্রতিষ্ঠানটিকে একটি আদর্শ মডেল বিদ্যাপীঠ হিসেবে গড়ে তুলছি।',
       visible: true,
     },
     headmaster: {
-      name: 'মোহাম্মদ রফিকুল ইসলাম',
-      title: 'প্রধান শিক্ষক (অধ্যক্ষ)',
-      photo: 'https://images.unsplash.com/photo-1544717305-2782549b5136?q=80&w=400&auto=format&fit=crop',
-      message: 'জ্ঞান, শৃঙ্খলা ও নৈতিকতাই একটি আদর্শ শিক্ষাপ্রতিষ্ঠানের মূল চালিকাশক্তি। বরইতলী উচ্চ বিদ্যালয় দীর্ঘ পাঁচ দশকেরও বেশি সময় ধরে এই অঞ্চলের শিক্ষার্থীদের মাঝে শিক্ষার আলো ছড়িয়ে আসছে। আমরা প্রতিটি শিক্ষার্থীকে শুধু পরীক্ষায় ভালো ফলাফলের জন্য নয়, বরং মানবিক মূল্যবোধ ও দেশপ্রেমের আদর্শে উদ্বুদ্ধ করে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।',
+      name: '',
+      title: 'প্রধান শিক্ষক',
+      photo: '',
+      message: 'জ্ঞান, শৃঙ্খলা ও নৈতিকতাই একটি আদর্শ শিক্ষাপ্রতিষ্ঠানের মূল চালিকাশক্তি। আমরা প্রতিটি শিক্ষার্থীকে শুধু পরীক্ষায় ভালো ফলাফলের জন্য নয়, বরং মানবিক মূল্যবোধ ও দেশপ্রেমের আদর্শে উদ্বুদ্ধ করে গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।',
       visible: true,
     },
     assistantHeadmaster: {
-      name: 'আব্দুল কাদের',
+      name: '',
       title: 'সহকারী প্রধান শিক্ষক',
       photo: '',
       message: 'শৃঙ্খলা, সময়ানুবর্তিতা এবং নিয়মিত পাঠচর্চাই সফলতার মূল চাবিকাঠি। আমরা শিক্ষার্থীদের ক্লাসরুম ও কো-কারিকুলার উভয় ক্ষেত্রে শ্রেষ্ঠত্ব অর্জনে প্রস্তুত করি।',
@@ -805,12 +784,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     title: 'সেরা ছাত্র/ছাত্রী',
     subtitle: 'আমাদের বিদ্যালয়ের গর্ব — বোর্ড পরীক্ষা ও মেধা অন্বেষণে শীর্ষস্থান অর্জনকারী শিক্ষার্থীবৃন্দ',
     viewAllLink: '#',
-    students: [
-      { id: 'ach-1', name: 'মারিয়া সুলতানা', class: 'দশম শ্রেণি', roll: '০১', year: '২০২৫', gpa: '৫.০০', photo: '', awardBadge: '🏆 গোল্ডেন জিপিএ-৫', visible: true },
-      { id: 'ach-2', name: 'তানভীর আহমেদ', class: 'দশম শ্রেণি', roll: '০২', year: '২০২৫', gpa: '৫.০০', photo: '', awardBadge: '⭐ সেরা বিতার্কিক', visible: true },
-      { id: 'ach-3', name: 'নুসরাত জাহান', class: 'নবম শ্রেণি', roll: '০১', year: '২০২৫', gpa: '৫.০০', photo: '', awardBadge: '🎖️ বিজ্ঞান মেলা চ্যাম্পিয়ন', visible: true },
-      { id: 'ach-4', name: 'রাকিবুল হাসান', class: 'নবম শ্রেণি', roll: '০৩', year: '২০২৫', gpa: '৪.৯৪', photo: '', awardBadge: '🏅 গণিত অলিম্পিয়াড', visible: true },
-    ],
+    students: [],
   },
   facilities: {
     enabled: true,
@@ -887,38 +861,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     title: 'সংবাদ ও ব্লগ',
     subtitle: 'বিদ্যালয়ের সাম্প্রতিক কার্যক্রম, অর্জন ও শিক্ষামূলক প্রতিবেদন',
     viewAllLink: '#',
-    posts: [
-      {
-        id: 'post-1',
-        title: 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬ সফলভাবে সম্পন্ন',
-        date: '২০ ফেব্রুয়ারি ২০২৬',
-        author: 'Admin',
-        summary: 'উৎসবমুখর পরিবেশে তিন দিনব্যাপী অনুষ্ঠিত হলো বিদ্যালয়ের বার্ষিক ক্রীড়া ও পুরস্কার বিতরণী অনুষ্ঠান। শিক্ষার্থীদের স্বতঃস্ফূর্ত অংশগ্রহণে মুখরিত ছিল মাঠ।',
-        imageUrl: '/school-campus.jpg',
-        link: '#',
-        visible: true,
-      },
-      {
-        id: 'post-2',
-        title: 'এসএসসি পরীক্ষার ফরম পূরণ ও বিশেষ মডেল টেস্ট সংক্রান্ত নির্দেশনা',
-        date: '১৫ ফেব্রুয়ারি ২০২৬',
-        author: 'Admin',
-        summary: '২০২৬ সালের মাধ্যমিক স্কুল সার্টিফিকেট পরীক্ষার সকল পরীক্ষার্থীদের ফরম পূরণ আগামী ২৫ ফেব্রুয়ারির মধ্যে সম্পন্ন করার জন্য অনুরোধ করা যাচ্ছে।',
-        imageUrl: '/school-campus.jpg',
-        link: '#',
-        visible: true,
-      },
-      {
-        id: 'post-3',
-        title: 'বিজ্ঞান মেলায় বরইতলী উচ্চ বিদ্যালয়ের শিক্ষার্থীরা জেলা পর্যায়ে প্রথম',
-        date: '১০ ফেব্রুয়ারি ২০২৬',
-        author: 'Admin',
-        summary: 'জাতীয় বিজ্ঞান ও প্রযুক্তি সপ্তাহ উপলক্ষে আয়োজিত জেলাভিত্তিক বিজ্ঞান অলিম্পিয়াড ও মেলায় স্মার্ট রোবোটিক্স প্রজেক্ট প্রদর্শন করে আমাদের দল চ্যাম্পিয়ন হয়েছে।',
-        imageUrl: '/school-campus.jpg',
-        link: '#',
-        visible: true,
-      },
-    ],
+    posts: [],
   },
   faq: {
     enabled: true,
@@ -936,10 +879,10 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     title: 'যোগাযোগ ও অবস্থান',
     subtitle: 'যেকোনো অনুসন্ধান বা তথ্যের জন্য আমাদের সাথে সরাসরি যোগাযোগ করুন',
     address: 'ডাকঘর: বরইতলী, উপজেলা: চকরিয়া, জেলা: কক্সবাজার।',
-    phone1: '+৮৮০১৭১২-৩৪৫৬৭৮',
-    phone2: '+৮৮০১৮১৯-৮৭৬৫৪৩',
-    email1: 'baraitalihighschool@gmail.com',
-    email2: 'info@baraitalihs.edu.bd',
+    phone1: '',
+    phone2: '',
+    email1: '',
+    email2: '',
     mapEmbedUrl: '',
     officeHours: 'রবিবার - বৃহস্পতিবার: সকাল ৯:০০ টা - বিকাল ৪:০০ টা',
   },
@@ -966,10 +909,10 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     ],
     col3Title: 'যোগাযোগ',
     address: 'বরইতলী, চকরিয়া, কক্সবাজার।',
-    phone1: '+৮৮০১৭১২-৩৪৫৬৭৮',
-    phone2: '+৮৮০১৮১৯-৮৭৬৫৪৩',
-    email1: 'baraitalihighschool@gmail.com',
-    email2: 'info@baraitalihs.edu.bd',
+    phone1: '',
+    phone2: '',
+    email1: '',
+    email2: '',
     col4Title: 'প্রাতিষ্ঠানিক তথ্য',
     eiin: '১০৬১৮৪',
     schoolCode: '৩২০১',
@@ -1009,6 +952,215 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     robotsFollow: true,
   },
 };
+
+const MAX_PUBLIC_TEACHERS = 60;
+const MAX_PUBLIC_TEACHER_PHOTO_CHARS = 45_000;
+const MAX_PUBLIC_TEACHER_TOTAL_PHOTO_CHARS = 180_000;
+
+/**
+ * Builds a strictly PII-free public teacher directory snapshot suitable for
+ * storage inside `landing_page/published.academic.publicTeachers`.
+ * Never includes passwords, hashes, mobile numbers, private emails, or UIDs.
+ */
+export function buildPublicTeacherDirectory(
+  teachers: Array<Record<string, any>> | null | undefined
+): PublicTeacherDirectoryItem[] {
+  if (!Array.isArray(teachers) || teachers.length === 0) return [];
+  const seen = new Set<string>();
+  const result: PublicTeacherDirectoryItem[] = [];
+  let totalPhotoChars = 0;
+
+  for (let i = 0; i < teachers.length && result.length < MAX_PUBLIC_TEACHERS; i++) {
+    const t = teachers[i];
+    if (!t || typeof t !== 'object') continue;
+    const name = String(t.name || '').trim();
+    if (!name) continue;
+    const status = String(t.status || 'active').toLowerCase();
+    if (status === 'inactive') continue;
+    const id = String(t.id || `TCH-${101 + i}`).trim();
+    if (seen.has(id)) continue;
+    seen.add(id);
+
+    const rawPhoto = String(t.photo || t.photoUrl || '').trim();
+    let safePhoto = '';
+    if (rawPhoto) {
+      const isDataUrl = rawPhoto.startsWith('data:');
+      if (!isDataUrl && rawPhoto.length <= 2048) {
+        safePhoto = rawPhoto;
+      } else if (
+        isDataUrl &&
+        rawPhoto.length <= MAX_PUBLIC_TEACHER_PHOTO_CHARS &&
+        totalPhotoChars + rawPhoto.length <= MAX_PUBLIC_TEACHER_TOTAL_PHOTO_CHARS
+      ) {
+        safePhoto = rawPhoto;
+        totalPhotoChars += rawPhoto.length;
+      }
+    }
+
+    const item: PublicTeacherDirectoryItem = {
+      id,
+      name,
+      designation: String(t.designation || 'সহকারী শিক্ষক').trim(),
+      subject: String(t.subject || 'সাধারণ বিভাগ').trim(),
+      qualification: String(t.qualification || '').trim(),
+      ...(safePhoto ? { photo: safePhoto } : {}),
+      ...(t.isClassTeacherOf ? { isClassTeacherOf: String(t.isClassTeacherOf).trim() } : {}),
+    };
+    result.push(item);
+  }
+
+  return result;
+}
+
+/**
+ * Computes real live class-wise student counts (6th–10th) and total student count
+ * for public display without exposing any student PII.
+ */
+export function buildLiveClassStats(
+  students: Array<{ grade?: string; gradeBn?: string }> | null | undefined,
+  existingStats?: ClassStatItem[]
+): { classStats: ClassStatItem[]; totalStudents: number } {
+  const list = Array.isArray(students) ? students : [];
+  const matchGrade = (
+    s: { grade?: string; gradeBn?: string },
+    digit: string,
+    bnDigit: string,
+    word: string
+  ) => {
+    const g = String(s.grade || '').toLowerCase();
+    const gBn = String(s.gradeBn || '');
+    return g.includes(digit) || gBn.includes(bnDigit) || g.includes(word);
+  };
+
+  const counts: Record<string, number> = {
+    'stat-10': list.filter((s) => matchGrade(s, '10', '১০', 'ten')).length,
+    'stat-9': list.filter((s) => matchGrade(s, '9', '৯', 'nine')).length,
+    'stat-8': list.filter((s) => matchGrade(s, '8', '৮', 'eight')).length,
+    'stat-7': list.filter((s) => matchGrade(s, '7', '৭', 'seven')).length,
+    'stat-6': list.filter((s) => matchGrade(s, '6', '৬', 'six')).length,
+  };
+
+  const baseOrder: Array<{ id: string; className: string; icon: string }> = [
+    { id: 'stat-10', className: 'দশম শ্রেণি', icon: 'GraduationCap' },
+    { id: 'stat-9', className: 'নবম শ্রেণি', icon: 'BookOpen' },
+    { id: 'stat-8', className: 'অষ্টম শ্রেণি', icon: 'Award' },
+    { id: 'stat-7', className: 'সপ্তম শ্রেণি', icon: 'Users' },
+    { id: 'stat-6', className: 'ষষ্ঠ শ্রেণি', icon: 'School' },
+  ];
+
+  const classStats: ClassStatItem[] = baseOrder.map((def) => {
+    const prev = existingStats?.find((item) => item.id === def.id);
+    return {
+      id: def.id,
+      className: prev?.className || def.className,
+      count: counts[def.id] || 0,
+      icon: prev?.icon || def.icon,
+      visible: prev?.visible !== false,
+    };
+  });
+
+  return { classStats, totalStudents: list.length };
+}
+
+/**
+ * Pure immutable overlay of live SchoolSettings onto a LandingPageConfig so that
+ * fresh browsers immediately render real Firestore settings even before a manual
+ * Landing Page CMS republish.
+ */
+export function mergeCloudSettingsIntoLandingConfig(
+  config: LandingPageConfig,
+  settings?: Partial<SchoolSettings> | null
+): LandingPageConfig {
+  if (!settings) return config;
+
+  const schoolName = settings.schoolName?.trim();
+  const address = settings.address?.trim();
+  const phone = settings.phone?.trim();
+  const email = settings.email?.trim();
+  const eiin = settings.eiin?.trim();
+  const estdYear = settings.estdYear?.trim();
+  const principalName = settings.principalName?.trim();
+  const principalTitle = settings.principalTitle?.trim();
+  const schoolLogo = settings.schoolLogo?.trim();
+  const schoolPhoto = settings.schoolPhoto?.trim();
+  const committeePresident = Array.isArray(settings.committeeMembers)
+    ? settings.committeeMembers.find((m) => m && typeof m.role === 'string' && m.role.includes('সভাপতি'))
+    : undefined;
+
+  const admEnabled =
+    typeof settings.onlineAdmissionEnabled === 'boolean'
+      ? settings.onlineAdmissionEnabled
+      : config.hero.primaryCta.visible;
+
+  return {
+    ...config,
+    header: {
+      ...config.header,
+      ...(schoolName ? { schoolName } : {}),
+      ...(schoolLogo ? { logoUrl: schoolLogo } : {}),
+      ...(address ? { topbarAddress: address } : {}),
+      ...(phone ? { topbarPhone: phone } : {}),
+      ...(email ? { topbarEmail: email } : {}),
+      navLinks: Array.isArray(config.header?.navLinks)
+        ? config.header.navLinks.map((link) => {
+            const isAdmissionLink =
+              link.href === '/admission' ||
+              Boolean(link.label && (link.label.includes('ভর্তি') || link.label.toLowerCase().includes('admission')));
+            return isAdmissionLink ? { ...link, visible: admEnabled } : link;
+          })
+        : config.header?.navLinks || [],
+    },
+    hero: {
+      ...config.hero,
+      ...(schoolName ? { title: schoolName } : {}),
+      ...(schoolPhoto ? { bgImage: schoolPhoto } : {}),
+      ...(address ? { subtitle: `📍 ${address}` } : {}),
+      ...(estdYear ? { badgeText: `🏛️ স্থাপিত ${estdYear} • ঐতিহ্যবাহী বিদ্যাপীঠ` } : {}),
+      primaryCta: {
+        ...config.hero.primaryCta,
+        visible: admEnabled,
+      },
+    },
+    about: {
+      ...config.about,
+      ...(eiin ? { eiin } : {}),
+      ...(estdYear ? { foundingYear: estdYear } : {}),
+      headmaster: {
+        ...config.about.headmaster,
+        ...(principalName ? { name: principalName } : {}),
+        ...(principalTitle ? { title: principalTitle } : {}),
+      },
+      ...(config.about.president || committeePresident
+        ? {
+            president: {
+              name: committeePresident?.name?.trim() || config.about.president?.name || '',
+              title: committeePresident?.role?.trim() || config.about.president?.title || 'সভাপতি, পরিচালনা পর্ষদ',
+              photo: committeePresident?.photo || config.about.president?.photo || '',
+              message: config.about.president?.message || '',
+              visible: config.about.president?.visible !== false,
+            },
+          }
+        : {}),
+    },
+    contact: {
+      ...config.contact,
+      ...(address ? { address } : {}),
+      ...(phone ? { phone1: phone } : {}),
+      ...(email ? { email1: email } : {}),
+    },
+    footer: {
+      ...config.footer,
+      ...(address ? { address } : {}),
+      ...(phone ? { phone1: phone } : {}),
+      ...(email ? { email1: email } : {}),
+      ...(eiin ? { eiin } : {}),
+    },
+    seo: {
+      ...config.seo,
+      ...(schoolLogo ? { favicon: schoolLogo } : {}),
+    },
+  };
+}
 
 const STORAGE_KEYS = {
   DRAFT: 'sms_landing_draft',
@@ -1188,6 +1340,10 @@ class LandingPageService {
     } catch (e) {
       console.error('[LandingPageService] Error syncing with settings:', e);
     }
+  }
+
+  public normalizeConfig(parsed: any): LandingPageConfig {
+    return this.normalizeLoadedConfig(parsed);
   }
 
   private normalizeLoadedConfig(parsed: any): LandingPageConfig {

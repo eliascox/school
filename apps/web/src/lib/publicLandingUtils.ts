@@ -361,13 +361,16 @@ export function normalizeNoticeCategory(raw?: string): string {
   return CATEGORY_LABEL_MAP[key] || key;
 }
 
-export function resolvePublicNotices(liveNotices?: Notice[] | null): PublicNoticeViewItem[] {
+export function resolvePublicNotices(
+  liveNotices?: Notice[] | null,
+  options?: { allowDemoFallback?: boolean }
+): PublicNoticeViewItem[] {
   const validLive = (liveNotices || []).filter(
     (n) => n && typeof n.title === 'string' && n.title.trim().length > 0
   );
 
   if (validLive.length === 0) {
-    return DEFAULT_PUBLIC_NOTICES;
+    return options?.allowDemoFallback ? DEFAULT_PUBLIC_NOTICES : [];
   }
 
   const mapped: PublicNoticeViewItem[] = validLive.map((n, idx) => {
@@ -443,7 +446,7 @@ export function getLatestHeroNotices(
   notices: PublicNoticeViewItem[] | null | undefined,
   limit = 3
 ): PublicNoticeViewItem[] {
-  const list = Array.isArray(notices) && notices.length > 0 ? notices : DEFAULT_PUBLIC_NOTICES;
+  const list = Array.isArray(notices) ? notices : [];
   return list.slice(0, Math.max(1, limit));
 }
 
@@ -665,7 +668,7 @@ export function resolvePublicContactInfo(
     ? contactConfig!.phone1.trim()
     : !isPlaceholderContact(footerConfig?.phone1)
     ? footerConfig!.phone1.trim()
-    : '+৮৮০ ১৮১২-৩৪৫৬৭৮';
+    : '';
 
   const phone2Candidate = !isPlaceholderContact(contactConfig?.phone2)
     ? contactConfig!.phone2.trim()
@@ -679,7 +682,7 @@ export function resolvePublicContactInfo(
     ? contactConfig!.email1.trim()
     : !isPlaceholderContact(footerConfig?.email1)
     ? footerConfig!.email1.trim()
-    : 'info@baraitolihs.edu.bd';
+    : '';
 
   const email2Candidate = !isPlaceholderContact(contactConfig?.email2)
     ? contactConfig!.email2.trim()

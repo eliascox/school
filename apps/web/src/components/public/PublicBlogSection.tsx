@@ -21,51 +21,6 @@ interface PublicBlogSectionProps {
   blogConfig?: BlogConfig | null;
 }
 
-const DEFAULT_BLOG_POSTS: BlogPost[] = [
-  {
-    id: 'post-1',
-    title: 'জাতীয় শিক্ষা সপ্তাহ ও বিতর্ক প্রতিযোগিতায় আমাদের বিদ্যালয়ের অনন্য গৌরব',
-    author: 'প্রশাসন',
-    date: '১৮ অক্টোবর ২০২৬',
-    category: 'সাফল্য ও অর্জন',
-    image: '/school-campus.jpg',
-    excerpt:
-      'জেলা ও বিভাগীয় পর্যায়ে অনুষ্ঠিত আন্তঃস্কুল বিতর্ক প্রতিযোগিতায় আমাদের বিতার্কিক দল চ্যাম্পিয়ন হওয়ার বিরল গৌরব অর্জন করেছে।',
-    content: [
-      'জেলা ও বিভাগীয় পর্যায়ে অনুষ্ঠিত আন্তঃস্কুল সৃজনশীল মেধা অন্বেষণ ও বিতর্ক প্রতিযোগিতায় আমাদের বিদ্যালয়ের বিতার্কিক দল ফাইনালে বিপুল ব্যবধানে জয়লাভ করে চ্যাম্পিয়ন ট্রফি অর্জন করেছে।',
-      'বিদ্যালয়ের প্রধান শিক্ষক ও পরিচালনা পর্ষদ বিজয়ী শিক্ষার্থীদের আন্তরিক অভিনন্দন জ্ঞাপন করেছেন। এই অর্জন আমাদের বিদ্যালয়ের সহশিক্ষা কার্যক্রমের ধারাবাহিক উৎকর্ষের প্রমাণ বহন করে।',
-    ],
-  },
-  {
-    id: 'post-2',
-    title: 'স্মার্ট ক্লাসরুম ও নতুন শিক্ষাক্রমের ইতিবাচক প্রভাব',
-    author: 'একাডেমিক ডেস্ক',
-    date: '১২ অক্টোবর ২০২৬',
-    category: 'শিক্ষা ও প্রযুক্তি',
-    image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?q=80&w=700&auto=format&fit=crop',
-    excerpt:
-      'শিক্ষায় আধুনিক প্রযুক্তির মেলবন্ধন ঘটিয়ে শ্রেণিকক্ষে শিক্ষার্থীদের অভিজ্ঞতাভিত্তিক ও প্রায়োগিক শিক্ষাদানে আমরা দৃঢ় প্রতিশ্রুতিবদ্ধ।',
-    content: [
-      'একবিংশ শতাব্দীর চ্যালেঞ্জ মোকাবেলায় মুখস্থবিদ্যার পরিবর্তে প্রায়োগিক ও দক্ষতাভিত্তিক শিক্ষা নিশ্চিত করতে আমাদের বিদ্যালয়ে আধুনিক স্মার্টবোর্ড ও মাল্টিমিডিয়া প্রজেক্টরের মাধ্যমে পাঠদান করা হচ্ছে।',
-      'শিক্ষার্থীরা সরাসরি বিজ্ঞানের বিভিন্ন ল্যাব টেস্ট, সিমুলেশন এবং কোডিং ওয়ার্কশপে সক্রিয়ভাবে অংশগ্রহণ করছে, যা তাদের উদ্ভাবনী চিন্তাভাবনাকে সমৃদ্ধ করছে।',
-    ],
-  },
-  {
-    id: 'post-3',
-    title: 'বার্ষিক বৃক্ষরোপণ অভিযান ও সবুজ ক্যাম্পাস শপথ গ্রহণ',
-    author: 'স্কাউট ইউনিট',
-    date: '০৫ অক্টোবর ২০২৬',
-    category: 'পরিবেশ ও সমাজসেবা',
-    image: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?q=80&w=700&auto=format&fit=crop',
-    excerpt:
-      'জলবায়ু পরিবর্তন মোকাবেলা ও ক্যাম্পাসকে সবুজায়নের অংশ হিসেবে বিদ্যালয় প্রাঙ্গণে বিভিন্ন ফলজ, বনজ ও ভেষজ গাছের চারা রোপণ করা হয়েছে।',
-    content: [
-      'বিদ্যালয় প্রাঙ্গণে দুই দিনব্যাপী বার্ষিক বৃক্ষরোপণ কর্মসূচি উদযাপিত হয়েছে। এতে বিদ্যালয়ের স্কাউট ও রেড ক্রিসেন্ট ইউনিটের সদস্যরা স্বতঃস্ফূর্তভাবে অংশ নিয়ে ২০০টিরও বেশি গাছের চারা রোপণ করেছে।',
-      'প্রধান শিক্ষক তাঁর বক্তব্যে প্রতিটি শিক্ষার্থীকে একটি করে গাছ রোপণ ও তার সঠিক পরিচর্যা করার আহ্বান জানান।',
-    ],
-  },
-];
-
 export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps = {}) {
   const [selectedPost, setSelectedPost] = useState<BlogPost | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
@@ -81,22 +36,19 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
   }
 
   const configuredPosts = (blogConfig?.posts || []).filter((p) => p && p.visible !== false);
-  const blogPosts: BlogPost[] =
-    configuredPosts.length > 0
-      ? configuredPosts.map((p, idx) => ({
-          id: p.id || `blog-${idx}`,
-          title: p.title,
-          author: p.author === 'Admin' ? 'প্রশাসন' : p.author || 'প্রশাসন',
-          date: p.date || 'সাম্প্রতিক',
-          category: 'সংবাদ ও অর্জন',
-          image: sanitizePublicImageUrl(p.imageUrl, '/school-campus.jpg'),
-          excerpt: p.summary || '',
-          content: (p.summary || '')
-            .split(/\n+/)
-            .map((s) => s.trim())
-            .filter(Boolean),
-        }))
-      : DEFAULT_BLOG_POSTS;
+  const blogPosts: BlogPost[] = configuredPosts.map((p, idx) => ({
+    id: p.id || `blog-${idx}`,
+    title: p.title,
+    author: p.author === 'Admin' ? 'প্রশাসন' : p.author || 'প্রশাসন',
+    date: p.date || 'সাম্প্রতিক',
+    category: 'সংবাদ ও অর্জন',
+    image: sanitizePublicImageUrl(p.imageUrl, '/school-campus.jpg'),
+    excerpt: p.summary || '',
+    content: (p.summary || '')
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean),
+  }));
 
   const sectionTitle = blogConfig?.title || 'সংবাদ ও ব্লগ';
   const sectionSubtitle =
@@ -132,6 +84,20 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
           </p>
         </div>
 
+        {blogPosts.length === 0 ? (
+          <div className="max-w-2xl mx-auto rounded-3xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-slate-200/90 dark:border-slate-700/80 p-6 sm:p-8 text-center space-y-3 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <Newspaper className="w-6 h-6" />
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              এখনো কোনো সংবাদ বা প্রতিবেদন প্রকাশিত হয়নি
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              বিদ্যালয়ের সাম্প্রতিক কার্যক্রম, অর্জন ও প্রতিবেদন প্রশাসনিক প্যানেল থেকে প্রকাশ করা হলে এখানে প্রদর্শিত হবে।
+            </p>
+          </div>
+        ) : (
+        <>
         {/* 3-Column Editorial News Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
           {blogPosts.slice(0, 6).map((post) => (
@@ -203,6 +169,8 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Post Details Modal */}

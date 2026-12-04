@@ -36,57 +36,6 @@ interface TeacherProfile {
   whatsapp?: string;
 }
 
-const DEFAULT_SAMPLE_TEACHERS: TeacherProfile[] = [
-  {
-    id: 'TCH-101',
-    name: 'জনাব মোখলেসুর রহমান',
-    designation: 'সিনিয়র শিক্ষক (বাংলা)',
-    subject: 'বাংলা ১ম ও ২য় পত্র',
-    qualification: 'এম.এ (বাংলা সাহিত্য), ঢাকা বিশ্ববিদ্যালয়; বি.এড',
-    experience: '১৫+ বছর',
-    joiningDate: '১০ মার্চ ২০১০',
-    email: 'mokhlesur.bangla@school.edu.bd',
-    bio: 'মাতৃভাষা ও সাহিত্যের শুদ্ধ চর্চায় শিক্ষার্থীদের দক্ষ করে তোলাই আমার মূল ব্রত। ক্লাসরুমে সৃজনশীল লিখন ও ব্যাকরণের সহজ পাঠদানে আমি বিশ্বাসী।',
-    photo: '',
-  },
-  {
-    id: 'TCH-102',
-    name: 'বেগম শাহীন আক্তার',
-    designation: 'সিনিয়র শিক্ষিকা (ইংরেজি)',
-    subject: 'ইংরেজি ১ম ও ২য় পত্র',
-    qualification: 'এম.এ (ইংরেজি), চট্টগ্রাম বিশ্ববিদ্যালয়; এম.এড',
-    experience: '১২+ বছর',
-    joiningDate: '০১ আগস্ট ২০১২',
-    email: 'shaheen.english@school.edu.bd',
-    bio: 'ইংরেজি ভীতি দূর করে যোগাযোগের বাস্তব প্রয়োগ ও গ্রামাটিক্যাল নির্ভুলতায় শিক্ষার্থীদের আত্মবিশ্বাসী গড়ে তুলতে আনন্দময় পদ্ধতিতে পাঠদান করি।',
-    photo: '',
-  },
-  {
-    id: 'TCH-103',
-    name: 'জনাব মোঃ কামরুল হাসান',
-    designation: 'সহকারী শিক্ষক (গণিত)',
-    subject: 'সাধারণ ও উচ্চতর গণিত',
-    qualification: 'এম.এসসি (ফলিত গণিত), জাহাঙ্গীরনগর বিশ্ববিদ্যালয়',
-    experience: '১০+ বছর',
-    joiningDate: '১৫ জানুয়ারি ২০১৫',
-    email: 'kamrul.math@school.edu.bd',
-    bio: 'গণিত কোনো মুখস্থ করার বিষয় নয়, এটি চিন্তার যুক্তি ও সৌন্দর্য। শিক্ষার্থীদের ধাপে ধাপে গাণিতিক সমস্যা সমাধানে দক্ষ করে তোলাই আমার লক্ষ্য।',
-    photo: '',
-  },
-  {
-    id: 'TCH-104',
-    name: 'ইঞ্জিঃ ফারহানা চৌধুরী',
-    designation: 'সহকারী শিক্ষিকা (আইসিটি)',
-    subject: 'তথ্য ও যোগাযোগ প্রযুক্তি',
-    qualification: 'বি.এসসি ইন সিএসই (শাবিপ্রবি)',
-    experience: '৭+ বছর',
-    joiningDate: '০৫ সেপ্টেম্বর ২০১৮',
-    email: 'farhana.ict@school.edu.bd',
-    bio: 'একবিংশ শতাব্দীর চ্যালেঞ্জ মোকাবেলায় শিক্ষার্থীদের কম্পিউটার প্রোগ্রামিং, রোবটিক্স এবং নিরাপদ ইন্টারনেট ব্যবহারের আধুনিক জ্ঞানে সমৃদ্ধ করছি।',
-    photo: '',
-  },
-];
-
 const EMPTY_TEACHERS: TeacherAccount[] = [];
 
 export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: PublicTeachersSectionProps) {
@@ -103,7 +52,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
   const allModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeAllModal);
 
   const allProfiles = useMemo<TeacherProfile[]>(() => {
-    if (teachers.length === 0) return DEFAULT_SAMPLE_TEACHERS;
+    if (teachers.length === 0) return [];
     return teachers.map((t, idx) => {
       const cleanDigits = (t.mobile || t.phone || '').replace(/\D/g, '');
       const validWhatsapp =
@@ -167,6 +116,30 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
           </p>
         </div>
 
+        {/* Clean Graceful Card When No Teachers Are Published Yet */}
+        {allProfiles.length === 0 ? (
+          <div className="max-w-2xl mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 text-center space-y-3 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <GraduationCap className="w-6 h-6" />
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              শিক্ষকমণ্ডলীর তথ্য হালনাগাদ করা হচ্ছে
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              বিদ্যালয়ের সম্মানিত শিক্ষকমণ্ডলীর হালনাগাদ তালিকা প্রশাসনিক ড্যাশবোর্ড থেকে সিঙ্ক করা হচ্ছে। যেকোনো একাডেমিক তথ্যের জন্য অফিস কক্ষে যোগাযোগ করুন।
+            </p>
+            <div className="pt-1">
+              <a
+                href="#contact"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold shadow-xs transition"
+              >
+                <span>অফিসে যোগাযোগ করুন</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+        ) : (
+        <>
         {/* 4-Column Executive Teacher Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {featuredTeachers.map((teacher) => (
@@ -239,6 +212,8 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Teacher Profile Modal */}

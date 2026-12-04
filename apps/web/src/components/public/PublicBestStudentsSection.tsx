@@ -44,57 +44,6 @@ export default function PublicBestStudentsSection({
     return null;
   }
 
-  const defaultBestStudents: BestStudent[] = [
-    {
-      id: 'STD-01',
-      name: 'তানজিলা আক্তার',
-      class: '১০ম শ্রেণি (বিজ্ঞান)',
-      roll: '০১',
-      year: '২০২৬',
-      photo: '',
-      badgeType: 'trophy',
-      achievement: '১ম স্থান ও বিজ্ঞান অলিম্পিয়াড চ্যাম্পিয়ন',
-      gpa: 'জিপিএ ৫.০০',
-      quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
-    },
-    {
-      id: 'STD-02',
-      name: 'আহমেদ সাদিক',
-      class: '৯ম শ্রেণি (বিজ্ঞান)',
-      roll: '০১',
-      year: '২০২৬',
-      photo: '',
-      badgeType: 'star',
-      achievement: 'মেধাতালিকায় শীর্ষ ও বিতর্ক দলনেতা',
-      gpa: 'জিপিএ ৫.০০',
-      quote: 'পাঠ্যবইয়ের পাশাপাশি সাধারণ জ্ঞান ও সহশিক্ষা কার্যক্রমে যুক্ত থাকলে মেধা আরও শাণিত হয়।',
-    },
-    {
-      id: 'STD-03',
-      name: 'সামিয়া জাহান নিশি',
-      class: '৮ম শ্রেণি',
-      roll: '০১',
-      year: '২০২৬',
-      photo: '',
-      badgeType: 'trophy',
-      achievement: 'ট্যালেন্টপুল বৃত্তি ও গণিত উৎসব বিজয়ী',
-      gpa: 'জিপিএ ৫.০০',
-      quote: 'প্রতিদিনের পড়া প্রতিদিন শেষ করা এবং কোনো বিষয়ে দ্বিধা থাকলে শিক্ষকদের কাছে বুঝে নেওয়া জরুরি।',
-    },
-    {
-      id: 'STD-04',
-      name: 'রাকিবুল ইসলাম শাওন',
-      class: '৭ম শ্রেণি',
-      roll: '০১',
-      year: '২০২৬',
-      photo: '',
-      badgeType: 'star',
-      achievement: 'বার্ষিক মূল্যায়ন পরীক্ষায় ১ম স্থান',
-      gpa: 'জিপিএ ৫.০০',
-      quote: 'স্কুলের সুন্দর ও সুশৃঙ্খল পরিবেশ আমাকে আরও বেশি মনোযোগী হতে উৎসাহিত করে।',
-    },
-  ];
-
   const autoSyncedStudents: BestStudent[] =
     students && students.length > 0
       ? [...students]
@@ -129,9 +78,7 @@ export default function PublicBestStudentsSection({
           gpa: st.gpa ? (st.gpa.startsWith('জিপিএ') ? st.gpa : `জিপিএ ${st.gpa}`) : 'জিপিএ ৫.০০',
           quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
         }))
-      : autoSyncedStudents.length > 0
-      ? autoSyncedStudents
-      : defaultBestStudents;
+      : autoSyncedStudents;
 
   const sectionTitle = achieversConfig?.title || 'সেরা ছাত্র/ছাত্রী';
   const sectionSubtitle =
@@ -164,6 +111,20 @@ export default function PublicBestStudentsSection({
           </p>
         </div>
 
+        {bestStudents.length === 0 ? (
+          <div className="max-w-2xl mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 text-center space-y-3 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              কৃতী শিক্ষার্থীদের তালিকা হালনাগাদ করা হচ্ছে
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              বার্ষিক ও বোর্ড পরীক্ষার কৃতী শিক্ষার্থীদের তথ্য ড্যাশবোর্ড থেকে প্রকাশ করা হলে এখানে স্বয়ংক্রিয়ভাবে প্রদর্শিত হবে।
+            </p>
+          </div>
+        ) : (
+        <>
         {/* Top 4 Achiever Cards (Calm Modern Metallic Badge — no jittery bounce) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
           {bestStudents.slice(0, 4).map((student) => (
@@ -244,6 +205,8 @@ export default function PublicBestStudentsSection({
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Student Detail Modal */}

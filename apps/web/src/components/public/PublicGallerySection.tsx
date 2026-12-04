@@ -25,42 +25,6 @@ interface PublicGallerySectionProps {
   galleryConfig?: GalleryConfig | null;
 }
 
-const DEFAULT_GALLERY_ITEMS: GalleryMediaItem[] = [
-  {
-    id: 'gal-1',
-    type: 'image',
-    title: 'স্মার্ট মাল্টিমিডিয়া ক্লাসরুমে আনন্দময় পাঠদান',
-    category: 'অ্যাকাডেমিক',
-    thumbnail:
-      'https://images.unsplash.com/photo-1577896851231-70ef18881754?q=80&w=800&auto=format&fit=crop',
-    date: '১২ অক্টোবর ২০২৬',
-    caption: 'শিক্ষার্থীদের ডিজিটাল কনটেন্ট ও ইন্টারেক্টিভ স্মার্টবোর্ডের মাধ্যমে পাঠদান কার্যক্রম।',
-    visible: true,
-  },
-  {
-    id: 'gal-2',
-    type: 'image',
-    title: 'বার্ষিক ক্রীড়া ও সাংস্কৃতিক প্রতিযোগিতা ২০২৬',
-    category: 'ক্রীড়া ও সহশিক্ষা',
-    thumbnail:
-      'https://images.unsplash.com/photo-1511578314322-379afb476865?q=80&w=800&auto=format&fit=crop',
-    date: '০৫ অক্টোবর ২০২৬',
-    caption: 'বিদ্যালয়ের বার্ষিক ক্রীড়া প্রতিযোগিতা ও মনোজ্ঞ সাংস্কৃতিক অনুষ্ঠানের সেরা মুহূর্তসমূহ।',
-    visible: true,
-  },
-  {
-    id: 'gal-3',
-    type: 'image',
-    title: 'বিজ্ঞান মেলা ও শিক্ষার্থীদের রোবটিক্স প্রজেক্ট প্রদর্শনী',
-    category: 'বিজ্ঞান ও প্রযুক্তি',
-    thumbnail:
-      'https://images.unsplash.com/photo-1581092921461-eab62e97a780?q=80&w=800&auto=format&fit=crop',
-    date: '২৮ সেপ্টেম্বর ২০২৬',
-    caption: 'শেখ রাসেল ডিজিটাল ল্যাবে খুদে বিজ্ঞানীদের উদ্ভাবনী রোবটিক্স এবং বিজ্ঞান প্রজেক্ট প্রদর্শনী।',
-    visible: true,
-  },
-];
-
 export default function PublicGallerySection({
   galleryConfig,
 }: PublicGallerySectionProps = {}) {
@@ -71,8 +35,7 @@ export default function PublicGallerySection({
 
   const configuredItems = galleryConfig?.items?.filter((item) => item.visible !== false);
   const allItems = useMemo(() => {
-    const base =
-      configuredItems && configuredItems.length > 0 ? configuredItems : DEFAULT_GALLERY_ITEMS;
+    const base = configuredItems && configuredItems.length > 0 ? configuredItems : [];
     return base.map((item) => ({
       ...item,
       thumbnail: sanitizePublicImageUrl(item.thumbnail, '/school-campus.jpg'),
@@ -178,6 +141,20 @@ export default function PublicGallerySection({
           </div>
         )}
 
+        {allItems.length === 0 ? (
+          <div className="max-w-2xl mx-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-8 text-center space-y-3 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center mx-auto">
+              <Camera className="w-6 h-6" />
+            </div>
+            <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              ছবি ও ভিডিও গ্যালারি হালনাগাদ করা হচ্ছে
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              বিদ্যালয়ের অনুষ্ঠান ও ক্যাম্পাসের ছবি প্রশাসনিক প্যানেল থেকে যুক্ত করলে এখানে প্রদর্শিত হবে।
+            </p>
+          </div>
+        ) : (
+        <>
         {/* Gallery Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-7">
           {filteredItems.slice(0, 6).map((item, idx) => {
@@ -267,6 +244,8 @@ export default function PublicGallerySection({
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
+        </>
+        )}
       </div>
 
       {/* Keyboard-Navigable Lightbox Modal */}

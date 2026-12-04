@@ -59,8 +59,9 @@ describe('publicLandingUtils', () => {
     expect(sanitizePublicImageUrl('/custom-photo.png')).toBe('/custom-photo.png');
   });
 
-  it('falls back to default notices when live notices are empty and prioritizes live notices when present', () => {
-    const fallback = resolvePublicNotices([]);
+  it('returns empty notices by default when live notices are empty, supports explicit demo preview opt-in, and prioritizes live notices when present', () => {
+    expect(resolvePublicNotices([])).toEqual([]);
+    const fallback = resolvePublicNotices([], { allowDemoFallback: true });
     expect(fallback.length).toBe(DEFAULT_PUBLIC_NOTICES.length);
     expect(fallback[0].id).toBe('NTC-001');
 

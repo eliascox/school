@@ -331,15 +331,40 @@ export function mergeCloudSettingsPreservingLocalPad(
   const cloudPadTs = Number(cloud.uploadedPadUpdatedAt || 0);
   const keepLocalPad = localHasPad && (!cloudHasPad || localPadTs > cloudPadTs);
 
+  const pickNonEmpty = (cloudVal?: string, localVal?: string, fallback: string = ''): string => {
+    if (typeof cloudVal === 'string' && cloudVal.trim()) return cloudVal;
+    if (typeof localVal === 'string' && localVal.trim()) return localVal;
+    return fallback;
+  };
+
+  const mergedCommittee =
+    Array.isArray(cloud.committeeMembers) && cloud.committeeMembers.length > 0
+      ? cloud.committeeMembers
+      : Array.isArray(local.committeeMembers) && local.committeeMembers.length > 0
+        ? local.committeeMembers
+        : DEFAULT_COMMITTEE_MEMBERS;
+
   return {
     ...DEFAULT_SETTINGS,
     ...local,
     ...cloud,
-    schoolNameEn: cloud.schoolNameEn?.trim() ? cloud.schoolNameEn : (local.schoolNameEn || ''),
-    addressEn: cloud.addressEn?.trim() ? cloud.addressEn : (local.addressEn || ''),
-    principalNameEn: cloud.principalNameEn?.trim() ? cloud.principalNameEn : (local.principalNameEn || ''),
-    principalTitleEn: cloud.principalTitleEn?.trim() ? cloud.principalTitleEn : (local.principalTitleEn || DEFAULT_SETTINGS.principalTitleEn),
-    principalSignature: cloud.principalSignature?.trim() ? cloud.principalSignature : (local.principalSignature || ''),
+    schoolName: pickNonEmpty(cloud.schoolName, local.schoolName),
+    schoolNameEn: pickNonEmpty(cloud.schoolNameEn, local.schoolNameEn),
+    schoolLogo: pickNonEmpty(cloud.schoolLogo, local.schoolLogo),
+    address: pickNonEmpty(cloud.address, local.address),
+    addressEn: pickNonEmpty(cloud.addressEn, local.addressEn),
+    eiin: pickNonEmpty(cloud.eiin, local.eiin),
+    estdYear: pickNonEmpty(cloud.estdYear, local.estdYear, DEFAULT_SETTINGS.estdYear),
+    principalName: pickNonEmpty(cloud.principalName, local.principalName),
+    principalNameEn: pickNonEmpty(cloud.principalNameEn, local.principalNameEn),
+    principalTitle: pickNonEmpty(cloud.principalTitle, local.principalTitle, DEFAULT_SETTINGS.principalTitle),
+    principalTitleEn: pickNonEmpty(cloud.principalTitleEn, local.principalTitleEn, DEFAULT_SETTINGS.principalTitleEn || 'Headmaster'),
+    phone: pickNonEmpty(cloud.phone, local.phone),
+    email: pickNonEmpty(cloud.email, local.email),
+    website: pickNonEmpty(cloud.website, local.website),
+    apiBackendUrl: pickNonEmpty(cloud.apiBackendUrl, local.apiBackendUrl),
+    principalSignature: pickNonEmpty(cloud.principalSignature, local.principalSignature),
+    committeeMembers: mergedCommittee,
     ...(keepLocalPad
       ? {
           uploadedPadTemplateUrl: local.uploadedPadTemplateUrl,
@@ -582,17 +607,18 @@ export const settingsService = {
   },
   updateSettings: (
     newSettings: Partial<SchoolSettings>,
-    options?: { skipCloudSync?: boolean },
+    options?: { skipCloudSync?: boolean; markLocalEdit?: boolean },
   ) => {
     const baseSettings = settingsService.getSettings();
     const padChanged =
       newSettings.uploadedPadTemplateUrl !== undefined &&
       newSettings.uploadedPadTemplateUrl !== baseSettings.uploadedPadTemplateUrl;
+    const isLocalEdit = !options?.skipCloudSync || Boolean(options?.markLocalEdit);
     const now = Date.now();
     const nextSettings: SchoolSettings = {
       ...baseSettings,
       ...newSettings,
-      ...(!options?.skipCloudSync ? { clientUpdatedAt: now } : {}),
+      ...(isLocalEdit ? { clientUpdatedAt: now } : {}),
       ...(padChanged
         ? {
             uploadedPadUpdatedAt:
@@ -612,14 +638,14 @@ export const settingsService = {
     };
     const prevClean = JSON.stringify({ ...(baseSettings as any), updatedAt: undefined, clientUpdatedAt: undefined });
     const nextClean = JSON.stringify({ ...(nextSettings as any), updatedAt: undefined, clientUpdatedAt: undefined });
-    if (prevClean === nextClean && options?.skipCloudSync) {
+    if (prevClean === nextClean && options?.skipCloudSync && !options?.markLocalEdit) {
       return;
     }
     currentSettings = nextSettings;
     if (typeof window !== 'undefined') {
       persistSettingsSafely(currentSettings);
       try {
-        if (options?.skipCloudSync) {
+        if (!isLocalEdit) {
           const cloudTs = Math.max(
             extractSettingsTimestampMs(newSettings.clientUpdatedAt),
             extractSettingsTimestampMs((newSettings as any).updatedAt),
