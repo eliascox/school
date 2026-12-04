@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Smartphone,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { MobileAppConfig, DEFAULT_MOBILE_APP_CONFIG } from '@/services/landingPageService';
 import { SchoolSettings } from '@/services/settingsService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import QRCodeLib from 'qrcode';
 
 interface PublicMobileAppSectionProps {
@@ -71,14 +72,8 @@ export default function PublicMobileAppSection({
       .catch(() => {});
   }, [apkUrl, qrMode]);
 
-  useEffect(() => {
-    if (!showInstallModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowInstallModal(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showInstallModal]);
+  const closeInstallModal = useCallback(() => setShowInstallModal(false), []);
+  const installModalRef = useAccessibleModal<HTMLDivElement>(showInstallModal, closeInstallModal);
 
   if (cfg.enabled === false) {
     return null;
@@ -185,25 +180,31 @@ export default function PublicMobileAppSection({
                 )}
               </div>
 
-              <div className="inline-flex rounded-lg bg-white dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+              <div
+                role="group"
+                aria-label="QR কোড মোড"
+                className="inline-flex rounded-xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              >
                 <button
                   type="button"
+                  aria-pressed={qrMode === 'webapp'}
                   onClick={() => setQrMode('webapp')}
-                  className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg transition cursor-pointer ${
                     qrMode === 'webapp'
                       ? 'bg-[#0B5D3B] text-white'
-                      : 'text-slate-600 dark:text-slate-300'
+                      : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   ওয়েব অ্যাপ
                 </button>
                 <button
                   type="button"
+                  aria-pressed={qrMode === 'apk'}
                   onClick={() => setQrMode('apk')}
-                  className={`px-2 py-0.5 rounded-md transition cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg transition cursor-pointer ${
                     qrMode === 'apk'
                       ? 'bg-[#0B5D3B] text-white'
-                      : 'text-slate-600 dark:text-slate-300'
+                      : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   APK
@@ -213,10 +214,10 @@ export default function PublicMobileAppSection({
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
               >
-                {copiedLink ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                <span>{copiedLink ? 'লিংক কপি হয়েছে' : 'লিংক কপি করুন'}</span>
+                {copiedLink ? <Check className="w-3.5 h-3.5" aria-hidden="true" /> : <Copy className="w-3.5 h-3.5" aria-hidden="true" />}
+                <span aria-live="polite">{copiedLink ? 'লিংক কপি হয়েছে' : 'লিংক কপি করুন'}</span>
               </button>
             </div>
           </div>
@@ -226,31 +227,39 @@ export default function PublicMobileAppSection({
       {/* Compact Installation Guide Modal */}
       {showInstallModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={() => setShowInstallModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-app-install-modal-title"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={closeInstallModal}
         >
           <div
+            ref={installModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-800 space-y-5 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
-              onClick={() => setShowInstallModal(false)}
+              onClick={closeInstallModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-1.5 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="absolute top-3.5 right-3.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-3 pr-6">
+            <div className="flex items-center gap-3 pr-10">
               <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Download className="w-5 h-5" />
+                <Download className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                <h3
+                  id="mobile-app-install-modal-title"
+                  className="text-base font-black text-slate-900 dark:text-white"
+                >
                   মোবাইল অ্যাপ ইনস্টলের নিয়ম
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   Android APK অথবা সরাসরি ওয়েব অ্যাপ
                 </p>
               </div>

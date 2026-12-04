@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 
 /**
  * Known demo/stock portrait IDs that were previously used as placeholder faces.
@@ -64,13 +64,10 @@ export default function InitialsAvatar({
   textClassName = 'text-2xl',
   imgClassName = '',
 }: InitialsAvatarProps) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
   const photo = resolvePortrait(src);
+  const failed = Boolean(photo && failedSrc === photo);
   const showPhoto = !!photo && !failed;
 
   return (
@@ -84,7 +81,7 @@ export default function InitialsAvatar({
           alt={name}
           loading="lazy"
           decoding="async"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(photo)}
           className={`w-full h-full object-cover ${imgClassName}`}
         />
       ) : (

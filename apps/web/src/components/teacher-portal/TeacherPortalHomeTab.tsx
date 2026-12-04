@@ -138,6 +138,8 @@ export default function TeacherPortalHomeTab({
             <img
               src={teacher.photoUrl}
               alt={teacherName}
+              width={44}
+              height={44}
               className="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
             />
           ) : (
@@ -151,17 +153,17 @@ export default function TeacherPortalHomeTab({
               <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
                 স্বাগতম, {teacherName}
               </h1>
-              <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+              <span className="px-2 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
                 সক্রিয় শিক্ষক
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-slate-500 dark:text-slate-400 font-medium">
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-slate-600 dark:text-slate-300 font-medium">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {designation}
               </span>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <span className="font-mono">আইডি: {toBnDigit(teacherId)}</span>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <span className="font-bold text-[#0B5D3B] dark:text-emerald-400">
                 {isClassTeacher
                   ? `শ্রেণি শিক্ষক: ${classTeachers
@@ -171,8 +173,8 @@ export default function TeacherPortalHomeTab({
               </span>
               {lastSaved && (
                 <>
-                  <span className="hidden sm:inline">•</span>
-                  <span className="hidden sm:inline text-[11px] text-slate-400">
+                  <span aria-hidden="true" className="hidden sm:inline">•</span>
+                  <span className="hidden sm:inline text-xs text-slate-600 dark:text-slate-300">
                     সর্বশেষ নম্বর সংরক্ষণ: {lastSaved}
                   </span>
                 </>
@@ -186,9 +188,9 @@ export default function TeacherPortalHomeTab({
           <button
             type="button"
             onClick={() => onSwitchTab('routine')}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer"
           >
-            <Calendar size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
+            <Calendar size={14} aria-hidden="true" className="text-[#0B5D3B] dark:text-emerald-400" />
             <span>আজকের ক্লাস</span>
             <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-extrabold text-[11px] text-slate-900 dark:text-white">
               {toBnDigit(todayMyRoutines.length)}
@@ -198,13 +200,13 @@ export default function TeacherPortalHomeTab({
           <button
             type="button"
             onClick={() => onSwitchTab('attendance')}
-            className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl border text-xs font-bold transition cursor-pointer ${
               todayAttendance?.hasRollCall
                 ? 'bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/70 text-[#0B5D3B] dark:text-emerald-300'
-                : 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300'
+                : 'bg-amber-50/70 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-300'
             }`}
           >
-            <UserCheck size={14} />
+            <UserCheck size={14} aria-hidden="true" />
             <span>হাজিরা</span>
             <span className="font-mono font-extrabold text-[11px]">
               {todayAttendance?.hasRollCall
@@ -216,9 +218,9 @@ export default function TeacherPortalHomeTab({
           <button
             type="button"
             onClick={() => onSwitchTab('marks')}
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer"
           >
-            <BookOpen size={14} className="text-slate-500 dark:text-slate-400" />
+            <BookOpen size={14} aria-hidden="true" className="text-slate-600 dark:text-slate-300" />
             <span>বিষয়</span>
             <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono font-extrabold text-[11px] text-slate-900 dark:text-white">
               {toBnDigit(assignments.length)}
@@ -227,9 +229,9 @@ export default function TeacherPortalHomeTab({
 
           <Link
             href="/mobile-app"
-            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition"
           >
-            <Smartphone size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
+            <Smartphone size={14} aria-hidden="true" className="text-[#0B5D3B] dark:text-emerald-400" />
             <span>মোবাইল অ্যাপ</span>
           </Link>
         </div>
@@ -316,8 +318,8 @@ export default function TeacherPortalHomeTab({
                           key={slot.id}
                           className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3"
                         >
-                          <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[9px] font-bold leading-none">পিরিয়ড</span>
+                          <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-[10px] font-bold leading-none">পিরিয়ড</span>
                             <span className="text-sm font-black font-mono leading-tight mt-0.5">
                               {toBnDigit(slot.periodNo)}
                             </span>
@@ -326,13 +328,13 @@ export default function TeacherPortalHomeTab({
                             <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                               {slot.subject}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate mt-0.5">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold truncate mt-0.5">
                               {gradeLabel(slot.grade)} ({branchLabel(slot.branch)}) • রুম:{' '}
                               {slot.roomNo || '—'}
                             </p>
                             {timeRange && (
-                              <p className="text-[10px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
-                                <Clock size={10} />
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium flex items-center gap-1 mt-0.5">
+                                <Clock size={11} aria-hidden="true" />
                                 {timeRange}
                               </p>
                             )}
@@ -368,9 +370,9 @@ export default function TeacherPortalHomeTab({
               </div>
               <Link
                 href="/dashboard/exam/mark-entry"
-                className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs shrink-0 self-start sm:self-auto"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs shrink-0 self-start sm:self-auto"
               >
-                <Pencil size={13} />
+                <Pencil size={13} aria-hidden="true" />
                 <span>নম্বর এন্ট্রি প্যানেল</span>
               </Link>
             </div>
@@ -378,12 +380,12 @@ export default function TeacherPortalHomeTab({
             {assignments.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
-                  <AlertCircle size={20} />
+                  <AlertCircle size={20} aria-hidden="true" />
                 </div>
                 <p className="text-sm font-extrabold text-slate-800 dark:text-slate-200">
                   এখনও কোনো বিষয় বরাদ্দ করা হয়নি
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto">
                   প্রধান শিক্ষক বা অ্যাডমিন প্যানেল থেকে আপনার আইডিতে শ্রেণিভিত্তিক বিষয় বণ্টন করা হলে এখানে প্রদর্শিত হবে।
                 </p>
               </div>
@@ -393,11 +395,11 @@ export default function TeacherPortalHomeTab({
                 <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-slate-50/90 dark:bg-slate-950/70 text-slate-600 dark:text-slate-400 font-extrabold text-[11px] border-b border-slate-200/90 dark:border-slate-800">
-                        <th className="py-2.5 px-4 w-36">শ্রেণি</th>
-                        <th className="py-2.5 px-4">বরাদ্দকৃত বিষয়সমূহ</th>
-                        <th className="py-2.5 px-4 text-center w-20">সংখ্যা</th>
-                        <th className="py-2.5 px-4 text-right w-28">অ্যাকশন</th>
+                      <tr className="bg-slate-50/90 dark:bg-slate-950/70 text-slate-700 dark:text-slate-300 font-extrabold text-xs border-b border-slate-200/90 dark:border-slate-800">
+                        <th scope="col" className="py-2.5 px-4 w-36">শ্রেণি</th>
+                        <th scope="col" className="py-2.5 px-4">বরাদ্দকৃত বিষয়সমূহ</th>
+                        <th scope="col" className="py-2.5 px-4 text-center w-20">সংখ্যা</th>
+                        <th scope="col" className="py-2.5 px-4 text-right w-28">অ্যাকশন</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -412,7 +414,7 @@ export default function TeacherPortalHomeTab({
                               <span className="font-extrabold text-slate-900 dark:text-white text-xs block">
                                 {gradeLabel(gradeKey)}
                               </span>
-                              <span className="text-[10px] text-slate-400 font-medium">
+                              <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
                                 শিক্ষাবর্ষ: ২০২৬
                               </span>
                             </td>
@@ -686,15 +688,15 @@ export default function TeacherPortalHomeTab({
               <button
                 type="button"
                 onClick={() => onSwitchTab('notices')}
-                className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5 py-2 px-2 min-h-[40px] rounded-lg cursor-pointer"
               >
                 <span>সব দেখুন</span>
-                <ChevronRight size={14} />
+                <ChevronRight size={14} aria-hidden="true" />
               </button>
             </div>
 
             {recentNotices.length === 0 ? (
-              <div className="p-6 text-center text-xs font-medium text-slate-400">
+              <div className="p-6 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
                 কোনো প্রকাশিত নোটিশ নেই।
               </div>
             ) : (
@@ -711,15 +713,15 @@ export default function TeacherPortalHomeTab({
                         {n.title}
                       </p>
                       {n.priority === 'urgent' && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 shrink-0">
+                        <span className="px-1.5 py-0.5 rounded text-[11px] font-bold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 shrink-0">
                           জরুরি
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-1">
                       {n.content}
                     </p>
-                    <p className="text-[10px] text-slate-400 font-semibold">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
                       {n.publisherName} • {new Date(n.publishedAt).toLocaleDateString('bn-BD')}
                     </p>
                   </button>

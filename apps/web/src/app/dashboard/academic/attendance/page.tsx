@@ -6,30 +6,16 @@ import {
   UserX, 
   Printer, 
   Calendar as CalendarIcon, 
-  CheckCircle2, 
-  AlertCircle, 
-  Users, 
-  Search, 
   Filter, 
-  PhoneCall, 
   Building2, 
-  Save, 
-  Check, 
-  X, 
-  Smartphone,
-  BookOpen,
-  ChevronRight,
-  ShieldCheck,
-  Clock,
   Send,
   QrCode,
   Download,
   Globe
 } from 'lucide-react';
-import { studentService, Student } from '@/services/studentService';
+import { studentService } from '@/services/studentService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService, ClassTeacherAssignment } from '@/services/teacherRBACService';
-import { auditTrailService } from '@/services/auditTrailService';
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
@@ -59,7 +45,7 @@ export default function AttendancePage() {
   const [selectedGrade, setSelectedGrade] = useState<string>('6th');
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [students, setStudents] = useState<StudentAttendanceRecord[]>([]);
-  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchQuery] = useState<string>('');
   
   // Print Settings States (now inline inside tab)
   const [printScope, setPrintScope] = useState<'single' | 'all'>('single');
@@ -70,6 +56,7 @@ export default function AttendancePage() {
   );
   
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<boolean>(false);
+  const [attendanceRevision, setAttendanceRevision] = useState<number>(0);
 
   // RBAC Session & Class Teacher Resolution
   useEffect(() => {
@@ -131,7 +118,7 @@ export default function AttendancePage() {
         setSelectedBranch('A');
       }
     }
-  }, [selectedGrade]);
+  }, [selectedGrade, selectedBranch]);
 
   const branchNameBn = useMemo(() => {
     if (isClass9or10) {
@@ -152,6 +139,7 @@ export default function AttendancePage() {
     const records = attendanceService.getAttendance(selectedDate, selectedGrade, selectedBranch);
     setStudents(records);
     setSaveSuccessMsg(false);
+    setAttendanceRevision((prev) => prev + 1);
   }, [selectedGrade, selectedBranch, selectedDate]);
 
   useEffect(() => {
@@ -177,6 +165,7 @@ export default function AttendancePage() {
       records: updatedList,
       performedBy: session?.teacherName || (session?.role === 'admin' ? 'অ্যাডমিন' : 'শিক্ষক')
     });
+    setAttendanceRevision((prev) => prev + 1);
     setSaveSuccessMsg(true);
     setTimeout(() => setSaveSuccessMsg(false), 3000);
   };
@@ -216,11 +205,14 @@ export default function AttendancePage() {
 
   // ─── CENTRAL ABSENTEE PANEL GATHERING (lazy: skip scanning 36+ keys while on register/scanner tabs) ──
   const centralAbsenteeList = useMemo(() => {
-    if (activeTab !== 'absentee_panel' && !(activeTab === 'reports' && printScope === 'all')) {
+    if (
+      attendanceRevision < 0 ||
+      (activeTab !== 'absentee_panel' && !(activeTab === 'reports' && printScope === 'all'))
+    ) {
       return [];
     }
     return attendanceService.getAllAbsenteesForDate(selectedDate);
-  }, [activeTab, printScope, selectedDate, students]);
+  }, [activeTab, printScope, selectedDate, attendanceRevision]);
 
   // Main marked list search filter
   const filteredStudents = useMemo(() => {
@@ -235,8 +227,6 @@ export default function AttendancePage() {
   const absentCount = students.filter(s => s.status === 'Absent').length;
   const leaveCount = students.filter(s => s.status === 'Leave').length;
   const totalCount = students.length;
-
-  const currentClassAbsentees = students.filter(s => s.status === 'Absent' || s.status === 'Leave');
 
   const gradeNameBn = selectedGrade === '6th' ? '৬ষ্ঠ শ্রেণি' : selectedGrade === '7th' ? '৭ম শ্রেণি' : selectedGrade === '8th' ? '৮ম শ্রেণি' : selectedGrade === '9th' ? '৯ম শ্রেণি' : '১০ম শ্রেণি';
 

@@ -43,6 +43,11 @@ import NoticeComposerStudio from '@/components/notices/NoticeComposerStudio';
 import NoticePrintSheetView from '@/components/notices/NoticePrintSheetView';
 import { BlankPadModal, NoticeQuickViewModal } from '@/components/notices/NoticeModals';
 
+function generateNoticeRefNo(year: number): string {
+  const rand = Math.floor(100 + Math.random() * 900);
+  return `বউবি/নোটিশ/${year}/${rand}`;
+}
+
 export default function NoticesPage() {
   const [mounted, setMounted] = useState(false);
   const [session, setSession] = useState<UserSession | null>(null);
@@ -313,8 +318,7 @@ export default function NoticesPage() {
       setPublisherName(currentPrincipal);
       setPublisherRole(currentRole);
       const year = new Date().getFullYear();
-      const rand = Math.floor(100 + Math.random() * 900);
-      setRefNo(`বউবি/নোটিশ/${year}/${rand}`);
+      setRefNo(generateNoticeRefNo(year));
       setPublishedDate(new Date().toISOString().split('T')[0]);
       setIsPinned(false);
       setAutoSyncTitle(true);

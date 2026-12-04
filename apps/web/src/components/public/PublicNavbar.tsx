@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import {
   Award,
   BarChart3,
@@ -97,6 +98,8 @@ function PublicLogoMark({
           <img
             src={schoolLogo}
             alt={schoolName}
+            width={40}
+            height={40}
             className="w-full h-full object-contain"
             onError={onLogoError}
           />
@@ -117,13 +120,16 @@ export default function PublicNavbar({
   const isHomePage = pathname === '/' || pathname === '' || pathname === '/index.html';
 
   const [activeSettings, setActiveSettings] = useState<SchoolSettings | null>(settings || null);
-  const [logoError, setLogoError] = useState(false);
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [academicsOpen, setAcademicsOpen] = useState(false);
   const [mobileAcademicsOpen, setMobileAcademicsOpen] = useState(true);
   const [isScrolled, setIsScrolled] = useState(false);
   const [activeNav, setActiveNav] = useState<PublicNavKey>('home');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const academicsBtnRef = useRef<HTMLButtonElement>(null);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const mobileDrawerRef = useAccessibleModal<HTMLDivElement>(mobileMenuOpen, closeMobileMenu);
 
   useEffect(() => {
     try {
@@ -149,24 +155,17 @@ export default function PublicNavbar({
     return () => unsub();
   }, []);
 
-  useEffect(() => {
-    if (settings) setActiveSettings(settings);
-  }, [settings]);
-
+  const effectiveSettings = settings || activeSettings;
   const schoolLogo =
-    activeSettings?.schoolLogo || settings?.schoolLogo || headerConfig?.logoUrl || '/logo.png';
+    effectiveSettings?.schoolLogo || headerConfig?.logoUrl || '/logo.png';
+  const logoError = Boolean(schoolLogo && failedLogoSrc === schoolLogo);
   const schoolName =
-    activeSettings?.schoolName?.trim() ||
+    effectiveSettings?.schoolName?.trim() ||
     headerConfig?.schoolName?.trim() ||
-    settings?.schoolName?.trim() ||
     'বরইতলী উচ্চ বিদ্যালয়';
   const schoolSlogan = headerConfig?.schoolSlogan?.trim() || 'জ্ঞানে ও আলোয় আলোকিত ভবিষ্যৎ';
 
-  useEffect(() => {
-    setLogoError(false);
-  }, [schoolLogo]);
-
-  // Outside click & Escape handler
+  // Outside click & Escape handler for desktop academics dropdown
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
@@ -174,9 +173,9 @@ export default function PublicNavbar({
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && academicsOpen) {
         setAcademicsOpen(false);
-        setMobileMenuOpen(false);
+        academicsBtnRef.current?.focus();
       }
     };
     document.addEventListener('click', handleClickOutside);
@@ -185,21 +184,7 @@ export default function PublicNavbar({
       document.removeEventListener('click', handleClickOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, []);
-
-  // Prevent background scroll when mobile menu sheet is open
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const prevOverflow = document.body.style.overflow;
-    if (mobileMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [mobileMenuOpen]);
+  }, [academicsOpen]);
 
   // Scrolled state
   useEffect(() => {
@@ -309,7 +294,7 @@ export default function PublicNavbar({
         />
       )}
 
-      <div className="fixed top-2.5 sm:top-3.5 left-0 right-0 z-[60] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pointer-events-none transition-all duration-300 print:hidden">
+      <header className="fixed top-2.5 sm:top-3.5 left-0 right-0 z-[60] max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pointer-events-none transition-all duration-300 print:hidden">
         <nav
           aria-label="প্রধান নেভিগেশন"
           className={`animate-navbar-enter rounded-2xl px-3.5 sm:px-5 flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300 ease-out border ${
@@ -327,7 +312,7 @@ export default function PublicNavbar({
             <PublicLogoMark
               schoolLogo={schoolLogo}
               logoError={logoError}
-              onLogoError={() => setLogoError(true)}
+              onLogoError={() => setFailedLogoSrc(schoolLogo)}
               schoolName={schoolName}
             />
             <div className="min-w-0 leading-tight">
@@ -335,7 +320,7 @@ export default function PublicNavbar({
                 {schoolName}
               </span>
               {schoolSlogan && (
-                <span className="hidden sm:block text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[230px]">
+                <span className="hidden sm:block text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate max-w-[230px]">
                   {schoolSlogan}
                 </span>
               )}
@@ -350,7 +335,7 @@ export default function PublicNavbar({
                 href={resolvePublicHref(l.href, pathname)}
                 onClick={(e) => handleAnchorClick(e, l.href, l.key)}
                 className={linkClass(l.key)}
-                aria-current={isHomePage && activeNav === l.key ? 'page' : undefined}
+                aria-current={isHomePage && activeNav === l.key ? 'location' : undefined}
               >
                 {l.label}
               </a>
@@ -359,9 +344,11 @@ export default function PublicNavbar({
             {/* Academics Rich Dropdown */}
             <div className="relative" ref={dropdownRef}>
               <button
+                ref={academicsBtnRef}
                 type="button"
                 aria-haspopup="true"
                 aria-expanded={academicsOpen}
+                aria-controls="public-academics-dropdown"
                 onClick={(e) => {
                   e.stopPropagation();
                   setAcademicsOpen((prev) => !prev);
@@ -370,6 +357,7 @@ export default function PublicNavbar({
               >
                 <span>একাডেমিক</span>
                 <ChevronDown
+                  aria-hidden="true"
                   className={`w-3.5 h-3.5 transition-transform duration-200 ${
                     academicsOpen ? 'rotate-180 text-[#0B5D3B]' : ''
                   }`}
@@ -377,10 +365,13 @@ export default function PublicNavbar({
               </button>
 
               {academicsOpen && (
-                <div className="absolute left-1/2 -translate-x-1/2 mt-3 w-[340px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/90 p-2.5 z-[70] shadow-[0_24px_60px_-14px_rgba(15,23,42,0.22)] animate-fade-in">
+                <div
+                  id="public-academics-dropdown"
+                  className="absolute left-1/2 -translate-x-1/2 mt-3 w-[340px] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-700/90 p-2.5 z-[70] shadow-[0_24px_60px_-14px_rgba(15,23,42,0.22)] animate-fade-in"
+                >
                   <div className="px-3 py-2 text-[11px] font-extrabold tracking-wide text-[#0B5D3B] dark:text-emerald-400 border-b border-slate-100 dark:border-slate-800 mb-1.5 flex items-center justify-between">
                     <span>একাডেমিক ও প্রতিষ্ঠান পরিচিতি</span>
-                    <GraduationCap className="w-4 h-4" />
+                    <GraduationCap className="w-4 h-4" aria-hidden="true" />
                   </div>
                   <div className="space-y-0.5">
                     {PUBLIC_ACADEMIC_ITEMS.map((item) => (
@@ -391,6 +382,7 @@ export default function PublicNavbar({
                         className="flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm text-slate-700 dark:text-slate-200 hover:bg-emerald-50/90 dark:hover:bg-emerald-950/40 hover:text-[#0B5D3B] dark:hover:text-emerald-300 transition-colors group/item"
                       >
                         <span
+                          aria-hidden="true"
                           className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 group-hover/item:scale-105 transition-transform ${TONE_CLASSES[item.tone]}`}
                         >
                           {renderAcademicIcon(item.iconKey)}
@@ -399,7 +391,7 @@ export default function PublicNavbar({
                           <span className="block text-[13px] font-bold leading-snug">
                             {item.label}
                           </span>
-                          <span className="block text-[11px] text-slate-500 dark:text-slate-400 font-normal truncate">
+                          <span className="block text-[11px] text-slate-600 dark:text-slate-300 font-normal truncate">
                             {item.hint}
                           </span>
                         </span>
@@ -410,17 +402,17 @@ export default function PublicNavbar({
                     <Link
                       href="/verify-certificate"
                       onClick={() => setAcademicsOpen(false)}
-                      className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-xs font-bold hover:bg-amber-100/80 transition"
+                      className="flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-xs font-bold hover:bg-amber-100/80 transition"
                     >
-                      <FileBadge2 className="w-3.5 h-3.5" />
+                      <FileBadge2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>সনদ যাচাই</span>
                     </Link>
                     <Link
                       href="/mobile-app"
                       onClick={() => setAcademicsOpen(false)}
-                      className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 text-xs font-bold hover:bg-sky-100/80 transition"
+                      className="flex items-center justify-center gap-1.5 px-2.5 py-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-900 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800/60 text-xs font-bold hover:bg-sky-100/80 transition"
                     >
-                      <Smartphone className="w-3.5 h-3.5" />
+                      <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>মোবাইল অ্যাপ</span>
                     </Link>
                   </div>
@@ -448,7 +440,7 @@ export default function PublicNavbar({
                   href={resolvePublicHref(l.href, pathname)}
                   onClick={(e) => handleAnchorClick(e, l.href, l.key)}
                   className={linkClass(l.key)}
-                  aria-current={isHomePage && activeNav === l.key ? 'true' : undefined}
+                  aria-current={isHomePage && activeNav === l.key ? 'location' : undefined}
                 >
                   {l.label}
                 </a>
@@ -460,101 +452,120 @@ export default function PublicNavbar({
           <div className="hidden md:flex items-center gap-2 shrink-0">
             <Link
               href="/result"
-              className="px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 transition-colors"
             >
-              <Search className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+              <Search className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
               <span>ফলাফল</span>
             </Link>
             <Link
               href="/verify-certificate"
-              className="hidden lg:inline-flex px-3 py-2 rounded-xl bg-slate-50 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 items-center gap-1.5 transition-colors"
+              className="hidden lg:inline-flex min-h-[40px] px-3 py-2 rounded-xl bg-slate-50 hover:bg-amber-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 items-center gap-1.5 transition-colors"
             >
-              <FileBadge2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <FileBadge2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
               <span>সনদ যাচাই</span>
             </Link>
             <Link
               href="/admission"
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0B5D3B] to-teal-600 hover:from-[#08492e] hover:to-teal-500 text-xs font-bold text-white shadow-md shadow-emerald-900/20 flex items-center gap-1.5 transition-all hover:-translate-y-px"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#0B5D3B] to-teal-600 hover:from-[#08492e] hover:to-teal-500 text-xs font-bold text-white shadow-md shadow-emerald-900/20 flex items-center gap-1.5 transition-all hover:-translate-y-px"
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>অনলাইন ভর্তি</span>
             </Link>
             <Link
               href="/login"
-              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 border border-slate-800 text-xs font-bold text-[#F4B400] flex items-center gap-1.5 transition-colors"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-950 dark:hover:bg-slate-800 border border-slate-800 text-xs font-bold text-[#F4B400] flex items-center gap-1.5 transition-colors"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
               <span>লগইন</span>
             </Link>
           </div>
 
-          {/* Mobile Hamburger Button */}
+          {/* Mobile Hamburger Button (44×44px WCAG Touch Target) */}
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="xl:hidden p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer shrink-0"
+            className="xl:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100/90 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer shrink-0"
             aria-label={mobileMenuOpen ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
             aria-expanded={mobileMenuOpen}
+            aria-controls="public-mobile-drawer"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
           </button>
         </nav>
 
-        {/* Solid Opaque Mobile Drawer Navigation (Zero Bleed-Through) */}
+        {/* Solid Opaque Mobile Drawer Navigation (Accessible Dialog + Focus Trap) */}
         {mobileMenuOpen && (
-          <div className="xl:hidden mt-2 pointer-events-auto animate-fade-in">
+          <div
+            id="public-mobile-drawer"
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="মোবাইল নেভিগেশন মেনু"
+            tabIndex={-1}
+            className="xl:hidden mt-2 pointer-events-auto animate-fade-in"
+          >
             <div className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl space-y-3.5 max-h-[78vh] overflow-y-auto">
               {/* Mobile School Brand Header */}
-              <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                <PublicLogoMark
-                  schoolLogo={schoolLogo}
-                  logoError={logoError}
-                  onLogoError={() => setLogoError(true)}
-                  schoolName={schoolName}
-                  size="w-10 h-10"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
-                    {schoolName}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    {activeSettings?.address || 'বরইতলী, চকরিয়া, কক্সবাজার'}
-                  </p>
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <PublicLogoMark
+                    schoolLogo={schoolLogo}
+                    logoError={logoError}
+                    onLogoError={() => setFailedLogoSrc(schoolLogo)}
+                    schoolName={schoolName}
+                    size="w-10 h-10"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                      {schoolName}
+                    </p>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
+                      {effectiveSettings?.address || 'বরইতলী, চকরিয়া, কক্সবাজার'}
+                    </p>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={closeMobileMenu}
+                  aria-label="মেনু বন্ধ করুন"
+                  className="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-5 h-5" aria-hidden="true" />
+                </button>
               </div>
 
-              {/* Primary Portal Action Tiles */}
-              <div className="grid grid-cols-2 gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              {/* Primary Portal Action Tiles (44px min-height) */}
+              <div className="grid grid-cols-2 gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
                 <Link
                   href="/admission"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#0B5D3B] to-teal-600 text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-sm"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-gradient-to-r from-[#0B5D3B] to-teal-600 text-xs font-bold text-white flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>অনলাইন ভর্তি</span>
                 </Link>
                 <Link
                   href="/result"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-center gap-1.5 border border-emerald-200 dark:border-emerald-800"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-center gap-1.5 border border-emerald-200 dark:border-emerald-800"
                 >
-                  <Award className="w-3.5 h-3.5" />
+                  <Award className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>ফলাফল দেখুন</span>
                 </Link>
                 <Link
                   href="/verify-certificate"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center justify-center gap-1.5 border border-amber-200/80 dark:border-amber-800/60"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center justify-center gap-1.5 border border-amber-200/80 dark:border-amber-800/60"
                 >
-                  <FileBadge2 className="w-3.5 h-3.5" />
+                  <FileBadge2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>সনদ যাচাই</span>
                 </Link>
                 <Link
                   href="/mobile-app"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="px-3 py-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-xs font-bold text-sky-800 dark:text-sky-300 flex items-center justify-center gap-1.5 border border-sky-200/80 dark:border-sky-800/60"
+                  className="min-h-[44px] px-3 py-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-xs font-bold text-sky-900 dark:text-sky-300 flex items-center justify-center gap-1.5 border border-sky-200/80 dark:border-sky-800/60"
                 >
-                  <Smartphone className="w-3.5 h-3.5" />
+                  <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>মোবাইল অ্যাপ</span>
                 </Link>
               </div>
@@ -566,7 +577,7 @@ export default function PublicNavbar({
                     key={l.key}
                     href={resolvePublicHref(l.href, pathname)}
                     onClick={(e) => handleAnchorClick(e, l.href, l.key)}
-                    className={`block ${linkClass(l.key)}`}
+                    className={`flex items-center min-h-[44px] ${linkClass(l.key)}`}
                   >
                     {l.label}
                   </a>
@@ -578,26 +589,32 @@ export default function PublicNavbar({
                     type="button"
                     onClick={() => setMobileAcademicsOpen((prev) => !prev)}
                     aria-expanded={mobileAcademicsOpen}
-                    className="w-full flex items-center justify-between px-3 py-2.5 text-left text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+                    aria-controls="mobile-academics-panel"
+                    className="w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 text-left text-sm font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
                   >
                     <span>একাডেমিক ও প্রশাসন</span>
                     <ChevronDown
+                      aria-hidden="true"
                       className={`w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 transition-transform duration-200 ${
                         mobileAcademicsOpen ? 'rotate-180' : ''
                       }`}
                     />
                   </button>
                   {mobileAcademicsOpen && (
-                    <div className="px-2 pb-2 pt-0.5 space-y-0.5 border-t border-slate-200/70 dark:border-slate-700/70 bg-white dark:bg-slate-900/70">
+                    <div
+                      id="mobile-academics-panel"
+                      className="px-2 pb-2 pt-1 space-y-1 border-t border-slate-200/70 dark:border-slate-700/70 bg-white dark:bg-slate-900/70"
+                    >
                       {PUBLIC_ACADEMIC_ITEMS.map((item) => (
                         <a
                           key={item.href}
                           href={resolvePublicHref(item.href, pathname)}
                           onClick={(e) => handleAnchorClick(e, item.href, 'academics')}
-                          className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-[#0B5D3B] dark:hover:text-emerald-300 transition-colors"
+                          className="min-h-[44px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:text-[#0B5D3B] dark:hover:text-emerald-300 transition-colors"
                         >
                           <span
-                            className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${TONE_CLASSES[item.tone]}`}
+                            aria-hidden="true"
+                            className={`w-7 h-7 rounded-lg border flex items-center justify-center shrink-0 ${TONE_CLASSES[item.tone]}`}
                           >
                             {renderAcademicIcon(item.iconKey, 'w-3.5 h-3.5')}
                           </span>
@@ -614,7 +631,7 @@ export default function PublicNavbar({
                       key={l.key}
                       href={l.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={`block ${linkClass(l.key)}`}
+                      className={`flex items-center min-h-[44px] ${linkClass(l.key)}`}
                     >
                       {l.label}
                     </Link>
@@ -623,7 +640,7 @@ export default function PublicNavbar({
                       key={l.key}
                       href={resolvePublicHref(l.href, pathname)}
                       onClick={(e) => handleAnchorClick(e, l.href, l.key)}
-                      className={`block ${linkClass(l.key)}`}
+                      className={`flex items-center min-h-[44px] ${linkClass(l.key)}`}
                     >
                       {l.label}
                     </a>
@@ -632,28 +649,28 @@ export default function PublicNavbar({
               </div>
 
               {/* Login Portal Action */}
-              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+              <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B400] font-bold text-xs flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-[#F4B400] font-bold text-xs flex items-center justify-center gap-1.5"
                 >
-                  <LogIn className="w-3.5 h-3.5" />
+                  <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>অ্যাডমিন লগইন</span>
                 </Link>
                 <Link
                   href="/login?role=teacher"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="py-2.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs flex items-center justify-center gap-1.5"
+                  className="min-h-[44px] py-2.5 px-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 font-bold text-xs flex items-center justify-center gap-1.5"
                 >
-                  <Users className="w-3.5 h-3.5" />
+                  <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>শিক্ষক লগইন</span>
                 </Link>
               </div>
             </div>
           </div>
         )}
-      </div>
+      </header>
     </>
   );
 }

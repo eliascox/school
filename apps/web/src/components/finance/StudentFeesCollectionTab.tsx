@@ -187,7 +187,10 @@ export function StudentFeesCollectionTab({
     const stipend = isStipendStudent(selectedStudent);
     const stipendStart = stipendStartMonthOverride || getStudentStipendStartMonth(selectedStudent);
     const gradeKey = normalizeGradeKey(selectedStudent.grade);
-    return financeService.getStudentFeeLedger(selectedStudent.id, gradeKey, stipend, stipendStart);
+    return financeService.getStudentFeeLedger(selectedStudent.id, gradeKey, stipend, stipendStart, 2026, {
+      existingLedger: allStudentLedgers[selectedStudent.id],
+      classFees,
+    });
   }, [selectedStudent, stipendStartMonthOverride, allStudentLedgers, classFees]);
 
   const toggleMonth = (m: string) => {

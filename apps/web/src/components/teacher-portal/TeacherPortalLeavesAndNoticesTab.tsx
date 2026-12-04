@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bell,
   Calendar,
@@ -20,6 +20,7 @@ import {
 import type { Notice } from '@/services/noticeService';
 import { settingsService } from '@/services/settingsService';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import { toBnDigit } from './teacherPortalUtils';
 
@@ -149,10 +150,10 @@ export function TeacherPortalLeavesTab({
             <Send size={15} />
           </div>
           <div>
-            <h2 className="font-extrabold text-slate-900 dark:text-white text-sm">
+            <h1 className="font-extrabold text-slate-900 dark:text-white text-base">
               ছুটির আবেদন (প্রধান শিক্ষক বরাবর)
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
               নৈমিত্তিক, চিকিৎসা বা জরুরি ছুটির আবেদন দাখিল করুন
             </p>
           </div>
@@ -160,13 +161,14 @@ export function TeacherPortalLeavesTab({
 
         <form onSubmit={handleSubmitLeave} className="space-y-3.5 text-xs font-bold">
           <div>
-            <label className="block text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="teacher-leave-type" className="block text-slate-700 dark:text-slate-300 mb-1">
               ছুটির ধরন
             </label>
             <select
+              id="teacher-leave-type"
               value={leaveType}
               onChange={(e) => setLeaveType(e.target.value as LeaveType)}
-              className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             >
               {Object.entries(LEAVE_TYPE_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -176,12 +178,13 @@ export function TeacherPortalLeavesTab({
             </select>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-700 dark:text-slate-300 mb-1">
-                শুরুর তারিখ *
+              <label htmlFor="teacher-leave-start" className="block text-slate-700 dark:text-slate-300 mb-1">
+                শুরুর তারিখ <span className="text-rose-600" aria-hidden="true">*</span>
               </label>
               <input
+                id="teacher-leave-start"
                 type="date"
                 value={leaveStart}
                 onChange={(e) => {
@@ -189,20 +192,23 @@ export function TeacherPortalLeavesTab({
                   if (!leaveEnd) setLeaveEnd(e.target.value);
                 }}
                 required
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                aria-required="true"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               />
             </div>
             <div>
-              <label className="block text-slate-700 dark:text-slate-300 mb-1">
-                শেষের তারিখ *
+              <label htmlFor="teacher-leave-end" className="block text-slate-700 dark:text-slate-300 mb-1">
+                শেষের তারিখ <span className="text-rose-600" aria-hidden="true">*</span>
               </label>
               <input
+                id="teacher-leave-end"
                 type="date"
                 value={leaveEnd}
                 min={leaveStart || undefined}
                 onChange={(e) => setLeaveEnd(e.target.value)}
                 required
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                aria-required="true"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               />
             </div>
           </div>
@@ -217,25 +223,27 @@ export function TeacherPortalLeavesTab({
           )}
 
           <div>
-            <label className="block text-slate-700 dark:text-slate-300 mb-1">
-              ছুটির সুনির্দিষ্ট কারণ *
+            <label htmlFor="teacher-leave-reason" className="block text-slate-700 dark:text-slate-300 mb-1">
+              ছুটির সুনির্দিষ্ট কারণ <span className="text-rose-600" aria-hidden="true">*</span>
             </label>
             <textarea
+              id="teacher-leave-reason"
               rows={4}
               placeholder="ছুটির কারণ বিস্তারিত উল্লেখ করুন..."
               value={leaveReason}
               onChange={(e) => setLeaveReason(e.target.value)}
               required
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              aria-required="true"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-medium text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             />
           </div>
 
           <button
             type="submit"
             disabled={leaveSubmitting}
-            className="w-full h-10 bg-[#0B5D3B] hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            className="w-full min-h-[44px] bg-[#0B5D3B] hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
-            <Send size={14} />
+            <Send size={14} aria-hidden="true" />
             <span>
               {leaveSubmitting
                 ? 'সাবমিট হচ্ছে...'
@@ -249,10 +257,10 @@ export function TeacherPortalLeavesTab({
       <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5">
           <div>
-            <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
+            <h2 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
               আমার ছুটির আবেদন হিস্ট্রি
-            </h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
               আবেদনের স্ট্যাটাস যাচাই, প্রত্যাহার এবং মঞ্জুরিপত্র প্রিন্ট করুন
             </p>
           </div>
@@ -394,14 +402,7 @@ export function TeacherLeaveSlipModal({
   leave: LeaveApplication | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!leave) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [leave, onClose]);
+  const modalRef = useAccessibleModal<HTMLDivElement>(Boolean(leave), onClose);
 
   if (!leave) return null;
 
@@ -424,25 +425,39 @@ export function TeacherLeaveSlipModal({
   };
 
   return (
-    <div className="print-modal-active fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 print:static print:bg-white print:p-0">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="leave-slip-modal-title"
+      onClick={onClose}
+      className="print-modal-active fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 print:static print:bg-white print:p-0"
+    >
       {/* Plain <style> tag (SWC safe — never <style jsx global>) */}
       <style>{'@media print { @page { size: A4 portrait; margin: 12mm; } }'}</style>
 
-      <div className="bg-white dark:bg-slate-900 print:bg-white print:text-black rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl print:shadow-none print:max-w-none space-y-5 border border-slate-200 dark:border-slate-800 print:border-0">
+      <div
+        ref={modalRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white dark:bg-slate-900 print:bg-white print:text-black rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl print:shadow-none print:max-w-none space-y-5 border border-slate-200 dark:border-slate-800 print:border-0"
+      >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 print:hidden">
           <div className="flex items-center gap-2">
-            <Printer size={16} className="text-[#0B5D3B] dark:text-emerald-400" />
-            <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
+            <Printer size={16} aria-hidden="true" className="text-[#0B5D3B] dark:text-emerald-400" />
+            <h2
+              id="leave-slip-modal-title"
+              className="font-extrabold text-slate-900 dark:text-white text-sm"
+            >
               ছুটির স্লিপ প্রিভিউ ও প্রিন্ট
-            </h3>
+            </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition cursor-pointer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-700 dark:text-slate-200 transition cursor-pointer"
             aria-label="বন্ধ করুন"
           >
-            <X size={16} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -620,10 +635,10 @@ export function TeacherPortalNoticesTab({
             <Bell size={15} />
           </div>
           <div>
-            <h2 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
+            <h1 className="font-extrabold text-slate-900 dark:text-white text-base sm:text-lg">
               প্রতিষ্ঠানিক নোটিশ বোর্ড (View-only)
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
               বিদ্যালয় প্রশাসন ও প্রধান শিক্ষক কর্তৃক প্রকাশিত সকল জরুরি বিজ্ঞপ্তি
             </p>
           </div>
@@ -631,30 +646,39 @@ export function TeacherPortalNoticesTab({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 sm:flex-initial">
+            <label htmlFor="teacher-notice-search" className="sr-only">
+              নোটিশ খুঁজুন
+            </label>
             <Search
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none"
             />
             <input
-              type="text"
+              id="teacher-notice-search"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="নোটিশ খুঁজুন..."
-              className="h-9 pl-8 pr-7 w-full sm:w-52 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              className="h-11 sm:h-10 pl-9 pr-9 w-full sm:w-56 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 cursor-pointer rounded-lg"
                 aria-label="অনুসন্ধান মুছুন"
               >
-                <X size={13} />
+                <X size={14} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="inline-flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+          <div
+            role="group"
+            aria-label="নোটিশ ফিল্টার"
+            className="inline-flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70"
+          >
             {(
               [
                 { id: 'all', label: 'সকল' },
@@ -665,11 +689,12 @@ export function TeacherPortalNoticesTab({
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={noticeFilter === f.id}
                 onClick={() => setNoticeFilter(f.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                   noticeFilter === f.id
                     ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs font-extrabold'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {f.label}
@@ -680,7 +705,7 @@ export function TeacherPortalNoticesTab({
       </div>
 
       {sortedAndFiltered.length === 0 ? (
-        <div className="py-12 text-center text-xs text-slate-400 font-bold rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800">
+        <div className="py-12 text-center text-xs text-slate-600 dark:text-slate-300 font-bold rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800">
           কোনো প্রকাশিত নোটিশ পাওয়া যায়নি।
         </div>
       ) : (
@@ -692,23 +717,23 @@ export function TeacherPortalNoticesTab({
             >
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="font-extrabold text-slate-900 dark:text-white text-sm leading-snug">
+                  <h2 className="font-extrabold text-slate-900 dark:text-white text-sm leading-snug">
                     {n.title}
-                  </h3>
+                  </h2>
                   <div className="flex items-center gap-1 shrink-0">
                     {n.isPinned && (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-md">
-                        <Pin size={10} />
+                      <span className="inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-md">
+                        <Pin size={11} aria-hidden="true" />
                         পিন
                       </span>
                     )}
                     {n.priority === 'urgent' && (
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 rounded-md">
+                      <span className="text-[11px] font-extrabold px-2 py-0.5 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60 rounded-md">
                         জরুরি
                       </span>
                     )}
                     {n.priority === 'important' && (
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 rounded-md">
+                      <span className="text-[11px] font-extrabold px-2 py-0.5 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 rounded-md">
                         গুরুত্বপূর্ণ
                       </span>
                     )}
@@ -716,7 +741,7 @@ export function TeacherPortalNoticesTab({
                 </div>
 
                 {n.refNo && (
-                  <p className="text-[10px] font-mono font-semibold text-slate-400">
+                  <p className="text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300">
                     {n.refNo}
                   </p>
                 )}

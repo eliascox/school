@@ -25,6 +25,7 @@ import {
   cleanRefNoForPad,
   resolvePadHeaderDisplayMode,
 } from '@/lib/padUtils';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 
 interface PublicNoticePadModalProps {
   notice: PublicNoticeViewItem | null;
@@ -92,20 +93,7 @@ export default function PublicNoticePadModal({
     setLogoImgError(false);
   }, [settings?.schoolLogo]);
 
-  // Close on Escape and lock background scroll while open
-  useEffect(() => {
-    if (!notice) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [notice, onClose]);
+  const modalRef = useAccessibleModal<HTMLDivElement>(Boolean(notice), onClose);
 
   // Responsive A4 fit-to-container scaling (794px = 210mm at 96dpi)
   useEffect(() => {
@@ -337,10 +325,12 @@ export default function PublicNoticePadModal({
       className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-2 sm:p-4 animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
-      aria-label={`অফিশিয়াল প্যাড নোটিশ: ${notice.title}`}
+      aria-labelledby="public-notice-pad-modal-title"
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="w-full max-w-4xl max-h-[94vh] bg-slate-100 dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -348,19 +338,22 @@ export default function PublicNoticePadModal({
         <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3.5 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
+              <FileText className="w-4 h-4" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+                <h2
+                  id="public-notice-pad-modal-title"
+                  className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate"
+                >
                   অফিশিয়াল স্কুল প্যাড ভিউ
-                </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
-                  <ShieldCheck className="w-3 h-3" />
+                </h2>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
+                  <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                   তাৎক্ষণিক জেনারেটেড
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-xs text-slate-600 dark:text-slate-300 truncate">
                 স্মারক: {refDisplay} • তারিখ: {notice.date}
               </p>
             </div>
@@ -370,29 +363,31 @@ export default function PublicNoticePadModal({
             <button
               type="button"
               onClick={handleCopyText}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+              aria-label={copiedText ? 'নোটিশের লেখা কপি হয়েছে' : 'নোটিশের লেখা কপি করুন'}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition cursor-pointer"
               title="নোটিশের লেখা কপি করুন"
             >
-              {copiedText ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedText ? <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
               <span className="hidden sm:inline">{copiedText ? 'কপি হয়েছে' : 'টেক্সট কপি'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopyShareLink}
-              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+              aria-label={copiedLink ? 'শেয়ার লিংক কপি হয়েছে' : 'শেয়ার লিংক কপি করুন'}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] px-2.5 sm:px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition cursor-pointer"
               title="এই নোটিশের সরাসরি লিংক কপি করুন"
             >
-              {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
+              {copiedLink ? <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" /> : <Share2 className="w-4 h-4" aria-hidden="true" />}
               <span className="hidden sm:inline">{copiedLink ? 'লিংক কপি হয়েছে' : 'শেয়ার লিংক'}</span>
             </button>
 
             <button
               type="button"
               onClick={handlePrintOnOfficialPad}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
             >
-              <Printer className="w-3.5 h-3.5" />
+              <Printer className="w-4 h-4" aria-hidden="true" />
               <span>A4 প্রিন্ট / PDF</span>
             </button>
 
@@ -400,9 +395,9 @@ export default function PublicNoticePadModal({
               type="button"
               onClick={onClose}
               aria-label="বন্ধ করুন"
-              className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>

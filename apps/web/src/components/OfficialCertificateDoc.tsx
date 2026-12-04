@@ -162,17 +162,7 @@ export default function OfficialCertificateDoc({
     return () => {
       active = false;
     };
-  }, [
-    showQrCode,
-    cert.id,
-    cert.studentName,
-    cert.studentNameEn,
-    cert.boardRoll,
-    cert.roll,
-    cert.gpa,
-    cert.passingYear,
-    cert.issueDate,
-  ]);
+  }, [showQrCode, cert]);
 
   const grammar = resolveGenderGrammar(cert.gender, cert.studentName);
   const formattedIssueDate = formatCertificateDate(cert.issueDate, lang);

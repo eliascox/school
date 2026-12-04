@@ -255,7 +255,7 @@ export default function PublicSchoolHomePage() {
         isOverHero={landingConfig.hero.enabled}
       />
 
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {landingConfig.hero.enabled && (
           <PublicHero
             settings={settings}

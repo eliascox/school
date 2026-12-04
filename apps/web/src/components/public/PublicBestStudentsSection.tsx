@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Trophy, Star, ArrowRight, X } from 'lucide-react';
 import { AchieversConfig } from '@/services/landingPageService';
 import { Student } from '@/services/studentService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import InitialsAvatar from './InitialsAvatar';
 
 interface BestStudent {
@@ -31,17 +32,13 @@ export default function PublicBestStudentsSection({
   const [selectedStudent, setSelectedStudent] = useState<BestStudent | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
 
-  useEffect(() => {
-    if (!selectedStudent && !showAllModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedStudent(null);
-        setShowAllModal(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedStudent, showAllModal]);
+  const closeStudentModal = useCallback(() => setSelectedStudent(null), []);
+  const closeAllModal = useCallback(() => setShowAllModal(false), []);
+  const studentModalRef = useAccessibleModal<HTMLDivElement>(
+    Boolean(selectedStudent),
+    closeStudentModal
+  );
+  const allModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeAllModal);
 
   if (achieversConfig && achieversConfig.enabled === false) {
     return null;
@@ -203,16 +200,16 @@ export default function PublicBestStudentsSection({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span className="text-slate-400">রোল নং:</span>
-                    <span className="font-bold text-slate-800 dark:text-slate-200">{student.roll}</span>
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-600 dark:text-slate-400">রোল নং:</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">{student.roll}</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span className="text-slate-400">শিক্ষাবর্ষ:</span>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">{student.year}</span>
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-600 dark:text-slate-400">শিক্ষাবর্ষ:</span>
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{student.year}</span>
                   </div>
-                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
-                    <span className="text-slate-400">ফলাফল:</span>
+                  <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
+                    <span className="text-slate-600 dark:text-slate-400">ফলাফল:</span>
                     <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400">{student.gpa}</span>
                   </div>
                 </div>
@@ -254,10 +251,13 @@ export default function PublicBestStudentsSection({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-student-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setSelectedStudent(null)}
+          onClick={closeStudentModal}
         >
           <div
+            ref={studentModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
@@ -265,11 +265,11 @@ export default function PublicBestStudentsSection({
 
             <button
               type="button"
-              onClick={() => setSelectedStudent(null)}
+              onClick={closeStudentModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <div className="flex flex-col items-center text-center mt-2">
@@ -279,7 +279,10 @@ export default function PublicBestStudentsSection({
                 className="w-22 h-22 rounded-full border-4 border-[#0B5D3B] shadow-md mb-3"
                 textClassName="text-3xl"
               />
-              <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              <h3
+                id="public-student-modal-title"
+                className="text-xl font-extrabold text-slate-900 dark:text-white"
+              >
                 {selectedStudent.name}
               </h3>
               <p className="text-xs text-[#0B5D3B] dark:text-emerald-400 font-bold mt-0.5">
@@ -326,32 +329,38 @@ export default function PublicBestStudentsSection({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-all-students-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowAllModal(false)}
+          onClick={closeAllModal}
         >
           <div
+            ref={allModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col p-6 shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/70 flex items-center justify-center text-amber-600 border border-amber-200 dark:border-amber-800">
-                  <Trophy className="w-5 h-5" />
+                  <Trophy className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  <h3
+                    id="public-all-students-modal-title"
+                    className="text-lg font-extrabold text-slate-900 dark:text-white"
+                  >
                     সকল কৃতী ও সেরা ছাত্র/ছাত্রীদের তালিকা
                   </h3>
-                  <p className="text-xs text-slate-500">মেধা তালিকায় উত্তীর্ণ গর্বিত শিক্ষার্থীবৃন্দ</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">মেধা তালিকায় উত্তীর্ণ গর্বিত শিক্ষার্থীবৃন্দ</p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAllModal(false)}
+                onClick={closeAllModal}
                 aria-label="বন্ধ করুন"
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 

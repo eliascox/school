@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Award,
@@ -21,6 +21,7 @@ import {
   getEnglishAddress,
 } from '@/services/settingsService';
 import { landingPageService } from '@/services/landingPageService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { formatPortalNumber, PortalLang, toBanglaDigits } from '@/lib/resultPortalUtils';
 
 export type PublicPortalKey = 'notices' | 'admission' | 'result' | 'verify' | 'login';
@@ -45,7 +46,7 @@ export function PublicPortalHeader({
   const [fallbackAddress, setFallbackAddress] = useState('বরইতলী, চকরিয়া, কক্সবাজার');
   const [fallbackLogo, setFallbackLogo] = useState('/logo.png');
   const [fallbackEiin, setFallbackEiin] = useState('106184');
-  const [logoError, setLogoError] = useState(false);
+  const [failedLogoSrc, setFailedLogoSrc] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isBn = lang === 'bn';
@@ -70,12 +71,9 @@ export function PublicPortalHeader({
     return () => unsub();
   }, []);
 
-  useEffect(() => {
-    if (propSettings) setLiveSettings(propSettings);
-  }, [propSettings]);
-
   const effectiveSettings = propSettings || liveSettings;
   const schoolLogo = effectiveSettings?.schoolLogo || fallbackLogo || '/logo.png';
+  const logoError = Boolean(schoolLogo && failedLogoSrc === schoolLogo);
   const schoolName = isBn
     ? effectiveSettings?.schoolName?.trim() || fallbackSchoolName
     : getEnglishSchoolName(effectiveSettings, fallbackSchoolName);
@@ -85,18 +83,10 @@ export function PublicPortalHeader({
   const eiin = effectiveSettings?.eiin?.trim() || fallbackEiin;
   const estdYear = effectiveSettings?.estdYear?.trim() || '';
 
-  useEffect(() => {
-    setLogoError(false);
-  }, [schoolLogo]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [mobileMenuOpen]);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
+  const mobileMenuRef = useAccessibleModal<HTMLDivElement>(mobileMenuOpen, closeMobileMenu, {
+    lockScroll: false,
+  });
 
   const navItems: Array<{
     key: PublicPortalKey | 'home' | 'mobile';
@@ -168,7 +158,7 @@ export function PublicPortalHeader({
                     src={schoolLogo}
                     alt={schoolName}
                     className="w-full h-full object-contain"
-                    onError={() => setLogoError(true)}
+                    onError={() => setFailedLogoSrc(schoolLogo)}
                   />
                 ) : (
                   <GraduationCap className="w-5 h-5 text-[#0B5D3B] dark:text-emerald-400" />
@@ -227,26 +217,28 @@ export function PublicPortalHeader({
               <div
                 className="inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700"
                 role="group"
-                aria-label="Language Switcher"
+                aria-label="ভাষা পরিবর্তন"
               >
                 <button
                   type="button"
+                  aria-pressed={isBn}
                   onClick={() => onLangChange('bn')}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     isBn
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   বাংলা
                 </button>
                 <button
                   type="button"
+                  aria-pressed={!isBn}
                   onClick={() => onLangChange('en')}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                     !isBn
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   EN
@@ -257,40 +249,47 @@ export function PublicPortalHeader({
             {/* Login CTA */}
             <Link
               href="/login"
-              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-xs transition active:scale-[0.98]"
+              className="hidden sm:inline-flex items-center gap-1.5 min-h-[40px] text-xs font-bold px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-xs transition active:scale-[0.98]"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#F4B400] dark:text-white" />
+              <LogIn className="w-3.5 h-3.5 text-[#F4B400] dark:text-white" aria-hidden="true" />
               <span>{isBn ? 'লগইন' : 'Login'}</span>
             </Link>
 
-            {/* Mobile Menu Button */}
+            {/* Mobile Menu Button (44×44px WCAG Touch Target) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+              className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition cursor-pointer"
               aria-label={mobileMenuOpen ? 'মেনু বন্ধ করুন' : 'মেনু খুলুন'}
               aria-expanded={mobileMenuOpen}
+              aria-controls="public-portal-mobile-nav"
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Opaque Pearl Sheet */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-xl">
-            <div className="grid grid-cols-2 gap-2">
+          <div
+            id="public-portal-mobile-nav"
+            ref={mobileMenuRef}
+            tabIndex={-1}
+            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-xl"
+          >
+            <nav aria-label="মোবাইল পোর্টাল নেভিগেশন" className="grid grid-cols-2 gap-2.5">
               {navItems.map((item) => {
                 const isActive = item.key === activePortal;
                 return (
                   <Link
                     key={item.key}
                     href={item.href}
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
+                    className={`min-h-[44px] flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold border transition ${
                       isActive
                         ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-xs'
-                        : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                        : 'bg-slate-50 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
                     }`}
                   >
                     {item.icon}
@@ -301,12 +300,12 @@ export function PublicPortalHeader({
               <Link
                 href="/login"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white border border-slate-900"
+                className="col-span-2 min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white border border-slate-900"
               >
-                <LogIn className="w-3.5 h-3.5 text-[#F4B400]" />
+                <LogIn className="w-4 h-4 text-[#F4B400]" aria-hidden="true" />
                 <span>{isBn ? 'অ্যাডমিন / শিক্ষক লগইন' : 'Admin / Teacher Login'}</span>
               </Link>
-            </div>
+            </nav>
           </div>
         )}
       </header>
@@ -350,26 +349,29 @@ export function PublicPortalFooter({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[11px] font-bold">
-          <Link href="/" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+        <nav
+          aria-label={isBn ? 'ফুটার নেভিগেশন' : 'Footer navigation'}
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-bold text-slate-600 dark:text-slate-300"
+        >
+          <Link href="/" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'মূল ওয়েবসাইট' : 'Home'}
           </Link>
-          <Link href="/admission" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+          <Link href="/admission" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'অনলাইন ভর্তি' : 'Admission'}
           </Link>
-          <Link href="/result" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+          <Link href="/result" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'ফলাফল' : 'Results'}
           </Link>
-          <Link href="/verify-certificate" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+          <Link href="/verify-certificate" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'সনদ যাচাই' : 'Verify Certificate'}
           </Link>
-          <Link href="/mobile-app" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+          <Link href="/mobile-app" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'মোবাইল অ্যাপ' : 'Mobile App'}
           </Link>
-          <Link href="/login" className="hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
+          <Link href="/login" className="py-2 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
             {isBn ? 'অ্যাডমিন / শিক্ষক লগইন' : 'Staff Login'}
           </Link>
-        </div>
+        </nav>
       </div>
     </footer>
   );

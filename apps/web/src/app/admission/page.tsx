@@ -12,7 +12,6 @@ import {
   MapPin,
   BookOpen,
   Printer,
-  GraduationCap,
   Phone,
   Award,
   X,
@@ -22,9 +21,7 @@ import {
   AlertCircle,
   Calendar,
   RotateCcw,
-  Home,
   ShieldCheck,
-  FileBadge2,
   Lock,
   Search,
   ClipboardCheck,
@@ -469,10 +466,6 @@ export default function PublicOnlineAdmissionPage() {
   );
 
   const schoolName = schoolSettings?.schoolName || 'শিক্ষা প্রতিষ্ঠান';
-  const schoolAddress = schoolSettings?.address || '';
-  const eiinNumber = schoolSettings?.eiin || '';
-  const estdYear = schoolSettings?.estdYear || '';
-  const schoolLogo = schoolSettings?.schoolLogo;
   const currentYear = new Date().getFullYear();
 
   const isGroupDisabled = selectedClass === '6th' || selectedClass === '7th' || selectedClass === '8th';
@@ -510,14 +503,14 @@ export default function PublicOnlineAdmissionPage() {
       <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 flex flex-col">
         {renderInstitutionalHeader()}
 
-        <main className="flex-1 max-w-lg w-full mx-auto px-4 py-16 flex items-center justify-center">
+        <main id="main-content" tabIndex={-1} className="flex-1 max-w-lg w-full mx-auto px-4 py-16 flex items-center justify-center">
           <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 shadow-lg text-center space-y-4 w-full">
             <div className="w-14 h-14 bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded-2xl mx-auto flex items-center justify-center">
-              <Lock size={26} />
+              <Lock size={26} aria-hidden="true" />
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-xl font-extrabold text-slate-900 dark:text-white">
               অনলাইন ভর্তি আবেদন বর্তমানে বন্ধ রয়েছে
-            </h2>
+            </h1>
             <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-sm leading-relaxed">
               {toBanglaDigits(currentYear)} শিক্ষাবর্ষের নতুন অনলাইন ভর্তি কার্যক্রম বর্তমানে স্থগিত রয়েছে। ভর্তিসংক্রান্ত যেকোনো
               তথ্যের জন্য সরাসরি বিদ্যালয় অফিসে যোগাযোগ করুন।
@@ -568,10 +561,10 @@ export default function PublicOnlineAdmissionPage() {
           </div>
 
           <div className="space-y-1.5 max-w-3xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 className="text-[clamp(1.6rem,3.5vw,2.5rem)] font-black tracking-tight text-slate-900 dark:text-white leading-tight">
               অনলাইন শিক্ষার্থী <span className="vibrant-gradient-text">ভর্তি পোর্টাল</span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed max-w-2xl mx-auto">
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
               ৬ষ্ঠ থেকে ১০ম শ্রেণিতে ভর্তির জন্য অনলাইনে আবেদন জমা দিন অথবা পূর্বের আবেদন আইডি/মোবাইল নম্বর দিয়ে স্ট্যাটাস ও A4 স্লিপ সংগ্রহ করুন।
             </p>
           </div>
@@ -585,31 +578,51 @@ export default function PublicOnlineAdmissionPage() {
                 className="inline-flex items-center p-1 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm"
               >
                 <button
+                  id="admission-tab-apply"
                   type="button"
                   role="tab"
                   aria-selected={portalTab === 'apply'}
+                  aria-controls="admission-panel-apply"
+                  tabIndex={portalTab === 'apply' ? 0 : -1}
                   onClick={() => setPortalTab('apply')}
-                  className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      setPortalTab('track');
+                      document.getElementById('admission-tab-track')?.focus();
+                    }
+                  }}
+                  className={`min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                     portalTab === 'apply'
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0B5D3B]'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B]'
                   }`}
                 >
-                  <UserPlus className="w-4 h-4" />
+                  <UserPlus className="w-4 h-4" aria-hidden="true" />
                   <span>নতুন ভর্তি আবেদন</span>
                 </button>
                 <button
+                  id="admission-tab-track"
                   type="button"
                   role="tab"
                   aria-selected={portalTab === 'track'}
+                  aria-controls="admission-panel-track"
+                  tabIndex={portalTab === 'track' ? 0 : -1}
                   onClick={() => setPortalTab('track')}
-                  className={`inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      setPortalTab('apply');
+                      document.getElementById('admission-tab-apply')?.focus();
+                    }
+                  }}
+                  className={`min-h-[44px] sm:min-h-[40px] inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
                     portalTab === 'track'
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-[#0B5D3B]'
+                      : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B]'
                   }`}
                 >
-                  <ClipboardCheck className="w-4 h-4" />
+                  <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
                   <span>আবেদন ট্র্যাক ও স্লিপ</span>
                 </button>
               </div>
@@ -621,18 +634,23 @@ export default function PublicOnlineAdmissionPage() {
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* 📋 MAIN OVERLAPPING APPLICATION WORKSPACE                     */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-6 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:max-w-none print:w-full print:space-y-0">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-6 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:max-w-none print:w-full print:space-y-0">
         {!isSubmitted && portalTab === 'track' ? (
           /* ═══════════════════════════════════════════════════════ */
           /* 🔎 TRACK SUBMITTED APPLICATION & RE-PRINT SLIP          */
           /* ═══════════════════════════════════════════════════════ */
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/5 overflow-hidden print:hidden animate-fade-in">
+          <div
+            role="tabpanel"
+            id="admission-panel-track"
+            aria-labelledby="admission-tab-track"
+            className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/5 overflow-hidden print:hidden animate-fade-in"
+          >
             <div className="px-6 py-4 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-white">
-                <Search className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+                <Search className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
                 <span>জমাকৃত ভর্তি আবেদন অনুসন্ধান করুন</span>
               </div>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 আবেদন আইডি (APP-2026-...) অথবা অভিভাবকের মোবাইল নম্বর
               </span>
             </div>
@@ -640,14 +658,19 @@ export default function PublicOnlineAdmissionPage() {
             <div className="p-6 sm:p-8 space-y-6">
               <form onSubmit={handleTrackSearch} className="flex flex-col sm:flex-row gap-3">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <label htmlFor="admission-track-query" className="sr-only">
+                    আবেদন আইডি বা অভিভাবকের মোবাইল নম্বর
+                  </label>
+                  <Search aria-hidden="true" className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
+                    id="admission-track-query"
                     type="text"
                     required
+                    aria-required="true"
                     value={trackQuery}
                     onChange={(e) => setTrackQuery(e.target.value)}
                     placeholder="উদাহরণ: APP-2026-1234 অথবা 018XXXXXXXX বা ০১৮XXXXXXXX"
-                    className="w-full h-12 pl-10 pr-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-white placeholder:font-sans placeholder:font-medium placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] focus:ring-2 focus:ring-emerald-600/20 outline-none transition"
+                    className="w-full h-12 pl-10 pr-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-white placeholder:font-sans placeholder:font-medium placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] transition"
                   />
                 </div>
                 <button
@@ -834,7 +857,12 @@ export default function PublicOnlineAdmissionPage() {
           /* ═══════════════════════════════════════════════════════ */
           /* 📝 CLEAN INSTITUTIONAL SINGLE-PAGE ADMISSION FORM       */
           /* ═══════════════════════════════════════════════════════ */
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/8 dark:shadow-black/40 overflow-hidden print:hidden">
+          <div
+            role="tabpanel"
+            id="admission-panel-apply"
+            aria-labelledby="admission-tab-apply"
+            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xl shadow-slate-900/8 dark:shadow-black/40 overflow-hidden print:hidden"
+          >
             {/* Compact 4-Section Indicator Strip with Visual Progress Meter */}
             <div className="px-5 sm:px-8 py-4 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -851,16 +879,16 @@ export default function PublicOnlineAdmissionPage() {
                       onClick={() =>
                         document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                       }
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                      className={`min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition cursor-pointer ${
                         s.done
                           ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70'
-                          : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
                       }`}
                     >
                       {s.done ? (
-                        <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 size={12} aria-hidden="true" className="text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <span className="w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-black inline-flex items-center justify-center">
+                        <span aria-hidden="true" className="w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-black inline-flex items-center justify-center">
                           {s.num}
                         </span>
                       )}
@@ -868,11 +896,18 @@ export default function PublicOnlineAdmissionPage() {
                     </button>
                   ))}
                 </div>
-                <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400">
+                <span className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
                   অগ্রগতি: {toBanglaDigits(progressPercent)}% ({toBanglaDigits(stepStatus.completedCount)}/৪ ধাপ)
                 </span>
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden">
+              <div
+                role="progressbar"
+                aria-valuenow={progressPercent}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="ভর্তি ফর্ম পূরণের অগ্রগতি"
+                className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-700 overflow-hidden"
+              >
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#0B5D3B] via-emerald-500 to-teal-400 transition-all duration-500"
                   style={{ width: `${progressPercent}%` }}
@@ -882,8 +917,12 @@ export default function PublicOnlineAdmissionPage() {
 
             {/* Inline Validation Notice */}
             {errorNotice && (
-              <div className="mx-5 sm:mx-8 mt-5 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 rounded-xl text-xs sm:text-sm font-bold flex items-start gap-2.5">
-                <AlertCircle size={18} className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="mx-5 sm:mx-8 mt-5 p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 rounded-xl text-xs sm:text-sm font-bold flex items-start gap-2.5"
+              >
+                <AlertCircle size={18} aria-hidden="true" className="text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <span>{errorNotice}</span>
               </div>
             )}
@@ -893,13 +932,13 @@ export default function PublicOnlineAdmissionPage() {
               <section id="admission-step-1" className="scroll-mt-24 space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div className="flex items-center gap-2.5">
-                    <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center font-black text-xs">
+                    <span aria-hidden="true" className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center font-black text-xs">
                       ১
                     </span>
-                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                      <BookOpen className="text-[#0B5D3B] dark:text-emerald-400" size={16} />
+                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                      <BookOpen className="text-[#0B5D3B] dark:text-emerald-400" size={16} aria-hidden="true" />
                       ভর্তির শ্রেণি ও শাখা সংক্রান্ত তথ্য
-                    </h3>
+                    </h2>
                   </div>
                 </div>
 

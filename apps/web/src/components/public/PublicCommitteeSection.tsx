@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Users,
   Calendar,
@@ -17,6 +17,7 @@ import {
   CommitteeMember,
   DEFAULT_COMMITTEE_MEMBERS,
 } from '@/services/settingsService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import InitialsAvatar from './InitialsAvatar';
 
 interface PublicCommitteeSectionProps {
@@ -26,20 +27,19 @@ interface PublicCommitteeSectionProps {
 export default function PublicCommitteeSection({
   committeeMembers: propMembers,
 }: PublicCommitteeSectionProps = {}) {
-  const [committeeMembers, setCommitteeMembers] = useState<CommitteeMember[]>(
-    propMembers && propMembers.length > 0 ? propMembers : DEFAULT_COMMITTEE_MEMBERS
+  const [subscribedMembers, setSubscribedMembers] = useState<CommitteeMember[]>(
+    DEFAULT_COMMITTEE_MEMBERS
   );
   const [selectedMember, setSelectedMember] = useState<CommitteeMember | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
 
   useEffect(() => {
     if (propMembers !== undefined) {
-      setCommitteeMembers(propMembers.length > 0 ? propMembers : DEFAULT_COMMITTEE_MEMBERS);
       return;
     }
     const unsub = settingsService.subscribe((s) => {
       if (s.committeeMembers) {
-        setCommitteeMembers(
+        setSubscribedMembers(
           s.committeeMembers.length > 0 ? s.committeeMembers : DEFAULT_COMMITTEE_MEMBERS
         );
       }
@@ -47,17 +47,20 @@ export default function PublicCommitteeSection({
     return () => unsub();
   }, [propMembers]);
 
-  useEffect(() => {
-    if (!selectedMember && !showAllModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedMember(null);
-        setShowAllModal(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedMember, showAllModal]);
+  const committeeMembers =
+    propMembers !== undefined
+      ? propMembers.length > 0
+        ? propMembers
+        : DEFAULT_COMMITTEE_MEMBERS
+      : subscribedMembers;
+
+  const closeMemberModal = useCallback(() => setSelectedMember(null), []);
+  const closeAllModal = useCallback(() => setShowAllModal(false), []);
+  const memberModalRef = useAccessibleModal<HTMLDivElement>(
+    Boolean(selectedMember),
+    closeMemberModal
+  );
+  const allModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeAllModal);
 
   return (
     <section
@@ -150,19 +153,19 @@ export default function PublicCommitteeSection({
                     {(member.joiningDate || member.tenure) && (
                       <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-700/60 space-y-1.5 text-xs">
                         {member.joiningDate && (
-                          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                            <Calendar className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                            <Calendar className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
                             <span>
-                              <span className="text-slate-400">যোগদান: </span>
+                              <span className="text-slate-600 dark:text-slate-400">যোগদান: </span>
                               <span className="font-semibold">{member.joiningDate}</span>
                             </span>
                           </div>
                         )}
                         {member.tenure && (
-                          <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
-                            <ShieldCheck className="w-3.5 h-3.5 text-[#F4B400] shrink-0" />
+                          <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
+                            <ShieldCheck className="w-3.5 h-3.5 text-[#F4B400] shrink-0" aria-hidden="true" />
                             <span>
-                              <span className="text-slate-400">মেয়াদকাল: </span>
+                              <span className="text-slate-600 dark:text-slate-400">মেয়াদকাল: </span>
                               <span className="font-semibold">{member.tenure}</span>
                             </span>
                           </div>
@@ -172,25 +175,25 @@ export default function PublicCommitteeSection({
                   </div>
 
                   <div className="mt-5 pt-3.5 border-t border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       {member.phone && (
                         <a
                           href={`tel:${member.phone}`}
                           aria-label={`${member.name} কে কল করুন`}
-                          className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 text-[#0B5D3B] dark:text-emerald-400 hover:bg-[#0B5D3B] hover:text-white flex items-center justify-center border border-slate-200 dark:border-slate-600 transition"
+                          className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 text-[#0B5D3B] dark:text-emerald-400 hover:bg-[#0B5D3B] hover:text-white flex items-center justify-center border border-slate-200 dark:border-slate-600 transition"
                           title="ফোন কল"
                         >
-                          <Phone className="w-3.5 h-3.5" />
+                          <Phone className="w-4 h-4" aria-hidden="true" />
                         </a>
                       )}
                       {member.email && (
                         <a
                           href={`mailto:${member.email}`}
                           aria-label={`${member.name} এর ইমেইল`}
-                          className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 text-[#0B5D3B] dark:text-emerald-400 hover:bg-[#0B5D3B] hover:text-white flex items-center justify-center border border-slate-200 dark:border-slate-600 transition"
+                          className="w-10 h-10 rounded-xl bg-white dark:bg-slate-700 text-[#0B5D3B] dark:text-emerald-400 hover:bg-[#0B5D3B] hover:text-white flex items-center justify-center border border-slate-200 dark:border-slate-600 transition"
                           title="ইমেইল"
                         >
-                          <Mail className="w-3.5 h-3.5" />
+                          <Mail className="w-4 h-4" aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -198,10 +201,10 @@ export default function PublicCommitteeSection({
                     <button
                       type="button"
                       onClick={() => setSelectedMember(member)}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0B5D3B] hover:text-[#08492e] dark:text-emerald-400 cursor-pointer"
+                      className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-2 rounded-lg text-xs font-bold text-[#0B5D3B] hover:text-[#08492e] dark:text-emerald-400 cursor-pointer"
                     >
                       <span>প্রোফাইল</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -230,21 +233,24 @@ export default function PublicCommitteeSection({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-committee-member-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setSelectedMember(null)}
+          onClick={closeMemberModal}
         >
           <div
+            ref={memberModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#0B5D3B] via-[#F4B400] to-[#0B5D3B]" />
             <button
               type="button"
-              onClick={() => setSelectedMember(null)}
+              onClick={closeMemberModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mt-1">
@@ -258,7 +264,10 @@ export default function PublicCommitteeSection({
                 <span className="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-[#0B5D3B] border border-emerald-200">
                   {selectedMember.role}
                 </span>
-                <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                <h3
+                  id="public-committee-member-title"
+                  className="text-xl font-extrabold text-slate-900 dark:text-white"
+                >
                   {selectedMember.name}
                 </h3>
                 <p className="text-xs text-slate-500">বিদ্যালয় পরিচালনা পর্ষদ</p>
@@ -322,24 +331,30 @@ export default function PublicCommitteeSection({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-all-committee-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowAllModal(false)}
+          onClick={closeAllModal}
         >
           <div
+            ref={allModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col p-6 shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
-              <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+              <h3
+                id="public-all-committee-title"
+                className="text-lg font-extrabold text-slate-900 dark:text-white"
+              >
                 ম্যানেজিং কমিটির সকল সদস্যবৃন্দ
               </h3>
               <button
                 type="button"
-                onClick={() => setShowAllModal(false)}
+                onClick={closeAllModal}
                 aria-label="বন্ধ করুন"
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 

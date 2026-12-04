@@ -17,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { examService, ExamItem } from '@/services/examService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
-import { teacherRBACService, SubjectAssignment } from '@/services/teacherRBACService';
+import { teacherRBACService } from '@/services/teacherRBACService';
 import { curriculumService } from '@/services/curriculumService';
 import {
   OmrExamSession,
@@ -55,7 +55,6 @@ export default function OmrStudioAndScannerPage() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [userSession, setUserSession] = useState<UserSession | null>(null);
-  const [teacherAssignments, setTeacherAssignments] = useState<SubjectAssignment[]>([]);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [exams, setExams] = useState<ExamItem[]>([]);
 
@@ -85,7 +84,6 @@ export default function OmrStudioAndScannerPage() {
       return;
     }
     setUserSession(active);
-    setTeacherAssignments(teacherRBACService.getSubjectAssignments());
     setSchoolSettings(settingsService.getSettings());
 
     const examList = examService.getActiveExams();
@@ -130,12 +128,12 @@ export default function OmrStudioAndScannerPage() {
   const myAllAssignedSubjects = useMemo(() => {
     if (!isTeacher || !teacherIdentifier) return [];
     return teacherRBACService.getTeacherAssignedSubjects(teacherIdentifier);
-  }, [isTeacher, teacherIdentifier, teacherAssignments]);
+  }, [isTeacher, teacherIdentifier]);
 
   const myAssignedSubjectsForGrade = useMemo(() => {
     if (!isTeacher || !teacherIdentifier) return [];
     return teacherRBACService.getTeacherAssignedSubjects(teacherIdentifier, selectedGrade);
-  }, [isTeacher, teacherIdentifier, selectedGrade, teacherAssignments]);
+  }, [isTeacher, teacherIdentifier, selectedGrade]);
 
   // Auto-switch teacher to their first assigned class if current class has no subjects
   useEffect(() => {

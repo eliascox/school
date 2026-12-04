@@ -4,30 +4,22 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Edit3,
   Save,
-  CheckCircle2,
   Search,
   BookOpen,
-  Users,
-  Printer,
-  Sparkles,
   Award,
   Download,
   Upload,
   FileSpreadsheet,
-  ArrowRight,
   UserX,
-  UserCheck,
-  ShieldCheck,
-  RefreshCw,
   FileText,
   SlidersHorizontal,
   Layers
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { studentService, Student } from '@/services/studentService';
+import { studentService } from '@/services/studentService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
-import { teacherRBACService, SubjectAssignment } from '@/services/teacherRBACService';
+import { teacherRBACService } from '@/services/teacherRBACService';
 import {
   getStudentReligion,
   getReligionSubjectKeys,
@@ -99,9 +91,7 @@ export default function BulkMarkEntryPage() {
   const [entryMode, setEntryMode] = useState<'breakdown' | 'total'>('breakdown');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
   const [session, setSession] = useState<UserSession | null>(null);
-  const [teacherAssignments, setTeacherAssignments] = useState<SubjectAssignment[]>([]);
 
   const [studentRows, setStudentRows] = useState<StudentBulkRow[]>([]);
 
@@ -114,7 +104,6 @@ export default function BulkMarkEntryPage() {
       return;
     }
     setSession(s);
-    setTeacherAssignments(teacherRBACService.getSubjectAssignments());
   }, [router]);
 
   const isAdminRole = session?.role === 'admin';
@@ -136,7 +125,7 @@ export default function BulkMarkEntryPage() {
       return teacherRBACService.validateSubjectOwnership(teacherIdentifier, selectedGrade, targetRelSub);
     }
     return teacherRBACService.validateSubjectOwnership(teacherIdentifier, selectedGrade, subName);
-  }, [isAdminRole, isTeacherRole, teacherIdentifier, selectedGrade, teacherAssignments]);
+  }, [isAdminRole, isTeacherRole, teacherIdentifier, selectedGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
 
@@ -168,7 +157,7 @@ export default function BulkMarkEntryPage() {
         setSelectedBranch('A');
       }
     }
-  }, [selectedGrade]);
+  }, [selectedGrade, selectedBranch]);
 
   const subjects = useMemo(
     () => getDynamicConfiguredSubjects(selectedGrade, selectedGroup),
@@ -262,7 +251,7 @@ export default function BulkMarkEntryPage() {
     });
 
     setStudentRows(rows);
-  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, subjects]);
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, subjects, isClass9or10]);
 
   // Handle single cell total mark update
   const handleCellMarkChange = (studentId: string, subCode: string, subFullMarks: number, value: number) => {
@@ -462,8 +451,6 @@ export default function BulkMarkEntryPage() {
         saveSingleSubjectToStorage(sub.code, studentRows);
       }
     });
-    setSaveSuccessMsg(true);
-    setTimeout(() => setSaveSuccessMsg(false), 3000);
   };
 
   // Download Sample CSV / Excel Template
@@ -612,8 +599,6 @@ export default function BulkMarkEntryPage() {
       subjects.forEach((sub) => {
         saveSingleSubjectToStorage(sub.code, updatedRows);
       });
-      setSaveSuccessMsg(true);
-      setTimeout(() => setSaveSuccessMsg(false), 3000);
     };
 
     reader.readAsText(file, 'UTF-8');

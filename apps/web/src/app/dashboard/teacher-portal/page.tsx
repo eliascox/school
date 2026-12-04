@@ -5,6 +5,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -229,9 +230,40 @@ function TeacherPortalContent() {
     setTimeout(() => setAlertMsg(null), 4500);
   }, []);
 
-  const handleSwitchTab = (nextTab: TeacherPortalTab) => {
+  const tabRefs = useRef<Partial<Record<TeacherPortalTab, HTMLButtonElement | null>>>({});
+
+  const handleSwitchTab = useCallback((nextTab: TeacherPortalTab) => {
     setActiveTab(nextTab);
     syncUrlQueryParams('/dashboard/teacher-portal', { tab: nextTab });
+  }, []);
+
+  useEffect(() => {
+    const activeEl = tabRefs.current[activeTab];
+    if (!activeEl) return;
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    activeEl.scrollIntoView({
+      behavior: prefersReduced ? 'auto' : 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [activeTab]);
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    const total = PORTAL_NAV_TABS.length;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % total;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + total) % total;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = total - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetTab = PORTAL_NAV_TABS[nextIdx].id;
+      handleSwitchTab(targetTab);
+      tabRefs.current[targetTab]?.focus();
+    }
   };
 
   // ─── Data Loader (Strict RBAC Scoping Preserved) ──────────────────────────
@@ -452,98 +484,115 @@ function TeacherPortalContent() {
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* FLUSH STICKY EXECUTIVE TEACHER NAVIGATION BAR                     */}
         {/* ══════════════════════════════════════════════════════════════════ */}
-        <div className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:shadow-none print:hidden">
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
-            {/* Horizontally Scrollable Daily Workflow Tabs */}
-            <div
-              role="tablist"
-              aria-label="শিক্ষক পোর্টাল নেভিগেশন"
-              className="flex items-center gap-1 overflow-x-auto tab-scroll flex-1 min-w-0"
-            >
-              {PORTAL_NAV_TABS.map((tab) => {
-                const isActive = activeTab === tab.id;
-                let badgeText: string | null = null;
-                let badgeTone: 'neutral' | 'amber' | 'rose' | 'emerald' =
-                  'neutral';
+        <nav
+          aria-label="শিক্ষক পোর্টাল মেনু"
+          className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:shadow-none print:hidden"
+        >
+          <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2.5 sm:gap-3">
+            {/* Horizontally Scrollable Daily Workflow Tabs with Scroll Affordance */}
+            <div className="relative flex-1 min-w-0">
+              <div
+                role="tablist"
+                aria-label="শিক্ষক পোর্টাল নেভিগেশন"
+                className="flex items-center gap-1.5 overflow-x-auto tab-scroll py-0.5 pr-6"
+              >
+                {PORTAL_NAV_TABS.map((tab, idx) => {
+                  const isActive = activeTab === tab.id;
+                  let badgeText: string | null = null;
+                  let badgeTone: 'neutral' | 'amber' | 'rose' | 'emerald' =
+                    'neutral';
 
-                if (tab.id === 'routine') {
-                  const totalToday =
-                    todayMyRoutines.length + myTodaySubstitutions.length;
-                  if (totalToday > 0) {
-                    badgeText = toBnDigit(totalToday);
-                    badgeTone =
-                      myTodaySubstitutions.length > 0 ? 'amber' : 'neutral';
+                  if (tab.id === 'routine') {
+                    const totalToday =
+                      todayMyRoutines.length + myTodaySubstitutions.length;
+                    if (totalToday > 0) {
+                      badgeText = toBnDigit(totalToday);
+                      badgeTone =
+                        myTodaySubstitutions.length > 0 ? 'amber' : 'neutral';
+                    }
+                  } else if (tab.id === 'marks' && assignments.length > 0) {
+                    badgeText = toBnDigit(assignments.length);
+                  } else if (tab.id === 'students' && isClassTeacher) {
+                    badgeText = toBnDigit(classStudents.length);
+                  } else if (tab.id === 'homework' && activeHomeworkCount > 0) {
+                    badgeText = toBnDigit(activeHomeworkCount);
+                  } else if (tab.id === 'leaves' && pendingLeavesCount > 0) {
+                    badgeText = toBnDigit(pendingLeavesCount);
+                    badgeTone = 'amber';
+                  } else if (tab.id === 'notices' && notices.length > 0) {
+                    badgeText = toBnDigit(notices.length);
+                    badgeTone = urgentNoticesCount > 0 ? 'rose' : 'neutral';
+                  } else if (
+                    tab.id === 'attendance' &&
+                    todayAttendance?.hasRollCall
+                  ) {
+                    badgeText = `${toBnDigit(todayAttendance.rate)}%`;
+                    badgeTone = 'emerald';
                   }
-                } else if (tab.id === 'marks' && assignments.length > 0) {
-                  badgeText = toBnDigit(assignments.length);
-                } else if (tab.id === 'students' && isClassTeacher) {
-                  badgeText = toBnDigit(classStudents.length);
-                } else if (tab.id === 'homework' && activeHomeworkCount > 0) {
-                  badgeText = toBnDigit(activeHomeworkCount);
-                } else if (tab.id === 'leaves' && pendingLeavesCount > 0) {
-                  badgeText = toBnDigit(pendingLeavesCount);
-                  badgeTone = 'amber';
-                } else if (tab.id === 'notices' && notices.length > 0) {
-                  badgeText = toBnDigit(notices.length);
-                  badgeTone = urgentNoticesCount > 0 ? 'rose' : 'neutral';
-                } else if (
-                  tab.id === 'attendance' &&
-                  todayAttendance?.hasRollCall
-                ) {
-                  badgeText = `${toBnDigit(todayAttendance.rate)}%`;
-                  badgeTone = 'emerald';
-                }
 
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => handleSwitchTab(tab.id)}
-                    className={`h-9 px-3 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 border ${
-                      isActive
-                        ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
-                        : 'bg-transparent text-slate-600 dark:text-slate-300 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {tab.icon}
-                    {tab.mobileLabel ? (
-                      <>
-                        <span className="sm:hidden">{tab.mobileLabel}</span>
-                        <span className="hidden sm:inline">{tab.label}</span>
-                      </>
-                    ) : (
-                      <span>{tab.label}</span>
-                    )}
+                  return (
+                    <button
+                      key={tab.id}
+                      ref={(el) => {
+                        tabRefs.current[tab.id] = el;
+                      }}
+                      id={`teacher-tab-${tab.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      aria-controls={`teacher-tabpanel-${tab.id}`}
+                      tabIndex={isActive ? 0 : -1}
+                      onClick={() => handleSwitchTab(tab.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                      className={`min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl transition-colors cursor-pointer flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0 border ${
+                        isActive
+                          ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                          : 'bg-transparent text-slate-700 dark:text-slate-200 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span aria-hidden="true">{tab.icon}</span>
+                      {tab.mobileLabel ? (
+                        <>
+                          <span className="sm:hidden">{tab.mobileLabel}</span>
+                          <span className="hidden sm:inline">{tab.label}</span>
+                        </>
+                      ) : (
+                        <span>{tab.label}</span>
+                      )}
 
-                    {tab.id === 'students' && !isClassTeacher && (
-                      <Lock
-                        size={11}
-                        className={isActive ? 'text-white/80' : 'text-slate-400'}
-                      />
-                    )}
+                      {tab.id === 'students' && !isClassTeacher && (
+                        <Lock
+                          size={12}
+                          aria-hidden="true"
+                          className={isActive ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}
+                        />
+                      )}
 
-                    {badgeText !== null && (
-                      <span
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold leading-none font-mono ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : badgeTone === 'amber'
-                            ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300'
-                            : badgeTone === 'rose'
-                            ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
-                            : badgeTone === 'emerald'
-                            ? 'bg-emerald-100 dark:bg-emerald-900/50 text-[#0B5D3B] dark:text-emerald-300'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}
-                      >
-                        {badgeText}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {badgeText !== null && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold leading-none font-mono ${
+                            isActive
+                              ? 'bg-white/20 text-white'
+                              : badgeTone === 'amber'
+                              ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-300'
+                              : badgeTone === 'rose'
+                              ? 'bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
+                              : badgeTone === 'emerald'
+                              ? 'bg-emerald-100 dark:bg-emerald-900/50 text-[#0B5D3B] dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                          }`}
+                        >
+                          {badgeText}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 top-0 bottom-0 w-7 bg-gradient-to-l from-white dark:from-slate-900 to-transparent xl:hidden"
+              />
             </div>
 
             {/* Right: Compact Teacher Identity Chip & Quick Logout */}
@@ -551,25 +600,31 @@ function TeacherPortalContent() {
               <button
                 type="button"
                 onClick={() => handleSwitchTab('profile')}
-                className="hidden md:flex items-center gap-2 h-9 pl-1.5 pr-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer text-left"
+                className="hidden md:flex items-center gap-2 min-h-[44px] sm:min-h-[40px] pl-1.5 pr-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700 transition cursor-pointer text-left"
                 title="প্রোফাইল ও নিরাপত্তা দেখুন"
+                aria-label={`${teacherName} — প্রোফাইল ও নিরাপত্তা দেখুন`}
               >
                 {teacher?.photoUrl ? (
                   <img
                     src={teacher.photoUrl}
-                    alt={teacherName}
-                    className="w-6 h-6 rounded-lg object-cover shrink-0"
+                    alt=""
+                    width={28}
+                    height={28}
+                    className="w-7 h-7 rounded-lg object-cover shrink-0"
                   />
                 ) : (
-                  <span className="w-6 h-6 rounded-lg bg-[#0B5D3B] text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="w-7 h-7 rounded-lg bg-[#0B5D3B] text-white text-xs font-extrabold flex items-center justify-center shrink-0"
+                  >
                     {teacherName.charAt(0) || 'শ'}
                   </span>
                 )}
                 <div className="leading-tight max-w-[130px]">
-                  <p className="text-[11px] font-extrabold text-slate-900 dark:text-white truncate">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                     {teacherName}
                   </p>
-                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
                     {designation}
                   </p>
                 </div>
@@ -580,24 +635,25 @@ function TeacherPortalContent() {
                 onClick={handleLogout}
                 title="লগআউট করুন"
                 aria-label="লগআউট করুন"
-                className="h-9 px-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-600 dark:text-slate-300 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[40px] px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-950/50 text-slate-700 dark:text-slate-200 hover:text-rose-700 dark:hover:text-rose-300 border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-800 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
               >
-                <LogOut size={14} />
+                <LogOut size={15} aria-hidden="true" />
                 <span className="hidden xl:inline">লগআউট</span>
               </button>
             </div>
           </div>
-        </div>
+        </nav>
 
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* MAIN WORKSPACE CONTAINER                                          */}
         {/* ══════════════════════════════════════════════════════════════════ */}
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-4">
-          {/* Calm Inline Feedback Alert (No bouncy gimmicks) */}
+        <div className="max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 pt-5 space-y-4">
+          {/* Calm Inline Feedback Alert (Proper ARIA Live Region) */}
           {alertMsg && (
             <div
-              role="status"
-              className={`px-4 py-3 rounded-xl text-xs font-bold flex items-center gap-2.5 border print:hidden ${
+              role={alertMsg.type === 'error' ? 'alert' : 'status'}
+              aria-live={alertMsg.type === 'error' ? 'assertive' : 'polite'}
+              className={`px-4 py-3 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2.5 border print:hidden ${
                 alertMsg.type === 'success'
                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60'
                   : 'bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200 border-rose-200 dark:border-rose-800/60'
@@ -606,11 +662,13 @@ function TeacherPortalContent() {
               {alertMsg.type === 'success' ? (
                 <CheckCircle2
                   size={16}
+                  aria-hidden="true"
                   className="text-[#0B5D3B] dark:text-emerald-400 shrink-0"
                 />
               ) : (
                 <AlertTriangle
                   size={16}
+                  aria-hidden="true"
                   className="text-rose-600 dark:text-rose-400 shrink-0"
                 />
               )}
@@ -618,15 +676,20 @@ function TeacherPortalContent() {
               <button
                 type="button"
                 onClick={() => setAlertMsg(null)}
-                className="ml-auto p-1 hover:bg-black/5 rounded-lg cursor-pointer"
+                className="ml-auto min-w-[36px] min-h-[36px] flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 rounded-lg cursor-pointer"
                 aria-label="বার্তা বন্ধ করুন"
               >
-                <X size={14} />
+                <X size={15} aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* TAB 1: HOME / TODAY'S OVERVIEW */}
+          <div
+            role="tabpanel"
+            id={`teacher-tabpanel-${activeTab}`}
+            aria-labelledby={`teacher-tab-${activeTab}`}
+          >
+            {/* TAB 1: HOME / TODAY'S OVERVIEW */}
           {activeTab === 'home' && (
             <TeacherPortalHomeTab
               teacher={teacher}
@@ -742,6 +805,7 @@ function TeacherPortalContent() {
               showAlert={showAlert}
             />
           )}
+          </div>
         </div>
       </div>
 

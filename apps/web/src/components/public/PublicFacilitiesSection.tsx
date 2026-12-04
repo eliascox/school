@@ -252,7 +252,7 @@ export default function PublicFacilitiesSection({ facilitiesConfig }: PublicFaci
                   </h3>
 
                   {fac.titleEn && (
-                    <div className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 font-en mt-0.5">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 font-en mt-0.5">
                       {fac.titleEn}
                     </div>
                   )}
@@ -262,12 +262,12 @@ export default function PublicFacilitiesSection({ facilitiesConfig }: PublicFaci
                   </p>
                 </div>
 
-                <div className="mt-5 pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="mt-5 pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
                   <span className="flex items-center gap-1.5 text-[#0B5D3B] dark:text-emerald-400">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>ক্যাম্পাসে সার্বক্ষণিক সচল</span>
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                     সুবিধা #{toBanglaDigits(idx + 1)}
                   </span>
                 </div>

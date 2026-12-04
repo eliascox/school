@@ -539,7 +539,7 @@ function ResultSearchContent() {
           </div>
 
           <div className="space-y-1.5 max-w-3xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 className="text-[clamp(1.6rem,3.5vw,2.5rem)] font-black tracking-tight text-slate-900 dark:text-white leading-tight">
               {isBn ? (
                 <>
                   অনলাইন পরীক্ষার <span className="vibrant-gradient-text">ফলাফল ও মার্কশিট</span>
@@ -547,8 +547,8 @@ function ResultSearchContent() {
               ) : (
                 'Online Examination Results & Academic Transcript'
               )}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed max-w-2xl mx-auto">
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
               {isBn
                 ? 'পরীক্ষা, শ্রেণি এবং শিক্ষার্থীর রোল নম্বর দিয়ে তাৎক্ষণিক ফলাফল দেখুন এবং অফিশিয়াল A4 মার্কশিট প্রিন্ট অথবা PDF ডাউনলোড করুন।'
                 : 'Instantly look up verified examination results by roll number and print or save your official A4 academic transcript as PDF.'}
@@ -556,7 +556,7 @@ function ResultSearchContent() {
           </div>
 
           {activeExams.length > 0 && (
-            <div className="pt-1 flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto">
+            <div role="group" aria-label="পরীক্ষা নির্বাচন" className="pt-1 flex flex-wrap items-center justify-center gap-2 max-w-4xl mx-auto">
               {activeExams.slice(0, 5).map((exam) => {
                 const displayLabel = examService.formatExamNameForDisplay(exam.title);
                 const isSelected =
@@ -567,26 +567,28 @@ function ResultSearchContent() {
                   <button
                     key={exam.id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedExam(exam.title)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer border ${
+                    className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold transition cursor-pointer border ${
                       isSelected
                         ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-md shadow-emerald-900/15'
-                        : 'bg-white dark:bg-slate-800 hover:border-emerald-300 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 hover:border-emerald-300 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700 shadow-2xs'
                     }`}
                   >
                     <span
+                      aria-hidden="true"
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         isPub ? 'bg-emerald-400' : 'bg-amber-400'
                       }`}
                     />
                     <span className="truncate max-w-[200px]">{displayLabel}</span>
                     <span
-                      className={`text-[10px] px-1.5 py-0.5 rounded-full font-extrabold ${
+                      className={`text-[11px] px-1.5 py-0.5 rounded-full font-extrabold ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : isPub
                           ? 'bg-emerald-50 text-[#0B5D3B] dark:bg-emerald-950/80 dark:text-emerald-300'
-                          : 'bg-amber-50 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                          : 'bg-amber-50 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300'
                       }`}
                     >
                       {isPub ? (isBn ? 'প্রকাশিত' : 'Live') : isBn ? 'অপ্রকাশিত' : 'Pending'}
@@ -602,7 +604,7 @@ function ResultSearchContent() {
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* 🔍 MAIN CONTENT CONTAINER                                     */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-8 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:space-y-0 print:max-w-none print:w-full print:block">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-8 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:space-y-0 print:max-w-none print:w-full print:block">
         {/* ─── ELEVATED SEARCH CONSOLE CARD (print:hidden) ─── */}
         <div id="search-section" className="space-y-4 print:hidden">
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xl shadow-slate-900/8 dark:shadow-black/50 overflow-hidden">

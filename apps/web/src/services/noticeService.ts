@@ -25,7 +25,6 @@ class NoticeService {
 
   getNotices(): Notice[] {
     if (typeof window === 'undefined') return [];
-    const isCleared = localStorage.getItem('sms_notices_cleared');
     const stored = localStorage.getItem('sms_notices');
 
     if (stored !== null) {

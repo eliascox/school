@@ -852,7 +852,6 @@ export const teacherAuthService = {
     if (typeof window === 'undefined') return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি' };
 
     const secureHash = await hashPassword(newPassword);
-    let updated = false;
     // Update in sms_rbac_teachers
     const storedRBAC = localStorage.getItem('sms_rbac_teachers');
     if (storedRBAC) {
@@ -860,7 +859,6 @@ export const teacherAuthService = {
         const list = JSON.parse(storedRBAC);
         const next = list.map((t: any) => {
           if (t.id === teacherId) {
-            updated = true;
             return { ...t, passwordHash: secureHash, mustChangePassword: false };
           }
           return t;
@@ -876,7 +874,6 @@ export const teacherAuthService = {
         const list = JSON.parse(storedTch);
         const next = list.map((t: any) => {
           if (t.id === teacherId) {
-            updated = true;
             return { ...t, passwordHash: secureHash, mustChangePassword: false };
           }
           return t;

@@ -155,20 +155,25 @@ function PublicNoticesPortalContent() {
       </section>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 space-y-5">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 space-y-5">
         {/* Search & Category Filter Bar */}
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
           {/* Category Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
+          <div
+            role="group"
+            aria-label="নোটিশ ক্যাটাগরি ফিল্টার"
+            className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar"
+          >
             {categories.map((cat) => (
               <button
                 key={cat}
                 type="button"
+                aria-pressed={activeCategory === cat}
                 onClick={() => setActiveCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
                   activeCategory === cat
                     ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-xs'
-                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-300'
                 }`}
               >
                 {cat}
@@ -178,22 +183,26 @@ function PublicNoticesPortalContent() {
 
           {/* Search Input */}
           <div className="relative w-full lg:w-80 shrink-0">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <label htmlFor="public-notices-search" className="sr-only">
+              নোটিশ অনুসন্ধান (শিরোনাম, স্মারক বা মন্তব্য)
+            </label>
+            <Search aria-hidden="true" className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
-              type="text"
+              id="public-notices-search"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="শিরোনাম, স্মারক বা মন্তব্য খুঁজুন..."
-              className="w-full pl-10 pr-9 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] focus:outline-none transition"
+              className="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] transition"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="অনুসন্ধান মুছুন"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -220,11 +229,11 @@ function PublicNoticesPortalContent() {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="bg-gradient-to-r from-[#0B5D3B] via-emerald-800 to-[#0B5D3B] text-white text-xs font-extrabold tracking-wide">
-                      <th className="py-3.5 px-4 text-center w-[74px]">ক্রমিক</th>
-                      <th className="py-3.5 px-4">বিবরণ</th>
-                      <th className="py-3.5 px-4 w-[165px] whitespace-nowrap">তারিখ</th>
-                      <th className="py-3.5 px-4 text-center w-[150px]">ভিউ</th>
-                      <th className="py-3.5 px-4 w-[220px]">মন্তব্য</th>
+                      <th scope="col" className="py-3.5 px-4 text-center w-[74px]">ক্রমিক</th>
+                      <th scope="col" className="py-3.5 px-4">বিবরণ</th>
+                      <th scope="col" className="py-3.5 px-4 w-[165px] whitespace-nowrap">তারিখ</th>
+                      <th scope="col" className="py-3.5 px-4 text-center w-[150px]">ভিউ</th>
+                      <th scope="col" className="py-3.5 px-4 w-[220px]">মন্তব্য</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800 text-sm">
@@ -272,7 +281,7 @@ function PublicNoticesPortalContent() {
                                 </span>
                               )}
                               {notice.refNo && (
-                                <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
                                   স্মারক: {notice.refNo}
                                 </span>
                               )}
@@ -364,9 +373,9 @@ function PublicNoticesPortalContent() {
                     </div>
 
                     <div className="space-y-1">
-                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
+                      <h2 className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
                         {notice.title}
-                      </h3>
+                      </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
                         {notice.description}
                       </p>

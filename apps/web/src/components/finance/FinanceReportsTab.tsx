@@ -98,22 +98,28 @@ export function FinanceReportsTab({
     description: '',
   });
 
-  const trialBalance = useMemo(() => financeService.getTrialBalance(), [vouchers, chartOfAccounts]);
+  const trialBalance = useMemo(
+    () => financeService.getTrialBalance({ chartOfAccounts, vouchers }),
+    [vouchers, chartOfAccounts]
+  );
   const incomeStatement = useMemo(
-    () => financeService.getIncomeStatement(fromDate || undefined, toDate || undefined),
+    () => financeService.getIncomeStatement(fromDate || undefined, toDate || undefined, { chartOfAccounts, vouchers }),
     [vouchers, chartOfAccounts, fromDate, toDate]
   );
-  const balanceSheet = useMemo(() => financeService.getBalanceSheet(), [vouchers, chartOfAccounts]);
+  const balanceSheet = useMemo(
+    () => financeService.getBalanceSheet({ chartOfAccounts, vouchers }),
+    [vouchers, chartOfAccounts]
+  );
   const cashBook = useMemo(
-    () => financeService.getCashBook(fromDate || undefined, toDate || undefined),
+    () => financeService.getCashBook(fromDate || undefined, toDate || undefined, { chartOfAccounts, vouchers }),
     [vouchers, chartOfAccounts, fromDate, toDate]
   );
   const bankBook = useMemo(
-    () => financeService.getBankBook(selectedBankBookCode, fromDate || undefined, toDate || undefined),
+    () => financeService.getBankBook(selectedBankBookCode, fromDate || undefined, toDate || undefined, { chartOfAccounts, vouchers }),
     [vouchers, chartOfAccounts, selectedBankBookCode, fromDate, toDate]
   );
   const generalLedger = useMemo(
-    () => financeService.getGeneralLedger(selectedLedgerAccount, fromDate || undefined, toDate || undefined),
+    () => financeService.getGeneralLedger(selectedLedgerAccount, fromDate || undefined, toDate || undefined, { chartOfAccounts, vouchers }),
     [vouchers, chartOfAccounts, selectedLedgerAccount, fromDate, toDate]
   );
   const classWiseDueReport = useMemo(

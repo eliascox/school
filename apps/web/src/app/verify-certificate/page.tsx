@@ -388,7 +388,7 @@ function VerificationContent() {
           </div>
 
           <div className="space-y-1.5 max-w-3xl mx-auto">
-            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+            <h1 className="text-[clamp(1.6rem,3.5vw,2.5rem)] font-black tracking-tight text-slate-900 dark:text-white leading-tight">
               {isBn ? (
                 <>
                   সনদপত্র, প্রশংসাপত্র ও <span className="vibrant-gradient-text">মানি রিসিপ্ট যাচাই</span>
@@ -396,8 +396,8 @@ function VerificationContent() {
               ) : (
                 'Verify Certificates, Testimonials & Digital Receipts'
               )}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-medium leading-relaxed max-w-2xl mx-auto">
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 font-medium leading-relaxed max-w-2xl mx-auto">
               {isBn
                 ? 'প্রতিষ্ঠান কর্তৃক ইস্যুকৃত যেকোনো সনদের আইডি, স্মারক নম্বর, মানি রিসিপ্ট নম্বর অথবা QR কোডের লিঙ্ক প্রবেশ করিয়ে তাৎক্ষণিক বৈধতা যাচাই করুন।'
                 : 'Enter a certificate ID, reference number, payment receipt ID, or paste a QR link to verify authenticity against the institutional registry.'}
@@ -409,19 +409,19 @@ function VerificationContent() {
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* 🔍 MAIN VERIFICATION WORKSPACE                                */}
       {/* ═════════════════════════════════════════════════════════════ */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-7 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:space-y-0 print:max-w-none print:w-full print:block">
+      <main id="main-content" tabIndex={-1} className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-12 pb-12 space-y-7 relative z-20 print:p-0 print:m-0 print:mt-0 print:pb-0 print:space-y-0 print:max-w-none print:w-full print:block">
         {/* ─── ELEVATED VERIFICATION CONSOLE CARD (print:hidden) ─── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl shadow-xl shadow-slate-900/8 dark:shadow-black/50 overflow-hidden print:hidden">
           <div className="px-5 py-3 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-200">
-              <QrCode className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+              <QrCode className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
               <span>
                 {isBn
                   ? 'ভেরিফিকেশন কোড, স্মারক নং বা QR লিঙ্ক লিখুন'
                   : 'Enter Verification Code, Ref No., Receipt ID, or QR Link'}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
               <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
                 CERT-2026-XXXXX
               </span>
@@ -434,10 +434,17 @@ function VerificationContent() {
           <form onSubmit={handleSearch} className="p-5 sm:p-6">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <label htmlFor="verify-cert-query" className="sr-only">
+                  {isBn
+                    ? 'ভেরিফিকেশন কোড, স্মারক নম্বর, রিসিপ্ট আইডি বা QR লিঙ্ক'
+                    : 'Verification Code, Ref No., Receipt ID, or QR Link'}
+                </label>
+                <Search aria-hidden="true" className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  id="verify-cert-query"
                   type="text"
                   required
+                  aria-required="true"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={
@@ -445,13 +452,13 @@ function VerificationContent() {
                       ? 'উদাহরণ: CERT-2026-10293 অথবা REC-2026-0041 অথবা QR লিঙ্ক পেস্ট করুন...'
                       : 'e.g. CERT-2026-10293, REC-2026-0041, or paste verification URL...'
                   }
-                  className="w-full h-12 pl-10 pr-9 bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-white placeholder:font-sans placeholder:font-medium placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0B5D3B] outline-none transition"
+                  className="w-full h-12 pl-10 pr-10 bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold font-mono text-slate-900 dark:text-white placeholder:font-sans placeholder:font-medium placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] transition"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xs p-1 rounded cursor-pointer"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white text-xs rounded-lg cursor-pointer"
                     aria-label={isBn ? 'মুছুন' : 'Clear'}
                   >
                     ✕

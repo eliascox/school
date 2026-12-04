@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   GraduationCap,
   BookOpen,
@@ -14,6 +14,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { TeacherAccount } from '@/services/teacherAuthService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import InitialsAvatar from './InitialsAvatar';
 
 interface PublicTeachersSectionProps {
@@ -86,22 +87,20 @@ const DEFAULT_SAMPLE_TEACHERS: TeacherProfile[] = [
   },
 ];
 
-export default function PublicTeachersSection({ teachers = [] }: PublicTeachersSectionProps) {
+const EMPTY_TEACHERS: TeacherAccount[] = [];
+
+export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: PublicTeachersSectionProps) {
   const [selectedTeacher, setSelectedTeacher] = useState<TeacherProfile | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
-  useEffect(() => {
-    if (!selectedTeacher && !showAllModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedTeacher(null);
-        setShowAllModal(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedTeacher, showAllModal]);
+  const closeTeacherModal = useCallback(() => setSelectedTeacher(null), []);
+  const closeAllModal = useCallback(() => setShowAllModal(false), []);
+  const teacherModalRef = useAccessibleModal<HTMLDivElement>(
+    Boolean(selectedTeacher),
+    closeTeacherModal
+  );
+  const allModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeAllModal);
 
   const allProfiles = useMemo<TeacherProfile[]>(() => {
     if (teachers.length === 0) return DEFAULT_SAMPLE_TEACHERS;
@@ -130,16 +129,15 @@ export default function PublicTeachersSection({ teachers = [] }: PublicTeachersS
 
   const featuredTeachers = allProfiles.slice(0, 4);
 
-  const filteredDirectory = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return allProfiles;
-    return allProfiles.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.designation.toLowerCase().includes(q) ||
-        t.subject.toLowerCase().includes(q)
-    );
-  }, [allProfiles, searchQuery]);
+  const q = searchQuery.trim().toLowerCase();
+  const filteredDirectory = !q
+    ? allProfiles
+    : allProfiles.filter(
+        (t) =>
+          t.name.toLowerCase().includes(q) ||
+          t.designation.toLowerCase().includes(q) ||
+          t.subject.toLowerCase().includes(q)
+      );
 
   return (
     <section
@@ -248,10 +246,13 @@ export default function PublicTeachersSection({ teachers = [] }: PublicTeachersS
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-teacher-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setSelectedTeacher(null)}
+          onClick={closeTeacherModal}
         >
           <div
+            ref={teacherModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
@@ -259,11 +260,11 @@ export default function PublicTeachersSection({ teachers = [] }: PublicTeachersS
 
             <button
               type="button"
-              onClick={() => setSelectedTeacher(null)}
+              onClick={closeTeacherModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-5 mt-1">
@@ -278,7 +279,10 @@ export default function PublicTeachersSection({ teachers = [] }: PublicTeachersS
                 <span className="inline-block px-3 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/80 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                   {selectedTeacher.designation}
                 </span>
-                <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                <h3
+                  id="public-teacher-modal-title"
+                  className="text-xl font-extrabold text-slate-900 dark:text-white"
+                >
                   {selectedTeacher.name}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-center sm:justify-start gap-1.5">
@@ -370,44 +374,57 @@ export default function PublicTeachersSection({ teachers = [] }: PublicTeachersS
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-all-teachers-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowAllModal(false)}
+          onClick={closeAllModal}
         >
           <div
+            ref={allModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-4xl w-full max-h-[85vh] flex flex-col p-5 sm:p-7 shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-[#0B5D3B] dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                  <Users className="w-5 h-5" />
+                  <Users className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">
+                  <h3
+                    id="public-all-teachers-modal-title"
+                    className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white"
+                  >
                     সকল শিক্ষক ও কর্মকর্তাবৃন্দ
                   </h3>
-                  <p className="text-xs text-slate-500">প্রতিষ্ঠানের সর্বমোট শিক্ষক ও কর্মকর্তা তালিকা</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">প্রতিষ্ঠানের সর্বমোট শিক্ষক ও কর্মকর্তা তালিকা</p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAllModal(false)}
+                onClick={closeAllModal}
                 aria-label="বন্ধ করুন"
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
             <div className="pt-4 pb-2 shrink-0">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <label htmlFor="public-teacher-directory-search" className="sr-only">
+                  শিক্ষকের নাম, পদবি বা বিষয় খুঁজুন
+                </label>
+                <Search
+                  aria-hidden="true"
+                  className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                />
                 <input
-                  type="text"
+                  id="public-teacher-directory-search"
+                  type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="শিক্ষকের নাম, পদবি বা বিষয় লিখে খুঁজুন..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B]"
+                  className="w-full h-11 pl-10 pr-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                 />
               </div>
             </div>

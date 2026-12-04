@@ -339,31 +339,51 @@ export default function PublicStats({
               className="inline-flex items-center p-1 rounded-2xl bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 shadow-2xs"
             >
               <button
+                id="stats-tab-overview"
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'overview'}
+                aria-controls="stats-panel-overview"
+                tabIndex={activeTab === 'overview' ? 0 : -1}
                 onClick={() => setActiveTab('overview')}
-                className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    setActiveTab('classes');
+                    document.getElementById('stats-tab-classes')?.focus();
+                  }
+                }}
+                className={`min-h-[44px] sm:min-h-[40px] flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === 'overview'
                     ? 'bg-[#0B5D3B] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'
                 }`}
               >
-                <Landmark className="w-4 h-4" />
+                <Landmark className="w-4 h-4" aria-hidden="true" />
                 <span>এক নজরে মূল অর্জন</span>
               </button>
               <button
+                id="stats-tab-classes"
                 type="button"
                 role="tab"
                 aria-selected={activeTab === 'classes'}
+                aria-controls="stats-panel-classes"
+                tabIndex={activeTab === 'classes' ? 0 : -1}
                 onClick={() => setActiveTab('classes')}
-                className={`flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    setActiveTab('overview');
+                    document.getElementById('stats-tab-overview')?.focus();
+                  }
+                }}
+                className={`min-h-[44px] sm:min-h-[40px] flex items-center gap-2 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                   activeTab === 'classes'
                     ? 'bg-[#0B5D3B] text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-[#0B5D3B] dark:hover:text-emerald-300'
                 }`}
               >
-                <Layers className="w-4 h-4" />
+                <Layers className="w-4 h-4" aria-hidden="true" />
                 <span>শ্রেণিভিত্তিক শিক্ষার্থী</span>
               </button>
             </div>
@@ -372,29 +392,34 @@ export default function PublicStats({
 
         {/* Mode 1: Overview Cards */}
         {activeTab === 'overview' && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 animate-fade-in">
+          <div
+            role="tabpanel"
+            id="stats-panel-overview"
+            aria-labelledby="stats-tab-overview"
+            className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 animate-fade-in"
+          >
             {milestoneData.map((item) => (
               <div
                 key={item.id}
-                className="group relative bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 transition-all duration-300 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_18px_40px_-16px_rgba(11,93,59,0.16)] hover:-translate-y-1 flex flex-col items-center text-center"
+                className="group relative bg-white dark:bg-slate-900 rounded-3xl p-4 sm:p-7 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 transition-all duration-300 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.08)] hover:shadow-[0_18px_40px_-16px_rgba(11,93,59,0.16)] hover:-translate-y-1 flex flex-col items-center text-center"
               >
-                <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-emerald-50 dark:bg-slate-800 border border-emerald-200/80 dark:border-slate-700 flex items-center justify-center mb-4 group-hover:scale-105 transition-transform">
+                <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-emerald-50 dark:bg-slate-800 border border-emerald-200/80 dark:border-slate-700 flex items-center justify-center mb-3 sm:mb-4 group-hover:scale-105 transition-transform">
                   {item.icon}
                 </div>
 
-                <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-mono">
+                <div className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-mono">
                   <span>{item.number}</span>
                   {item.suffix && (
-                    <span className="text-xl sm:text-2xl font-extrabold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">
+                    <span className="text-lg sm:text-2xl font-extrabold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">
                       {item.suffix}
                     </span>
                   )}
                 </div>
 
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white mt-2.5">
+                <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white mt-2">
                   {item.label}
                 </h3>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
                   {item.subtitle}
                 </p>
               </div>
@@ -404,11 +429,16 @@ export default function PublicStats({
 
         {/* Mode 2: Class-wise Cards */}
         {activeTab === 'classes' && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 animate-fade-in">
+          <div
+            role="tabpanel"
+            id="stats-panel-classes"
+            aria-labelledby="stats-tab-classes"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 animate-fade-in"
+          >
             {classData.map((item) => (
               <div
                 key={item.id}
-                className="group relative bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 transition-all duration-300 shadow-xs hover:shadow-lg hover:-translate-y-1 flex flex-col items-center text-center"
+                className="group relative bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 transition-all duration-300 shadow-xs hover:shadow-lg hover:-translate-y-1 flex flex-col items-center text-center"
               >
                 <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-slate-800 border border-emerald-200/80 dark:border-slate-700 flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
                   {item.icon}
@@ -419,13 +449,13 @@ export default function PublicStats({
                   <span className="text-base font-bold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">+</span>
                 </div>
 
-                <h4 className="text-sm font-extrabold text-slate-900 dark:text-white mt-2">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-2">
                   {item.name}
-                </h4>
-                <span className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-400 tracking-wider uppercase mt-0.5">
+                </h3>
+                <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 tracking-wider uppercase mt-0.5">
                   {item.enClass}
                 </span>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-1">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 line-clamp-1">
                   {item.subtitle}
                 </p>
               </div>

@@ -12,9 +12,7 @@ import {
   ShieldCheck,
   Server,
   Zap,
-  HardDrive,
   Bell,
-  Send,
   KeyRound,
   LogOut,
   Lock,
@@ -79,8 +77,9 @@ export default function FirebaseCloudSyncPanel() {
   useEffect(() => {
     setLocalStudentCount(studentService.getAllStudents().length);
     setStatus(firebaseSyncService.getStatus());
-    if (rememberedUser?.email) {
-      setAuthEmail((prev) => prev || rememberedUser.email || '');
+    const rememberedMeta = firebaseSyncService.getRememberedCloudAuthMeta();
+    if (rememberedMeta?.email) {
+      setAuthEmail((prev) => prev || rememberedMeta.email || '');
     }
     const unsubAuth = firebaseSyncService.subscribeCloudAuth((user, ready) => {
       setCloudUser(user);

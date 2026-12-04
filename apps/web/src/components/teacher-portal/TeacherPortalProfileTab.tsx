@@ -199,6 +199,8 @@ export default function TeacherPortalProfileTab({
                 <img
                   src={photoPreview}
                   alt={teacherName}
+                  width={64}
+                  height={64}
                   className="w-16 h-16 rounded-2xl object-cover border border-slate-200 dark:border-slate-700"
                 />
               ) : (
@@ -208,14 +210,15 @@ export default function TeacherPortalProfileTab({
               )}
               {teacher && (
                 <label
-                  title="প্রোফাইল ছবি পরিবর্তন"
-                  className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg bg-[#0B5D3B] hover:bg-emerald-800 text-white flex items-center justify-center shadow-xs cursor-pointer transition"
+                  title="প্রোফাইল ছবি পরিবর্তন করুন"
+                  aria-label="প্রোফাইল ছবি পরিবর্তন করুন"
+                  className="absolute -bottom-2 -right-2 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white flex items-center justify-center shadow-sm cursor-pointer transition focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-[#0B5D3B]"
                 >
-                  <Camera size={13} />
+                  <Camera size={15} aria-hidden="true" />
                   <input
                     type="file"
                     accept="image/*"
-                    className="hidden"
+                    className="sr-only"
                     onChange={handlePhotoUpload}
                   />
                 </label>
@@ -224,14 +227,14 @@ export default function TeacherPortalProfileTab({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <h2 className="font-extrabold text-base text-slate-900 dark:text-white truncate">
+                <h1 className="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white truncate">
                   {teacherName}
-                </h2>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                </h1>
+                <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
                   সক্রিয়
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-semibold mt-0.5">
                 {designation}
               </p>
               <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-mono font-bold">
@@ -242,7 +245,7 @@ export default function TeacherPortalProfileTab({
 
           <form onSubmit={handleSaveProfile} className="p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">
                 ইউজারনেম / মোবাইল
               </span>
               <span className="font-extrabold font-mono text-slate-900 dark:text-white">
@@ -250,7 +253,7 @@ export default function TeacherPortalProfileTab({
               </span>
             </div>
             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">
                 শ্রেণি শিক্ষক দায়িত্ব
               </span>
               <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400 text-right">
@@ -262,7 +265,7 @@ export default function TeacherPortalProfileTab({
               </span>
             </div>
             <div className="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800">
-              <span className="text-slate-500 dark:text-slate-400 font-semibold">
+              <span className="text-slate-600 dark:text-slate-300 font-semibold">
                 বরাদ্দকৃত বিষয়
               </span>
               <span className="font-extrabold text-slate-900 dark:text-white">
@@ -273,22 +276,26 @@ export default function TeacherPortalProfileTab({
             {teacher && (
               <div className="pt-2 space-y-2.5">
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-300 font-bold mb-1">
+                  <label
+                    htmlFor="teacher-profile-dob"
+                    className="block text-slate-700 dark:text-slate-200 font-bold mb-1"
+                  >
                     জন্ম তারিখ (হালনাগাদযোগ্য)
                   </label>
                   <input
+                    id="teacher-profile-dob"
                     type="date"
                     value={dobInput}
                     onChange={(e) => setDobDraft(e.target.value)}
-                    className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                    className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                   />
                 </div>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="w-full h-9 bg-[#0B5D3B] hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  className="w-full min-h-[44px] sm:min-h-[40px] bg-[#0B5D3B] hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl font-bold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
-                  <Save size={14} />
+                  <Save size={14} aria-hidden="true" />
                   <span>
                     {savingProfile
                       ? 'সংরক্ষণ হচ্ছে...'
@@ -305,13 +312,13 @@ export default function TeacherPortalProfileTab({
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
             <div className="flex items-center gap-2.5 border-b border-slate-100 dark:border-slate-800 pb-3">
               <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <KeyRound size={15} />
+                <KeyRound size={15} aria-hidden="true" />
               </div>
               <div>
-                <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
+                <h2 className="font-extrabold text-slate-900 dark:text-white text-sm">
                   পাসওয়ার্ড পরিবর্তন ও নিরাপত্তা
-                </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                   কমপক্ষে ৬ অক্ষরের শক্তিশালী পাসওয়ার্ড ব্যবহার করুন
                 </p>
               </div>
@@ -323,59 +330,74 @@ export default function TeacherPortalProfileTab({
             >
               {session.role === 'teacher' && teacher.passwordHash && (
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">
-                    বর্তমান পাসওয়ার্ড *
+                  <label
+                    htmlFor="teacher-current-password"
+                    className="block text-slate-700 dark:text-slate-300 mb-1"
+                  >
+                    বর্তমান পাসওয়ার্ড <span className="text-rose-600" aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="teacher-current-password"
                     type="password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
                     placeholder="বর্তমান পাসওয়ার্ড লিখুন"
                     required
+                    aria-required="true"
                     autoComplete="current-password"
-                    className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                    className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1">
-                  নতুন পাসওয়ার্ড *
+                <label
+                  htmlFor="teacher-new-password"
+                  className="block text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  নতুন পাসওয়ার্ড <span className="text-rose-600" aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="teacher-new-password"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="ন্যূনতম ৬ অক্ষর"
                   required
+                  aria-required="true"
                   minLength={6}
                   autoComplete="new-password"
-                  className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                  className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1">
-                  নতুন পাসওয়ার্ড নিশ্চিত করুন *
+                <label
+                  htmlFor="teacher-confirm-password"
+                  className="block text-slate-700 dark:text-slate-300 mb-1"
+                >
+                  নতুন পাসওয়ার্ড নিশ্চিত করুন <span className="text-rose-600" aria-hidden="true">*</span>
                 </label>
                 <input
+                  id="teacher-confirm-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="পুনরায় নতুন পাসওয়ার্ড লিখুন"
                   required
+                  aria-required="true"
                   minLength={6}
                   autoComplete="new-password"
-                  className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                  className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="w-full h-9 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 disabled:opacity-60 rounded-xl font-bold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full min-h-[44px] sm:min-h-[40px] bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 disabled:opacity-60 rounded-xl font-bold text-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <ShieldCheck size={14} />
+                <ShieldCheck size={14} aria-hidden="true" />
                 <span>
                   {savingPassword
                     ? 'হালনাগাদ হচ্ছে...'
@@ -390,17 +412,17 @@ export default function TeacherPortalProfileTab({
         <div className="flex flex-col sm:flex-row gap-2.5">
           <Link
             href="/mobile-app"
-            className="flex-1 h-10 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2"
+            className="flex-1 min-h-[44px] bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2"
           >
-            <Smartphone size={15} className="text-[#0B5D3B] dark:text-emerald-400" />
+            <Smartphone size={15} aria-hidden="true" className="text-[#0B5D3B] dark:text-emerald-400" />
             <span>মোবাইল অ্যাপ</span>
           </Link>
           <button
             type="button"
             onClick={onLogout}
-            className="flex-1 h-10 bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+            className="flex-1 min-h-[44px] bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 rounded-xl font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
           >
-            <LogOut size={15} />
+            <LogOut size={15} aria-hidden="true" />
             <span>লগআউট করুন</span>
           </button>
         </div>
@@ -411,24 +433,24 @@ export default function TeacherPortalProfileTab({
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3.5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
-              <Clock size={15} />
+              <Clock size={15} aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
+              <h2 className="font-extrabold text-slate-900 dark:text-white text-sm sm:text-base">
                 আমার সাম্প্রতিক অ্যাকশন লগ (Audit Trail)
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
                 নম্বর এন্ট্রি, ছুটি, প্রোফাইল ও নিরাপত্তা কার্যক্রমের রেকর্ড
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold font-mono">
+          <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold font-mono">
             {toBnDigit(auditLogs.length)}টি লগ
           </span>
         </div>
 
         {auditLogs.length === 0 ? (
-          <div className="py-12 text-center text-xs text-slate-400 font-bold rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800">
+          <div className="py-12 text-center text-xs text-slate-600 dark:text-slate-300 font-bold rounded-xl bg-slate-50/70 dark:bg-slate-950/40 border border-dashed border-slate-200 dark:border-slate-800">
             কোনো সাম্প্রতিক অ্যাকশন লগ নেই।
           </div>
         ) : (
@@ -442,20 +464,21 @@ export default function TeacherPortalProfileTab({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <CheckCircle2
                       size={13}
+                      aria-hidden="true"
                       className="text-[#0B5D3B] dark:text-emerald-400 shrink-0"
                     />
                     <span className="font-extrabold font-mono text-[11px] text-slate-800 dark:text-slate-200">
                       {log.action}
                     </span>
-                    <span className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
                       {log.category}
                     </span>
                   </div>
-                  <p className="text-slate-600 dark:text-slate-400 text-xs font-medium leading-relaxed">
+                  <p className="text-slate-600 dark:text-slate-300 text-xs font-medium leading-relaxed">
                     {log.details}
                   </p>
                 </div>
-                <div className="text-[10px] text-slate-400 font-semibold shrink-0 sm:text-right">
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 font-semibold shrink-0 sm:text-right">
                   <div>
                     {new Date(log.timestamp).toLocaleDateString('bn-BD')}
                   </div>

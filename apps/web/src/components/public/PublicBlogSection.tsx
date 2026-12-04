@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Newspaper, Calendar, User, ArrowRight, X } from 'lucide-react';
 import { BlogConfig } from '@/services/landingPageService';
 import { sanitizePublicImageUrl } from '@/lib/publicLandingUtils';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 
 interface BlogPost {
   id: string;
@@ -70,17 +71,10 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
   const [showAllModal, setShowAllModal] = useState(false);
   const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    if (!selectedPost && !showAllModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedPost(null);
-        setShowAllModal(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedPost, showAllModal]);
+  const closePostModal = useCallback(() => setSelectedPost(null), []);
+  const closeArchiveModal = useCallback(() => setShowAllModal(false), []);
+  const postModalRef = useAccessibleModal<HTMLDivElement>(Boolean(selectedPost), closePostModal);
+  const archiveModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeArchiveModal);
 
   if (blogConfig && blogConfig.enabled === false) {
     return null;
@@ -184,14 +178,14 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
                 </div>
               </div>
 
-              <div className="px-5 pb-5 sm:px-6 sm:pb-6 pt-0">
+              <div className="px-5 pb-4 sm:px-6 sm:pb-5 pt-0">
                 <button
                   type="button"
                   onClick={() => setSelectedPost(post)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 hover:text-[#08492e] group/link transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] py-2 pr-2 text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 hover:text-[#08492e] group/link transition-colors cursor-pointer"
                 >
                   <span>বিস্তারিত পড়ুন</span>
-                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/link:translate-x-1" />
+                  <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover/link:translate-x-1" aria-hidden="true" />
                 </button>
               </div>
             </article>
@@ -202,11 +196,11 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
           <button
             type="button"
             onClick={() => setShowAllModal(true)}
-            className="inline-flex items-center gap-2 px-7 py-3 rounded-full bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[44px] px-7 py-3 rounded-full bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs sm:text-sm shadow-md transition-all cursor-pointer"
           >
-            <Newspaper className="w-4 h-4 text-[#F4B400]" />
+            <Newspaper className="w-4 h-4 text-[#F4B400]" aria-hidden="true" />
             <span>সকল সংবাদ ও ব্লগ ({blogPosts.length}টি)</span>
-            <ArrowRight className="w-4 h-4" />
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -216,10 +210,13 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-blog-post-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setSelectedPost(null)}
+          onClick={closePostModal}
         >
           <div
+            ref={postModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
@@ -227,11 +224,11 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
 
             <button
               type="button"
-              onClick={() => setSelectedPost(null)}
+              onClick={closePostModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 z-20 p-2 rounded-full bg-black/55 text-white hover:bg-black/80 transition cursor-pointer"
+              className="absolute top-4 right-4 z-20 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full bg-black/65 text-white hover:bg-black/85 transition cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
             <div className="overflow-y-auto">
@@ -251,19 +248,22 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
               </div>
 
               <div className="p-6 sm:p-8 space-y-4">
-                <div className="flex items-center gap-4 text-xs text-slate-500 pb-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-4 text-xs text-slate-600 dark:text-slate-300 pb-3 border-b border-slate-200 dark:border-slate-800">
                   <span className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
-                    <User className="w-4 h-4 text-[#0B5D3B]" />
+                    <User className="w-4 h-4 text-[#0B5D3B]" aria-hidden="true" />
                     <span>পোস্টকারী: {selectedPost.author}</span>
                   </span>
-                  <span>•</span>
+                  <span aria-hidden="true">•</span>
                   <span className="flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-[#F4B400]" />
+                    <Calendar className="w-4 h-4 text-[#F4B400]" aria-hidden="true" />
                     <span>{selectedPost.date}</span>
                   </span>
                 </div>
 
-                <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                <h3
+                  id="public-blog-post-modal-title"
+                  className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug"
+                >
                   {selectedPost.title}
                 </h3>
 
@@ -278,8 +278,8 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
                 <div className="pt-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
                   <button
                     type="button"
-                    onClick={() => setSelectedPost(null)}
-                    className="px-5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold text-xs cursor-pointer"
+                    onClick={closePostModal}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-100 font-bold text-xs cursor-pointer"
                   >
                     বন্ধ করুন
                   </button>
@@ -295,32 +295,38 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-blog-archive-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowAllModal(false)}
+          onClick={closeArchiveModal}
         >
           <div
+            ref={archiveModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-3xl w-full max-h-[85vh] flex flex-col p-6 shadow-2xl relative"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950 flex items-center justify-center text-[#0B5D3B] border border-emerald-200 dark:border-emerald-800">
-                  <Newspaper className="w-5 h-5" />
+                  <Newspaper className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  <h3
+                    id="public-blog-archive-modal-title"
+                    className="text-lg font-extrabold text-slate-900 dark:text-white"
+                  >
                     সকল সংবাদ ও ব্লগ আর্কাইভ
                   </h3>
-                  <p className="text-xs text-slate-500">প্রকাশিত সকল প্রতিবেদন ও সংবাদ</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">প্রকাশিত সকল প্রতিবেদন ও সংবাদ</p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowAllModal(false)}
+                onClick={closeArchiveModal}
                 aria-label="বন্ধ করুন"
-                className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -335,11 +341,14 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
                     <img
                       src={getImgSrc(post)}
                       alt={post.title}
+                      width={56}
+                      height={56}
+                      loading="lazy"
                       onError={() => setFailedImgs((prev) => ({ ...prev, [post.id]: true }))}
                       className="w-14 h-14 rounded-xl object-cover shrink-0 bg-slate-100"
                     />
                     <div className="min-w-0">
-                      <span className="text-[11px] font-semibold text-slate-400 block">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 block">
                         {post.date} • {post.category}
                       </span>
                       <h4 className="text-sm font-bold text-slate-900 dark:text-white line-clamp-1">
@@ -353,7 +362,7 @@ export default function PublicBlogSection({ blogConfig }: PublicBlogSectionProps
                       setShowAllModal(false);
                       setSelectedPost(post);
                     }}
-                    className="px-3.5 py-2 rounded-xl text-xs font-bold text-[#0B5D3B] bg-emerald-50 hover:bg-[#0B5D3B] hover:text-white transition shrink-0 cursor-pointer"
+                    className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-[#0B5D3B] hover:text-white transition shrink-0 cursor-pointer"
                   >
                     পড়ুন
                   </button>

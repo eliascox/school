@@ -88,35 +88,41 @@ export function TeacherPortalRoutineTab({
             <Calendar size={15} />
           </div>
           <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
               সাপ্তাহিক ক্লাস রুটিন ও সময়সূচি
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
               শনিবার হতে বৃহস্পতিবার পর্যন্ত নির্ধারিত পিরিয়ড ও প্রক্সি ক্লাস
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-          <div className="inline-flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+          <div
+            role="group"
+            aria-label="রুটিন প্রদর্শনের ধরন"
+            className="inline-flex bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70"
+          >
             <button
               type="button"
+              aria-pressed={routineViewMode === 'my'}
               onClick={() => setRoutineViewMode('my')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 routineViewMode === 'my'
                   ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs font-extrabold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               আমার ক্লাস শিডিউল
             </button>
             <button
               type="button"
+              aria-pressed={routineViewMode === 'full'}
               onClick={() => setRoutineViewMode('full')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
                 routineViewMode === 'full'
                   ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs font-extrabold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               সম্পূর্ণ স্কুল রুটিন
@@ -125,16 +131,16 @@ export function TeacherPortalRoutineTab({
 
           <Link
             href="/dashboard/routine"
-            className="h-9 px-3 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition"
+            className="min-h-[44px] sm:min-h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1 transition"
           >
             <span>পূর্ণ প্যানেল</span>
-            <ChevronRight size={13} />
+            <ChevronRight size={13} aria-hidden="true" />
           </Link>
         </div>
       </div>
 
       {/* Horizontal Day Selector */}
-      <div className="flex gap-1.5 overflow-x-auto tab-scroll pb-1">
+      <div className="flex gap-2 overflow-x-auto tab-scroll pb-1" role="group" aria-label="সপ্তাহের দিন নির্বাচন">
         {ROUTINE_DAYS.map((d) => {
           const isSelected = selectedRoutineDay === d.key;
           const isToday = todayRoutineDay === d.key;
@@ -142,17 +148,18 @@ export function TeacherPortalRoutineTab({
             <button
               key={d.key}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => setSelectedRoutineDay(d.key)}
-              className={`h-9 px-4 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer border flex items-center gap-1.5 ${
+              className={`min-h-[44px] sm:min-h-[40px] px-4 rounded-xl text-xs font-bold shrink-0 transition cursor-pointer border flex items-center gap-1.5 ${
                 isSelected
                   ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
-                  : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
               <span>{d.labelBn}</span>
               {isToday && (
                 <span
-                  className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
                     isSelected
                       ? 'bg-white/20 text-white'
                       : 'bg-emerald-100 dark:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-300'
@@ -276,10 +283,10 @@ export function TeacherPortalAttendanceTab({
             <UserCheck size={15} />
           </div>
           <div>
-            <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+            <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
               দৈনিক হাজিরা ব্যবস্থাপনা
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
               শ্রেণি শিক্ষক বরাদ্দকৃত শ্রেণির পূর্ণাঙ্গ হাজিরা এবং সহকারী শিক্ষক পিরিয়ডভিত্তিক হাজিরা নিতে পারবেন
             </p>
           </div>
@@ -301,7 +308,7 @@ export function TeacherPortalAttendanceTab({
                 </span>
               </>
             ) : (
-              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
+              <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60">
                 আজকের রোল কল এখনও সম্পন্ন হয়নি
               </span>
             )}
@@ -311,9 +318,9 @@ export function TeacherPortalAttendanceTab({
 
       {isClassTeacher ? (
         <div className="space-y-3">
-          <h3 className="text-xs font-extrabold text-[#0B5D3B] dark:text-emerald-400">
+          <h2 className="text-xs font-extrabold text-[#0B5D3B] dark:text-emerald-400">
             আমার শ্রেণি শিক্ষক প্যানেল (পূর্ণাঙ্গ অ্যাক্সেস)
-          </h3>
+          </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {classTeachers.map((ct) => {
               const parts = ct.classId.split('-');
@@ -326,25 +333,25 @@ export function TeacherPortalAttendanceTab({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="w-10 h-10 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 rounded-xl flex items-center justify-center">
-                      <Users size={18} />
+                      <Users size={18} aria-hidden="true" />
                     </div>
                     <span className="text-[11px] font-extrabold px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 rounded-lg">
                       মনোনীত শ্রেণি শিক্ষক
                     </span>
                   </div>
                   <div>
-                    <h4 className="font-extrabold text-base text-slate-900 dark:text-white">
+                    <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
                       {formatClassIdBn(ct.classId)}
-                    </h4>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-1">
                       {toBnDigit(classStudentsCount)} জন শিক্ষার্থীর দৈনিক উপস্থিতি, অনুপস্থিতি ও ছুটি রেকর্ড করুন
                     </p>
                   </div>
                   <Link
                     href={`/dashboard/academic/attendance?grade=${g}${b ? `&branch=${b}` : ''}`}
-                    className="w-full h-10 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold text-center transition flex items-center justify-center gap-2 shadow-xs"
+                    className="w-full min-h-[44px] bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold text-center transition flex items-center justify-center gap-2 shadow-xs"
                   >
-                    <UserCheck size={15} />
+                    <UserCheck size={15} aria-hidden="true" />
                     <span>হাজিরা শিট খুলুন</span>
                   </Link>
                 </div>
@@ -355,19 +362,19 @@ export function TeacherPortalAttendanceTab({
       ) : (
         <div className="p-8 bg-slate-50/70 dark:bg-slate-950/40 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
           <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-amber-700 dark:text-amber-400 flex items-center justify-center mx-auto">
-            <Shield size={22} />
+            <Shield size={22} aria-hidden="true" />
           </div>
-          <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
+          <h2 className="font-extrabold text-slate-900 dark:text-white text-sm">
             সহকারী শিক্ষক উপস্থিতি মোড
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+          </h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
             আপনাকে কোনো শ্রেণির প্রধান শ্রেণি শিক্ষক হিসেবে নিযুক্ত করা হয়নি। আপনি আপনার ক্লাসের সময়সূচি অনুযায়ী হাজিরা শিট পরিদর্শন করতে পারেন।
           </p>
           <Link
             href="/dashboard/academic/attendance"
-            className="inline-flex items-center gap-1.5 h-9 px-4 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs"
           >
-            <UserCheck size={14} />
+            <UserCheck size={14} aria-hidden="true" />
             <span>সাধারণ হাজিরা প্যানেল</span>
           </Link>
         </div>
@@ -388,18 +395,18 @@ export function TeacherPortalMarksTab({ assignments }: TeacherPortalMarksTabProp
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <Pencil size={15} />
+            <Pencil size={15} aria-hidden="true" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                 নম্বর এন্ট্রি — অনুমোদিত বিষয়সমূহ
-              </h2>
-              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+              </h1>
+              <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
                 {toBnDigit(assignments.length)}টি বিষয়
               </span>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+            <p className="text-xs text-slate-600 dark:text-slate-300 font-medium mt-0.5">
               Deny-by-Default নীতিতে আপনি শুধুমাত্র আপনার বরাদ্দকৃত বিষয়ে নম্বর প্রদান ও পরিবর্তন করতে পারবেন।
             </p>
           </div>
@@ -407,9 +414,9 @@ export function TeacherPortalMarksTab({ assignments }: TeacherPortalMarksTabProp
 
         <Link
           href="/dashboard/exam/mark-entry"
-          className="inline-flex items-center gap-1.5 h-9 px-3.5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs self-start sm:self-auto shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-4 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold transition shadow-xs self-start sm:self-auto shrink-0"
         >
-          <Pencil size={13} />
+          <Pencil size={13} aria-hidden="true" />
           <span>সম্পূর্ণ মার্ক এন্ট্রি</span>
         </Link>
       </div>
@@ -584,35 +591,36 @@ export function TeacherPortalHomeworkTab({
         <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <BookOpen size={15} />
+              <BookOpen size={15} aria-hidden="true" />
             </div>
-            <h2 className="font-extrabold text-slate-900 dark:text-white text-sm">
+            <h1 className="font-extrabold text-slate-900 dark:text-white text-base">
               নতুন হোমওয়ার্ক ও পাঠ্য প্রকাশ
-            </h2>
+            </h1>
           </div>
         </div>
 
         {/* Quick-Fill Assigned Subject Chips */}
         {quickSubjects.length > 0 && (
           <div className="space-y-1.5">
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
+            <span className="text-xs font-bold text-slate-600 dark:text-slate-300 block">
               দ্রুত নির্বাচন (আপনার বরাদ্দকৃত বিষয়):
             </span>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {quickSubjects.slice(0, 8).map((item) => {
                 const active = hwGrade === item.grade && hwSubject === item.subject;
                 return (
                   <button
                     key={`${item.grade}-${item.subject}`}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => {
                       setHwGrade(item.grade);
                       setHwSubject(item.subject);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
                       active
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-300 dark:border-emerald-700'
-                        : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                        : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300'
                     }`}
                   >
                     {gradeLabel(item.grade)} • {item.subject}
@@ -624,15 +632,16 @@ export function TeacherPortalHomeworkTab({
         )}
 
         <form onSubmit={handleSubmitHomework} className="space-y-3 text-xs font-bold">
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="hw-grade" className="block text-slate-700 dark:text-slate-300 mb-1">
                 শ্রেণি
               </label>
               <select
+                id="hw-grade"
                 value={hwGrade}
                 onChange={(e) => setHwGrade(e.target.value)}
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               >
                 {['6th', '7th', '8th', '9th', '10th'].map((g) => (
                   <option key={g} value={g}>
@@ -642,13 +651,14 @@ export function TeacherPortalHomeworkTab({
               </select>
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="hw-section" className="block text-slate-700 dark:text-slate-300 mb-1">
                 শাখা
               </label>
               <select
+                id="hw-section"
                 value={hwSection}
                 onChange={(e) => setHwSection(e.target.value)}
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               >
                 <option value="all">সকল শাখা</option>
                 <option value="A">ক শাখা (A)</option>
@@ -658,77 +668,85 @@ export function TeacherPortalHomeworkTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 mb-1">
-                বিষয় *
+              <label htmlFor="hw-subject" className="block text-slate-700 dark:text-slate-300 mb-1">
+                বিষয় <span className="text-rose-600" aria-hidden="true">*</span>
               </label>
               <input
+                id="hw-subject"
                 type="text"
                 value={hwSubject}
                 onChange={(e) => setHwSubject(e.target.value)}
                 placeholder="যেমন: গণিত"
                 required
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                aria-required="true"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               />
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-300 mb-1">
-                জমার শেষ তারিখ *
+              <label htmlFor="hw-due-date" className="block text-slate-700 dark:text-slate-300 mb-1">
+                জমার শেষ তারিখ <span className="text-rose-600" aria-hidden="true">*</span>
               </label>
               <input
+                id="hw-due-date"
                 type="date"
                 value={hwDueDate}
                 onChange={(e) => setHwDueDate(e.target.value)}
                 required
-                className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+                aria-required="true"
+                className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-300 mb-1">
-              শিরোনাম *
+            <label htmlFor="hw-title" className="block text-slate-700 dark:text-slate-300 mb-1">
+              শিরোনাম <span className="text-rose-600" aria-hidden="true">*</span>
             </label>
             <input
+              id="hw-title"
               type="text"
               value={hwTitle}
               onChange={(e) => setHwTitle(e.target.value)}
               placeholder="বাড়ির কাজের শিরোনাম লিখুন"
               required
-              className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              aria-required="true"
+              className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             />
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-300 mb-1">
+            <label htmlFor="hw-desc" className="block text-slate-700 dark:text-slate-300 mb-1">
               নির্দেশনা
             </label>
             <textarea
+              id="hw-desc"
               rows={3}
               value={hwDesc}
               onChange={(e) => setHwDesc(e.target.value)}
               placeholder="শিক্ষার্থীদের জন্য নির্দেশনা..."
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             />
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-300 mb-1">
+            <label htmlFor="hw-link" className="block text-slate-700 dark:text-slate-300 mb-1">
               পিডিএফ / ড্রাইভ লিংক (ঐচ্ছিক)
             </label>
             <input
+              id="hw-link"
               type="url"
               value={hwLink}
               onChange={(e) => setHwLink(e.target.value)}
               placeholder="https://..."
-              className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
+              className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
             />
           </div>
 
           <button
             type="submit"
-            className="w-full h-10 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl font-bold text-xs transition cursor-pointer shadow-xs"
+            className="w-full min-h-[44px] bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl font-bold text-xs transition cursor-pointer shadow-xs"
           >
             হোমওয়ার্ক প্রকাশ করুন
           </button>

@@ -88,6 +88,8 @@ export default function PublicFaqSection({ faqConfig }: PublicFaqSectionProps = 
         <div className="space-y-3">
           {items.map((item, idx) => {
             const isOpen = openIndex === idx;
+            const triggerId = `public-faq-trigger-${idx}`;
+            const panelId = `public-faq-panel-${idx}`;
             return (
               <div
                 key={item.id || idx}
@@ -97,37 +99,48 @@ export default function PublicFaqSection({ faqConfig }: PublicFaqSectionProps = 
                     : 'bg-white/90 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-900 border-slate-200/90 dark:border-slate-800'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setOpenIndex((prev) => (prev === idx ? null : idx))}
-                  className="w-full p-4 sm:p-5 text-left flex items-center justify-between gap-4 cursor-pointer"
-                  aria-expanded={isOpen}
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-extrabold transition-colors ${
+                <h3 className="m-0">
+                  <button
+                    id={triggerId}
+                    type="button"
+                    onClick={() => setOpenIndex((prev) => (prev === idx ? null : idx))}
+                    className="w-full min-h-[52px] p-4 sm:p-5 text-left flex items-center justify-between gap-4 cursor-pointer"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-extrabold transition-colors ${
+                          isOpen
+                            ? 'bg-[#0B5D3B] text-white'
+                            : 'bg-emerald-50 dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-400'
+                        }`}
+                      >
+                        {toBanglaDigits(idx + 1)}
+                      </span>
+                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                        {item.question}
+                      </span>
+                    </div>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
                         isOpen
-                          ? 'bg-[#0B5D3B] text-white'
-                          : 'bg-emerald-50 dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-400'
+                          ? 'rotate-180 text-[#0B5D3B] dark:text-emerald-400'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
-                    >
-                      {toBanglaDigits(idx + 1)}
-                    </span>
-                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
-                      {item.question}
-                    </span>
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
-                      isOpen
-                        ? 'rotate-180 text-[#0B5D3B] dark:text-emerald-400'
-                        : 'text-slate-400'
-                    }`}
-                  />
-                </button>
+                    />
+                  </button>
+                </h3>
 
                 {isOpen && (
-                  <div className="px-5 pb-5 pt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800 pl-14 animate-fade-in">
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={triggerId}
+                    className="px-4 sm:px-5 pb-5 pt-3 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800 sm:pl-14 animate-fade-in"
+                  >
                     {item.answer}
                   </div>
                 )}

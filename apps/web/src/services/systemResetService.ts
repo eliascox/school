@@ -101,11 +101,9 @@ export const systemResetService = {
       localStorage.setItem('sms_rbac_class_teachers', JSON.stringify([]));
       localStorage.setItem('sms_teacher_leave_applications', JSON.stringify([]));
       localStorage.setItem('sms_teacher_leaves', JSON.stringify([]));
-      let teacherKeysCount = 0;
       allKeys.forEach((key) => {
         if (key.startsWith('sms_teacher_attendance_') || key.startsWith('sms_auth_lock_')) {
           localStorage.removeItem(key);
-          teacherKeysCount++;
         }
       });
       layers.push({

@@ -1,26 +1,16 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { 
-  Edit3, 
-  Save, 
-  CheckCircle2, 
-  Search, 
-  Filter, 
-  BookOpen, 
-  Users, 
-  Printer, 
-  Sparkles, 
-  Award, 
-  School,
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  CheckCircle2,
+  Search,
+  BookOpen,
+  Printer,
   X,
-  Building2,
-  Calendar,
   AlertCircle,
   UserX,
   ArrowRight,
-  UserCheck,
-  ShieldCheck
+  UserCheck
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -33,7 +23,6 @@ import { settingsService } from '@/services/settingsService';
 import { showToast } from '@/components/ui/ToastProvider';
 import {
   getStudentReligion,
-  getSubjectReligion,
   filterStudentsBySubjectReligion,
   isReligionSubject,
   ReligionType,
@@ -91,10 +80,6 @@ const getSubjectMarksConfig = (subjectName: string, classSubjectsList: any[] = [
   return { hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
 };
 
-const checkIsHinduStudent = (s: any): boolean => {
-  return getStudentReligion(s) === 'Hindu';
-};
-
 export default function ProfessionalMarkEntryPage() {
   const [mounted, setMounted] = useState(false);
   const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
@@ -105,12 +90,10 @@ export default function ProfessionalMarkEntryPage() {
   
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState(false);
   const [printMarksheetModal, setPrintMarksheetModal] = useState(false);
 
-  // Teacher RBAC Session & Assignments State
+  // Teacher RBAC Session State
   const [session, setSession] = useState<UserSession | null>(null);
-  const [teacherAssignments, setTeacherAssignments] = useState<SubjectAssignment[]>([]);
 
   const router = useRouter();
   useEffect(() => {
@@ -121,8 +104,6 @@ export default function ProfessionalMarkEntryPage() {
       return;
     }
     setSession(activeSession);
-    const assignments = teacherRBACService.getSubjectAssignments();
-    setTeacherAssignments(assignments);
 
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -133,7 +114,7 @@ export default function ProfessionalMarkEntryPage() {
       if (b) setSelectedBranch(b);
       if (s) setSelectedSubject(decodeURIComponent(s));
     }
-  }, []);
+  }, [router]);
 
   // Dynamically compute subjects configured for this grade and group from Academic Control Panel (/dashboard/academic)
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
@@ -166,17 +147,13 @@ export default function ProfessionalMarkEntryPage() {
         setSelectedBranch('A');
       }
     }
-  }, [selectedGrade]);
+  }, [selectedGrade, selectedBranch]);
 
   const configuredSubjectsList = useMemo(
     () => getDynamicConfiguredSubjects(selectedGrade, selectedGroup),
     [selectedGrade, selectedGroup],
   );
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const allSubjectNames = useMemo(
-    () => configuredSubjectsList.map(s => s.name),
-    [configuredSubjectsList],
-  );
 
   // ─── RBAC: শিক্ষক লগইন হলে শুধু assigned বিষয় দেখাবে ───
   const isAdminRole = session?.role === 'admin';
@@ -187,13 +164,13 @@ export default function ProfessionalMarkEntryPage() {
   const myAssignedSubjectsForGrade = useMemo(() => {
     if (!isTeacherRole || !teacherIdentifier) return [];
     return teacherRBACService.getTeacherAssignedSubjects(teacherIdentifier, selectedGrade);
-  }, [isTeacherRole, teacherIdentifier, selectedGrade, teacherAssignments]);
+  }, [isTeacherRole, teacherIdentifier, selectedGrade]);
 
   // শিক্ষকের পুরো স্কুলে যেকোনো শ্রেণিতে assigned বিষয়গুলো
   const myAllAssignedSubjects = useMemo(() => {
     if (!isTeacherRole || !teacherIdentifier) return [];
     return teacherRBACService.getTeacherAssignedSubjects(teacherIdentifier);
-  }, [isTeacherRole, teacherIdentifier, teacherAssignments]);
+  }, [isTeacherRole, teacherIdentifier]);
 
   // শিক্ষকের শ্রেণি শিক্ষক অ্যাসাইনমেন্ট
   const myClassTeacherAssignments = useMemo(() => {
@@ -202,7 +179,6 @@ export default function ProfessionalMarkEntryPage() {
   }, [isTeacherRole, teacherIdentifier]);
 
   const isClassTeacherOnly = isTeacherRole && myAllAssignedSubjects.length === 0 && myClassTeacherAssignments.length > 0;
-  const isTeacherWithNoSubjects = isTeacherRole && myAllAssignedSubjects.length === 0;
 
   // Admin → সব বিষয়; Teacher → শুধু এই শ্রেণিতে assigned বিষয়
   const availableSubjects = useMemo(() => {
@@ -346,7 +322,7 @@ export default function ProfessionalMarkEntryPage() {
     });
 
     setMarks(normalized);
-  }, [selectedExam, selectedGrade, selectedBranch, selectedGroup, selectedSubject]);
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, selectedSubject, availableSubjects, configuredSubjectsList]);
 
   // Instant Change Handler & Auto Save
   const handleMarkChange = (id: string, field: 'written' | 'mcq' | 'practical', value: number) => {
@@ -450,9 +426,6 @@ export default function ProfessionalMarkEntryPage() {
     const _now = new Date();
     const _timeStr = `${_now.toLocaleDateString('bn-BD')} ${_now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`;
     localStorage.setItem('sms_last_mark_save', _timeStr);
-
-    setSaveSuccessMsg(true);
-    setTimeout(() => setSaveSuccessMsg(false), 2000);
   };
 
   // ✅ সার্চ ফিল্টার — religion filter ইতিমধ্যে student load-এ হয়ে গেছে

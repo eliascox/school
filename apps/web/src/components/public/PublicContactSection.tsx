@@ -22,6 +22,7 @@ export default function PublicContactSection({
   const [phone, setPhone] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
   if (contactConfig && contactConfig.enabled === false) {
@@ -37,7 +38,11 @@ export default function PublicContactSection({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !phone.trim() || !message.trim()) return;
+    setFormError('');
+    if (!name.trim() || !phone.trim() || !message.trim()) {
+      setFormError('অনুগ্রহ করে আপনার পূর্ণ নাম, মোবাইল নম্বর এবং বার্তা আবশ্যিকভাবে পূরণ করুন।');
+      return;
+    }
     try {
       const existingRaw = localStorage.getItem('sms_public_inquiries');
       const existing = existingRaw ? JSON.parse(existingRaw) : [];
@@ -182,8 +187,12 @@ export default function PublicContactSection({
             </p>
 
             {submitted ? (
-              <div className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-7 text-center space-y-3 animate-fade-in">
-                <CheckCircle2 className="w-12 h-12 text-[#0B5D3B] dark:text-emerald-400 mx-auto" />
+              <div
+                role="status"
+                aria-live="polite"
+                className="bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-7 text-center space-y-3 animate-fade-in"
+              >
+                <CheckCircle2 className="w-12 h-12 text-[#0B5D3B] dark:text-emerald-400 mx-auto" aria-hidden="true" />
                 <h4 className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
                   ধন্যবাদ! আপনার বার্তাটি সফলভাবে গৃহীত হয়েছে।
                 </h4>
@@ -199,74 +208,114 @@ export default function PublicContactSection({
                     setSubject('');
                     setMessage('');
                   }}
-                  className="mt-2 px-5 py-2.5 text-xs font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] rounded-xl cursor-pointer transition"
+                  className="mt-2 min-h-[44px] px-5 py-2.5 text-xs font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] rounded-xl cursor-pointer transition"
                 >
                   আরেকটি বার্তা পাঠান
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                {formError && (
+                  <div
+                    role="alert"
+                    aria-live="assertive"
+                    className="px-4 py-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-800 dark:text-rose-200"
+                  >
+                    {formError}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      আপনার পূর্ণ নাম <span className="text-rose-500">*</span>
+                    <label
+                      htmlFor="contact-full-name"
+                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      আপনার পূর্ণ নাম <span className="text-rose-600" aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="contact-full-name"
                       type="text"
                       required
+                      aria-required="true"
+                      autoComplete="name"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        if (formError) setFormError('');
+                      }}
                       placeholder="যেমন: মোঃ করিম উদ্দিন"
-                      className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0B5D3B] transition"
+                      className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-[#0B5D3B] transition"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                      মোবাইল নম্বর <span className="text-rose-500">*</span>
+                    <label
+                      htmlFor="contact-phone"
+                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                    >
+                      মোবাইল নম্বর <span className="text-rose-600" aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="contact-phone"
                       type="tel"
                       required
+                      aria-required="true"
+                      autoComplete="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        if (formError) setFormError('');
+                      }}
                       placeholder="০১৮XXXXXXXX"
-                      className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0B5D3B] transition"
+                      className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white font-mono focus:border-[#0B5D3B] transition"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label
+                    htmlFor="contact-subject"
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
                     অনুসন্ধানের বিষয়
                   </label>
                   <input
+                    id="contact-subject"
                     type="text"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder="যেমন: ভর্তি তথ্য, ট্রান্সফার সার্টিফিকেট, ফলাফল সংক্রান্ত..."
-                    className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0B5D3B] transition"
+                    className="w-full h-11 px-3.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-[#0B5D3B] transition"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                    আপনার বার্তা <span className="text-rose-500">*</span>
+                  <label
+                    htmlFor="contact-message"
+                    className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                  >
+                    আপনার বার্তা <span className="text-rose-600" aria-hidden="true">*</span>
                   </label>
                   <textarea
+                    id="contact-message"
                     rows={4}
                     required
+                    aria-required="true"
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      if (formError) setFormError('');
+                    }}
                     placeholder="আপনার জিজ্ঞাসা বা মতামত বিস্তারিত লিখুন..."
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#0B5D3B] resize-none transition"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-[#0B5D3B] resize-none transition"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-7 py-3 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] shadow-md shadow-emerald-900/15 transition-all active:scale-[0.98] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] w-full sm:w-auto px-7 py-3 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#0B5D3B] hover:bg-[#08492e] shadow-md shadow-emerald-900/15 transition-all active:scale-[0.98] cursor-pointer"
                 >
-                  <Send className="w-4 h-4" />
+                  <Send className="w-4 h-4" aria-hidden="true" />
                   <span>বার্তা পাঠান</span>
                 </button>
               </form>

@@ -283,7 +283,6 @@ function StudentListPageContent() {
   const [printRowsPerPage, setPrintRowsPerPage] = useState<number>(0); // 0 = Auto (Portrait 25 / Landscape 18)
   const [printPreviewPage, setPrintPreviewPage] = useState<number>(1);
   const [showAllPrintSheets, setShowAllPrintSheets] = useState<boolean>(true);
-  const [printFontSize, setPrintFontSize] = useState<'xs' | 'sm' | 'base'>('xs');
   const [showColumnSelector, setShowColumnSelector] = useState<boolean>(false);
   const [showBlankPadModal, setShowBlankPadModal] = useState<boolean>(false);
   const [printReportTab, setPrintReportTab] = useState<'detailed' | 'summary'>('detailed');
@@ -574,17 +573,6 @@ function StudentListPageContent() {
         switchView('list');
       }
       showToast('শিক্ষার্থী তালিকা থেকে অপসারণ করা হয়েছে।', 'success');
-    }
-  };
-
-  const handleClearAllStudents = async () => {
-    if (students.length === 0) return;
-    if (await confirmDialog({ title: 'সকল শিক্ষার্থী মুছে ফেলা', message: 'আপনি কি নিশ্চিত যে সিস্টেম থেকে সকল শিক্ষার্থীর তালিকা মুছে ফ্রেশ করতে চান? এটি অপরিবর্তনীয়!', confirmLabel: 'সব মুছে ফেলুন', danger: true })) {
-      const res = studentService.clearAllStudents();
-      loadStudentsFromStorage();
-      setSelectedStudentIds([]);
-      if (activeView !== 'list') switchView('list');
-      showToast(res.message, 'success');
     }
   };
 

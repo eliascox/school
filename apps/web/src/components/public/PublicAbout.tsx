@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import Link from 'next/link';
 import {
   School,
@@ -16,6 +16,7 @@ import {
 import { SchoolSettings } from '@/services/settingsService';
 import { AboutConfig } from '@/services/landingPageService';
 import { sanitizePublicImageUrl } from '@/lib/publicLandingUtils';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
 
 interface PublicAboutProps {
@@ -26,15 +27,8 @@ interface PublicAboutProps {
 export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps) {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
-
-  useEffect(() => {
-    if (!showDetailsModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowDetailsModal(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [showDetailsModal]);
+  const closeDetailsModal = useCallback(() => setShowDetailsModal(false), []);
+  const modalRef = useAccessibleModal<HTMLDivElement>(showDetailsModal, closeDetailsModal);
 
   if (aboutConfig && aboutConfig.enabled === false) {
     return null;
@@ -77,6 +71,8 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
                 <img
                   src={schoolPhoto}
                   alt={`${schoolName} ক্যাম্পাস`}
+                  loading="lazy"
+                  decoding="async"
                   onError={() => setImgFailed(true)}
                   className="w-full h-[300px] sm:h-[400px] lg:h-[440px] object-cover hover:scale-105 transition-transform duration-700"
                 />
@@ -122,7 +118,7 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
               </div>
             </div>
 
-            <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-[15px] leading-relaxed text-justify whitespace-pre-line">
+            <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-[15px] leading-relaxed text-left whitespace-pre-line">
               {historyText}
             </p>
 
@@ -191,10 +187,13 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-about-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setShowDetailsModal(false)}
+          onClick={closeDetailsModal}
         >
           <div
+            ref={modalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
@@ -202,36 +201,39 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
 
             <button
               type="button"
-              onClick={() => setShowDetailsModal(false)}
+              onClick={closeDetailsModal}
               aria-label="বন্ধ করুন"
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <div className="pr-8">
+            <div className="pr-10">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold mb-2">
-                <School className="w-3.5 h-3.5" />
+                <School className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>প্রতিষ্ঠানের পূর্ণ পরিচিতি</span>
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
+              <h3
+                id="public-about-modal-title"
+                className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white"
+              >
                 {schoolName}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center gap-2 mt-1">
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-[#0B5D3B]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#0B5D3B]" aria-hidden="true" />
                   {address}
                 </span>
-                <span>•</span>
+                <span aria-hidden="true">•</span>
                 <span>স্থাপিত: {estd}</span>
-                <span>•</span>
+                <span aria-hidden="true">•</span>
                 <span className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">
                   EIIN: {eiin}
                 </span>
               </p>
             </div>
 
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 leading-relaxed text-justify whitespace-pre-line">
+            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 leading-relaxed text-left whitespace-pre-line">
               {historyText}
             </div>
 

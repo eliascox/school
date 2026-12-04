@@ -660,7 +660,9 @@ class FirebaseSyncService {
           const teacherBatch = writeBatch(firestore);
           teachers.forEach((t) => {
             const tRef = doc(firestore, 'teachers', t.id);
-            const { password, passwordHash, ...safeTeacher } = t;
+            const safeTeacher = { ...t };
+            delete safeTeacher.password;
+            delete safeTeacher.passwordHash;
             teacherBatch.set(tRef, { ...safeTeacher, updatedAt: serverTimestamp(), schoolId: firebaseConfig.projectId }, { merge: true });
           });
           await teacherBatch.commit();

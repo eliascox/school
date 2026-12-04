@@ -2095,9 +2095,13 @@ export const financeService = {
   // ─── 📖 BOOKS OF ACCOUNTS COMPUTATION ENGINE ─────────────────────────
 
   // 1. Cash Book (ক্যাশবুক)
-  getCashBook: (fromDate?: string, toDate?: string) => {
-    const vouchers = financeService.getVouchers();
-    const coa = financeService.getChartOfAccounts();
+  getCashBook: (
+    fromDate?: string,
+    toDate?: string,
+    data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }
+  ) => {
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
     const cashAccount = coa.find(a => a.code === '1010');
     const openingBalance = cashAccount ? (Number(cashAccount.openingBalance) || 0) : 0;
 
@@ -2150,9 +2154,14 @@ export const financeService = {
   },
 
   // 2. Bank Book (ব্যাংকবুক)
-  getBankBook: (bankCode: string = '1020', fromDate?: string, toDate?: string) => {
-    const vouchers = financeService.getVouchers();
-    const coa = financeService.getChartOfAccounts();
+  getBankBook: (
+    bankCode: string = '1020',
+    fromDate?: string,
+    toDate?: string,
+    data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }
+  ) => {
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
     const bankAccount = coa.find(a => a.code === bankCode);
     const openingBalance = bankAccount ? (Number(bankAccount.openingBalance) || 0) : 0;
 
@@ -2205,9 +2214,14 @@ export const financeService = {
   },
 
   // 3. General Ledger Book (খতিয়ান / লেজারবুক) for Any Account
-  getGeneralLedger: (accountCode: string, fromDate?: string, toDate?: string) => {
-    const vouchers = financeService.getVouchers();
-    const coa = financeService.getChartOfAccounts();
+  getGeneralLedger: (
+    accountCode: string,
+    fromDate?: string,
+    toDate?: string,
+    data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }
+  ) => {
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
     const account = coa.find(a => a.code === accountCode);
     const isDebitNature = account ? (account.category === 'Asset' || account.category === 'Expense') : true;
     const openingBalance = account ? account.openingBalance : 0;
@@ -2270,9 +2284,9 @@ export const financeService = {
   // ─── 📊 FINANCIAL STATEMENTS & REPORTS GENERATOR ─────────────────────
 
   // 1. Trial Balance (রেওয়ামিল)
-  getTrialBalance: () => {
-    const coa = financeService.getChartOfAccounts();
-    const vouchers = financeService.getVouchers();
+  getTrialBalance: (data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }) => {
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
 
     const lines = coa.map(acc => {
       const isDebitNature = acc.category === 'Asset' || acc.category === 'Expense';
@@ -2324,9 +2338,13 @@ export const financeService = {
   },
 
   // 2. Income Statement / Profit & Loss (আয়-ব্যয় বিবরণী)
-  getIncomeStatement: (fromDate?: string, toDate?: string) => {
-    const coa = financeService.getChartOfAccounts();
-    const vouchers = financeService.getVouchers();
+  getIncomeStatement: (
+    fromDate?: string,
+    toDate?: string,
+    data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }
+  ) => {
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
 
     const incomeAccounts = coa.filter(a => a.category === 'Income');
     const expenseAccounts = coa.filter(a => a.category === 'Expense');
@@ -2373,10 +2391,10 @@ export const financeService = {
   },
 
   // 3. Balance Sheet (উদ্বৃত্তপত্র / আর্থিক অবস্থার বিবরণী)
-  getBalanceSheet: () => {
-    const coa = financeService.getChartOfAccounts();
-    const vouchers = financeService.getVouchers();
-    const { netSurplus } = financeService.getIncomeStatement();
+  getBalanceSheet: (data?: { chartOfAccounts?: AccountHead[]; vouchers?: VoucherRecord[] }) => {
+    const coa = data?.chartOfAccounts ?? financeService.getChartOfAccounts();
+    const vouchers = data?.vouchers ?? financeService.getVouchers();
+    const { netSurplus } = financeService.getIncomeStatement(undefined, undefined, data);
 
     const assetAccounts = coa.filter(a => a.category === 'Asset');
     const liabilityAccounts = coa.filter(a => a.category === 'Liability');
@@ -3028,14 +3046,18 @@ export const financeService = {
     rawGrade: string = '6th',
     isStipend: boolean = false,
     stipendStartMonth: string = 'জানুয়ারি',
-    sessionYear: number = 2026
+    sessionYear: number = 2026,
+    overrides?: {
+      existingLedger?: StudentFeeLedger;
+      classFees?: { [grade: string]: { [secId: string]: number } };
+    }
   ): StudentFeeLedger => {
     const grade = normalizeGradeKey(rawGrade);
     if (typeof window === 'undefined') {
       return financeService.createDefaultStudentLedger(studentId, grade, isStipend, stipendStartMonth, sessionYear);
     }
     try {
-      const classFees = financeService.getClassFeesConfig();
+      const classFees = overrides?.classFees ?? financeService.getClassFeesConfig();
       const gradeFees = classFees[grade] || DEFAULT_CLASS_FEES_CONFIG[grade] || {};
       const standardTuition = gradeFees.tuition !== undefined ? gradeFees.tuition : (DEFAULT_CLASS_FEES_CONFIG[grade]?.tuition || 400);
       const feeSectors = financeService.getFeeSectors();
@@ -3043,11 +3065,18 @@ export const financeService = {
       const stipendStartIdx = BANGLA_MONTHS.indexOf(stipendStartMonth);
       const effectiveStipendIdx = stipendStartIdx >= 0 ? stipendStartIdx : 0;
 
-      const stored = localStorage.getItem(STUDENT_LEDGER_STORAGE_KEY);
-      if (stored) {
+      const resolvedExistingLedger: StudentFeeLedger | null = (() => {
+        if (overrides?.existingLedger) {
+          return JSON.parse(JSON.stringify(overrides.existingLedger));
+        }
+        const stored = localStorage.getItem(STUDENT_LEDGER_STORAGE_KEY);
+        if (!stored) return null;
         const allLedgers = JSON.parse(stored);
-        if (allLedgers && allLedgers[studentId]) {
-          const ledger = allLedgers[studentId];
+        return allLedgers && allLedgers[studentId] ? allLedgers[studentId] : null;
+      })();
+
+      if (resolvedExistingLedger) {
+          const ledger = resolvedExistingLedger;
           ledger.grade = grade;
           ledger.isStipend = isStipend;
           (ledger as any).stipendStartMonth = stipendStartMonth;
@@ -3133,7 +3162,6 @@ export const financeService = {
           ledger.totalDue = totalMonthsDue + totalOtherDue + openRemaining;
 
           return ledger;
-        }
       }
     } catch (e) {}
 

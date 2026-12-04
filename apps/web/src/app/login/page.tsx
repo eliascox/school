@@ -130,7 +130,7 @@ function LoginForm() {
       unsubscribe();
       window.removeEventListener('storage', handleStorage);
     };
-  }, [searchParams]);
+  }, [searchParams, router]);
 
   // React immediately once root FirebaseAuthProvider settles a verified Admin session
   useEffect(() => {

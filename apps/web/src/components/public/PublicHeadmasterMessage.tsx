@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { ArrowRight, X, Check, Quote, UserCheck } from 'lucide-react';
 import { SchoolSettings } from '@/services/settingsService';
 import { AboutConfig } from '@/services/landingPageService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import InitialsAvatar from './InitialsAvatar';
 
 interface PublicHeadmasterMessageProps {
@@ -77,14 +78,11 @@ export default function PublicHeadmasterMessage({
     fullMessage: string[];
   } | null>(null);
 
-  useEffect(() => {
-    if (!activeLeaderModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveLeaderModal(null);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [activeLeaderModal]);
+  const closeLeaderModal = useCallback(() => setActiveLeaderModal(null), []);
+  const leaderModalRef = useAccessibleModal<HTMLDivElement>(
+    Boolean(activeLeaderModal),
+    closeLeaderModal
+  );
 
   const leaders = [
     ...(presidentVisible
@@ -198,24 +196,24 @@ export default function PublicHeadmasterMessage({
 
                 {/* Single Clean Quotation Block */}
                 <div className="pt-5 space-y-2">
-                  <Quote className="w-6 h-6 text-emerald-600/35 dark:text-emerald-400/40" />
-                  <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-[15px] leading-relaxed text-justify line-clamp-4">
+                  <Quote className="w-6 h-6 text-emerald-600/35 dark:text-emerald-400/40" aria-hidden="true" />
+                  <p className="text-slate-700 dark:text-slate-300 text-sm sm:text-[15px] leading-relaxed text-left line-clamp-4">
                     “{leader.quote}”
                   </p>
                 </div>
               </div>
 
-              <div className="pt-5 mt-6 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="pt-4 mt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveLeaderModal(leader)}
-                  className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0B5D3B] dark:text-emerald-400 hover:text-emerald-700 group/btn transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] py-2 pr-2 text-xs sm:text-sm font-bold text-[#0B5D3B] dark:text-emerald-400 hover:text-emerald-700 group/btn transition-colors cursor-pointer"
                 >
                   <span>পূর্ণাঙ্গ বাণী পড়ুন</span>
-                  <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
+                  <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" aria-hidden="true" />
                 </button>
 
-                <span className="text-[11px] text-slate-400 dark:text-slate-500 font-en font-semibold">
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-en font-semibold">
                   {leader.roleEn}
                 </span>
               </div>
@@ -229,10 +227,13 @@ export default function PublicHeadmasterMessage({
         <div
           role="dialog"
           aria-modal="true"
+          aria-labelledby="public-leader-modal-title"
           className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-fade-in"
-          onClick={() => setActiveLeaderModal(null)}
+          onClick={closeLeaderModal}
         >
           <div
+            ref={leaderModalRef}
+            tabIndex={-1}
             className="bg-white dark:bg-slate-900 rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 dark:border-slate-800 relative space-y-5 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -240,14 +241,14 @@ export default function PublicHeadmasterMessage({
 
             <button
               type="button"
-              onClick={() => setActiveLeaderModal(null)}
-              className="absolute top-4 right-4 p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              onClick={closeLeaderModal}
+              className="absolute top-4 right-4 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               aria-label="বন্ধ করুন"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
 
-            <div className="flex items-center gap-4 pb-4 border-b border-slate-100 dark:border-slate-800 pr-8">
+            <div className="flex items-center gap-4 pb-4 border-b border-slate-100 dark:border-slate-800 pr-10">
               <InitialsAvatar
                 src={activeLeaderModal.photo}
                 name={activeLeaderModal.name}
@@ -258,14 +259,17 @@ export default function PublicHeadmasterMessage({
                 <span className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
                   {activeLeaderModal.role}
                 </span>
-                <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                <h3
+                  id="public-leader-modal-title"
+                  className="text-xl font-extrabold text-slate-900 dark:text-white"
+                >
                   {activeLeaderModal.name}
                 </h3>
-                <p className="text-xs text-slate-500">{schoolName}</p>
+                <p className="text-xs text-slate-600 dark:text-slate-300">{schoolName}</p>
               </div>
             </div>
 
-            <div className="space-y-3.5 text-slate-700 dark:text-slate-200 text-sm sm:text-base leading-relaxed text-justify">
+            <div className="space-y-3.5 text-slate-700 dark:text-slate-200 text-sm sm:text-base leading-relaxed text-left">
               {activeLeaderModal.fullMessage.map((paragraph, idx) => (
                 <p key={idx}>{paragraph}</p>
               ))}
@@ -274,8 +278,8 @@ export default function PublicHeadmasterMessage({
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
               <button
                 type="button"
-                onClick={() => setActiveLeaderModal(null)}
-                className="px-5 py-2.5 bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                onClick={closeLeaderModal}
+                className="min-h-[44px] px-5 py-2.5 bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
               >
                 বন্ধ করুন
               </button>
