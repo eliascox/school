@@ -5,10 +5,15 @@ import {
   assignTabulationMeritPositions,
   buildSampleTabulationRows,
   buildTabulationExcelRows,
+  buildTabulationWordHtml,
+  computeComponentFailFlags,
   computeTabulationSummary,
   filterTabulationStudents,
+  formatTabulationResultCell,
   formatTabulationSubjectName,
+  getSubjectHeaderTone,
   getTabulationDocLabels,
+  resolveSubjectSubColumns,
 } from '../src/lib/tabulationStudioUtils';
 import type { Student } from '../src/services/studentService';
 
@@ -103,7 +108,107 @@ describe('tabulationStudioUtils — Phase 3 Master Tabulation Sheet Studio', () 
     expect(excelEn).toHaveLength(4);
     expect(excelEn[0]['Roll']).toBe('01');
     expect(excelEn[0]['Merit']).toBe('1st');
-    expect(excelEn[0]['Status']).toBe('PASS');
+    expect(excelEn[0]['Result']).toBe('PASS');
     expect(String(excelEn[0]['Ban 1st (100)'])).toContain('CQ:');
+  });
+
+  it('pinpoints exact CQ, MCQ, Practical, and Total fail flags while honoring NCTB joint-pass rules', () => {
+    const mathSpec = { code: '109', name: 'সাধারণ গণিত', fullMarks: 100, cqFull: 70, mcqFull: 30, practicalFull: 0 };
+    const phySpec = { code: '136', name: 'পদার্থবিজ্ঞান', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25 };
+    const ban1Spec = { code: '101', name: 'বাংলা ১ম পত্র', fullMarks: 100, cqFull: 70, mcqFull: 30, isJointPass: true, jointPairCode: '102' };
+
+    // 1. MCQ fail even with passing total (45 + 7 = 52)
+    const mcqFail = computeComponentFailFlags(
+      { cq: 45, mcq: 7, totalMarks: 52, letterGrade: 'F', isPassed: false, failedComponents: ['MCQ (7/10)'], fullMarks: 100 },
+      mathSpec,
+    );
+    expect(mcqFail).toEqual({
+      cqFailed: false,
+      mcqFailed: true,
+      practicalFailed: false,
+      caFailed: false,
+      totalFailed: true,
+    });
+
+    // 2. Practical fail on Physics
+    const prFail = computeComponentFailFlags(
+      { cq: 32, mcq: 16, practical: 5, totalMarks: 53, letterGrade: 'F', isPassed: false, failedComponents: ['Practical (5/8)'], fullMarks: 100 },
+      phySpec,
+    );
+    expect(prFail.practicalFailed).toBe(true);
+    expect(prFail.cqFailed).toBe(false);
+    expect(prFail.mcqFailed).toBe(false);
+    expect(prFail.totalFailed).toBe(true);
+
+    // 3. NCTB Joint-Pass Bangla 1st PASSED jointly (even if paper 1 CQ=20 < 23, pair passed!)
+    const jointPassOk = computeComponentFailFlags(
+      { cq: 20, mcq: 18, totalMarks: 38, letterGrade: 'B', isPassed: true, isJointPass: true, failedComponents: [], fullMarks: 100 },
+      ban1Spec,
+    );
+    expect(jointPassOk.cqFailed).toBe(false);
+    expect(jointPassOk.totalFailed).toBe(false);
+
+    // 4. NCTB Joint-Pass Bangla 1st FAILED jointly — pinpoints CQ fail on paper 1
+    const jointPassFail = computeComponentFailFlags(
+      { cq: 15, mcq: 16, totalMarks: 31, letterGrade: 'F', isPassed: false, isJointPass: true, failedComponents: ['CQ (35/46)'], fullMarks: 100 },
+      ban1Spec,
+    );
+    expect(jointPassFail.cqFailed).toBe(true);
+    expect(jointPassFail.mcqFailed).toBe(false);
+    expect(jointPassFail.totalFailed).toBe(true);
+  });
+
+  it('resolves smart subject sub-columns, paired header tones, FAIL(N) labels, and styled Word HTML export', () => {
+    const math = { code: '109', name: 'সাধারণ গণিত', fullMarks: 100, cqFull: 70, mcqFull: 30, practicalFull: 0 };
+    const physics = { code: '136', name: 'পদার্থবিজ্ঞান', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25 };
+    const ict = { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি', fullMarks: 50, cqFull: 0, mcqFull: 25, practicalFull: 25 };
+    const eng1 = { code: '107', name: 'ইংরেজি ১ম পত্র', fullMarks: 100, cqFull: 100, mcqFull: 0, practicalFull: 0 };
+    const agri = { code: '134', name: 'কৃষি শিক্ষা', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25, isOptional: true };
+
+    expect(resolveSubjectSubColumns(math, DEFAULT_TABULATION_COLUMNS)).toEqual(['cq', 'mcq', 'tot']);
+    expect(resolveSubjectSubColumns(physics, DEFAULT_TABULATION_COLUMNS)).toEqual(['cq', 'mcq', 'practical', 'tot']);
+    expect(resolveSubjectSubColumns(ict, DEFAULT_TABULATION_COLUMNS)).toEqual(['mcq', 'practical', 'tot']);
+    expect(resolveSubjectSubColumns(eng1, DEFAULT_TABULATION_COLUMNS)).toEqual(['tot']);
+    expect(
+      resolveSubjectSubColumns(physics, { showCq: false, showMcq: false, showPractical: false }),
+    ).toEqual(['tot']);
+
+    expect(getSubjectHeaderTone({ code: '101', name: 'বাংলা ১ম পত্র', fullMarks: 100 })).toBe('bangla');
+    expect(getSubjectHeaderTone(eng1)).toBe('english');
+    expect(getSubjectHeaderTone(agri)).toBe('optional');
+    expect(getSubjectHeaderTone(math)).toBe('default');
+
+    expect(formatTabulationResultCell({ hasFailed: false, failedCount: 0 }, 'en')).toBe('PASS');
+    expect(formatTabulationResultCell({ hasFailed: true, failedCount: 3 }, 'en')).toBe('FAIL (3)');
+    expect(formatTabulationResultCell({ hasFailed: true, failedCount: 2 }, 'bn')).toBe('অকৃতকার্য (২)');
+
+    const sampleSubjects = [
+      { code: '101', name: 'বাংলা ১ম পত্র', fullMarks: 100, cqFull: 70, mcqFull: 30 },
+      eng1,
+      math,
+      physics,
+      ict,
+      agri,
+    ];
+    const rows = buildSampleTabulationRows('10th', 'Science', 'বিজ্ঞান', sampleSubjects);
+    const summary = computeTabulationSummary(rows);
+    const wordHtml = buildTabulationWordHtml({
+      rows,
+      subjects: sampleSubjects,
+      summary,
+      settings: { schoolName: 'বরইতলী উচ্চ বিদ্যালয়', schoolNameEn: 'Baraitali High School' },
+      examTitle: 'Pre Test Examination 2026',
+      grade: '10th',
+      section: 'Science',
+      groupBn: 'বিজ্ঞান',
+      lang: 'en',
+      columns: DEFAULT_TABULATION_COLUMNS,
+      paperSize: 'a4',
+    });
+
+    expect(wordHtml).toContain('TABULATION SHEET');
+    expect(wordHtml).toContain('#fee2e2'); // Red component fail shading
+    expect(wordHtml).toContain('#ede9fe'); // Bangla paired lavender header tint
+    expect(wordHtml).toContain('FAIL (');
   });
 });

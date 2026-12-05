@@ -31,6 +31,10 @@ export type TabulationGroupBn = 'সাধারণ' | 'বিজ্ঞান' |
 export type TabulationPaperSize = 'a4' | 'legal' | 'a3';
 export type TabulationDocLang = 'bn' | 'en';
 export type TabulationStatusFilter = 'all' | 'pass' | 'fail';
+export type TabulationTextDensity = 'compact' | 'normal' | 'large';
+export type TabulationFitMode = 'fit-page' | 'auto' | '100';
+export type TabulationSubColKey = 'cq' | 'mcq' | 'practical' | 'ca' | 'tot';
+export type TabulationHeaderTone = 'bangla' | 'english' | 'optional' | 'default';
 
 export interface TabulationPaperSpec {
   id: TabulationPaperSize;
@@ -65,27 +69,45 @@ export const TABULATION_PAPER_SPECS: Record<TabulationPaperSize, TabulationPaper
 };
 
 export interface TabulationColumnOptions {
+  showCq: boolean;
+  showMcq: boolean;
+  showPractical: boolean;
+  showOptionalSubject: boolean;
   showBreakdown: boolean;
   show4thSubject: boolean;
   showMerit: boolean;
   showGradePoint: boolean;
   compactRows: boolean;
+  textDensity: TabulationTextDensity;
+  fitMode: TabulationFitMode;
 }
 
 export const DEFAULT_TABULATION_COLUMNS: TabulationColumnOptions = {
+  showCq: true,
+  showMcq: true,
+  showPractical: true,
+  showOptionalSubject: true,
   showBreakdown: false,
-  show4thSubject: true,
+  show4thSubject: false,
   showMerit: true,
   showGradePoint: false,
-  compactRows: false,
+  compactRows: true,
+  textDensity: 'compact',
+  fitMode: 'fit-page',
 };
 
 export interface TabulationSubjectSpec {
   code: string;
   name: string;
   fullMarks: number;
+  cqFull?: number;
+  mcqFull?: number;
+  practicalFull?: number;
+  caFull?: number;
   isJointPass?: boolean;
   jointPairCode?: string;
+  isOptional?: boolean;
+  category?: string;
 }
 
 export interface TabulationStudentBase {
@@ -108,8 +130,16 @@ export interface TabulationCellMark {
   ca?: number;
   grade: string;
   point: number;
+  hasMarks?: boolean;
   isOptional?: boolean;
   isPassed?: boolean;
+  isJointPass?: boolean;
+  failedComponents?: string[];
+  cqFailed?: boolean;
+  mcqFailed?: boolean;
+  practicalFailed?: boolean;
+  caFailed?: boolean;
+  totalFailed?: boolean;
 }
 
 export interface TabulationRow extends TabulationStudentBase {
@@ -202,6 +232,141 @@ export function filterTabulationStudents(params: {
   return Array.from(uniqueByRoll.values());
 }
 
+export function isOptionalSubjectSpec(sub: TabulationSubjectSpec): boolean {
+  if (sub.isOptional) return true;
+  const cat = (sub.category || '').toLowerCase();
+  return cat.includes('৪র্থ') || cat.includes('ঐচ্ছিক') || cat.includes('optional') || cat.includes('4th');
+}
+
+export function getSubjectHeaderTone(sub: TabulationSubjectSpec): TabulationHeaderTone {
+  if (isOptionalSubjectSpec(sub)) return 'optional';
+  const code = String(sub.code || '').trim();
+  const name = String(sub.name || '').toLowerCase();
+  if (code === '101' || code === '102' || name.includes('বাংলা') || name.includes('bangla')) {
+    return 'bangla';
+  }
+  if (code === '107' || code === '108' || name.includes('ইংরেজি') || name.includes('english')) {
+    return 'english';
+  }
+  return 'default';
+}
+
+export function filterVisibleTabulationSubjects(
+  subjects: TabulationSubjectSpec[],
+  columns: Pick<TabulationColumnOptions, 'showOptionalSubject'>,
+): TabulationSubjectSpec[] {
+  if (columns.showOptionalSubject) return subjects;
+  return subjects.filter((s) => !isOptionalSubjectSpec(s));
+}
+
+/**
+ * Resolves the ordered visible sub-columns under a subject header (e.g. CQ | MCQ | Pr | Tot).
+ * Smartly avoids emitting empty Practical/MCQ columns for subjects that don't have them,
+ * and avoids duplicating a single-component subject into identical CQ + Tot columns.
+ */
+export function resolveSubjectSubColumns(
+  subject: TabulationSubjectSpec,
+  columns: Pick<TabulationColumnOptions, 'showCq' | 'showMcq' | 'showPractical'>,
+): TabulationSubColKey[] {
+  const hasExplicitBreakdown =
+    subject.cqFull !== undefined ||
+    subject.mcqFull !== undefined ||
+    subject.practicalFull !== undefined ||
+    subject.caFull !== undefined;
+
+  const cqFull = hasExplicitBreakdown ? Number(subject.cqFull || 0) : 70;
+  const mcqFull = hasExplicitBreakdown ? Number(subject.mcqFull || 0) : 30;
+  const prFull = hasExplicitBreakdown ? Number(subject.practicalFull || 0) : 0;
+  const caFull = hasExplicitBreakdown ? Number(subject.caFull || 0) : 0;
+
+  const activePartCount =
+    (cqFull > 0 ? 1 : 0) +
+    (mcqFull > 0 ? 1 : 0) +
+    (prFull > 0 ? 1 : 0) +
+    (caFull > 0 ? 1 : 0);
+
+  // Single-component subjects (e.g. English 1st/2nd CQ=100, MCQ=0) stay crisp with a single Tot column
+  if (hasExplicitBreakdown && activePartCount <= 1) {
+    return ['tot'];
+  }
+
+  const subCols: TabulationSubColKey[] = [];
+  if (columns.showCq && cqFull > 0) subCols.push('cq');
+  if (columns.showMcq && mcqFull > 0) subCols.push('mcq');
+  if (columns.showPractical && prFull > 0) subCols.push('practical');
+  if (columns.showPractical && caFull > 0 && prFull === 0) subCols.push('ca');
+  subCols.push('tot');
+  return subCols;
+}
+
+/**
+ * Computes exact component-level fail flags (CQ, MCQ, Practical, CA, Total)
+ * respecting NCTB 33% part-by-part rules AND paired joint-pass rules (Bangla/English 1st+2nd).
+ */
+export function computeComponentFailFlags(
+  entry: Pick<
+    SubjectMarkEntry,
+    'cq' | 'mcq' | 'practical' | 'ca' | 'totalMarks' | 'letterGrade' | 'isPassed' | 'isJointPass' | 'failedComponents' | 'fullMarks'
+  >,
+  subjectSpec?: TabulationSubjectSpec,
+): {
+  cqFailed: boolean;
+  mcqFailed: boolean;
+  practicalFailed: boolean;
+  caFailed: boolean;
+  totalFailed: boolean;
+} {
+  const passed = entry.isPassed ?? entry.letterGrade !== 'F';
+  const isJoint = Boolean(entry.isJointPass || subjectSpec?.isJointPass);
+
+  // If a paired joint-pass subject PASSED jointly (e.g. Bangla 1st + 2nd combined >= pass mark),
+  // neither paper should be falsely highlighted in red.
+  if (isJoint && passed) {
+    return {
+      cqFailed: false,
+      mcqFailed: false,
+      practicalFailed: false,
+      caFailed: false,
+      totalFailed: false,
+    };
+  }
+
+  const failedList = Array.isArray(entry.failedComponents) ? entry.failedComponents : [];
+  const hasCqTag = failedList.some((c) => /^CQ\b/i.test(c));
+  const hasMcqTag = failedList.some((c) => /^MCQ\b/i.test(c));
+  const hasPrTag = failedList.some((c) => /^Practical\b/i.test(c));
+  const hasCaTag = failedList.some((c) => /^CA\b/i.test(c));
+
+  const cqFull = Number(subjectSpec?.cqFull ?? 0);
+  const mcqFull = Number(subjectSpec?.mcqFull ?? 0);
+  const prFull = Number(subjectSpec?.practicalFull ?? 0);
+  const caFull = Number(subjectSpec?.caFull ?? 0);
+
+  const cqBelow = cqFull > 0 && entry.cq !== undefined && entry.cq < Math.round(cqFull * 0.33);
+  const mcqBelow = mcqFull > 0 && entry.mcq !== undefined && entry.mcq < Math.round(mcqFull * 0.33);
+  const prBelow = prFull > 0 && entry.practical !== undefined && entry.practical < Math.round(prFull * 0.33);
+  const caBelow = caFull > 0 && entry.ca !== undefined && entry.ca < Math.round(caFull * 0.33);
+
+  // For joint-pass pairs that FAILED, pinpoint the specific paper(s) dragging CQ/MCQ below 33%
+  if (isJoint && !passed) {
+    return {
+      cqFailed: cqFull > 0 ? cqBelow : hasCqTag,
+      mcqFailed: mcqFull > 0 ? mcqBelow : hasMcqTag,
+      practicalFailed: prFull > 0 ? prBelow : hasPrTag,
+      caFailed: caFull > 0 ? caBelow : hasCaTag,
+      totalFailed: true,
+    };
+  }
+
+  return {
+    cqFailed: hasCqTag || (!passed && cqBelow),
+    mcqFailed: hasMcqTag || (!passed && mcqBelow),
+    practicalFailed: hasPrTag || (!passed && prBelow),
+    caFailed: hasCaTag || (!passed && caBelow),
+    totalFailed: !passed || entry.letterGrade === 'F',
+  };
+}
+
 /**
  * Converts a `StudentExamResult` into a TabulationRow (before merit assignment).
  */
@@ -211,22 +376,34 @@ export function buildTabulationRow(
   configuredSubjects: TabulationSubjectSpec[],
 ): TabulationRow {
   const subjectMarksMap: Record<string, TabulationCellMark> = {};
+  const specByCode = new Map(configuredSubjects.map((s) => [s.code, s]));
 
-  const mapEntry = (entry: SubjectMarkEntry, isOpt = false): TabulationCellMark => ({
-    total: entry.totalMarks,
-    cq: entry.cq,
-    mcq: entry.mcq,
-    practical: entry.practical,
-    ca: entry.ca,
-    grade: entry.letterGrade,
-    point: entry.gradePoint,
-    isOptional: isOpt || Boolean(entry.isOptional),
-    isPassed: entry.isPassed ?? entry.letterGrade !== 'F',
-  });
+  const mapEntry = (
+    entry: SubjectMarkEntry,
+    isOpt = false,
+    spec?: TabulationSubjectSpec,
+  ): TabulationCellMark => {
+    const flags = computeComponentFailFlags(entry, spec);
+    return {
+      total: entry.totalMarks,
+      cq: entry.cq,
+      mcq: entry.mcq,
+      practical: entry.practical,
+      ca: entry.ca,
+      grade: entry.letterGrade,
+      point: entry.gradePoint,
+      hasMarks: entry.hasMarks,
+      isOptional: isOpt || Boolean(entry.isOptional),
+      isPassed: entry.isPassed ?? entry.letterGrade !== 'F',
+      isJointPass: Boolean(entry.isJointPass || spec?.isJointPass),
+      failedComponents: entry.failedComponents,
+      ...flags,
+    };
+  };
 
   if (evaluated) {
     for (const [code, entry] of Object.entries(evaluated.subjectMarks || {})) {
-      subjectMarksMap[code] = mapEntry(entry, false);
+      subjectMarksMap[code] = mapEntry(entry, false, specByCode.get(code));
     }
     if (evaluated.optionalSubjectMark) {
       const opt = evaluated.optionalSubjectMark;
@@ -237,7 +414,7 @@ export function buildTabulationRow(
           opt.subjectName.includes(s.name),
       );
       const targetKey = matchedCfg ? matchedCfg.code : opt.subjectCode;
-      subjectMarksMap[targetKey] = mapEntry(opt, true);
+      subjectMarksMap[targetKey] = mapEntry(opt, true, matchedCfg);
     }
   }
 
@@ -404,17 +581,27 @@ export function getTabulationInstitutionHeader(
 export function getTabulationDocLabels(lang: TabulationDocLang) {
   if (lang === 'en') {
     return {
-      sheetTitle: 'MASTER TABULATION REGISTER',
+      sheetTitle: 'TABULATION SHEET',
       colRoll: 'Roll',
-      colName: "Student's Name",
-      colTotal: 'Total',
+      colName: 'Student Name',
+      colCq: 'CQ',
+      colMcq: 'MCQ',
+      colPractical: 'Pr',
+      colCa: 'CA',
+      colSubTotal: 'Tot',
+      colTotal: 'Total Marks',
       colGpaNo4th: 'GPA (Ex.4th)',
       colGpa: 'GPA',
       colGrade: 'Grade',
       colMerit: 'Merit',
-      colStatus: 'Status',
+      colStatus: 'Result',
       statusPass: 'PASS',
       statusFail: 'FAIL',
+      optionalTag: 'Optional',
+      metaClass: 'Class',
+      metaSection: 'Section',
+      metaGroup: 'Group',
+      metaStudents: 'Students',
       summaryTitle: 'Summary',
       summaryExaminees: 'Examinees',
       summaryPassed: 'Passed',
@@ -428,10 +615,15 @@ export function getTabulationDocLabels(lang: TabulationDocLang) {
     };
   }
   return {
-    sheetTitle: 'ফলাফল টেবুলেশন রেজিস্টার',
+    sheetTitle: 'ফলাফল টেবুলেশন শিট',
     colRoll: 'রোল',
     colName: 'শিক্ষার্থীর নাম',
-    colTotal: 'মোট',
+    colCq: 'সৃজ.',
+    colMcq: 'বহু.',
+    colPractical: 'ব্যা.',
+    colCa: 'সিএ',
+    colSubTotal: 'মোট',
+    colTotal: 'সর্বমোট',
     colGpaNo4th: '৪র্থ ছাড়া জিপিএ',
     colGpa: 'জিপিএ',
     colGrade: 'গ্রেড',
@@ -439,6 +631,11 @@ export function getTabulationDocLabels(lang: TabulationDocLang) {
     colStatus: 'ফলাফল',
     statusPass: 'কৃতকার্য',
     statusFail: 'অকৃতকার্য',
+    optionalTag: 'ঐচ্ছিক',
+    metaClass: 'শ্রেণি',
+    metaSection: 'শাখা',
+    metaGroup: 'বিভাগ',
+    metaStudents: 'পরীক্ষার্থী',
     summaryTitle: 'পরিসংখ্যান',
     summaryExaminees: 'মোট পরীক্ষার্থী',
     summaryPassed: 'কৃতকার্য',
@@ -450,6 +647,19 @@ export function getTabulationDocLabels(lang: TabulationDocLang) {
     sigController: 'পরীক্ষা নিয়ন্ত্রক',
     printDateLabel: 'তারিখ',
   };
+}
+
+export function formatTabulationResultCell(
+  row: Pick<TabulationRow, 'hasFailed' | 'failedCount'>,
+  lang: TabulationDocLang,
+): string {
+  const labels = getTabulationDocLabels(lang);
+  if (!row.hasFailed) return labels.statusPass;
+  const count = Number(row.failedCount || 0);
+  if (count > 0) {
+    return `${labels.statusFail} (${formatTabulationDigits(count, lang)})`;
+  }
+  return labels.statusFail;
 }
 
 export function formatTabulationScopeBanner(params: {
@@ -489,6 +699,7 @@ export function formatMeritCell(pos: number | null, lang: TabulationDocLang): st
 
 /**
  * Builds clean flat rows for 1-click Excel (.xlsx) download.
+ * Supports both separate CQ/MCQ/Pr/Tot columns AND legacy combined breakdown mode.
  */
 export function buildTabulationExcelRows(params: {
   rows: TabulationRow[];
@@ -498,6 +709,7 @@ export function buildTabulationExcelRows(params: {
 }): Array<Record<string, string | number>> {
   const { rows, subjects, lang, columns } = params;
   const labels = getTabulationDocLabels(lang);
+  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns);
 
   return rows.map((st) => {
     const out: Record<string, string | number> = {
@@ -505,22 +717,57 @@ export function buildTabulationExcelRows(params: {
       [labels.colName]: lang === 'en' ? st.nameEn || st.name : st.name,
     };
 
-    for (const sub of subjects) {
-      const colHeader = `${formatTabulationSubjectName(sub.name, lang)} (${formatTabulationDigits(sub.fullMarks, lang)})`;
+    for (const sub of visibleSubjects) {
+      const shortName = formatTabulationSubjectName(sub.name, lang);
+      const colHeader = `${shortName} (${formatTabulationDigits(sub.fullMarks, lang)})`;
       const mark = st.subjectMarksMap[sub.code];
-      if (!mark) {
-        out[colHeader] = '-';
-      } else if (columns.showBreakdown) {
-        const parts: string[] = [];
-        if (mark.cq !== undefined) parts.push(`CQ:${mark.cq}`);
-        if (mark.mcq !== undefined) parts.push(`MCQ:${mark.mcq}`);
-        if (mark.practical !== undefined && mark.practical > 0) parts.push(`PR:${mark.practical}`);
-        out[colHeader] =
-          parts.length > 0
-            ? `${mark.total} (${mark.grade}) [${parts.join('/')}]`
-            : `${mark.total} (${mark.grade})`;
+
+      if (columns.showBreakdown) {
+        if (!mark) {
+          out[colHeader] = '-';
+        } else {
+          const parts: string[] = [];
+          if (mark.cq !== undefined) parts.push(`CQ:${mark.cq}`);
+          if (mark.mcq !== undefined) parts.push(`MCQ:${mark.mcq}`);
+          if (mark.practical !== undefined && mark.practical > 0) parts.push(`PR:${mark.practical}`);
+          out[colHeader] =
+            parts.length > 0
+              ? `${mark.total} (${mark.grade}) [${parts.join('/')}]`
+              : `${mark.total} (${mark.grade})`;
+        }
+        continue;
+      }
+
+      const subCols = resolveSubjectSubColumns(sub, columns);
+      if (subCols.length === 1) {
+        out[colHeader] = mark ? mark.total : '-';
       } else {
-        out[colHeader] = `${mark.total} (${mark.grade})`;
+        for (const sc of subCols) {
+          const suffix =
+            sc === 'cq'
+              ? labels.colCq
+              : sc === 'mcq'
+                ? labels.colMcq
+                : sc === 'practical'
+                  ? labels.colPractical
+                  : sc === 'ca'
+                    ? labels.colCa
+                    : labels.colSubTotal;
+          const key = `${shortName} ${suffix}`;
+          if (!mark) {
+            out[key] = '-';
+          } else if (sc === 'cq') {
+            out[key] = mark.cq ?? 0;
+          } else if (sc === 'mcq') {
+            out[key] = mark.mcq ?? 0;
+          } else if (sc === 'practical') {
+            out[key] = mark.practical ?? 0;
+          } else if (sc === 'ca') {
+            out[key] = mark.ca ?? 0;
+          } else {
+            out[key] = mark.total;
+          }
+        }
       }
     }
 
@@ -533,14 +780,229 @@ export function buildTabulationExcelRows(params: {
     if (columns.showMerit) {
       out[labels.colMerit] = formatMeritCell(st.meritPosition, lang);
     }
-    out[labels.colStatus] = st.hasFailed ? labels.statusFail : labels.statusPass;
+    out[labels.colStatus] = formatTabulationResultCell(st, lang);
     return out;
   });
 }
 
+function escapeHtml(raw: string): string {
+  return String(raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Generates a Microsoft Word (.doc) compatible landscape HTML document
+ * preserving 2-tier headers, paired Bangla/English tints, component-level red fail shading,
+ * FAIL (N) counts, and official 3-column signature footer.
+ */
+export function buildTabulationWordHtml(params: {
+  rows: TabulationRow[];
+  subjects: TabulationSubjectSpec[];
+  summary: TabulationSummaryStats;
+  settings: Partial<SchoolSettings> | null | undefined;
+  examTitle: string;
+  grade: TabulationGradeId;
+  section: string;
+  groupBn: TabulationGroupBn;
+  lang: TabulationDocLang;
+  columns: TabulationColumnOptions;
+  paperSize: TabulationPaperSize;
+}): string {
+  const {
+    rows,
+    subjects,
+    summary,
+    settings,
+    examTitle,
+    grade,
+    section,
+    groupBn,
+    lang,
+    columns,
+    paperSize,
+  } = params;
+  const header = getTabulationInstitutionHeader(settings, lang);
+  const labels = getTabulationDocLabels(lang);
+  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns);
+  const paper = TABULATION_PAPER_SPECS[paperSize];
+  const formattedExam = formatAdmitExamTitle(examTitle, lang);
+  const is9or10 = grade === '9th' || grade === '10th';
+  const gradeLabel = lang === 'en' ? RANK_GRADE_EN_MAP[grade] : RANK_GRADE_BN_MAP[grade];
+  const scopeLabel = is9or10
+    ? lang === 'en'
+      ? getRankGroupEn(groupBn)
+      : groupBn
+    : section;
+  const dateText =
+    lang === 'bn' ? new Date().toLocaleDateString('bn-BD') : new Date().toLocaleDateString('en-GB');
+
+  const toneBg = (tone: TabulationHeaderTone) => {
+    if (tone === 'bangla') return '#ede9fe';
+    if (tone === 'english') return '#e0f2fe';
+    if (tone === 'optional') return '#fef3c7';
+    return '#f1f5f9';
+  };
+
+  const subColLabel = (sc: TabulationSubColKey) =>
+    sc === 'cq'
+      ? labels.colCq
+      : sc === 'mcq'
+        ? labels.colMcq
+        : sc === 'practical'
+          ? labels.colPractical
+          : sc === 'ca'
+            ? labels.colCa
+            : labels.colSubTotal;
+
+  const subjectColSpecs = visibleSubjects.map((sub) => ({
+    sub,
+    subCols: resolveSubjectSubColumns(sub, columns),
+    tone: getSubjectHeaderTone(sub),
+  }));
+
+  const headRow1 = subjectColSpecs
+    .map(({ sub, subCols, tone }) => {
+      const optNote = isOptionalSubjectSpec(sub)
+        ? `<div style="font-size:7pt;font-weight:600;color:#92400e;">(${escapeHtml(labels.optionalTag)})</div>`
+        : '';
+      return `<th colspan="${subCols.length}" style="background:${toneBg(tone)};border:1px solid #475569;padding:3px 2px;text-align:center;font-size:8pt;">
+        <div>${escapeHtml(formatTabulationSubjectName(sub.name, lang))}</div>
+        <div style="font-size:7pt;font-weight:600;color:#475569;">${escapeHtml(formatTabulationDigits(sub.code, lang))}</div>
+        ${optNote}
+      </th>`;
+    })
+    .join('');
+
+  const headRow2 = subjectColSpecs
+    .map(({ subCols, tone }) =>
+      subCols
+        .map(
+          (sc) =>
+            `<th style="background:${toneBg(tone)};border:1px solid #475569;padding:2px;text-align:center;font-size:7pt;font-weight:${sc === 'tot' ? '700' : '600'};">${escapeHtml(subColLabel(sc))}</th>`,
+        )
+        .join(''),
+    )
+    .join('');
+
+  const bodyRows = rows
+    .map((st) => {
+      const cells = subjectColSpecs
+        .map(({ sub, subCols }) => {
+          const mark = st.subjectMarksMap[sub.code];
+          const isOpt = Boolean(mark?.isOptional || isOptionalSubjectSpec(sub));
+          return subCols
+            .map((sc) => {
+              if (!mark) {
+                return `<td style="border:1px solid #94a3b8;padding:2px;text-align:center;color:#94a3b8;">—</td>`;
+              }
+              const val =
+                sc === 'cq'
+                  ? mark.cq ?? 0
+                  : sc === 'mcq'
+                    ? mark.mcq ?? 0
+                    : sc === 'practical'
+                      ? mark.practical ?? 0
+                      : sc === 'ca'
+                        ? mark.ca ?? 0
+                        : mark.total;
+              const isFailCell =
+                sc === 'cq'
+                  ? Boolean(mark.cqFailed)
+                  : sc === 'mcq'
+                    ? Boolean(mark.mcqFailed)
+                    : sc === 'practical'
+                      ? Boolean(mark.practicalFailed)
+                      : sc === 'ca'
+                        ? Boolean(mark.caFailed)
+                        : Boolean(mark.totalFailed);
+
+              const bg = isFailCell ? (isOpt ? '#fef3c7' : '#fee2e2') : '#ffffff';
+              const color = isFailCell ? (isOpt ? '#b45309' : '#b91c1c') : '#0f172a';
+              const fw = isFailCell || sc === 'tot' ? '700' : '400';
+              return `<td style="border:1px solid #94a3b8;padding:2px;text-align:center;background:${bg};color:${color};font-weight:${fw};">${escapeHtml(formatTabulationDigits(val, lang))}</td>`;
+            })
+            .join('');
+        })
+        .join('');
+
+      const resultText = formatTabulationResultCell(st, lang);
+      const resColor = st.hasFailed ? '#b91c1c' : '#15803d';
+      return `<tr>
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatTabulationDigits(st.roll, lang))}</td>
+        <td style="border:1px solid #94a3b8;padding:2px 5px;text-align:left;font-weight:600;white-space:nowrap;">${escapeHtml(lang === 'en' ? st.nameEn || st.name : st.name)}</td>
+        ${cells}
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatTabulationDigits(st.totalObtained, lang))}</td>
+        ${columns.show4thSubject ? `<td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;">${escapeHtml(formatTabulationDigits(st.hasFailed ? '0.00' : st.gpaWithout4th.toFixed(2), lang))}</td>` : ''}
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatTabulationDigits(st.hasFailed ? '0.00' : st.finalGPA.toFixed(2), lang))}</td>
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;color:${st.hasFailed ? '#b91c1c' : '#0f172a'};">${escapeHtml(st.overallGrade)}</td>
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;color:${resColor};white-space:nowrap;">${escapeHtml(resultText)}</td>
+        ${columns.showMerit ? `<td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatMeritCell(st.meritPosition, lang))}</td>` : ''}
+      </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="${lang}">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(formattedExam)} - ${escapeHtml(labels.sheetTitle)}</title>
+<style>
+  @page { size: ${paper.cssPageSize}; margin: 8mm; }
+  body { font-family: 'Segoe UI', 'Kalpurush', Arial, sans-serif; color: #0f172a; font-size: 8.5pt; }
+  table { border-collapse: collapse; width: 100%; }
+</style>
+</head>
+<body>
+  <div style="text-align:center;margin-bottom:8px;">
+    <div style="font-size:15pt;font-weight:800;">${escapeHtml(header.schoolName)}</div>
+    ${header.address ? `<div style="font-size:8.5pt;color:#475569;">${escapeHtml(header.address)}</div>` : ''}
+    <div style="margin:4px auto;display:inline-block;border:1px solid #334155;border-radius:4px;padding:2px 12px;font-size:9.5pt;font-weight:800;">${escapeHtml(labels.sheetTitle)}</div>
+    <div style="font-size:9pt;font-weight:700;">${escapeHtml(formattedExam)}</div>
+  </div>
+  <div style="background:#f8fafc;border:1px solid #cbd5e1;padding:4px 8px;margin-bottom:6px;font-size:8pt;">
+    <strong>${escapeHtml(labels.metaClass)}:</strong> ${escapeHtml(gradeLabel)} &nbsp;|&nbsp;
+    <strong>${escapeHtml(is9or10 ? labels.metaGroup : labels.metaSection)}:</strong> ${escapeHtml(scopeLabel)} &nbsp;|&nbsp;
+    <strong>${escapeHtml(labels.metaStudents)}:</strong> ${escapeHtml(formatTabulationDigits(summary.total, lang))} &nbsp;|&nbsp;
+    <strong style="color:#15803d;">${escapeHtml(labels.summaryPassed)}: ${escapeHtml(formatTabulationDigits(summary.passed, lang))}</strong> &nbsp;|&nbsp;
+    <strong style="color:#b91c1c;">${escapeHtml(labels.summaryFailed)}: ${escapeHtml(formatTabulationDigits(summary.failed, lang))}</strong> &nbsp;|&nbsp;
+    <strong>${escapeHtml(labels.summaryPassRate)}:</strong> ${escapeHtml(formatTabulationDigits(summary.passRate.toFixed(1), lang))}% &nbsp;|&nbsp;
+    <strong>${escapeHtml(labels.summaryAPlus)}:</strong> ${escapeHtml(formatTabulationDigits(summary.aPlus, lang))} &nbsp;|&nbsp;
+    <strong>${escapeHtml(labels.printDateLabel)}:</strong> ${escapeHtml(dateText)}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colRoll)}</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:left;">${escapeHtml(labels.colName)}</th>
+        ${headRow1}
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colTotal)}</th>
+        ${columns.show4thSubject ? `<th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colGpaNo4th)}</th>` : ''}
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colGpa)}</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colGrade)}</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colStatus)}</th>
+        ${columns.showMerit ? `<th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colMerit)}</th>` : ''}
+      </tr>
+      <tr>${headRow2}</tr>
+    </thead>
+    <tbody>${bodyRows}</tbody>
+  </table>
+  <table style="margin-top:28px;border:none;">
+    <tr>
+      <td style="border:none;text-align:center;width:33%;">_______________________<br/>${escapeHtml(labels.sigPreparedBy)}</td>
+      <td style="border:none;text-align:center;width:33%;">_______________________<br/>${escapeHtml(labels.sigController)}</td>
+      <td style="border:none;text-align:center;width:34%;"><strong>_______________________<br/>${escapeHtml(header.principalTitle)}</strong></td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 /**
  * Generates clean read-only sample tabulation rows when DB has 0 students
- * so administrators can inspect print layout & paper widths immediately.
+ * so administrators can inspect print layout, paper widths, and red CQ/MCQ fail highlights immediately.
  */
 export function buildSampleTabulationRows(
   grade: TabulationGradeId,
@@ -559,6 +1021,7 @@ export function buildSampleTabulationRows(
       gpaNo4th: 4.88,
       grade: 'A+',
       failed: false,
+      failedCount: 0,
     },
     {
       id: 'sample-tab-2',
@@ -570,6 +1033,7 @@ export function buildSampleTabulationRows(
       gpaNo4th: 4.25,
       grade: 'A',
       failed: false,
+      failedCount: 0,
     },
     {
       id: 'sample-tab-3',
@@ -581,17 +1045,19 @@ export function buildSampleTabulationRows(
       gpaNo4th: 3.5,
       grade: 'A-',
       failed: false,
+      failedCount: 0,
     },
     {
       id: 'sample-tab-4',
       roll: '04',
       name: 'সাদিয়া আফরিন',
       nameEn: 'Sadia Afrin',
-      scores: [55, 52, 26, 48, 50, 58, 54, 60, 52, 56, 54, 51],
+      scores: [55, 52, 26, 48, 39, 58, 54, 60, 29, 56, 54, 51],
       gpa: 0.0,
       gpaNo4th: 0.0,
       grade: 'F',
       failed: true,
+      failedCount: 2,
     },
   ];
 
@@ -599,48 +1065,102 @@ export function buildSampleTabulationRows(
     const map: Record<string, TabulationCellMark> = {};
     let total = 0;
     let full = 0;
+    let actualFailed = 0;
+
     subjects.forEach((sub, idx) => {
       const fm = sub.fullMarks || 100;
       const rawScore = p.scores[idx % p.scores.length];
       const sc = fm === 50 ? Math.round(rawScore / 2) : rawScore;
-      const pct = (sc / fm) * 100;
-      const lg =
-        pct >= 80
-          ? 'A+'
-          : pct >= 70
-          ? 'A'
-          : pct >= 60
-          ? 'A-'
-          : pct >= 50
-          ? 'B'
-          : pct >= 40
-          ? 'C'
-          : pct >= 33
-          ? 'D'
-          : 'F';
-      const gp =
-        lg === 'A+'
-          ? 5
-          : lg === 'A'
-          ? 4
-          : lg === 'A-'
-          ? 3.5
-          : lg === 'B'
-          ? 3
-          : lg === 'C'
-          ? 2
-          : lg === 'D'
-          ? 1
-          : 0;
+      const isOpt = isOptionalSubjectSpec(sub);
+
+      let cq = Math.round(sc * 0.7);
+      let mcq = sc - cq;
+      let practical = 0;
+
+      if ((sub.practicalFull ?? 0) > 0) {
+        practical = Math.min(sub.practicalFull ?? 25, Math.round(sc * 0.25));
+        const rem = Math.max(0, sc - practical);
+        cq = (sub.cqFull ?? 50) > 0 ? Math.round(rem * 0.65) : 0;
+        mcq = rem - cq;
+      }
+
+      // Showcase realistic component-level CQ fail & MCQ fail on sample student 04
+      let cqFailed = false;
+      let mcqFailed = false;
+      const practicalFailed = false;
+      let totalFailed = false;
+      let lg: string;
+      let gp: number;
+
+      if (p.failed && !isOpt && idx === 4 && fm === 100) {
+        // Passed total (39) BUT failed MCQ (7 < 10) — classic NCTB component fail!
+        cq = 32;
+        mcq = 7;
+        mcqFailed = true;
+        totalFailed = true;
+        lg = 'F';
+        gp = 0;
+        actualFailed += 1;
+      } else if (p.failed && !isOpt && (idx === 2 || idx === 8)) {
+        // Low CQ + Low MCQ fail
+        cq = Math.min(cq, 16);
+        mcq = Math.min(mcq, 8);
+        cqFailed = true;
+        mcqFailed = (sub.mcqFull ?? 30) > 0;
+        totalFailed = true;
+        lg = 'F';
+        gp = 0;
+        actualFailed += 1;
+      } else {
+        const pct = (sc / fm) * 100;
+        lg =
+          pct >= 80
+            ? 'A+'
+            : pct >= 70
+              ? 'A'
+              : pct >= 60
+                ? 'A-'
+                : pct >= 50
+                  ? 'B'
+                  : pct >= 40
+                    ? 'C'
+                    : pct >= 33
+                      ? 'D'
+                      : 'F';
+        gp =
+          lg === 'A+'
+            ? 5
+            : lg === 'A'
+              ? 4
+              : lg === 'A-'
+                ? 3.5
+                : lg === 'B'
+                  ? 3
+                  : lg === 'C'
+                    ? 2
+                    : lg === 'D'
+                      ? 1
+                      : 0;
+        totalFailed = lg === 'F';
+        if (totalFailed && !isOpt) actualFailed += 1;
+      }
+
+      const finalTotal = cq + mcq + practical;
       map[sub.code] = {
-        total: sc,
-        cq: Math.round(sc * 0.7),
-        mcq: sc - Math.round(sc * 0.7),
+        total: finalTotal,
+        cq,
+        mcq,
+        practical: practical > 0 ? practical : undefined,
         grade: lg,
         point: gp,
-        isPassed: lg !== 'F',
+        isOptional: isOpt,
+        isPassed: !totalFailed,
+        cqFailed,
+        mcqFailed,
+        practicalFailed,
+        totalFailed,
       };
-      total += sc;
+      total += finalTotal;
       full += fm;
     });
 
@@ -662,7 +1182,7 @@ export function buildSampleTabulationRows(
       finalGPA: p.gpa,
       overallGrade: p.grade,
       hasFailed: p.failed,
-      failedCount: p.failed ? 1 : 0,
+      failedCount: p.failed ? Math.max(1, actualFailed) : 0,
       meritPosition: null,
       isSample: true,
     };

@@ -4,12 +4,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   Eye,
+  FileText,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
+  Search,
   SlidersHorizontal,
   Sparkles,
-  ZoomIn,
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
@@ -17,7 +18,6 @@ import { examService } from '@/services/examService';
 import { resultService } from '@/services/resultService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
-import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import { RANK_GRADE_BN_MAP } from '@/lib/rankResultUtils';
 import {
   formatAdmitExamTitle,
@@ -28,22 +28,38 @@ import {
   TABULATION_PAPER_SPECS,
   type TabulationColumnOptions,
   type TabulationDocLang,
+  type TabulationFitMode,
   type TabulationGradeId,
   type TabulationGroupBn,
   type TabulationPaperSize,
   type TabulationStatusFilter,
   type TabulationSubjectSpec,
+  type TabulationTextDensity,
   assignTabulationMeritPositions,
   buildSampleTabulationRows,
   buildTabulationExcelRows,
   buildTabulationRow,
+  buildTabulationWordHtml,
   computeTabulationSummary,
   filterTabulationStudents,
 } from '@/lib/tabulationStudioUtils';
 import { TabulationControlRail } from '@/components/exam/TabulationControlRail';
 import { TabulationSheetView } from '@/components/exam/TabulationSheetView';
 
-const ZOOM_PRESETS = [75, 85, 100] as const;
+type ToggleableColumnKey =
+  | 'showCq'
+  | 'showMcq'
+  | 'showPractical'
+  | 'showOptionalSubject'
+  | 'show4thSubject'
+  | 'showMerit'
+  | 'showGradePoint';
+
+const TEXT_DENSITY_OPTIONS: Array<{ id: TabulationTextDensity; label: string }> = [
+  { id: 'compact', label: 'Compact' },
+  { id: 'normal', label: 'Normal' },
+  { id: 'large', label: 'Large' },
+];
 
 export default function DynamicTabulationSheetPage() {
   const [mounted, setMounted] = useState(false);
@@ -61,10 +77,10 @@ export default function DynamicTabulationSheetPage() {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Print & Display Controls
-  const [paperSize, setPaperSize] = useState<TabulationPaperSize>('legal');
+  const [paperSize, setPaperSize] = useState<TabulationPaperSize>('a4');
   const [docLang, setDocLang] = useState<TabulationDocLang>('bn');
   const [columns, setColumns] = useState<TabulationColumnOptions>(DEFAULT_TABULATION_COLUMNS);
-  const [zoomPercent, setZoomPercent] = useState<number>(85);
+  const [zoomPercent, setZoomPercent] = useState<number>(92);
   const [samplePreview, setSamplePreview] = useState(false);
 
   // Split-Pane Visibility
@@ -128,14 +144,30 @@ export default function DynamicTabulationSheetPage() {
         code: string;
         name: string;
         fullMarks?: number;
+        cq?: number;
+        mcq?: number;
+        practical?: number;
+        ca?: number;
         isJointPass?: boolean;
         jointPairCode?: string;
+        category?: string;
       }) => ({
         code: s.code,
         name: s.name,
         fullMarks: s.fullMarks || 100,
+        cqFull: s.cq ?? 0,
+        mcqFull: s.mcq ?? 0,
+        practicalFull: s.practical ?? 0,
+        caFull: s.ca ?? 0,
         isJointPass: Boolean(s.isJointPass),
         jointPairCode: s.jointPairCode,
+        category: s.category,
+        isOptional: Boolean(
+          s.category &&
+            (s.category.includes('৪র্থ') ||
+              s.category.includes('ঐচ্ছিক') ||
+              s.category.toLowerCase().includes('optional')),
+        ),
       }),
     );
   }, [mounted, selectedGrade, selectedGroup, isClass9or10]);
@@ -159,8 +191,8 @@ export default function DynamicTabulationSheetPage() {
         ? st.groupBn === 'বিজ্ঞান'
           ? 'Science'
           : st.groupBn === 'মানবিক'
-          ? 'Humanities'
-          : 'Commerce'
+            ? 'Humanities'
+            : 'Commerce'
         : st.sectionNorm;
       const evaluated = resultService.calculateStudentResult({
         examId: selectedExam,
@@ -220,8 +252,23 @@ export default function DynamicTabulationSheetPage() {
 
   const summary = useMemo(() => computeTabulationSummary(displayedRows), [displayedRows]);
 
-  const handleToggleColumn = (key: keyof TabulationColumnOptions) => {
+  const handleToggleColumn = (key: ToggleableColumnKey) => {
     setColumns((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleTextDensityChange = (density: TabulationTextDensity) => {
+    setColumns((prev) => ({
+      ...prev,
+      textDensity: density,
+      compactRows: density === 'compact',
+    }));
+  };
+
+  const handleFitModeChange = (mode: TabulationFitMode) => {
+    setColumns((prev) => ({ ...prev, fitMode: mode }));
+    if (mode === 'fit-page') setZoomPercent(92);
+    else if (mode === '100') setZoomPercent(100);
+    else setZoomPercent(85);
   };
 
   const handleExportExcel = async () => {
@@ -239,6 +286,34 @@ export default function DynamicTabulationSheetPage() {
     const examSlug = formatAdmitExamTitle(selectedExam, 'en').replace(/[^A-Za-z0-9]+/g, '_');
     const scopeSlug = isClass9or10 ? selectedGroup : `Sec_${selectedSection}`;
     XLSX.writeFile(wb, `Tabulation_${selectedGrade}_${scopeSlug}_${examSlug}.xlsx`);
+  };
+
+  const handleExportWord = () => {
+    if (displayedRows.length === 0) return;
+    const html = buildTabulationWordHtml({
+      rows: displayedRows,
+      subjects: configuredSubjects,
+      summary,
+      settings: schoolSettings,
+      examTitle: selectedExam,
+      grade: selectedGrade,
+      section: selectedSection,
+      groupBn: selectedGroup,
+      lang: docLang,
+      columns,
+      paperSize,
+    });
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const examSlug = formatAdmitExamTitle(selectedExam, 'en').replace(/[^A-Za-z0-9]+/g, '_');
+    const scopeSlug = isClass9or10 ? selectedGroup : `Sec_${selectedSection}`;
+    a.href = url;
+    a.download = `Tabulation_${selectedGrade}_${scopeSlug}_${examSlug}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const handlePrint = () => {
@@ -266,7 +341,7 @@ export default function DynamicTabulationSheetPage() {
 
   return (
     <div
-      className="w-full max-w-full pb-12 print:p-0 print:m-0 font-sans text-slate-900 dark:text-white"
+      className="w-full max-w-full pb-16 print:p-0 print:m-0 font-sans text-slate-900 dark:text-white relative"
       suppressHydrationWarning
     >
       {/* DYNAMIC LANDSCAPE PRINT PAGE STYLES (A4 / Legal / A3) */}
@@ -282,9 +357,10 @@ export default function DynamicTabulationSheetPage() {
             padding: 0 !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+            forced-color-adjust: none !important;
           }
           .tabulation-zoom-wrapper {
-            font-size: 100% !important;
+            font-size: ${columns.fitMode === 'fit-page' ? '88%' : '100%'} !important;
           }
           .tabulation-print-table thead {
             display: table-header-group !important;
@@ -334,7 +410,7 @@ export default function DynamicTabulationSheetPage() {
       )}
 
       {/* SPLIT-PANE MASTER TABULATION STUDIO */}
-      <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-5 print:block">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4 print:block">
         {/* Desktop Collapsible Left Rail */}
         {railVisible && (
           <div className="hidden lg:block sticky top-4 print:hidden">
@@ -365,98 +441,173 @@ export default function DynamicTabulationSheetPage() {
         )}
 
         {/* Right Wide Tabulation Canvas */}
-        <div className="w-full flex-1 min-w-0 max-w-full space-y-4 print:space-y-0">
-          {/* Compact Top Action Bar */}
-          <div className="bg-white dark:bg-slate-900 px-3.5 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-2.5 print:hidden">
-            {/* Left: Rail Toggle + Scope Info */}
+        <div className="w-full flex-1 min-w-0 max-w-full space-y-3 print:space-y-0">
+          {/* COMPACT REFERENCE-STYLE SINGLE-STRIP TOP TOOLBAR */}
+          <div className="bg-white dark:bg-slate-900 px-3 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-2 print:hidden">
+            {/* Left Cluster: Mobile Filter + Search + Show Checkboxes */}
             <div className="flex items-center gap-2 flex-wrap min-w-0">
               <button
                 type="button"
-                onClick={() => setRailVisible((v) => !v)}
-                className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer transition"
-              >
-                {railVisible ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
-                <span>{railVisible ? 'প্যানেল' : 'ফিল্টার'}</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => setMobileDrawerOpen(true)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-black cursor-pointer"
+                className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-black cursor-pointer"
               >
-                <SlidersHorizontal size={14} /> ফিল্টার ও পেইজ
+                <SlidersHorizontal size={13} /> ফিল্টার
               </button>
 
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 text-xs font-black border border-emerald-200/70 dark:border-emerald-800/60">
-                {RANK_GRADE_BN_MAP[selectedGrade]} •{' '}
-                {isClass9or10 ? `${selectedGroup} বিভাগ` : `শাখা ${selectedSection}`}
-              </span>
+              {/* Quick Roll / Name Search */}
+              <div className="relative w-36 sm:w-44">
+                <Search
+                  size={13}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Roll or name..."
+                  className="w-full pl-7 pr-2.5 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11.5px] font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/30"
+                />
+              </div>
 
-              <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 text-xs font-bold border border-amber-200/70 dark:border-amber-800/60">
-                {paperSpec.labelBn} • {toBanglaDigits(configuredSubjects.length)} বিষয়
-              </span>
+              {/* Show Checkboxes */}
+              <div className="flex items-center gap-2 flex-wrap text-[11px] font-bold text-slate-700 dark:text-slate-200 pl-1">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold">Show:</span>
+                {(
+                  [
+                    { key: 'showCq', label: 'CQ' },
+                    { key: 'showMcq', label: 'MCQ' },
+                    { key: 'showPractical', label: 'Practical' },
+                    { key: 'show4thSubject', label: 'Ex.4th GPA' },
+                    { key: 'showOptionalSubject', label: 'Optional' },
+                    { key: 'showMerit', label: 'Merit' },
+                  ] as Array<{ key: ToggleableColumnKey; label: string }>
+                ).map((chk) => (
+                  <label
+                    key={chk.key}
+                    className="inline-flex items-center gap-1 cursor-pointer select-none hover:text-slate-950 dark:hover:text-white"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={columns[chk.key]}
+                      onChange={() => handleToggleColumn(chk.key)}
+                      className="w-3.5 h-3.5 rounded accent-blue-600 cursor-pointer"
+                    />
+                    <span>{chk.label}</span>
+                  </label>
+                ))}
+              </div>
             </div>
 
-            {/* Right: Zoom + Sample + Excel + Print */}
+            {/* Right Cluster: Text Density + Paper + Fit + Sample + Excel/Word/Print */}
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Screen Fit-to-Page Zoom */}
-              <div className="hidden sm:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-1.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
-                <ZoomIn size={13} className="text-slate-500 ml-0.5" />
-                {ZOOM_PRESETS.map((z) => (
-                  <button
-                    key={z}
-                    type="button"
-                    onClick={() => setZoomPercent(z)}
-                    className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
-                      zoomPercent === z
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                        : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {z}%
-                  </button>
-                ))}
+              {/* Text Density Segmented Control */}
+              <div className="flex items-center gap-1 text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold hidden xl:inline">
+                  Text:
+                </span>
+                <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                  {TEXT_DENSITY_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleTextDensityChange(opt.id)}
+                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer transition ${
+                        columns.textDensity === opt.id
+                          ? 'bg-white dark:bg-slate-900 text-slate-950 dark:text-white shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Paper Selector */}
+              <div className="flex items-center gap-1 text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold hidden xl:inline">
+                  Paper:
+                </span>
+                <select
+                  value={paperSize}
+                  onChange={(e) => setPaperSize(e.target.value as TabulationPaperSize)}
+                  aria-label="Paper size"
+                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none"
+                >
+                  <option value="a4">A4 Landscape</option>
+                  <option value="legal">Legal Landscape</option>
+                  <option value="a3">A3 Wide</option>
+                </select>
+              </div>
+
+              {/* Fit Selector */}
+              <div className="hidden sm:flex items-center gap-1 text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold hidden xl:inline">
+                  Fit:
+                </span>
+                <select
+                  value={columns.fitMode}
+                  onChange={(e) => handleFitModeChange(e.target.value as TabulationFitMode)}
+                  aria-label="Fit to page"
+                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none"
+                >
+                  <option value="fit-page">Fit to page</option>
+                  <option value="100">100%</option>
+                  <option value="auto">85%</option>
+                </select>
               </div>
 
               {evaluatedRows.length === 0 && (
                 <button
                   type="button"
                   onClick={() => setSamplePreview((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-black border transition cursor-pointer ${
                     samplePreview
                       ? 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
                       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-400'
                   }`}
                 >
-                  <Eye size={13} /> {samplePreview ? 'নমুনা চালু আছে' : 'নমুনা প্রিভিউ'}
+                  <Eye size={13} /> {samplePreview ? 'নমুনা চালু' : 'নমুনা'}
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={handleExportExcel}
-                disabled={displayedRows.length === 0}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-black transition cursor-pointer whitespace-nowrap"
-              >
-                <Download size={13} /> Excel (.xlsx)
-              </button>
+              {/* Export & Print Buttons (Green Excel, Blue Word, Dark-Blue Print) */}
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleExportExcel}
+                  disabled={displayedRows.length === 0}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer whitespace-nowrap"
+                >
+                  <Download size={12} /> Excel
+                </button>
 
-              <button
-                type="button"
-                onClick={handlePrint}
-                disabled={displayedRows.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] disabled:bg-slate-300 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 text-white text-xs font-black shadow-xs transition active:scale-95 cursor-pointer whitespace-nowrap"
-              >
-                <Printer size={14} /> টেবুলেশন প্রিন্ট / PDF
-              </button>
+                <button
+                  type="button"
+                  onClick={handleExportWord}
+                  disabled={displayedRows.length === 0}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer whitespace-nowrap"
+                >
+                  <FileText size={12} /> Word
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePrint}
+                  disabled={displayedRows.length === 0}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-950 dark:bg-indigo-600 dark:hover:bg-indigo-700 disabled:opacity-40 text-white text-[11px] font-bold shadow-2xs transition active:scale-95 cursor-pointer whitespace-nowrap"
+                >
+                  <Printer size={12} /> Print
+                </button>
+              </div>
             </div>
           </div>
 
           {samplePreview && evaluatedRows.length === 0 && (
-            <div className="px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs font-bold flex flex-wrap items-center justify-between gap-2 print:hidden">
+            <div className="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs font-bold flex flex-wrap items-center justify-between gap-2 print:hidden">
               <span className="flex items-center gap-1.5">
                 <Sparkles size={14} className="text-amber-600" />
-                বর্তমান শ্রেণিতে শিক্ষার্থী না থাকায় ৪ জন শিক্ষার্থীর নমুনা টেবুলেশন শিট দেখানো হচ্ছে।
+                বর্তমান শ্রেণিতে শিক্ষার্থী না থাকায় CQ/MCQ লাল ফেল-হাইলাইটসহ ৪ জন শিক্ষার্থীর নমুনা টেবুলেশন শিট দেখানো হচ্ছে।
               </span>
               <button
                 type="button"
@@ -468,7 +619,7 @@ export default function DynamicTabulationSheetPage() {
             </div>
           )}
 
-          {/* LIVE PRESS-GRADE TABULATION SHEET */}
+          {/* LIVE BOARD-STYLE MATRIX TABULATION SHEET */}
           <TabulationSheetView
             rows={displayedRows}
             subjects={configuredSubjects}
@@ -485,6 +636,16 @@ export default function DynamicTabulationSheetPage() {
           />
         </div>
       </div>
+
+      {/* FLOATING BOTTOM-LEFT HIDE/SHOW PANEL PILL (Matches reference UX) */}
+      <button
+        type="button"
+        onClick={() => setRailVisible((v) => !v)}
+        className="hidden lg:inline-flex fixed bottom-5 left-5 z-30 items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-black shadow-lg border border-emerald-400/30 transition active:scale-95 cursor-pointer print:hidden"
+      >
+        {railVisible ? <PanelLeftClose size={14} /> : <PanelLeftOpen size={14} />}
+        <span>{railVisible ? 'Hide Panel' : 'Show Panel'}</span>
+      </button>
     </div>
   );
 }

@@ -56,7 +56,9 @@ export interface TabulationControlRailProps {
   docLang: TabulationDocLang;
   onDocLangChange: (l: TabulationDocLang) => void;
   columns: TabulationColumnOptions;
-  onToggleColumn: (key: keyof TabulationColumnOptions) => void;
+  onToggleColumn: (
+    key: 'showCq' | 'showMcq' | 'showPractical' | 'showOptionalSubject' | 'show4thSubject' | 'showMerit' | 'showGradePoint',
+  ) => void;
   summary: TabulationSummaryStats;
   onCloseMobileDrawer?: () => void;
 }
@@ -327,11 +329,13 @@ export function TabulationControlRail({
           </label>
           <div className="flex flex-wrap gap-1.5">
             {[
-              { key: 'showBreakdown' as const, label: 'CQ / MCQ বিস্তারিত' },
-              { key: 'show4thSubject' as const, label: '৪র্থ বিষয় ছাড়া GPA' },
+              { key: 'showCq' as const, label: 'CQ (সৃজনশীল)' },
+              { key: 'showMcq' as const, label: 'MCQ (বহুনির্বাচনি)' },
+              { key: 'showPractical' as const, label: 'Practical (ব্যব.)' },
+              { key: 'showOptionalSubject' as const, label: '৪র্থ বিষয় (Optional)' },
+              { key: 'show4thSubject' as const, label: '৪র্থ ছাড়া GPA' },
               { key: 'showMerit' as const, label: 'মেধাক্রম (Merit)' },
               { key: 'showGradePoint' as const, label: 'বিষয়ভিত্তিক GP' },
-              { key: 'compactRows' as const, label: 'কমপ্যাক্ট রো' },
             ].map((item) => {
               const active = columns[item.key];
               return (
