@@ -233,29 +233,70 @@ export async function getFirestoreDocumentAdmin(
 
 export async function listFirestoreCollectionAdmin(
   collection: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  maxPages: number = 6
 ): Promise<Array<Record<string, unknown> & { id: string }>> {
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) return [];
 
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}?pageSize=500`;
-  const res = await fetchFn(url, {
-    headers: { Authorization: `Bearer ${token.accessToken}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as {
-    documents?: Array<{ name?: string; fields?: Record<string, unknown> }>;
-  };
-  const docs = data.documents || [];
-  return docs.map((d) => {
-    const id = d.name ? d.name.split('/').pop() || '' : '';
-    return {
-      ...decodeFirestoreFields(d.fields),
-      id,
+  const allDocs: Array<Record<string, unknown> & { id: string }> = [];
+  let pageToken: string | undefined;
+
+  for (let page = 0; page < Math.max(1, maxPages); page++) {
+    const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}?pageSize=500`;
+    const url = pageToken ? `${baseUrl}&pageToken=${encodeURIComponent(pageToken)}` : baseUrl;
+    const res = await fetchFn(url, {
+      headers: { Authorization: `Bearer ${token.accessToken}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) break;
+    const data = (await res.json()) as {
+      documents?: Array<{ name?: string; fields?: Record<string, unknown> }>;
+      nextPageToken?: string;
     };
+    const docs = data.documents || [];
+    for (const d of docs) {
+      const id = d.name ? d.name.split('/').pop() || '' : '';
+      allDocs.push({
+        ...decodeFirestoreFields(d.fields),
+        id,
+      });
+    }
+    if (!data.nextPageToken || docs.length === 0) break;
+    pageToken = data.nextPageToken;
+  }
+
+  return allDocs;
+}
+
+export async function setFirestoreDocumentAdmin(
+  collection: string,
+  docId: string,
+  fields: Record<string, unknown>,
+  fetchFn: typeof fetch = fetch
+): Promise<boolean> {
+  const token = await getGoogleAccessToken(undefined, fetchFn);
+  if (!token) return false;
+
+  const encodedFields: Record<string, FirestoreRestValue> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (v !== undefined) {
+      encodedFields[k] = jsToFirestoreValue(v);
+    }
+  }
+
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`;
+  const res = await fetchFn(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${token.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ fields: encodedFields }),
+    signal: AbortSignal.timeout(8000),
   });
+  return res.ok;
 }
 
 export async function patchFirestoreDocumentAdmin(

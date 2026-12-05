@@ -219,7 +219,11 @@ function TeacherManagementContent() {
     refreshAllData();
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', refreshAllData);
-      return () => window.removeEventListener('storage', refreshAllData);
+      window.addEventListener('sms_workspace_synced', refreshAllData);
+      return () => {
+        window.removeEventListener('storage', refreshAllData);
+        window.removeEventListener('sms_workspace_synced', refreshAllData);
+      };
     }
   }, [refreshAllData, router]);
 

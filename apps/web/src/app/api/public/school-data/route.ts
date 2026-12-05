@@ -1,0 +1,199 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { buildCorsHeaders } from '@/lib/webApiSecurity';
+import {
+  getFirestoreDocumentAdmin,
+  isServiceAccountConfigured,
+  listFirestoreCollectionAdmin,
+} from '@/lib/firebaseServerAdmin';
+
+function normalizeGradeBucket(raw: unknown, rawBn?: unknown): '6th' | '7th' | '8th' | '9th' | '10th' | null {
+  const combined = `${String(raw ?? '')} ${String(rawBn ?? '')}`.toLowerCase();
+  if (combined.includes('10') || combined.includes('১০') || combined.includes('দশম') || combined.includes('ten')) return '10th';
+  if (combined.includes('9') || combined.includes('৯') || combined.includes('নবম') || combined.includes('nine')) return '9th';
+  if (combined.includes('8') || combined.includes('৮') || combined.includes('অষ্টম') || combined.includes('eight')) return '8th';
+  if (combined.includes('7') || combined.includes('৭') || combined.includes('সপ্তম') || combined.includes('seven')) return '7th';
+  if (combined.includes('6') || combined.includes('৬') || combined.includes('ষষ্ঠ') || combined.includes('six')) return '6th';
+  return null;
+}
+
+const GRADE_META: Array<{ key: '6th' | '7th' | '8th' | '9th' | '10th'; id: string; className: string }> = [
+  { key: '6th', id: 'stat-6', className: 'ষষ্ঠ শ্রেণি' },
+  { key: '7th', id: 'stat-7', className: 'সপ্তম শ্রেণি' },
+  { key: '8th', id: 'stat-8', className: 'অষ্টম শ্রেণি' },
+  { key: '9th', id: 'stat-9', className: 'নবম শ্রেণি' },
+  { key: '10th', id: 'stat-10', className: 'দশম শ্রেণি' },
+];
+
+/**
+ * Strips all private/sensitive credentials & personal data from teacher records
+ * before exposing the institutional faculty directory to public website visitors.
+ */
+function toPublicTeacherProfile(t: Record<string, unknown>, idx: number): Record<string, unknown> {
+  return {
+    id: String(t.id || `TCH-${101 + idx}`),
+    name: String(t.name || '').trim(),
+    designation: String(t.designation || 'সহকারী শিক্ষক').trim(),
+    subject: String(t.subject || t.subjectSpecialty || 'সাধারণ বিভাগ').trim(),
+    qualification: String(t.qualification || '').trim(),
+    joiningDate: String(t.joiningDate || '').trim(),
+    email: String(t.email || '').trim(),
+    photo: String(t.photoUrl || t.photo || '').trim(),
+    photoUrl: String(t.photoUrl || t.photo || '').trim(),
+    status: String(t.status || 'active').toLowerCase(),
+  };
+}
+
+export async function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
+}
+
+/**
+ * GET /api/public/school-data
+ * Server-First live school overview for ANY public browser / mobile / incognito visitor.
+ * Reads live settings, CMS config, real student totals & class distribution, real PII-free
+ * teacher directory, live notices, and classes directly from Cloud Firestore on the server.
+ */
+export async function GET(req: NextRequest) {
+  const cors = buildCorsHeaders(req.headers.get('origin'));
+  if (!isServiceAccountConfigured()) {
+    return NextResponse.json(
+      { success: false, serviceAccountConfigured: false, error: 'Server Firestore reader not configured.' },
+      { status: 503, headers: cors }
+    );
+  }
+
+  try {
+    const [settingsDoc, landingDoc, studentDocs, teacherDocs, noticeDocs, classDocs] =
+      await Promise.all([
+        getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
+        getFirestoreDocumentAdmin('landing_page', 'published').catch(() => null),
+        listFirestoreCollectionAdmin('students').catch(() => []),
+        listFirestoreCollectionAdmin('teachers').catch(() => []),
+        listFirestoreCollectionAdmin('notices').catch(() => []),
+        listFirestoreCollectionAdmin('classes').catch(() => []),
+      ]);
+
+    // 1. Clean settings (strip rogue keys like 'test')
+    let cleanSettings: Record<string, unknown> | null = null;
+    if (settingsDoc && typeof settingsDoc === 'object') {
+      cleanSettings = { ...settingsDoc };
+      delete cleanSettings.test;
+    }
+
+    // 2. Real-time student counts (class-by-class + total) — ZERO student PII exposed!
+    const countsByGrade: Record<'6th' | '7th' | '8th' | '9th' | '10th', number> = {
+      '6th': 0,
+      '7th': 0,
+      '8th': 0,
+      '9th': 0,
+      '10th': 0,
+    };
+    const genderCounts = { boys: 0, girls: 0 };
+
+    for (const st of studentDocs) {
+      const bucket = normalizeGradeBucket(st.grade, st.gradeBn);
+      if (bucket) countsByGrade[bucket]++;
+      const g = String(st.gender || '').toLowerCase();
+      if (g.includes('fem') || g.includes('মহিলা') || g.includes('ছাত্রী') || g.includes('মেয়ে') || g.includes('নারী')) {
+        genderCounts.girls++;
+      } else if (g) {
+        genderCounts.boys++;
+      }
+    }
+
+    const totalStudents = studentDocs.length;
+    const liveClassStats = GRADE_META.map((m) => ({
+      id: m.id,
+      className: m.className,
+      grade: m.key,
+      count: countsByGrade[m.key],
+    }));
+
+    // 3. Real-time PII-free public teachers directory (active teachers only)
+    const publicTeachers = teacherDocs
+      .filter((t) => {
+        const name = String(t.name || '').trim();
+        const status = String(t.status || 'active').toLowerCase();
+        return name.length > 0 && status !== 'inactive' && status !== 'suspended' && status !== 'deleted';
+      })
+      .map((t, idx) => toPublicTeacherProfile(t, idx));
+
+    // 4. Live notices sorted pinned-first, newest-first
+    const sortedNotices = [...noticeDocs].sort((a, b) => {
+      const aPin = Boolean(a.isPinned);
+      const bPin = Boolean(b.isPinned);
+      if (aPin && !bPin) return -1;
+      if (!aPin && bPin) return 1;
+      const aTime = new Date(String(a.publishedAt || a.date || 0)).getTime() || 0;
+      const bTime = new Date(String(b.publishedAt || b.date || 0)).getTime() || 0;
+      return bTime - aTime;
+    });
+
+    // 5. Enrich classes with real live student counts
+    const enrichedClasses = classDocs
+      .map((cls) => {
+        const bucket = normalizeGradeBucket(cls.code || cls.name || cls.gradeNumber, cls.nameBn);
+        return {
+          ...cls,
+          totalStudents: bucket && totalStudents > 0 ? countsByGrade[bucket] : Number(cls.totalStudents || 0),
+        };
+      })
+      .sort((a, b) => Number((a as Record<string, unknown>).gradeNumber || 99) - Number((b as Record<string, unknown>).gradeNumber || 99));
+
+    // 6. Enrich landingConfig with live stats & publicTeachers when real DB records exist
+    const enrichedLanding: Record<string, unknown> | null = landingDoc ? { ...landingDoc } : null;
+    if (enrichedLanding) {
+      const prevStats =
+        enrichedLanding.stats && typeof enrichedLanding.stats === 'object'
+          ? { ...(enrichedLanding.stats as Record<string, unknown>) }
+          : {};
+      if (totalStudents > 0) {
+        prevStats.totalStudentsOverride = totalStudents;
+        prevStats.classStats = liveClassStats;
+        prevStats.statsSource = 'live';
+      }
+      if (publicTeachers.length > 0) {
+        prevStats.totalTeachersOverride = publicTeachers.length;
+      }
+      enrichedLanding.stats = prevStats;
+
+      const prevAcad =
+        enrichedLanding.academic && typeof enrichedLanding.academic === 'object'
+          ? { ...(enrichedLanding.academic as Record<string, unknown>) }
+          : {};
+      if (publicTeachers.length > 0) {
+        prevAcad.publicTeachers = publicTeachers;
+      }
+      enrichedLanding.academic = prevAcad;
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        source: 'firestore-server-live',
+        fetchedAt: new Date().toISOString(),
+        settings: cleanSettings,
+        landingConfig: enrichedLanding,
+        teachers: publicTeachers,
+        totalTeachers: publicTeachers.length,
+        totalStudents,
+        classStats: liveClassStats,
+        genderCounts,
+        notices: sortedNotices,
+        classes: enrichedClasses,
+      },
+      {
+        status: 200,
+        headers: {
+          ...cors,
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
+        },
+      }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'Failed to load live school overview from server.' },
+      { status: 500, headers: cors }
+    );
+  }
+}

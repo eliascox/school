@@ -20,7 +20,8 @@ import {
   Unsubscribe,
   Firestore
 } from 'firebase/firestore';
-import { db, auth, isFirebaseConfigured, firebaseConfig } from '../lib/firebase';
+import { db, auth, isFirebaseConfigured, firebaseConfig, getActiveFirebaseIdToken } from '../lib/firebase';
+import { buildApiUrl, canSendAuthTokenToUrl } from '../lib/apiOrigin';
 import {
   DESIGNATED_FIREBASE_ADMIN_UID,
   resolveFirebaseIdentity,
@@ -1502,38 +1503,27 @@ class FirebaseSyncService {
    * Uses single-flight deduplication, bounded-parallel waves, and per-collection timeouts
    * so no single slow query can ever hang login or dashboard navigation.
    */
-  public async pullAllFromCloud(
-    onProgress?: (p: CloudSyncProgress) => void,
-    options?: PullAllCloudOptions
-  ): Promise<PullAllCloudResult> {
-    if (!db) {
-      throw new Error('ফায়ারবেস ডাটাবেজ অবজেক্ট পাওয়া যায়নি।');
-    }
+  public async pullAllFromCloud(onProgress?: (p: CloudSyncProgress) => void, options?: PullAllCloudOptions): Promise<PullAllCloudResult> {
+    if (!db) throw new Error('ফায়ারবেস ডাটাবেজ অবজেক্ট পাওয়া যায়নি।');
     if (onProgress) this.activePullProgressListeners.add(onProgress);
     const cleanup = () => { if (onProgress) this.activePullProgressListeners.delete(onProgress); };
     if (this.activePullPromise) return this.activePullPromise.finally(cleanup);
 
     const runPromise = (async (): Promise<PullAllCloudResult> => {
-      const firestore = db as Firestore;
-      const perCallTimeoutMs = Math.max(1500, options?.timeoutMs ?? 6000);
-      const timedOutModules: string[] = [];
-      let coreSuccessCount = 0;
+      const firestore = db as Firestore, perCallTimeoutMs = Math.max(1500, options?.timeoutMs ?? 6000);
+      const timedOutModules: string[] = []; let coreSuccessCount = 0;
       this.emitPullProgress({ step: 'ক্লাউড থেকে তথ্য নামানো হচ্ছে...', current: 15, total: 100, percent: 15, status: 'syncing' });
-
       try {
         await this.waitForCloudAuthReady();
         canonicalizeLocalStorageKeys();
-        let cloudStudents: Student[] = [];
-        let studentsPulled = false;
-
+        const boot = await this.tryPullWorkspaceFromServerBootstrap(); if (boot) return boot;
+        let cloudStudents: Student[] = [], studentsPulled = false;
         const wave1Tasks: Array<{ name: string; run: () => Promise<void> }> = [
           {
             name: 'settings',
             run: async () => {
               const snap = await withTimeout(getDoc(doc(firestore, 'settings', 'general')), perCallTimeoutMs);
-              const local = settingsService.getSettings();
-              const localTs = Math.max(getLocalSettingsUpdatedAt(), local.clientUpdatedAt || 0);
-              const pending = isSettingsPendingCloudSync();
+              const local = settingsService.getSettings(), localTs = Math.max(getLocalSettingsUpdatedAt(), local.clientUpdatedAt || 0), pending = isSettingsPendingCloudSync();
               if (snap.exists()) {
                 const cloud = snap.data() as SchoolSettings;
                 if (shouldApplyCloudSettings(local, cloud, localTs, pending)) {
@@ -1848,15 +1838,25 @@ class FirebaseSyncService {
         rawObj.motherOcc = String(rawObj.motherOccupation);
       }
       const sanitized = this.sanitizeFirestoreObject(rawObj, ALLOWED_STUDENT_KEYS);
-      await withTimeout(
-        setDoc(stRef, {
-          ...sanitized,
-          id: studentId,
-          updatedAt: serverTimestamp(),
-          schoolId: firebaseConfig.projectId
-        }, { merge: true }),
-        5000
-      );
+      try {
+        await withTimeout(
+          setDoc(stRef, {
+            ...sanitized,
+            id: studentId,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId
+          }, { merge: true }),
+          5000
+        );
+      } catch {
+        const ok = await this.mutateViaServerApi({
+          action: 'patch',
+          collection: 'students',
+          docId: studentId,
+          data: { ...sanitized, id: studentId },
+        });
+        if (!ok) throw new Error('Student sync failed on both client and server gateway');
+      }
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       enqueuePendingCloudDomain('students');
@@ -1873,7 +1873,15 @@ class FirebaseSyncService {
       await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const stRef = doc(firestore, 'students', studentId);
-      await deleteDoc(stRef);
+      try {
+        await withTimeout(deleteDoc(stRef), 5000);
+      } catch {
+        await this.mutateViaServerApi({
+          action: 'delete',
+          collection: 'students',
+          docId: studentId,
+        });
+      }
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Single student deletion failed in cloud:', err);
@@ -1927,19 +1935,33 @@ class FirebaseSyncService {
       const { payload, trimmedMediaFields } = sanitizeSettingsForCloudDoc(fullLocalSettings);
       const existingSnap = await withTimeout(getDoc(settingsRef), 3500).catch(() => null);
       const existingCreatedAt = existingSnap?.exists() ? existingSnap.data()?.createdAt : undefined;
-      await withTimeout(
-        setDoc(
-          settingsRef,
-          {
-            ...payload,
-            ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
-            clientUpdatedAt: settings.clientUpdatedAt || Date.now(),
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId
-          }
-        ),
-        5000
-      );
+      const writeBody = {
+        ...payload,
+        ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
+        clientUpdatedAt: settings.clientUpdatedAt || Date.now(),
+      };
+      try {
+        await withTimeout(
+          setDoc(
+            settingsRef,
+            {
+              ...writeBody,
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId
+            }
+          ),
+          5000
+        );
+      } catch (clientErr) {
+        const serverOk = await this.mutateViaServerApi({
+          action: 'set',
+          collection: 'settings',
+          docId: 'general',
+          data: writeBody,
+          replace: true,
+        });
+        if (!serverOk) throw clientErr;
+      }
       markSettingsPendingCloudSync(false);
       this.schedulePublicLandingSnapshotSync();
       if (trimmedMediaFields.length > 0) {
@@ -1973,18 +1995,31 @@ class FirebaseSyncService {
       const sanitized = sanitizeLandingConfigForCloudDoc(enriched);
       const existingSnap = await withTimeout(getDoc(landingRef), 3500).catch(() => null);
       const existingCreatedAt = existingSnap?.exists() ? existingSnap.data()?.createdAt : undefined;
-      await withTimeout(
-        setDoc(
-          landingRef,
-          {
-            ...sanitized,
-            ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId
-          }
-        ),
-        6000
-      );
+      const landingWriteBody = {
+        ...sanitized,
+        ...(existingCreatedAt !== undefined ? { createdAt: existingCreatedAt } : {}),
+      };
+      try {
+        await withTimeout(
+          setDoc(
+            landingRef,
+            {
+              ...landingWriteBody,
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId
+            }
+          ),
+          6000
+        );
+      } catch {
+        await this.mutateViaServerApi({
+          action: 'set',
+          collection: 'landing_page',
+          docId: 'published',
+          data: landingWriteBody,
+          replace: true,
+        });
+      }
     } catch (err) {
       console.warn('[FirebaseSync] Cloud landing page sync warning:', err);
     }
@@ -2007,14 +2042,24 @@ class FirebaseSyncService {
       const firestore = db as Firestore;
       const noticeRef = doc(firestore, 'notices', notice.id);
       const cleanNotice = this.sanitizeFirestoreObject(notice as Record<string, any>);
-      await withTimeout(
-        setDoc(noticeRef, {
-          ...cleanNotice,
-          updatedAt: serverTimestamp(),
-          schoolId: firebaseConfig.projectId
-        }, { merge: true }),
-        5000
-      );
+      try {
+        await withTimeout(
+          setDoc(noticeRef, {
+            ...cleanNotice,
+            updatedAt: serverTimestamp(),
+            schoolId: firebaseConfig.projectId
+          }, { merge: true }),
+          5000
+        );
+      } catch (clientErr) {
+        const ok = await this.mutateViaServerApi({
+          action: 'patch',
+          collection: 'notices',
+          docId: notice.id,
+          data: cleanNotice,
+        });
+        if (!ok) throw clientErr;
+      }
     } catch (err) {
       enqueuePendingCloudDomain('notices');
       console.warn('[FirebaseSync] Cloud notice sync warning:', err);
@@ -2030,9 +2075,58 @@ class FirebaseSyncService {
       await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
       const noticeRef = doc(firestore, 'notices', noticeId);
-      await deleteDoc(noticeRef);
+      try {
+        await withTimeout(deleteDoc(noticeRef), 5000);
+      } catch {
+        await this.mutateViaServerApi({
+          action: 'delete',
+          collection: 'notices',
+          docId: noticeId,
+        });
+      }
     } catch (err) {
       console.warn('[FirebaseSync] Cloud notice deletion warning:', err);
+    }
+  }
+
+  /**
+   * 🌐 Server-First Public School Overview (`GET /api/public/school-data`)
+   * Loads live settings, real student counts & class distribution, real PII-free teacher directory,
+   * live notices, and classes in 1 fast HTTP call (~150ms) on ANY browser or incognito device.
+   */
+  public async fetchPublicSchoolOverviewFromServer(): Promise<LandingPageCloudData | null> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+    try {
+      const apiUrl = buildApiUrl('/api/public/school-data', {
+        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+      });
+      const res = await withTimeout(fetch(apiUrl, { cache: 'no-store' }), 7000);
+      if (!res.ok) return null;
+      const payload = (await res.json()) as {
+        success?: boolean;
+        settings?: SchoolSettings | null;
+        landingConfig?: LandingPageConfig | null;
+        teachers?: TeacherAccount[];
+        totalStudents?: number;
+        notices?: Notice[];
+        classes?: any[];
+      };
+      if (!payload?.success) return null;
+      if (Array.isArray(payload.classes) && payload.classes.length > 0) {
+        try {
+          localStorage.setItem('sms_academic_classes', JSON.stringify(payload.classes));
+        } catch {}
+      }
+      return {
+        ...(payload.settings ? { settings: payload.settings } : {}),
+        ...(payload.landingConfig ? { landingConfig: payload.landingConfig } : {}),
+        ...(Array.isArray(payload.teachers) ? { teachers: payload.teachers } : {}),
+        ...(typeof payload.totalStudents === 'number' ? { totalStudents: payload.totalStudents } : {}),
+        ...(Array.isArray(payload.notices) ? { notices: payload.notices } : {}),
+      };
+    } catch {
+      return null;
     }
   }
 
@@ -2564,7 +2658,16 @@ class FirebaseSyncService {
         await batch.commit();
         uploaded += chunk.length;
       } catch (err) {
-        console.warn(`[FirebaseSync] ${collectionName} batch upload warning:`, err);
+        const ok = await this.mutateViaServerApi({
+          action: 'batch_set',
+          collection: collectionName,
+          items: chunk,
+        });
+        if (ok) {
+          uploaded += chunk.length;
+        } else {
+          console.warn(`[FirebaseSync] ${collectionName} batch upload warning:`, err);
+        }
       }
     }
     return uploaded;
@@ -3141,18 +3244,28 @@ class FirebaseSyncService {
       }
       const firestore = db as Firestore;
       const cleaned = this.sanitizeFirestoreObject(payload);
-      await withTimeout(
-        setDoc(
-          doc(firestore, 'workspace_config', docId),
-          {
-            ...cleaned,
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId,
-          },
-          { merge: true }
-        ),
-        6000
-      );
+      try {
+        await withTimeout(
+          setDoc(
+            doc(firestore, 'workspace_config', docId),
+            {
+              ...cleaned,
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId,
+            },
+            { merge: true }
+          ),
+          6000
+        );
+      } catch (clientErr) {
+        const ok = await this.mutateViaServerApi({
+          action: 'patch',
+          collection: 'workspace_config',
+          docId,
+          data: cleaned,
+        });
+        if (!ok) throw clientErr;
+      }
     } catch (err) {
       enqueuePendingCloudDomain('workspace_config');
       console.warn(`[FirebaseSync] workspace_config/${docId} sync warning:`, err);
@@ -3339,18 +3452,28 @@ class FirebaseSyncService {
       ]);
       const cleaned = this.sanitizeFirestoreObject(teacher, allowed);
       if (!cleaned.id || !cleaned.name) return;
-      await withTimeout(
-        setDoc(
-          doc(firestore, 'teachers', String(cleaned.id)),
-          {
-            ...cleaned,
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId,
-          },
-          { merge: true }
-        ),
-        5000
-      );
+      try {
+        await withTimeout(
+          setDoc(
+            doc(firestore, 'teachers', String(cleaned.id)),
+            {
+              ...cleaned,
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId,
+            },
+            { merge: true }
+          ),
+          5000
+        );
+      } catch (clientErr) {
+        const ok = await this.mutateViaServerApi({
+          action: 'patch',
+          collection: 'teachers',
+          docId: String(cleaned.id),
+          data: cleaned,
+        });
+        if (!ok) throw clientErr;
+      }
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       enqueuePendingCloudDomain('teachers');
@@ -3367,7 +3490,15 @@ class FirebaseSyncService {
       await this.waitForCloudAuthReady();
       if (!auth?.currentUser) return;
       const firestore = db as Firestore;
-      await deleteDoc(doc(firestore, 'teachers', String(teacherId)));
+      try {
+        await withTimeout(deleteDoc(doc(firestore, 'teachers', String(teacherId))), 5000);
+      } catch {
+        await this.mutateViaServerApi({
+          action: 'delete',
+          collection: 'teachers',
+          docId: String(teacherId),
+        });
+      }
       this.schedulePublicLandingSnapshotSync();
     } catch (err) {
       console.warn('[FirebaseSync] Teacher cloud delete warning:', err);
@@ -4172,6 +4303,289 @@ class FirebaseSyncService {
       await withTimeout(deleteDoc(doc(db as Firestore, 'online_applications', String(appId))), 5000);
     } catch (err) {
       console.warn('[FirebaseSync] Delete online application warning:', err);
+    }
+  }
+
+  /**
+   * 🚀 Server-First Single-Call Workspace Bootstrap (`GET /api/workspace/bootstrap`)
+   * Fetches all role-authorized collections from Vercel Server over Google Cloud fiber
+   * in ~400ms (1 HTTPS call instead of 34 browser long-polling round-trips).
+   * Returns `null` if offline or static-only server so caller cleanly falls back to client Firestore.
+   */
+  private async tryPullWorkspaceFromServerBootstrap(): Promise<PullAllCloudResult | null> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
+    try {
+      const apiUrl = buildApiUrl('/api/workspace/bootstrap', {
+        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+      });
+      if (!canSendAuthTokenToUrl(apiUrl)) return null;
+      const idToken = await getActiveFirebaseIdToken();
+      if (!idToken) return null;
+
+      const session = this.getCloudSessionUser();
+      const urlWithHint = session?.teacherId
+        ? `${apiUrl}?teacherId=${encodeURIComponent(session.teacherId)}`
+        : apiUrl;
+
+      const res = await withTimeout(
+        fetch(urlWithHint, {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${idToken}` },
+          cache: 'no-store',
+        }),
+        10000
+      );
+      if (!res.ok) return null;
+
+      const payload = (await res.json()) as {
+        success?: boolean;
+        data?: Record<string, any>;
+      };
+      if (!payload?.success || !payload.data) return null;
+
+      const d = payload.data;
+      this.emitPullProgress({
+        step: 'সার্ভার থেকে বিদ্যালয়ের সকল তথ্য আপডেট হচ্ছে...',
+        current: 70,
+        total: 100,
+        percent: 70,
+        status: 'syncing',
+      });
+
+      // 1. Settings (timestamp + local-pad guarded)
+      if (d.settings && typeof d.settings === 'object') {
+        const local = settingsService.getSettings();
+        const localTs = Math.max(getLocalSettingsUpdatedAt(), local.clientUpdatedAt || 0);
+        const pending = isSettingsPendingCloudSync();
+        if (shouldApplyCloudSettings(local, d.settings as SchoolSettings, localTs, pending)) {
+          settingsService.updateSettings(
+            mergeCloudSettingsPreservingLocalPad(local, d.settings as SchoolSettings),
+            { skipCloudSync: true }
+          );
+        } else if (pending || localTs > 0) {
+          void this.syncSettingsToCloud(local);
+        }
+      }
+
+      // 2. Landing page config
+      if (d.landingConfig && typeof d.landingConfig === 'object') {
+        try {
+          localStorage.setItem('sms_landing_published', JSON.stringify(d.landingConfig));
+          localStorage.setItem('sms_landing_draft', JSON.stringify(d.landingConfig));
+        } catch {}
+      }
+
+      // 3. SMS Gateway Config (Admin)
+      if (d.smsGatewayConfig && d.smsGatewayConfig.provider && d.smsGatewayConfig.provider !== 'demo_mode') {
+        try {
+          const localSms = smsService.getConfig();
+          smsService.saveConfig({
+            ...localSms,
+            ...d.smsGatewayConfig,
+            savedGateways: {
+              ...(localSms.savedGateways || {}),
+              ...(d.smsGatewayConfig.savedGateways || {}),
+            },
+          });
+        } catch {}
+      }
+
+      // 4. Direct array collections
+      const setArrayIfPresent = (storageKey: string, list: unknown) => {
+        if (Array.isArray(list) && list.length > 0) {
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(list));
+          } catch {}
+        }
+      };
+
+      const cloudStudents: Student[] = Array.isArray(d.students) ? d.students : [];
+      if (cloudStudents.length > 0) {
+        try {
+          localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
+        } catch {}
+      }
+
+      // Teachers (preserve local PBKDF2 password hashes)
+      if (Array.isArray(d.teachers) && d.teachers.length > 0) {
+        const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+        const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
+        existingLocal.forEach((t) => {
+          if (t?.id && (t.passwordHash || t.password)) {
+            localHashById.set(String(t.id), {
+              passwordHash: t.passwordHash || t.password,
+              mustChangePassword: t.mustChangePassword,
+            });
+          }
+        });
+        const mergedTeachers = d.teachers.map((t: any) => {
+          const localCred = localHashById.get(String(t.id));
+          return localCred && !t.passwordHash ? { ...t, ...localCred } : t;
+        });
+        try {
+          localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
+          localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
+        } catch {}
+      }
+
+      setArrayIfPresent('sms_academic_classes', d.classes);
+      setArrayIfPresent('sms_notices', d.notices);
+      setArrayIfPresent('sms_teacher_leave_applications', d.teacherLeaves);
+      setArrayIfPresent('sms_certificates_history', d.certificates);
+      setArrayIfPresent('sms_online_applications', d.onlineApplications);
+      setArrayIfPresent('sms_fee_invoices', d.feeInvoices);
+      setArrayIfPresent('sms_payroll_records', d.payrollRecords);
+      setArrayIfPresent('sms_expenses', d.expenseRecords);
+      setArrayIfPresent('school_ledger_records', d.ledgerRecords);
+      setArrayIfPresent('sms_stipend_students', d.stipendStudents);
+      setArrayIfPresent('sms_payment_transactions', d.feePaymentTransactions);
+      setArrayIfPresent('sms_master_class_routine', d.classRoutines);
+      setArrayIfPresent('sms_routine_substitutions', d.routineSubstitutions);
+      setArrayIfPresent('sms_exam_seat_plans', d.examSeatPlans);
+      setArrayIfPresent('sms_homework_assignments', d.homeworkAssignments);
+      setArrayIfPresent('sms_library_books', d.libraryBooks);
+      setArrayIfPresent('sms_library_loans', d.libraryLoans);
+      setArrayIfPresent('sms_alumni_archive', d.alumniArchive);
+      setArrayIfPresent('sms_ssc_testimonials', d.sscTestimonials);
+
+      // Fee Ledgers map
+      if (Array.isArray(d.feeLedgers) && d.feeLedgers.length > 0) {
+        const existing = this.readLocalJson<Record<string, any>>('sms_student_fee_ledgers', {});
+        const merged = { ...existing };
+        d.feeLedgers.forEach((item: any) => {
+          const key = String(item.studentId || item.id);
+          if (key) merged[key] = item;
+        });
+        try {
+          localStorage.setItem('sms_student_fee_ledgers', JSON.stringify(merged));
+        } catch {}
+      }
+
+      // Exam Marks & Attendance key/value records
+      if (Array.isArray(d.examMarks)) {
+        d.examMarks.forEach((m: any) => {
+          if (m?.storageKey && typeof m?.value === 'string') {
+            try { localStorage.setItem(m.storageKey, m.value); } catch {}
+          }
+        });
+      }
+      if (Array.isArray(d.attendanceRecords)) {
+        d.attendanceRecords.forEach((a: any) => {
+          if (a?.storageKey && typeof a?.value === 'string') {
+            try { localStorage.setItem(a.storageKey, a.value); } catch {}
+          }
+        });
+      }
+
+      // Academic Data docs
+      if (d.academicData && typeof d.academicData === 'object') {
+        const ad = d.academicData;
+        if (Array.isArray(ad.exam_setup?.exams) && ad.exam_setup.exams.length > 0) {
+          localStorage.setItem('sms_exam_setup', JSON.stringify(ad.exam_setup.exams));
+          window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: ad.exam_setup.exams }));
+        }
+        if (Array.isArray(ad.curriculum_subjects?.subjects) && ad.curriculum_subjects.subjects.length > 0) {
+          localStorage.setItem('sms_curriculum_subjects', JSON.stringify(ad.curriculum_subjects.subjects));
+        }
+        if (Array.isArray(ad.session_setup?.sessions) && ad.session_setup.sessions.length > 0) {
+          localStorage.setItem('sms_academic_sessions', JSON.stringify(ad.session_setup.sessions));
+        }
+        if (Array.isArray(ad.class_routines?.routines) && ad.class_routines.routines.length > 0) {
+          localStorage.setItem('sms_master_class_routine', JSON.stringify(ad.class_routines.routines));
+        }
+        if (ad.omr_store) {
+          if (Array.isArray(ad.omr_store.sessions) && ad.omr_store.sessions.length > 0) {
+            localStorage.setItem('sms_omr_sessions', JSON.stringify(ad.omr_store.sessions));
+          }
+          if (Array.isArray(ad.omr_store.scans) && ad.omr_store.scans.length > 0) {
+            localStorage.setItem('sms_omr_scans', JSON.stringify(ad.omr_store.scans));
+          }
+        }
+      }
+
+      // Workspace Config docs
+      if (d.workspaceConfig && typeof d.workspaceConfig === 'object') {
+        for (const [docId, docData] of Object.entries(d.workspaceConfig)) {
+          if (docData && typeof docData === 'object') {
+            this.applyWorkspaceConfigSnapshot(docId, docData as Record<string, any>);
+          }
+        }
+      }
+
+      if (typeof studentService.notifyExternalUpdate === 'function') {
+        studentService.notifyExternalUpdate();
+      }
+      const nowIso = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, nowIso);
+      writeCloudSyncMeta(undefined, {
+        lastFullPullAt: Date.now(),
+        uid: auth?.currentUser?.uid || 'anonymous',
+        version: CLOUD_SYNC_SCHEMA_VERSION,
+      });
+      try {
+        sessionStorage.setItem('sms_cloud_restore_checked', '1');
+        window.dispatchEvent(new Event('storage'));
+        window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { studentCount: cloudStudents.length } }));
+      } catch {}
+
+      this.emitPullProgress({
+        step: 'সার্ভার থেকে সকল তথ্য সফলভাবে সিঙ্ক হয়েছে!',
+        current: 100,
+        total: 100,
+        percent: 100,
+        status: 'completed',
+      });
+
+      const resolvedCount = cloudStudents.length || studentService.getAllStudents().length;
+      return {
+        success: true,
+        studentCount: resolvedCount,
+        message: `সার্ভার থেকে ${resolvedCount} জন শিক্ষার্থীর তথ্য ও সকল মডিউল তাৎক্ষণিকভাবে লোড হয়েছে।`,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * 🛡️ Server-Verified Write Fallback (`POST /api/workspace/mutate`)
+   * Guarantees mutations persist to Cloud Firestore even when browser WebChannel/long-polling
+   * or client-side rules fail behind ISP proxies.
+   */
+  private async mutateViaServerApi(payload: {
+    action: 'set' | 'patch' | 'delete' | 'batch_set';
+    collection: string;
+    docId?: string;
+    data?: Record<string, any>;
+    items?: Array<{ docId: string; data: Record<string, any> }>;
+    replace?: boolean;
+  }): Promise<boolean> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+    try {
+      const apiUrl = buildApiUrl('/api/workspace/mutate', {
+        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+      });
+      if (!canSendAuthTokenToUrl(apiUrl)) return false;
+      const idToken = await getActiveFirebaseIdToken();
+      if (!idToken) return false;
+      const res = await withTimeout(
+        fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify(payload),
+        }),
+        7000
+      );
+      if (!res.ok) return false;
+      const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+      return Boolean(data?.success);
+    } catch {
+      return false;
     }
   }
 

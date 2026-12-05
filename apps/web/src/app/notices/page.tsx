@@ -44,16 +44,26 @@ function PublicNoticesPortalContent() {
     };
     syncLocal();
 
+    const applyNoticeCloud = (cloud: { settings?: SchoolSettings; notices?: Notice[] }) => {
+      if (cloud.settings) {
+        settingsService.updateSettings(cloud.settings, { skipCloudSync: true });
+        setSettings((prev) => ({ ...(prev || {}), ...cloud.settings } as SchoolSettings));
+      }
+      if (Array.isArray(cloud.notices)) {
+        setLiveNotices(cloud.notices);
+      }
+    };
+
     firebaseSyncService
-      .fetchLandingPageCloudData()
-      .then((cloud) => {
-        if (cloud.settings) {
-          settingsService.updateSettings(cloud.settings, { skipCloudSync: true });
-          setSettings((prev) => ({ ...(prev || {}), ...cloud.settings } as SchoolSettings));
+      .fetchPublicSchoolOverviewFromServer()
+      .then((serverData) => {
+        if (serverData) {
+          applyNoticeCloud(serverData);
+          return;
         }
-        if (Array.isArray(cloud.notices)) {
-          setLiveNotices(cloud.notices);
-        }
+        return firebaseSyncService
+          .fetchLandingPageCloudData()
+          .then((cloud) => applyNoticeCloud(cloud));
       })
       .catch(() => {});
 

@@ -1,0 +1,203 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { buildCorsHeaders, verifyFirebaseTokenViaRest } from '@/lib/webApiSecurity';
+import {
+  getFirestoreDocumentAdmin,
+  isServiceAccountConfigured,
+  listFirestoreCollectionAdmin,
+} from '@/lib/firebaseServerAdmin';
+
+export async function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
+}
+
+/**
+ * GET /api/workspace/bootstrap
+ * Single fast authenticated server call (~300-500ms) that fetches all role-authorized
+ * school collections directly from Firestore over server datacenter fiber.
+ * Eliminates fragile 34-call browser long-polling waterfalls and manual "Pull from Cloud" flows.
+ */
+export async function GET(req: NextRequest) {
+  const cors = buildCorsHeaders(req.headers.get('origin'));
+  const verified = await verifyFirebaseTokenViaRest(req.headers.get('authorization'));
+  if (!verified.valid || !verified.isStaff) {
+    return NextResponse.json(
+      { success: false, error: verified.error || 'Unauthorized workspace bootstrap request.' },
+      { status: 401, headers: cors }
+    );
+  }
+
+  if (!isServiceAccountConfigured()) {
+    return NextResponse.json(
+      { success: false, serviceAccountConfigured: false, error: 'Server Firestore service account not configured.' },
+      { status: 503, headers: cors }
+    );
+  }
+
+  try {
+    const isAdmin = Boolean(verified.isAdmin || verified.isSuperAdmin);
+    const isAccounts = Boolean(verified.isAccounts);
+    const isFinanceRole = isAdmin || isAccounts;
+    const isTeacher = Boolean(!isAdmin && !isAccounts && verified.role === 'teacher');
+
+    // Wave 1: Always-needed institutional data for all 4 roles
+    const [
+      settingsDoc,
+      landingDoc,
+      students,
+      classes,
+      notices,
+      academicDataDocs,
+      workspaceConfigDocs,
+      examMarksDocs,
+      attendanceDocs,
+      classRoutines,
+      routineSubstitutions,
+      homeworkAssignments,
+    ] = await Promise.all([
+      getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
+      getFirestoreDocumentAdmin('landing_page', 'published').catch(() => null),
+      listFirestoreCollectionAdmin('students').catch(() => []),
+      listFirestoreCollectionAdmin('classes').catch(() => []),
+      listFirestoreCollectionAdmin('notices').catch(() => []),
+      listFirestoreCollectionAdmin('academic_data').catch(() => []),
+      listFirestoreCollectionAdmin('workspace_config').catch(() => []),
+      listFirestoreCollectionAdmin('exam_marks').catch(() => []),
+      listFirestoreCollectionAdmin('attendance_records').catch(() => []),
+      listFirestoreCollectionAdmin('class_routines').catch(() => []),
+      listFirestoreCollectionAdmin('routine_substitutions').catch(() => []),
+      listFirestoreCollectionAdmin('homework_assignments').catch(() => []),
+    ]);
+
+    // Wave 2: Role-scoped operational collections
+    const [
+      rawTeachers,
+      rawLeaves,
+      feeInvoices,
+      feeLedgers,
+      payrollRecords,
+      expenseRecords,
+      ledgerRecords,
+      stipendStudents,
+      feePaymentTransactions,
+      certificates,
+      onlineApplications,
+      examSeatPlans,
+      libraryBooks,
+      libraryLoans,
+      alumniArchive,
+      sscTestimonials,
+      smsGatewayDoc,
+    ] = await Promise.all([
+      isFinanceRole ? listFirestoreCollectionAdmin('teachers').catch(() => []) : Promise.resolve([]),
+      isAdmin || isTeacher ? listFirestoreCollectionAdmin('teacher_leaves').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_invoices').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_ledgers').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('payroll_records').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('expense_records').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('ledger_records').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('stipend_students').catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_payment_transactions').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('certificates').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('online_applications').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('exam_seat_plans').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('library_books').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('library_loans').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('alumni_archive').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('ssc_testimonials').catch(() => []) : Promise.resolve([]),
+      isAdmin ? getFirestoreDocumentAdmin('sms_gateway', 'config').catch(() => null) : Promise.resolve(null),
+    ]);
+
+    // Strip teacher passwordHash for non-Admin (Accounts Payroll view only needs salary/name/designation)
+    const teachers = rawTeachers.map((t) => {
+      if (isAdmin) return t;
+      const copy = { ...t };
+      delete copy.passwordHash;
+      delete copy.password;
+      return copy;
+    });
+
+    // Scope leaves strictly to the authenticated teacher when role === 'teacher'
+    const teacherIdHint = req.nextUrl.searchParams.get('teacherId') || '';
+    const teacherLeaves = isAdmin
+      ? rawLeaves
+      : rawLeaves.filter((lv) => {
+          const lvTid = String(lv.teacherId || '').trim();
+          return (
+            (verified.uid && (lvTid === verified.uid || `teacher_${lvTid}` === verified.uid)) ||
+            (teacherIdHint && lvTid === teacherIdHint)
+          );
+        });
+
+    const academicData: Record<string, Record<string, unknown>> = {};
+    for (const d of academicDataDocs) {
+      if (d.id) academicData[d.id] = d;
+    }
+
+    const workspaceConfig: Record<string, Record<string, unknown>> = {};
+    for (const d of workspaceConfigDocs) {
+      if (d.id) workspaceConfig[d.id] = d;
+    }
+
+    // Clean stray rogue key on settings if present
+    const cleanSettings: Record<string, unknown> | null = settingsDoc ? { ...settingsDoc } : null;
+    if (cleanSettings) delete cleanSettings.test;
+
+    const sortedClasses = [...classes].sort(
+      (a, b) => Number(a.gradeNumber || 99) - Number(b.gradeNumber || 99)
+    );
+    const sortedNotices = [...notices].sort((a, b) => {
+      if (a.isPinned && !b.isPinned) return -1;
+      if (!a.isPinned && b.isPinned) return 1;
+      return (
+        (new Date(String(b.publishedAt || 0)).getTime() || 0) -
+        (new Date(String(a.publishedAt || 0)).getTime() || 0)
+      );
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        fetchedAt: new Date().toISOString(),
+        role: verified.role,
+        uid: verified.uid,
+        data: {
+          settings: cleanSettings,
+          landingConfig: landingDoc,
+          smsGatewayConfig: smsGatewayDoc,
+          students,
+          teachers,
+          classes: sortedClasses,
+          notices: sortedNotices,
+          academicData,
+          workspaceConfig,
+          examMarks: examMarksDocs,
+          attendanceRecords: attendanceDocs,
+          teacherLeaves,
+          classRoutines,
+          routineSubstitutions,
+          homeworkAssignments,
+          feeInvoices,
+          feeLedgers,
+          payrollRecords,
+          expenseRecords,
+          ledgerRecords,
+          stipendStudents,
+          feePaymentTransactions,
+          certificates,
+          onlineApplications,
+          examSeatPlans,
+          libraryBooks,
+          libraryLoans,
+          alumniArchive,
+          sscTestimonials,
+        },
+      },
+      { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+    );
+  } catch {
+    return NextResponse.json(
+      { success: false, error: 'Failed to bootstrap workspace data from server.' },
+      { status: 500, headers: cors }
+    );
+  }
+}

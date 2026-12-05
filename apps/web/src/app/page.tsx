@@ -134,9 +134,19 @@ export default function PublicSchoolHomePage() {
       }
     };
 
+    // Server-First Live School Overview (1 fast HTTP call returning live real students,
+    // class-wise stats, PII-free teacher directory, notices, and settings on ANY browser!)
     firebaseSyncService
-      .fetchLandingPageCloudData()
-      .then((cloudData) => applyCloudData(cloudData))
+      .fetchPublicSchoolOverviewFromServer()
+      .then((serverData) => {
+        if (serverData) {
+          applyCloudData(serverData);
+          return;
+        }
+        return firebaseSyncService
+          .fetchLandingPageCloudData()
+          .then((cloudData) => applyCloudData(cloudData));
+      })
       .catch((err) => {
         console.warn('[LandingPage] Cloud sync fetch fallback to local:', err);
       });

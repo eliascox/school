@@ -291,6 +291,7 @@ function UnifiedDashboardContent() {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', loadDashboardData);
+      window.addEventListener('sms_workspace_synced', loadDashboardData);
     }
 
     return () => {
@@ -301,6 +302,7 @@ function UnifiedDashboardContent() {
       unsubscribeLang();
       if (typeof window !== 'undefined') {
         window.removeEventListener('storage', loadDashboardData);
+        window.removeEventListener('sms_workspace_synced', loadDashboardData);
       }
     };
   }, [router, loadDashboardData]);
