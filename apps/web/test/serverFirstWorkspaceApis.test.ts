@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { NextRequest } from 'next/server';
 
@@ -33,7 +35,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
   });
 
   it('GET /api/public/school-data returns live class-wise student counts, PII-free teacher directory, clean settings, and notices', async () => {
-    const { GET } = await import('../src/app/api/public/school-data/route');
+    const { GET } = await import('../src/app/api/public/[endpoint]/route');
+    const ctx = { params: Promise.resolve({ endpoint: 'school-data' }) };
 
     mockGetDocAdmin.mockImplementation(async (col: string, docId: string) => {
       if (col === 'settings' && docId === 'general') {
@@ -80,7 +83,7 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
       return [];
     });
 
-    const res = await GET(new NextRequest('https://baraitalihs.vercel.app/api/public/school-data'));
+    const res = await GET(new NextRequest('https://baraitalihs.vercel.app/api/public/school-data'), ctx);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.success).toBe(true);
@@ -99,11 +102,12 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
   });
 
   it('GET /api/workspace/bootstrap enforces 401 without token and scopes collections by role (Accounts & Teacher)', async () => {
-    const { GET } = await import('../src/app/api/workspace/bootstrap/route');
+    const { GET } = await import('../src/app/api/workspace/[action]/route');
+    const ctx = { params: Promise.resolve({ action: 'bootstrap' }) };
 
     // 1. Unauthenticated blocked
     mockVerifyToken.mockResolvedValueOnce({ valid: false, isStaff: false, error: 'Missing Bearer token' });
-    const unauth = await GET(new NextRequest('https://baraitalihs.vercel.app/api/workspace/bootstrap'));
+    const unauth = await GET(new NextRequest('https://baraitalihs.vercel.app/api/workspace/bootstrap'), ctx);
     expect(unauth.status).toBe(401);
 
     // 2. Accounts role gets finance + teachers (WITHOUT passwordHash) + students, NOT certificates
@@ -127,7 +131,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
     const accRes = await GET(
       new NextRequest('https://baraitalihs.vercel.app/api/workspace/bootstrap', {
         headers: { Authorization: 'Bearer valid.accounts.token' },
-      })
+      }),
+      ctx
     );
     expect(accRes.status).toBe(200);
     const accData = await accRes.json();
@@ -157,7 +162,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
     const tchRes = await GET(
       new NextRequest('https://baraitalihs.vercel.app/api/workspace/bootstrap?teacherId=TCH-10', {
         headers: { Authorization: 'Bearer valid.teacher.token' },
-      })
+      }),
+      ctx
     );
     expect(tchRes.status).toBe(200);
     const tchData = await tchRes.json();
@@ -166,7 +172,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
   });
 
   it('POST /api/workspace/mutate enforces strict 4-role write RBAC on server', async () => {
-    const { POST } = await import('../src/app/api/workspace/mutate/route');
+    const { POST } = await import('../src/app/api/workspace/[action]/route');
+    const ctx = { params: Promise.resolve({ action: 'mutate' }) };
     mockSetDocAdmin.mockResolvedValue(true);
     mockPatchDocAdmin.mockResolvedValue(true);
 
@@ -185,7 +192,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid.teacher.token' },
         body: JSON.stringify({ action: 'set', collection: 'settings', docId: 'general', data: { schoolName: 'Hacked' } }),
-      })
+      }),
+      ctx
     );
     expect(forbiddenRes.status).toBe(403);
 
@@ -204,7 +212,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid.teacher.token' },
         body: JSON.stringify({ action: 'patch', collection: 'academic_data', docId: 'omr_store', data: { sessions: [] } }),
-      })
+      }),
+      ctx
     );
     expect(omrRes.status).toBe(200);
 
@@ -223,7 +232,8 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer valid.admin.token' },
         body: JSON.stringify({ action: 'set', collection: 'settings', docId: 'general', data: { schoolName: 'বরইতলী উচ্চ বিদ্যালয়' } }),
-      })
+      }),
+      ctx
     );
     expect(adminRes.status).toBe(200);
     expect(mockSetDocAdmin).toHaveBeenCalledWith(
@@ -231,5 +241,20 @@ describe('Server-First Live Data APIs (/api/public/school-data, /api/workspace/b
       'general',
       expect.objectContaining({ schoolName: 'বরইতলী উচ্চ বিদ্যালয়' })
     );
+  });
+
+  it('keeps total Next.js API route handlers within Vercel Hobby 12-function deployment limit', () => {
+    const apiRoot = path.resolve(process.cwd(), 'src/app/api');
+    const routeFiles: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.isFile() && /^route\.(ts|js|mts|mjs)$/.test(entry.name)) routeFiles.push(full);
+      }
+    };
+    walk(apiRoot);
+    expect(routeFiles.length).toBeLessThanOrEqual(12);
+    expect(routeFiles.length).toBeGreaterThanOrEqual(8);
   });
 });

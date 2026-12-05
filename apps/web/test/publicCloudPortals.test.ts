@@ -18,7 +18,8 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
   });
 
   it('POST /api/public/result rejects unpublished exams (403) and returns ONLY the single sanitized student + marks for published exams', async () => {
-    const { POST } = await import('../src/app/api/public/result/route');
+    const { POST } = await import('../src/app/api/public/[endpoint]/route');
+    const ctx = { params: Promise.resolve({ endpoint: 'result' }) };
 
     // 1. Unpublished exam blocked
     mockGetDocAdmin.mockResolvedValueOnce({
@@ -29,7 +30,7 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exam: 'অর্ধবার্ষিক পরীক্ষা ২০২৬', grade: '8th', roll: '1' }),
     });
-    const unpubRes = await POST(unpubReq);
+    const unpubRes = await POST(unpubReq, ctx);
     expect(unpubRes.status).toBe(403);
 
     // 2. Published exam returns single matched student WITHOUT NID/mobile PII and WITHOUT other students' marks
@@ -73,7 +74,7 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exam: 'বার্ষিক পরীক্ষা ২০২৬', grade: '8th', roll: '১' }),
     });
-    const pubRes = await POST(pubReq);
+    const pubRes = await POST(pubReq, ctx);
     expect(pubRes.status).toBe(200);
     const body = await pubRes.json();
     expect(body.success).toBe(true);
@@ -86,7 +87,8 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
   });
 
   it('POST /api/public/admission-track finds application by App ID or 11-digit mobile and strips NID', async () => {
-    const { POST } = await import('../src/app/api/public/admission-track/route');
+    const { POST } = await import('../src/app/api/public/[endpoint]/route');
+    const ctx = { params: Promise.resolve({ endpoint: 'admission-track' }) };
 
     mockGetDocAdmin.mockResolvedValueOnce({
       appId: 'APP-2026-4455',
@@ -102,7 +104,7 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: 'APP-2026-4455' }),
     });
-    const res = await POST(req);
+    const res = await POST(req, ctx);
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.success).toBe(true);
@@ -112,7 +114,8 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
   });
 
   it('GET /api/public/verify verifies certificates by verificationCode AND fee receipts by receiptId', async () => {
-    const { GET } = await import('../src/app/api/public/verify/route');
+    const { GET } = await import('../src/app/api/public/[endpoint]/route');
+    const ctx = { params: Promise.resolve({ endpoint: 'verify' }) };
 
     // 1. Certificate by verificationCode
     mockGetDocAdmin.mockResolvedValueOnce(null);
@@ -128,7 +131,7 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
       .mockResolvedValueOnce([]);
 
     const certReq = new NextRequest('https://baraitalihs.vercel.app/api/public/verify?code=VER-8899');
-    const certRes = await GET(certReq);
+    const certRes = await GET(certReq, ctx);
     expect(certRes.status).toBe(200);
     const certData = await certRes.json();
     expect(certData.kind).toBe('certificate');
@@ -142,7 +145,7 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
       status: 'verified',
     });
     const recReq = new NextRequest('https://baraitalihs.vercel.app/api/public/verify?code=REC-2026-501');
-    const recRes = await GET(recReq);
+    const recRes = await GET(recReq, ctx);
     expect(recRes.status).toBe(200);
     const recData = await recRes.json();
     expect(recData.kind).toBe('receipt');
