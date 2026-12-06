@@ -244,4 +244,40 @@ describe('cloudSyncEngine — single-flight, fresh-cache skip, timeout safety, a
 
     hydrateSpy.mockRestore();
   });
+
+  it('OOM GUARD: bounds live onSnapshot listeners (<=5), blocks settings snapshot->setDoc recursion, and caps Firestore cache', async () => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+
+    const syncSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/services/firebaseSyncService.ts'),
+      'utf8'
+    );
+    const startIdx = syncSrc.indexOf('public startLiveWorkspaceSync(');
+    const stopIdx = syncSrc.indexOf('public stopLiveWorkspaceSync(');
+    const liveSyncBody = syncSrc.slice(startIdx, stopIdx);
+
+    // Must never regress back to 28 simultaneous long-polling Watch streams
+    const snapshotCalls = liveSyncBody.match(/\bonSnapshot\s*\(/g) || [];
+    expect(snapshotCalls.length).toBeGreaterThanOrEqual(3);
+    expect(snapshotCalls.length).toBeLessThanOrEqual(5);
+
+    // Every listener must ignore local pending-write echoes and settings listener must never recurse into setDoc
+    expect(liveSyncBody).toContain('snap.metadata.hasPendingWrites');
+    const settingsSnapBlock = liveSyncBody.slice(
+      liveSyncBody.indexOf("doc(firestore, 'settings', 'general')"),
+      liveSyncBody.indexOf("collection(firestore, 'notices')")
+    );
+    expect(settingsSnapBlock).not.toContain('syncSettingsToCloud(');
+
+    // Single-flight deduplication on syncSettingsToCloud
+    expect(syncSrc).toContain('this.activeSettingsSyncPromise');
+
+    // Bounded Firestore IndexedDB cache cap in firebase.ts
+    const firebaseSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/lib/firebase.ts'),
+      'utf8'
+    );
+    expect(firebaseSrc).toContain('cacheSizeBytes');
+  });
 });

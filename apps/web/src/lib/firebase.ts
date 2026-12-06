@@ -82,11 +82,15 @@ try {
     configureFirebaseLogging();
 
     if (typeof window !== 'undefined') {
-      // Browser: enable IndexedDB multi-tab cache + force long-polling so WebChannel
-      // streaming never hangs behind ISPs, firewalls, or stalled IPv6 routes.
+      // Browser: enable bounded IndexedDB multi-tab cache (20 MB hard cap so Chrome
+      // tabs never accumulate gigabytes of Firestore cache) + force long-polling so
+      // WebChannel streaming never hangs behind ISPs, firewalls, or stalled IPv6 routes.
       try {
         db = initializeFirestore(app, {
-          localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+            cacheSizeBytes: 20 * 1024 * 1024,
+          }),
           experimentalForceLongPolling: true,
           ignoreUndefinedProperties: true,
         });
