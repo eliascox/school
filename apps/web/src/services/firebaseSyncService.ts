@@ -11,6 +11,7 @@ import {
   getDoc,
   getDocs,
   deleteDoc,
+  deleteField,
   writeBatch,
   onSnapshot,
   query,
@@ -77,7 +78,7 @@ const ALLOWED_STUDENT_KEYS = new Set([
   'session', 'studyStartYear', 'studyEndYear',
   'mobile', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
   'sscRoll', 'prevRoll', 'dob', 'gender', 'religion', 'bloodGroup',
-  'currentAddress', 'permanentAddress', 'photo', 'remarks', 'isStipend',
+  'currentAddress', 'permanentAddress', 'remarks', 'isStipend',
   'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
   'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
   'status', 'version',
@@ -100,7 +101,7 @@ const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
   'religion', 'bloodGroup', 'fatherName', 'fatherNid', 'fatherOcc',
   'motherName', 'motherNid', 'motherOcc', 'guardian', 'mobile',
   'phone', 'email', 'birthRegNo', 'prevSchoolName', 'prevGpa',
-  'currentAddress', 'permanentAddress', 'photo', 'appliedAt', 'status'
+  'currentAddress', 'permanentAddress', 'appliedAt', 'status'
 ]);
 
 /**
@@ -1173,7 +1174,13 @@ class FirebaseSyncService {
       try {
         const localSmsConfig = smsService.getConfig();
         if (localSmsConfig.provider !== 'demo_mode' && localSmsConfig.apiKey.trim()) {
-          await smsService.saveConfigToCloud(localSmsConfig);
+          // Never overwrite a newer cloud gateway config with stale local data.
+          const cloud = await smsService.loadConfigFromCloud(3000).catch(() => null);
+          const cloudUpdated = cloud?.loaded ? Date.parse(String(cloud.config.updatedAt || '')) || 0 : 0;
+          const localUpdated = Date.parse(String(localSmsConfig.updatedAt || '')) || 0;
+          if (!cloud?.loaded || localUpdated >= cloudUpdated) {
+            await smsService.saveConfigToCloud(localSmsConfig);
+          }
         }
       } catch (err) {
         console.warn('[FirebaseSync] SMS gateway cloud sync skipped:', err);
@@ -1258,8 +1265,15 @@ class FirebaseSyncService {
           chunk.forEach((st) => {
             const studentId = st.id || `st_${st.grade}_${st.roll}_${Date.now()}`;
             const stRef = doc(firestore, 'students', studentId);
+            // Student photo stays local only — never uploaded to cloud.
+            const sanitizedStudent = this.sanitizeFirestoreObject(
+              { ...(st as Record<string, any>) },
+              ALLOWED_STUDENT_KEYS
+            );
             batch.set(stRef, {
-              ...st,
+              ...sanitizedStudent,
+              photo: deleteField(),
+              photoUrl: deleteField(),
               id: studentId,
               updatedAt: serverTimestamp(),
               schoolId: firebaseConfig.projectId
@@ -1433,12 +1447,15 @@ class FirebaseSyncService {
         });
       }
 
+      clearPendingCloudDomain('students');
       return {
         success: true,
         uploadedCount: uploadedStudents,
         message: `${uploadedStudents} জন শিক্ষার্থীর ডাটা ও প্রতিষ্ঠানের সেটিংস গুগল ফায়ারবেস ক্লাউডে সফলভাবে সেভ করা হয়েছে।`
       };
     } catch (err: any) {
+      // Record a retry so the upload is re-attempted automatically.
+      enqueuePendingCloudDomain('students');
       if (isOfflineOrUnavailableError(err)) {
         console.warn('[FirebaseSync] uploadAllToCloud offline/unavailable:', err?.message || err);
       } else {
@@ -1641,7 +1658,7 @@ class FirebaseSyncService {
             cloudStudents = list;
             studentsPulled = true;
             if (cloudStudents.length > 0 && typeof window !== 'undefined') {
-              localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
+              localStorage.setItem('sms_students', JSON.stringify(this.mergeCloudStudentsPreservingLocalPending(cloudStudents)));
               if (typeof studentService.notifyExternalUpdate === 'function') {
                 studentService.notifyExternalUpdate();
               } else {
@@ -1831,16 +1848,16 @@ class FirebaseSyncService {
   /**
    * Instant single student auto-sync to Firestore
    */
-  public async syncStudent(student: Student): Promise<void> {
+  public async syncStudent(student: Student): Promise<boolean> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
       enqueuePendingCloudDomain('students');
-      return;
+      return false;
     }
     try {
       await this.waitForCloudAuthReady();
       if (!auth?.currentUser) {
         enqueuePendingCloudDomain('students');
-        return;
+        return false;
       }
       const firestore = db as Firestore;
       const studentId = student.id || `st_${student.grade}_${student.roll}_${Date.now()}`;
@@ -1857,6 +1874,9 @@ class FirebaseSyncService {
         await withTimeout(
           setDoc(stRef, {
             ...sanitized,
+            // Student photo is local-only; remove any previously uploaded copy.
+            photo: deleteField(),
+            photoUrl: deleteField(),
             id: studentId,
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId
@@ -1873,17 +1893,111 @@ class FirebaseSyncService {
         if (!ok) throw new Error('Student sync failed on both client and server gateway');
       }
       this.schedulePublicLandingSnapshotSync();
+      return true;
     } catch (err) {
       enqueuePendingCloudDomain('students');
       console.warn('[FirebaseSync] Single student auto-sync failed (queued offline):', err);
+      return false;
     }
+  }
+
+  /**
+   * Batched student upload (bulk import / pending-queue replay).
+   * Student photos are stripped by the allowlist (local only).
+   * Returns true only when every batch commit succeeded.
+   */
+  public async syncStudentsBatchToCloud(students: Student[]): Promise<boolean> {
+    const list = (students || []).filter((st) => st && st.id);
+    if (list.length === 0) return true;
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      enqueuePendingCloudDomain('students');
+      return false;
+    }
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) {
+        enqueuePendingCloudDomain('students');
+        return false;
+      }
+      const firestore = db as Firestore;
+      const BATCH_SIZE = 400;
+      for (let i = 0; i < list.length; i += BATCH_SIZE) {
+        const batch = writeBatch(firestore);
+        for (const student of list.slice(i, i + BATCH_SIZE)) {
+          const rawObj: Record<string, any> = { ...(student as Record<string, any>) };
+          if (rawObj.fatherOccupation && !rawObj.fatherOcc) rawObj.fatherOcc = String(rawObj.fatherOccupation);
+          if (rawObj.motherOccupation && !rawObj.motherOcc) rawObj.motherOcc = String(rawObj.motherOccupation);
+          const sanitized = this.sanitizeFirestoreObject(rawObj, ALLOWED_STUDENT_KEYS);
+          batch.set(
+            doc(firestore, 'students', String(student.id)),
+            { ...sanitized, photo: deleteField(), photoUrl: deleteField(), id: String(student.id), updatedAt: serverTimestamp(), schoolId: firebaseConfig.projectId },
+            { merge: true }
+          );
+        }
+        await withTimeout(batch.commit(), 20000);
+      }
+      this.schedulePublicLandingSnapshotSync();
+      return true;
+    } catch (err) {
+      enqueuePendingCloudDomain('students');
+      console.warn('[FirebaseSync] Student batch sync failed (queued offline):', err);
+      return false;
+    }
+  }
+
+  /**
+   * Merge cloud students into the local list WITHOUT wiping local-only
+   * students that are still pending upload (e.g. a bulk import that has
+   * not reached Firestore yet) and without losing local student photos.
+   */
+  private mergeCloudStudentsPreservingLocalPending(cloudStudents: Student[]): Student[] {
+    let local: any[] = [];
+    try {
+      const raw = localStorage.getItem('sms_students');
+      local = raw ? JSON.parse(raw) : [];
+    } catch { local = []; }
+    if (!Array.isArray(local) || local.length === 0) return cloudStudents;
+
+    // IDs still waiting in the offline queue must survive a cloud pull.
+    const pendingIds = new Set<string>();
+    try {
+      const rawQueue = localStorage.getItem('sms_offline_sync_queue_v2');
+      const queue = rawQueue ? JSON.parse(rawQueue) : [];
+      if (Array.isArray(queue)) {
+        queue.forEach((q: any) => {
+          if (q?.entityType === 'student' && q?.action !== 'DELETE' && q?.entityId) {
+            pendingIds.add(String(q.entityId));
+          }
+        });
+      }
+    } catch {}
+
+    const localById = new Map(local.map((st: any) => [String(st.id), st]));
+    const merged: any[] = cloudStudents.map((cs: any) => {
+      const localCopy = localById.get(String(cs.id));
+      // Student photo lives only locally — keep it across cloud pulls.
+      return localCopy?.photo && !cs.photo ? { ...cs, photo: localCopy.photo } : cs;
+    });
+    const cloudIds = new Set(cloudStudents.map((cs: any) => String(cs.id)));
+    let studentsDomainPending = false;
+    try {
+      const rawDomains = localStorage.getItem('sms_firebase_pending_domains_v1');
+      const domains = rawDomains ? JSON.parse(rawDomains) : [];
+      studentsDomainPending = Array.isArray(domains) && domains.includes('students');
+    } catch {}
+    for (const st of local) {
+      if (st?.id && !cloudIds.has(String(st.id)) && (pendingIds.has(String(st.id)) || studentsDomainPending)) {
+        merged.push(st);
+      }
+    }
+    return merged as Student[];
   }
 
   /**
    * Instant single student deletion from Firestore
    */
-  public async deleteStudent(studentId: string): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return;
+  public async deleteStudent(studentId: string): Promise<boolean> {
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) return false;
     try {
       await this.waitForCloudAuthReady();
       const firestore = db as Firestore;
@@ -1898,8 +2012,10 @@ class FirebaseSyncService {
         });
       }
       this.schedulePublicLandingSnapshotSync();
+      return true;
     } catch (err) {
       console.warn('[FirebaseSync] Single student deletion failed in cloud:', err);
+      return false;
     }
   }
 
@@ -2490,20 +2606,20 @@ class FirebaseSyncService {
   /**
    * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore
    */
-  public async syncMarksKeysToCloud(keys: string[]): Promise<void> {
+  public async syncMarksKeysToCloud(keys: string[]): Promise<boolean> {
     if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
       enqueuePendingCloudDomain('marks');
-      return;
+      return false;
     }
     try {
       await this.waitForCloudAuthReady();
       if (!auth?.currentUser) {
         enqueuePendingCloudDomain('marks');
-        return;
+        return false;
       }
       const firestore = db as Firestore;
       const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_'));
-      if (uniqueKeys.length === 0) return;
+      if (uniqueKeys.length === 0) return false;
 
       const batch = writeBatch(firestore);
       uniqueKeys.slice(0, 400).forEach((k) => {
@@ -2520,29 +2636,31 @@ class FirebaseSyncService {
         }
       });
       await withTimeout(batch.commit(), 6000);
+      return true;
     } catch (err) {
       enqueuePendingCloudDomain('marks');
       console.warn('[FirebaseSync] Marks cloud sync warning:', err);
+      return false;
     }
   }
 
   /**
    * 📋 Sync specific Attendance keys (sms_attendance_*) to Firestore
    */
-  public async syncAttendanceKeysToCloud(keys: string[]): Promise<void> {
+  public async syncAttendanceKeysToCloud(keys: string[]): Promise<boolean> {
     if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
       enqueuePendingCloudDomain('attendance');
-      return;
+      return false;
     }
     try {
       await this.waitForCloudAuthReady();
       if (!auth?.currentUser) {
         enqueuePendingCloudDomain('attendance');
-        return;
+        return false;
       }
       const firestore = db as Firestore;
       const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_attendance_'));
-      if (uniqueKeys.length === 0) return;
+      if (uniqueKeys.length === 0) return false;
 
       const batch = writeBatch(firestore);
       uniqueKeys.slice(0, 350).forEach((k) => {
@@ -2559,9 +2677,11 @@ class FirebaseSyncService {
         }
       });
       await withTimeout(batch.commit(), 6000);
+      return true;
     } catch (err) {
       enqueuePendingCloudDomain('attendance');
       console.warn('[FirebaseSync] Attendance cloud sync warning:', err);
+      return false;
     }
   }
 
@@ -2607,7 +2727,7 @@ class FirebaseSyncService {
         const cloudStudents: Student[] = [];
         studentsSnap.forEach((d) => cloudStudents.push({ ...d.data(), id: d.id } as Student));
         if (cloudStudents.length > 0) {
-          localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
+          localStorage.setItem('sms_students', JSON.stringify(this.mergeCloudStudentsPreservingLocalPending(cloudStudents)));
           studentCount = cloudStudents.length;
           if (typeof studentService.notifyExternalUpdate === 'function') {
             studentService.notifyExternalUpdate();
@@ -3336,16 +3456,16 @@ class FirebaseSyncService {
   /**
    * Sync Finance, Payroll, Expenses, School Ledger, Stipend & Finance Config to Firestore.
    */
-  public async syncFinanceToCloud(): Promise<{ uploadedCount: number }> {
+  public async syncFinanceToCloud(): Promise<{ uploadedCount: number; success: boolean }> {
     if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
       enqueuePendingCloudDomain('finance');
-      return { uploadedCount: 0 };
+      return { uploadedCount: 0, success: false };
     }
     try {
       await this.waitForCloudAuthReady();
       if (!auth?.currentUser) {
         enqueuePendingCloudDomain('finance');
-        return { uploadedCount: 0 };
+        return { uploadedCount: 0, success: false };
       }
       canonicalizeLocalStorageKeys();
       const firestore = db as Firestore;
@@ -3359,11 +3479,11 @@ class FirebaseSyncService {
       uploadedCount += await this.uploadCollectionDocs(firestore, 'stipend_students', data.stipendStudents);
       await this.syncFinanceConfigToCloud();
       clearPendingCloudDomain('finance');
-      return { uploadedCount };
+      return { uploadedCount, success: true };
     } catch (err) {
       enqueuePendingCloudDomain('finance');
       console.warn('[FirebaseSync] syncFinanceToCloud warning:', err);
-      return { uploadedCount: 0 };
+      return { uploadedCount: 0, success: false };
     }
   }
 
@@ -3769,6 +3889,51 @@ class FirebaseSyncService {
     const firestore = db as Firestore;
 
     return flushPendingCloudDomains({
+      students: async () => {
+        const students = studentService.getAllStudents();
+        const ok = await this.syncStudentsBatchToCloud(students as Student[]);
+        if (!ok) throw new Error('students sync failed');
+      },
+      notices: async () => {
+        const notices = this.readLocalJson<any[]>('sms_notices', []);
+        for (const n of notices) await this.syncNoticeToCloud(n);
+      },
+      teachers: async () => {
+        const teachers = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+        for (const t of teachers) await this.syncTeacherToCloud(t);
+      },
+      classes: async () => {
+        const classes = this.readLocalJson<any[]>('sms_academic_classes', []);
+        for (const c of classes) await this.syncClassToCloud(c);
+      },
+      marks: async () => {
+        const keys = Object.keys(localStorage).filter((k) => k.startsWith('sms_marks_'));
+        if (keys.length > 0 && !(await this.syncMarksKeysToCloud(keys))) {
+          throw new Error('marks sync failed');
+        }
+      },
+      attendance: async () => {
+        const keys = Object.keys(localStorage).filter((k) => k.startsWith('sms_attendance_'));
+        if (keys.length > 0 && !(await this.syncAttendanceKeysToCloud(keys))) {
+          throw new Error('attendance sync failed');
+        }
+      },
+      omr: async () => {
+        const sessions = this.readLocalJson<any[]>('sms_omr_sessions', []);
+        const scans = this.readLocalJson<any[]>('sms_omr_scans', []);
+        await this.syncOmrStoreToCloud(sessions, scans);
+      },
+      certificates: async () => {
+        const certs = this.readLocalJson<any[]>('sms_certificates_history', []);
+        for (const c of certs) await this.syncCertificateToCloud(c);
+      },
+      applications: async () => {
+        const apps = this.readLocalJson<any[]>('sms_online_applications', []);
+        for (const a of apps) await this.syncOnlineApplicationStatusToCloud(a);
+      },
+      landing_page: async () => {
+        await this.publishPublicSnapshotToCloud();
+      },
       settings: async () => {
         const res = await this.syncSettingsToCloud(settingsService.getSettings());
         if (!res.success) throw new Error(res.warning || 'settings sync failed');
@@ -4212,7 +4377,7 @@ class FirebaseSyncService {
       const cloudStudents: Student[] = Array.isArray(d.students) ? d.students : [];
       if (cloudStudents.length > 0) {
         try {
-          localStorage.setItem('sms_students', JSON.stringify(cloudStudents));
+          localStorage.setItem('sms_students', JSON.stringify(this.mergeCloudStudentsPreservingLocalPending(cloudStudents)));
         } catch {}
       }
 

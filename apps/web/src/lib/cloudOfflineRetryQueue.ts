@@ -106,14 +106,18 @@ export async function flushPendingCloudDomains(
   for (const domain of pending) {
     const fn = handlers[domain];
     if (!fn) {
-      clearPendingCloudDomain(domain, storage);
+      // No handler registered: keep it pending, never silently discard.
+      failed.push(domain);
       continue;
     }
+    // Clear BEFORE running: if the handler re-enqueues on partial failure,
+    // that fresh tag must survive instead of being deleted here.
+    clearPendingCloudDomain(domain, storage);
     try {
       await fn();
-      clearPendingCloudDomain(domain, storage);
       flushed.push(domain);
     } catch {
+      enqueuePendingCloudDomain(domain, storage);
       failed.push(domain);
     }
   }

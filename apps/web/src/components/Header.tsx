@@ -525,12 +525,21 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
     if (syncStatus.pendingCount > 0) {
       const choice = await confirmDialog({
         title: 'সেন্ট্রাল সিঙ্ক স্ট্যাটাস',
-        message: `বর্তমানে ${syncStatus.pendingCount}টি পরিবর্তন অফলাইনে পেন্ডিং রয়েছে।\n\nসেন্ট্রাল সার্ভারে পুনরায় সিঙ্ক করার চেষ্টা করতে "পুনরায় সিঙ্ক করুন" চাপুন, অথবা পেন্ডিং কিউ খালি করার অপশন পেতে "অপশন / বাতিল" চাপুন।`,
+        message: `বর্তমানে ${syncStatus.pendingCount}টি পরিবর্তন অফলাইনে পেন্ডিং রয়েছে।\n\nক্লাউডে (Firebase) পুনরায় সিঙ্ক করার চেষ্টা করতে "পুনরায় সিঙ্ক করুন" চাপুন, অথবা পেন্ডিং কিউ খালি করার অপশন পেতে "অপশন / বাতিল" চাপুন।`,
         confirmLabel: 'পুনরায় সিঙ্ক করুন',
         cancelLabel: 'পেন্ডিং কিউ খালি করুন',
       });
       if (choice) {
-        await syncQueueService.syncAll();
+        const res = await syncQueueService.syncAll();
+        if (res.remaining === 0) {
+          showToast('সব পেন্ডিং পরিবর্তন ক্লাউডে সিঙ্ক সম্পন্ন হয়েছে।', 'success');
+        } else {
+          showToast(
+            `${res.pushed}টি সিঙ্ক হয়েছে, ${res.remaining}টি এখনো পেন্ডিং${res.error ? ` (${res.error})` : ''}। ইন্টারনেট ও ক্লাউড লগইন ঠিক আছে কিনা দেখুন।`,
+            'info'
+          );
+        }
+        setSyncStatus(syncQueueService.getSyncStatus());
       } else {
         const confirmClear = await confirmDialog({
           title: 'অফলাইন সিঙ্ক কিউ খালি করুন',

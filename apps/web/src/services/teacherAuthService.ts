@@ -1259,6 +1259,19 @@ export const teacherAuthService = {
     }
 
     window.dispatchEvent(new Event('storage'));
+
+    // Persist the new hash to Firestore so server login accepts it anywhere.
+    try {
+      const { firebaseSyncService } = await import('./firebaseSyncService');
+      const stored = localStorage.getItem('sms_rbac_teachers');
+      const list = stored ? JSON.parse(stored) : [];
+      const teacher = Array.isArray(list) ? list.find((t: any) => t.id === teacherId) : null;
+      if (teacher) {
+        await firebaseSyncService.syncTeacherToCloud({ ...teacher, passwordHash: secureHash, mustChangePassword: false });
+      }
+    } catch (e) {
+      console.warn('[TeacherAuth] Password cloud sync deferred:', e);
+    }
     return { success: true, message: 'শিক্ষকের পাসওয়ার্ড সফলভাবে আপডেট করা হয়েছে!' };
   },
 

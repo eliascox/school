@@ -475,7 +475,8 @@ export function detectAcademicGroup(
 // ─── 3. ROW NORMALIZATION ────────────────────────────────────────────────────
 export function normalizeStudentRow(
   rawRow: Record<string, any>,
-  index: number
+  index: number,
+  fallbackGrade?: string
 ): Student {
   const row: Record<string, string> = {};
 
@@ -490,7 +491,7 @@ export function normalizeStudentRow(
   const nameVal = (row['name'] || '').trim() || `শিক্ষার্থী ${index + 1}`;
 
   // 2. Class / Grade
-  const rawGrade = (row['grade'] || rawRow['_sheetGrade'] || '9th').toLowerCase();
+  const rawGrade = String(row['grade'] || rawRow['_sheetGrade'] || fallbackGrade || '9th').toLowerCase();
   const gradeClean = bnToEnDigits(rawGrade);
   let gradeVal = '9th';
   let gradeBn = '৯ম শ্রেণি';
@@ -1204,17 +1205,23 @@ export function executeBulkImport(
       window.dispatchEvent(new CustomEvent('sms:students-updated'));
 
       // ☁️ CRITICAL: Automatically push bulk imported students to Google Cloud Firestore (Project: bhsedu-e0906)
-      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.uploadAllToCloud().catch((err) => {
-          console.warn('[BulkImport] Background Firebase cloud sync deferred:', err);
+      // Batched write of exactly the imported students; anything that fails
+      // is queued and replayed automatically (never silently dropped).
+      const importedSnapshot = [...processedStudents];
+      import('./firebaseSyncService').then(async ({ firebaseSyncService }) => {
+        const ok = await firebaseSyncService.syncStudentsBatchToCloud(importedSnapshot);
+        if (!ok) {
+          importedSnapshot.forEach((st) => {
+            syncQueueService.enqueue('student', st.id, 'CREATE', st).catch(() => {});
+          });
+        }
+      }).catch(() => {
+        importedSnapshot.forEach((st) => {
+          syncQueueService.enqueue('student', st.id, 'CREATE', st).catch(() => {});
         });
-      }).catch(() => {});
+      });
     }
 
-    // Enqueue for central server sync
-    processedStudents.forEach((st) => {
-      syncQueueService.enqueue('student', st.id, 'CREATE', st).catch(() => {});
-    });
 
     // Record Audit Log
     auditTrailService.addLog({

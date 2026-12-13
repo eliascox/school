@@ -485,15 +485,16 @@ export default function StudentBulkImportPanel({
           }
 
           let sheetGrade: GradeOptionKey | '' = '';
-          if (sLower.includes('১০') || sLower.includes('10th') || sLower.includes('class_10') || sLower.includes('ten')) {
+          const sheetDigits = sLower.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+          if (sheetDigits.includes('10') || sLower.includes('ten') || sLower.includes('দশম')) {
             sheetGrade = '10th';
-          } else if (sLower.includes('৯') || sLower.includes('9th') || sLower.includes('class_9') || sLower.includes('nine')) {
+          } else if (/(^|[^0-9])9([^0-9]|$)/.test(sheetDigits) || sLower.includes('nine') || sLower.includes('নবম')) {
             sheetGrade = '9th';
-          } else if (sLower.includes('৮') || sLower.includes('8th') || sLower.includes('class_8')) {
+          } else if (/(^|[^0-9])8([^0-9]|$)/.test(sheetDigits) || sLower.includes('eight') || sLower.includes('অষ্টম')) {
             sheetGrade = '8th';
-          } else if (sLower.includes('৭') || sLower.includes('7th') || sLower.includes('class_7')) {
+          } else if (/(^|[^0-9])7([^0-9]|$)/.test(sheetDigits) || sLower.includes('seven') || sLower.includes('সপ্তম')) {
             sheetGrade = '7th';
-          } else if (sLower.includes('৬') || sLower.includes('6th') || sLower.includes('class_6')) {
+          } else if (/(^|[^0-9])6([^0-9]|$)/.test(sheetDigits) || sLower.includes('six') || sLower.includes('ষষ্ঠ')) {
             sheetGrade = '6th';
           }
 
@@ -537,7 +538,7 @@ export default function StudentBulkImportPanel({
         setTargetGrade(detectedGrade);
       }
 
-      const parsed = rawJsonRows.map((row, idx) => normalizeStudentRow(row, idx));
+      const parsed = rawJsonRows.map((row, idx) => normalizeStudentRow(row, idx, detectedGrade || targetGrade));
       setRawParsedStudents(parsed);
       setGroupTabFilter('all');
 

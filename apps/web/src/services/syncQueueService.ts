@@ -26,10 +26,11 @@ class SyncQueueService {
     return getCentralApiBaseUrl();
   }
   private isSyncing: boolean = false;
+  private lastError: string | undefined = undefined;
   private syncTimer: any = null;
 
   constructor() {
-    if (typeof window !== 'undefined' && getConfiguredCentralApiUrl()) {
+    if (typeof window !== 'undefined') {
       // Listen for online status restoration
       window.addEventListener('online', () => {
         console.log('[SyncService] Device connected online. Initiating auto-sync...');
@@ -47,6 +48,9 @@ class SyncQueueService {
           this.syncAll();
         }
       }, 30000);
+
+      // Replay any pending items left from previous sessions automatically.
+      this.triggerDebouncedSync(2500);
     }
   }
 
@@ -258,11 +262,8 @@ class SyncQueueService {
   /**
    * 4. Perform Full Two-Way Synchronization Cycle
    */
-  public async syncAll(): Promise<{ pushed: number; pulled: number }> {
-    if (this.isSyncing) return { pushed: 0, pulled: 0 };
-    if (!getConfiguredCentralApiUrl()) {
-      return { pushed: 0, pulled: 0 };
-    }
+  public async syncAll(): Promise<{ pushed: number; pulled: number; remaining: number; error?: string }> {
+    if (this.isSyncing) return { pushed: 0, pulled: 0, remaining: this.getLocalQueue().length };
     this.isSyncing = true;
     this.notifyStatusChange();
 
@@ -270,22 +271,166 @@ class SyncQueueService {
     let pulled = 0;
 
     try {
-      const pushRes = await this.pushBatch();
-      if (pushRes) {
-        pushed = pushRes.processedCount;
+      if (getConfiguredCentralApiUrl()) {
+        const pushRes = await this.pushBatch();
+        if (pushRes) {
+          pushed = pushRes.processedCount;
+        }
+        pulled = await this.pullChanges();
+      } else {
+        // No central API configured (e.g. the Vercel deployment): the queue
+        // must replay straight to Firestore, otherwise pending items would
+        // sit in localStorage forever with no error shown.
+        pushed = await this.replayQueueToFirestore();
       }
 
-      pulled = await this.pullChanges();
-      
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && this.getLocalQueue().length === 0) {
         localStorage.setItem(STORAGE_KEY_LAST_SYNC, new Date().toISOString());
+        this.lastError = undefined;
       }
+    } catch (err: any) {
+      this.lastError = err?.message || 'Sync failed';
+      console.warn('[SyncService] syncAll error:', this.lastError);
     } finally {
       this.isSyncing = false;
       this.notifyStatusChange();
     }
 
-    return { pushed, pulled };
+    return { pushed, pulled, remaining: this.getLocalQueue().length, error: this.lastError };
+  }
+
+  /**
+   * Replay pending queue items directly to Firestore.
+   * - Latest item per entity wins (older duplicates are dropped only after
+   *   the latest one is confirmed written).
+   * - Student payloads are merged back into the local student list first,
+   *   so bulk-imported students wiped by an older cloud pull reappear.
+   * - An item is removed from the queue ONLY after its write succeeds.
+   */
+  private async replayQueueToFirestore(): Promise<number> {
+    if (typeof window === 'undefined' || !navigator.onLine) return 0;
+    const queue = this.getLocalQueue().filter(i => i.status === 'PENDING');
+    if (queue.length === 0) return 0;
+
+    const { firebaseSyncService } = await import('./firebaseSyncService');
+    await firebaseSyncService.waitForCloudAuthReady(4000);
+    if (!firebaseSyncService.getCloudAuthUser()) {
+      this.lastError = 'Cloud login not ready yet';
+      return 0;
+    }
+
+    // Latest item per entity (queue order = chronological).
+    const latestByEntity = new Map<string, SyncQueueItem>();
+    for (const item of queue) {
+      latestByEntity.set(`${item.entityType}:${item.entityId}`, item);
+    }
+    const items = Array.from(latestByEntity.values());
+    const doneIds = new Set<string>();
+    let pushed = 0;
+    let firstError: string | undefined;
+
+    const markDone = (item: SyncQueueItem) => {
+      // Every queued copy of this entity is superseded by the confirmed write.
+      queue
+        .filter(q => q.entityType === item.entityType && q.entityId === item.entityId)
+        .forEach(q => doneIds.add(q.id));
+      pushed++;
+    };
+
+    // Students first, batched, restoring any missing from the local list.
+    const studentUpserts = items.filter(i => i.entityType === 'student' && i.action !== 'DELETE');
+    const studentDeletes = items.filter(i => i.entityType === 'student' && i.action === 'DELETE');
+    if (studentUpserts.length > 0) {
+      this.restoreStudentsToLocalList(studentUpserts.map(i => i.payload).filter(Boolean));
+      const ok = await firebaseSyncService.syncStudentsBatchToCloud(
+        studentUpserts.map(i => i.payload).filter(Boolean)
+      );
+      if (ok) studentUpserts.forEach(markDone);
+      else firstError = firstError || 'Student cloud write failed';
+    }
+    for (const item of studentDeletes) {
+      const ok = await firebaseSyncService.deleteStudent(String(item.entityId));
+      if (ok) markDone(item);
+      else firstError = firstError || 'Student delete failed';
+    }
+
+    for (const item of items) {
+      if (item.entityType === 'student') continue;
+      try {
+        let ok = false;
+        if (item.entityType === 'exam_mark') {
+          const p: any = item.payload || {};
+          const keys: string[] = [];
+          if (p.examId && p.grade && p.branch) {
+            const group = p.group || 'সাধারণ';
+            if (p.subjectName) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subjectName}`);
+            if (p.subjectCode) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subjectCode}`);
+            if (p.subject) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subject}`);
+          }
+          // Ensure the payload marks exist locally under a derivable key.
+          if (keys.length > 0 && Array.isArray(p.marks) && !localStorage.getItem(keys[0])) {
+            try { localStorage.setItem(keys[0], JSON.stringify(p.marks)); } catch {}
+          }
+          ok = keys.length > 0
+            ? await firebaseSyncService.syncMarksKeysToCloud(keys)
+            : false;
+        } else if (item.entityType === 'attendance') {
+          const p: any = item.payload || {};
+          const keys = p.date && p.grade && p.branch
+            ? [`sms_attendance_${p.date}_${p.grade}-${p.branch}`]
+            : [];
+          ok = keys.length > 0
+            ? await firebaseSyncService.syncAttendanceKeysToCloud(keys)
+            : false;
+        } else if (item.entityType === 'fee_collection') {
+          const res = await firebaseSyncService.syncFinanceToCloud();
+          ok = res.success;
+        } else {
+          // Unknown entity type: keep it queued (never silently discard).
+          firstError = firstError || `Unknown sync entity: ${item.entityType}`;
+          continue;
+        }
+        if (ok) markDone(item);
+        else firstError = firstError || `${item.entityType} cloud write failed`;
+      } catch (err: any) {
+        firstError = firstError || err?.message || `${item.entityType} sync failed`;
+      }
+    }
+
+    if (doneIds.size > 0) {
+      const remaining = this.getLocalQueue().filter(i => !doneIds.has(i.id));
+      try { localStorage.setItem(STORAGE_KEY_QUEUE, JSON.stringify(remaining)); } catch {}
+      window.dispatchEvent(new Event('storage'));
+      window.dispatchEvent(new CustomEvent('sms:students-updated'));
+    }
+    this.lastError = this.getLocalQueue().length > 0 ? firstError : undefined;
+    return pushed;
+  }
+
+  /** Merge queued student payloads back into sms_students (no duplicates). */
+  private restoreStudentsToLocalList(payloads: any[]): void {
+    try {
+      const raw = localStorage.getItem('sms_students');
+      const students: any[] = raw ? JSON.parse(raw) : [];
+      const byId = new Map(students.map(s => [String(s.id), s]));
+      let changed = false;
+      for (const p of payloads) {
+        if (!p || !p.id) continue;
+        const existing = byId.get(String(p.id));
+        if (!existing) {
+          byId.set(String(p.id), p);
+          changed = true;
+        } else if (p.photo && !existing.photo) {
+          existing.photo = p.photo;
+          changed = true;
+        }
+      }
+      if (changed) {
+        localStorage.setItem('sms_students', JSON.stringify(Array.from(byId.values())));
+      }
+    } catch (err) {
+      console.warn('[SyncService] restoreStudentsToLocalList warning:', err);
+    }
   }
 
   private debounceTimer: any = null;
@@ -308,7 +453,8 @@ class SyncQueueService {
       isOnline,
       pendingCount,
       lastSyncTime,
-      isSyncing: this.isSyncing
+      isSyncing: this.isSyncing,
+      lastError: this.lastError
     };
   }
 
