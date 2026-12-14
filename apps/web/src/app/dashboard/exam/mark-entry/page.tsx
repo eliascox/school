@@ -449,10 +449,22 @@ export default function ProfessionalMarkEntryPage() {
     setCloudSaveState('saving');
     cloudSyncTimerRef.current = setTimeout(() => {
       import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.syncMarksKeysToCloud(snapSavedKeys)
-          .then((ok) => {
-            setCloudSaveState(ok ? 'ok' : 'error');
-            if (!ok) showToast('নম্বর এই ডিভাইসে সেভ হয়েছে, কিন্তু ক্লাউডে পাঠানো যায়নি। ইন্টারনেট/লগইন যাচাই করুন।', 'error');
+        firebaseSyncService.syncMarksKeysToCloudDetailed(snapSavedKeys)
+          .then((res) => {
+            setCloudSaveState(res.ok ? 'ok' : 'error');
+            if (!res.ok) {
+              const reasonBn =
+                res.reason === 'offline'
+                  ? 'ইন্টারনেট সংযোগ নেই (offline)'
+                  : res.reason === 'login'
+                    ? 'ক্লাউড লগইন হয়নি — আবার লগইন করুন (login)'
+                    : res.reason === 'permission'
+                      ? 'ক্লাউডে লেখার অনুমতি মেলেনি (permission-denied)'
+                      : res.reason === 'timeout'
+                        ? 'ক্লাউডে পাঠাতে সময় বেশি লেগেছে (timeout)'
+                        : `অজানা সমস্যা${res.code ? ` (${res.code})` : ''}`;
+              showToast(`নম্বর এই ডিভাইসে সেভ হয়েছে, কিন্তু ক্লাউডে পাঠানো যায়নি। কারণ: ${reasonBn}। সংযোগ/লগইন ঠিক হলে আবার পাঠানো হবে।`, 'error');
+            }
           })
           .catch(() => {
             setCloudSaveState('error');

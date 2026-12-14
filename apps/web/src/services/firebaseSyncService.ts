@@ -639,6 +639,20 @@ export interface PullAllCloudResult {
   timedOutModules?: string[];
 }
 
+export type MarksCloudSyncFailureReason =
+  | 'offline'
+  | 'login'
+  | 'permission'
+  | 'timeout'
+  | 'unknown';
+
+export interface MarksCloudSyncResult {
+  ok: boolean;
+  reason?: MarksCloudSyncFailureReason;
+  /** Raw Firestore/auth error code, for diagnosis (never a secret). */
+  code?: string;
+}
+
 class FirebaseSyncService {
   private activeStudentsUnsub: Unsubscribe | null = null;
   private activeSettingsUnsub: Unsubscribe | null = null;
@@ -657,6 +671,12 @@ class FirebaseSyncService {
   private activeSettingsSyncPromise: Promise<{ success: boolean; warning?: string }> | null = null;
   private activePullProgressListeners = new Set<(p: CloudSyncProgress) => void>();
   private latestCloudSession: AuthenticatedCloudSessionMeta | null = null;
+  private lastMarksCloudSyncError: (MarksCloudSyncResult & { at: number }) | null = null;
+
+  /** Last marks cloud-upload failure (reason + error code), for UI toasts. */
+  public getLastMarksCloudSyncError(): (MarksCloudSyncResult & { at: number }) | null {
+    return this.lastMarksCloudSyncError;
+  }
 
   /**
    * Builds a fresh, schema-safe `LandingPageConfig` snapshot enriched with live
@@ -1344,10 +1364,18 @@ class FirebaseSyncService {
               if (val) {
                 const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
                 const mRef = doc(firestore, 'exam_marks', safeDocId);
+                // NOTE: no clientUpdatedAt value — Firestore rules
+                // isValidExamMark allows only storageKey/value/updatedAt/
+                // createdAt/schoolId, so that field made every non-admin
+                // (teacher) write fail validation. deleteField() also
+                // purges the legacy field from docs written earlier, which
+                // a plain merge would otherwise keep (and keep failing).
+                // Pull-compare uses updatedAt (server time) instead; the
+                // local save-stamp map stays local-only.
                 markBatch.set(mRef, {
                   storageKey: k,
                   value: val,
-                  clientUpdatedAt: FirebaseSyncService.markSavedAtMap()[k] || Date.now(),
+                  clientUpdatedAt: deleteField(),
                   updatedAt: serverTimestamp(),
                   schoolId: firebaseConfig.projectId
                 }, { merge: true });
@@ -2675,45 +2703,111 @@ class FirebaseSyncService {
   }
 
   /**
-   * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore
+   * Wait for a usable (non-anonymous) cloud user, polling up to ~8s total.
+   * Auth can lag a few seconds after page load / login; a single 2s wait
+   * produced false "cloud upload failed" alarms. Anonymous sessions carry
+   * no teacher/admin role claim, so rules reject their marks writes —
+   * treat them as not-ready too.
    */
-  public async syncMarksKeysToCloud(keys: string[]): Promise<boolean> {
-    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
-      enqueuePendingCloudDomain('marks');
-      return false;
+  private async waitForMarksCloudUser(): Promise<boolean> {
+    const usable = () => {
+      const u = auth?.currentUser;
+      return !!u && !u.isAnonymous;
+    };
+    if (usable()) return true;
+    await this.waitForCloudAuthReady(2000);
+    const deadline = Date.now() + 6000;
+    while (!usable() && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    return usable();
+  }
+
+  private marksSyncFailure(
+    reason: MarksCloudSyncFailureReason,
+    code?: string
+  ): MarksCloudSyncResult {
+    // Queue for automatic retry when connectivity/auth returns
+    // (flushPendingCloudMutations 'marks' handler re-pushes local keys).
+    enqueuePendingCloudDomain('marks');
+    this.lastMarksCloudSyncError = { ok: false, reason, code, at: Date.now() };
+    return { ok: false, reason, code };
+  }
+
+  /**
+   * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore.
+   * Detailed variant: reports WHY it failed so the UI toast can say so.
+   */
+  public async syncMarksKeysToCloudDetailed(keys: string[]): Promise<MarksCloudSyncResult> {
+    const uniqueKeys = Array.from(new Set(keys)).filter(
+      (k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at'
+    );
+    // Nothing to sync is not a failure — never alarm the user for it.
+    if (uniqueKeys.length === 0) return { ok: true };
+    if (typeof window === 'undefined') return { ok: true };
+    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+      return this.marksSyncFailure('offline', !db ? 'no-firestore' : 'offline');
     }
     try {
-      await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) {
-        enqueuePendingCloudDomain('marks');
-        return false;
+      if (!(await this.waitForMarksCloudUser())) {
+        return this.marksSyncFailure('login', 'auth/no-current-user');
       }
       const firestore = db as Firestore;
-      const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
-      if (uniqueKeys.length === 0) return false;
-
       const batch = writeBatch(firestore);
+      let writes = 0;
       uniqueKeys.slice(0, 400).forEach((k) => {
         const val = localStorage.getItem(k);
         if (val) {
+          writes += 1;
           const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
           const mRef = doc(firestore, 'exam_marks', safeDocId);
+          // No clientUpdatedAt value: rules isValidExamMark allows only
+          // storageKey/value/updatedAt/createdAt/schoolId — that extra
+          // field made teacher (non-admin) writes fail validation.
+          // deleteField() purges the legacy field from older docs, which
+          // a plain merge would keep. Pull-compare derives cloud time
+          // from updatedAt (server timestamp); local stamps stay local.
           batch.set(mRef, {
             storageKey: k,
             value: val,
-            clientUpdatedAt: FirebaseSyncService.markSavedAtMap()[k] || Date.now(),
+            clientUpdatedAt: deleteField(),
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId
           }, { merge: true });
         }
       });
-      await withTimeout(batch.commit(), 6000);
-      return true;
-    } catch (err) {
-      enqueuePendingCloudDomain('marks');
+      if (writes === 0) return { ok: true };
+      await withTimeout(batch.commit(), 15000);
+      this.lastMarksCloudSyncError = null;
+      return { ok: true };
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      const msg = String(err?.message || '').toLowerCase();
       console.warn('[FirebaseSync] Marks cloud sync warning:', err);
-      return false;
+      if (code === 'permission-denied' || msg.includes('missing or insufficient permissions')) {
+        return this.marksSyncFailure('permission', code || 'permission-denied');
+      }
+      if (code === 'unauthenticated' || code.startsWith('auth/')) {
+        return this.marksSyncFailure('login', code);
+      }
+      if (msg.includes('timed out')) {
+        return this.marksSyncFailure('timeout', code || 'timeout');
+      }
+      if (
+        code === 'unavailable' ||
+        msg.includes('offline') ||
+        msg.includes('network') ||
+        (typeof navigator !== 'undefined' && !navigator.onLine)
+      ) {
+        return this.marksSyncFailure('offline', code || 'unavailable');
+      }
+      return this.marksSyncFailure('unknown', code || undefined);
     }
+  }
+
+  /** Boolean wrapper kept for existing callers (flush queue, bulk entry…). */
+  public async syncMarksKeysToCloud(keys: string[]): Promise<boolean> {
+    return (await this.syncMarksKeysToCloudDetailed(keys)).ok;
   }
 
   /**
