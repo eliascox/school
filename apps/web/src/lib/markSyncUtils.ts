@@ -27,6 +27,223 @@ export function saveGroupsForGrade(grade: string, selectedGroup: string): string
   return Array.from(new Set([selectedGroup, bn, '']));
 }
 
+/**
+ * Canonical groups for new local + Cloud Firestore mark writes.
+ * Omits the redundant empty-group ('') duplicate while keeping both English and
+ * Bengali group tokens for Classes 9-10 and 'সাধারণ' for Classes 6-8 so all readers hit O(1).
+ */
+export function canonicalGroupsForGrade(grade: string, selectedGroup: string): string[] {
+  if (!isClass9or10Grade(grade)) return [GENERAL_GROUP];
+  const normalized =
+    selectedGroup === 'বিজ্ঞান'
+      ? 'science'
+      : selectedGroup === 'মানবিক'
+        ? 'humanities'
+        : selectedGroup === 'ব্যবসায় শিক্ষা' || selectedGroup === 'ব্যবসায় শিক্ষা'
+          ? 'commerce'
+          : selectedGroup || 'science';
+  const bn =
+    normalized === 'science'
+      ? 'বিজ্ঞান'
+      : normalized === 'humanities'
+        ? 'মানবিক'
+        : normalized === 'commerce'
+          ? 'ব্যবসায় শিক্ষা'
+          : normalized;
+  return Array.from(new Set([normalized, bn].filter(Boolean)));
+}
+
+/**
+ * Build canonical `sms_marks_*` keys for a single subject (2-4 keys instead of 57+ alias copies).
+ * Read-time synonym resolution in `getUniversalStudentMark` & `candidateMarkKeys` already maps
+ * every legacy code/name alias without duplicating 50+ full-class blobs in Firestore.
+ */
+export function canonicalMarkKeysForSubject(params: {
+  exam: string;
+  grade: string;
+  branch: string;
+  selectedGroup: string;
+  subjectCode?: string;
+  subjectName?: string;
+  fallbackIdent?: string;
+}): string[] {
+  const { exam, grade, branch, selectedGroup, subjectCode, subjectName, fallbackIdent } = params;
+  const groups = canonicalGroupsForGrade(grade, selectedGroup);
+  const idents = Array.from(
+    new Set(
+      [subjectCode, subjectName, fallbackIdent]
+        .map((s) => (typeof s === 'string' ? s.trim() : ''))
+        .filter(Boolean),
+    ),
+  );
+  const keys: string[] = [];
+  for (const gp of groups) {
+    for (const ident of idents) {
+      keys.push(markStorageKey(exam, grade, branch, gp, ident));
+    }
+  }
+  return Array.from(new Set(keys));
+}
+
+function fnv1aHex64(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    h1 ^= code;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= code & 0xff;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Encodes a `sms_marks_*` or `sms_attendance_*` storageKey into a Firestore-safe ASCII docId.
+ * Backward-compatible with existing `encodeURIComponent(k).replace(/\./g, '%2E')` for all keys
+ * whose encoded form is <= 1,200 ASCII bytes (Firestore limit is 1,500 bytes; server limit is 1,400).
+ * Deterministically bounds extreme keys > 1,200 bytes via FNV suffix while preserving full `storageKey` field.
+ */
+export function safeFirestoreStorageDocId(storageKey: string): string {
+  const encoded = encodeURIComponent(storageKey).replace(/\./g, '%2E');
+  if (encoded.length <= 1200) return encoded;
+  return `${encoded.slice(0, 240)}__h_${fnv1aHex64(storageKey)}`;
+}
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number; message?: string };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014 ||
+    String(e.message || '').toLowerCase().includes('quota')
+  );
+}
+
+/**
+ * Frees redundant empty-group (`__`) duplicate `sms_marks_*` keys in localStorage
+ * when legacy 57x alias explosion exhausted the browser's 5 MB Web Storage quota.
+ */
+export function pruneRedundantLocalMarkAliases(preserveKeys: Set<string> = new Set()): number {
+  if (typeof localStorage === 'undefined') return 0;
+  const toRemove: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith('sms_marks_') || k === MARK_SAVED_AT_KEY || preserveKeys.has(k)) {
+      continue;
+    }
+    if (k.includes('__')) {
+      toRemove.push(k);
+    }
+  }
+  for (const k of toRemove) {
+    try {
+      localStorage.removeItem(k);
+    } catch {}
+  }
+  return toRemove.length;
+}
+
+/**
+ * Writes canonical mark keys to localStorage safely without throwing `QuotaExceededError`,
+ * and removes any stale redundant alias keys for the same subject so lowered/edited marks
+ * are never shadowed by old duplicate alias snapshots.
+ */
+export function writeCanonicalSubjectMarksToStorage(params: {
+  canonicalKeys: string[];
+  allCandidateKeysForSubject?: string[];
+  jsonValue: string;
+}): { writtenKeys: string[]; removedAliasKeys: string[] } {
+  const { canonicalKeys, allCandidateKeysForSubject = [], jsonValue } = params;
+  if (typeof localStorage === 'undefined') {
+    return { writtenKeys: [], removedAliasKeys: [] };
+  }
+
+  const canonicalSet = new Set(canonicalKeys);
+  const removedAliasKeys: string[] = [];
+
+  // Remove stale non-canonical alias copies of THIS subject first to free quota & prevent shadowing
+  for (const candidate of allCandidateKeysForSubject) {
+    if (!canonicalSet.has(candidate)) {
+      try {
+        if (localStorage.getItem(candidate) !== null) {
+          localStorage.removeItem(candidate);
+          removedAliasKeys.push(candidate);
+        }
+      } catch {}
+    }
+  }
+
+  const writtenKeys: string[] = [];
+  let prunedOnce = false;
+  for (const key of canonicalKeys) {
+    try {
+      localStorage.setItem(key, jsonValue);
+      writtenKeys.push(key);
+    } catch (err) {
+      if (!prunedOnce && isQuotaExceededError(err)) {
+        prunedOnce = true;
+        pruneRedundantLocalMarkAliases(canonicalSet);
+        try {
+          localStorage.setItem(key, jsonValue);
+          writtenKeys.push(key);
+        } catch {}
+      }
+    }
+  }
+
+  if (writtenKeys.length > 0) {
+    stampMarkKeysSaved(writtenKeys);
+  }
+
+  return { writtenKeys, removedAliasKeys };
+}
+
+export const STANDARD_BENGALI_EXAM_TITLES = [
+  'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
+  'বার্ষিক পরীক্ষা ২০২৬',
+  'এসএসসি প্রাক-নির্বাচনী ২০২৬',
+  '১ম টিউটোরিয়াল পরীক্ষা ২০২৬',
+] as const;
+
+/**
+ * Resolves the unified list of exam titles across Exam Setup (`sms_exam_setup`),
+ * any existing `sms_marks_<exam>_*` keys already in localStorage (so previously saved
+ * marks are never orphaned), and standard Bengali exam presets.
+ */
+export function resolveUnifiedExamOptions(
+  configuredActiveTitles: string[] = [],
+  currentSelection?: string,
+): string[] {
+  const discoveredFromMarks: string[] = [];
+  if (typeof localStorage !== 'undefined') {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('sms_marks_') || k === MARK_SAVED_AT_KEY) continue;
+        const rest = k.slice('sms_marks_'.length);
+        const gradeMatch = rest.match(/^(.*?)_(6th|7th|8th|9th|10th)_/);
+        if (gradeMatch && gradeMatch[1]?.trim()) {
+          discoveredFromMarks.push(gradeMatch[1].trim());
+        }
+      }
+    } catch {}
+  }
+
+  return Array.from(
+    new Set(
+      [
+        ...configuredActiveTitles.map((t) => t?.trim()).filter(Boolean),
+        ...discoveredFromMarks,
+        ...STANDARD_BENGALI_EXAM_TITLES,
+        currentSelection?.trim() || '',
+      ].filter(Boolean),
+    ),
+  );
+}
+
 /** Group value to put in a sync-queue payload (matches the save keys). */
 export function enqueueGroupForGrade(grade: string, selectedGroup: string): string {
   return isClass9or10Grade(grade) ? selectedGroup : GENERAL_GROUP;

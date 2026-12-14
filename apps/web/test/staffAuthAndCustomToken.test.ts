@@ -5,6 +5,11 @@ import { resetOtpAttemptTrackerForTests } from '../src/lib/smsGatewayServer';
 
 const mocks = vi.hoisted(() => ({
   isServiceAccountConfigured: vi.fn(() => true),
+  parseServiceAccountFromEnv: vi.fn(() => ({
+    projectId: 'bhsedu-e0906',
+    clientEmail: 'mock@bhsedu-e0906.iam.gserviceaccount.com',
+    privateKey: 'mock-private-key',
+  })),
   listFirestoreCollectionAdmin: vi.fn(),
   getFirestoreDocumentAdmin: vi.fn(),
   patchFirestoreDocumentAdmin: vi.fn(),
@@ -15,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/firebaseServerAdmin', () => ({
   isServiceAccountConfigured: mocks.isServiceAccountConfigured,
+  parseServiceAccountFromEnv: mocks.parseServiceAccountFromEnv,
   listFirestoreCollectionAdmin: mocks.listFirestoreCollectionAdmin,
   getFirestoreDocumentAdmin: mocks.getFirestoreDocumentAdmin,
   patchFirestoreDocumentAdmin: mocks.patchFirestoreDocumentAdmin,
@@ -173,6 +179,34 @@ describe('4-Role Staff Auth & Accounts Management APIs', () => {
         teacherId: 'TCH-101',
       })
     );
+    expect(res.headers.get('set-cookie')).toContain('sms_cloud_refresh=');
+  });
+
+  it('POST /api/auth/teacher-login mints customToken and sets sms_cloud_refresh cookie', async () => {
+    const { POST: teacherLoginPost } = await import('../src/app/api/auth/teacher-login/route');
+    mocks.listFirestoreCollectionAdmin.mockResolvedValueOnce([
+      {
+        id: 'TCH-202',
+        name: 'শিক্ষক ২',
+        mobile: '01811223344',
+        status: 'active',
+        passwordHash: validTeacherHash,
+      },
+    ]);
+
+    const res = await teacherLoginPost(
+      new NextRequest('http://localhost:3000/api/auth/teacher-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: '01811223344', password: '4567' }),
+      })
+    );
+    const data = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(data.success).toBe(true);
+    expect(data.customToken).toBe('mock-rs256-custom-token');
+    expect(res.headers.get('set-cookie')).toContain('sms_cloud_refresh=');
   });
 
   it('GET /api/auth/staff-accounts blocks standard admin (non-Super Admin) with HTTP 403 and strips passwordHash for Super Admin', async () => {

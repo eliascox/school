@@ -56,7 +56,11 @@ import { noticeService, Notice } from './noticeService';
 import { teacherAuthService, TeacherAccount } from './teacherAuthService';
 import { smsService } from './smsService';
 import { canonicalizeLocalStorageKeys } from '../lib/storageMigration';
-import { shouldApplyCloudMark } from '../lib/markSyncUtils';
+import {
+  pruneRedundantLocalMarkAliases,
+  safeFirestoreStorageDocId,
+  shouldApplyCloudMark,
+} from '../lib/markSyncUtils';
 import {
   CLOUD_SYNC_SCHEMA_VERSION,
   hasHydratedLocalWorkspace,
@@ -1354,54 +1358,18 @@ class FirebaseSyncService {
 
         // 6c. Exam Marks (sms_marks_*) & Attendance (sms_attendance_*)
         try {
+          pruneRedundantLocalMarkAliases();
           const allLocalKeys = Object.keys(localStorage);
-          const markKeys = allLocalKeys.filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
-          for (let i = 0; i < markKeys.length; i += 350) {
-            const chunk = markKeys.slice(i, i + 350);
-            const markBatch = writeBatch(firestore);
-            chunk.forEach((k) => {
-              const val = localStorage.getItem(k);
-              if (val) {
-                const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
-                const mRef = doc(firestore, 'exam_marks', safeDocId);
-                // NOTE: no clientUpdatedAt value — Firestore rules
-                // isValidExamMark allows only storageKey/value/updatedAt/
-                // createdAt/schoolId, so that field made every non-admin
-                // (teacher) write fail validation. deleteField() also
-                // purges the legacy field from docs written earlier, which
-                // a plain merge would otherwise keep (and keep failing).
-                // Pull-compare uses updatedAt (server time) instead; the
-                // local save-stamp map stays local-only.
-                markBatch.set(mRef, {
-                  storageKey: k,
-                  value: val,
-                  clientUpdatedAt: deleteField(),
-                  updatedAt: serverTimestamp(),
-                  schoolId: firebaseConfig.projectId
-                }, { merge: true });
-              }
-            });
-            await markBatch.commit();
+          const markKeys = allLocalKeys.filter(
+            (k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at'
+          );
+          if (markKeys.length > 0) {
+            await this.syncMarksKeysToCloud(markKeys);
           }
 
           const attKeys = allLocalKeys.filter((k) => k.startsWith('sms_attendance_'));
-          for (let i = 0; i < attKeys.length; i += 350) {
-            const chunk = attKeys.slice(i, i + 350);
-            const attBatch = writeBatch(firestore);
-            chunk.forEach((k) => {
-              const val = localStorage.getItem(k);
-              if (val) {
-                const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
-                const aRef = doc(firestore, 'attendance_records', safeDocId);
-                attBatch.set(aRef, {
-                  storageKey: k,
-                  value: val,
-                  updatedAt: serverTimestamp(),
-                  schoolId: firebaseConfig.projectId
-                }, { merge: true });
-              }
-            });
-            await attBatch.commit();
+          if (attKeys.length > 0) {
+            await this.syncAttendanceKeysToCloud(attKeys);
           }
         } catch (err) {
           console.warn('[FirebaseSync] Marks/Attendance upload warning:', err);
@@ -2571,18 +2539,26 @@ class FirebaseSyncService {
    * 📝 Sync Exam Setup (sms_exam_setup) to Firestore
    */
   public async syncExamsToCloud(exams: any[]): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueuePendingCloudDomain('exams');
       return;
     }
+    const cleanExams = this.sanitizeFirestoreObject({ list: exams }).list || [];
     try {
-      await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) {
+      await this.waitForMarksCloudUser();
+      const serverSaved = await this.mutateViaServerApi({
+        action: 'patch',
+        collection: 'academic_data',
+        docId: 'exam_setup',
+        data: { exams: cleanExams },
+      });
+      if (serverSaved) return;
+
+      if (!db || !auth?.currentUser) {
         enqueuePendingCloudDomain('exams');
         return;
       }
       const firestore = db as Firestore;
-      const cleanExams = this.sanitizeFirestoreObject({ list: exams }).list || [];
       await withTimeout(
         setDoc(doc(firestore, 'academic_data', 'exam_setup'), {
           exams: cleanExams,
@@ -2601,26 +2577,37 @@ class FirebaseSyncService {
    * 🎯 Sync OMR Sessions & Student-Wise Scan Records to Firestore (thumbnails stripped)
    */
   public async syncOmrStoreToCloud(sessions: any[], scans: any[]): Promise<void> {
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
       enqueuePendingCloudDomain('omr');
       return;
     }
+    const cleanScans = scans.slice(0, 600).map((sc) => {
+      const copy = { ...sc };
+      delete copy.warpedThumbnail;
+      return copy;
+    });
+    const sanitized = this.sanitizeFirestoreObject({
+      sessions: sessions.slice(0, 150),
+      scans: cleanScans,
+    });
     try {
-      await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) {
+      await this.waitForMarksCloudUser();
+      const serverSaved = await this.mutateViaServerApi({
+        action: 'patch',
+        collection: 'academic_data',
+        docId: 'omr_store',
+        data: {
+          sessions: sanitized.sessions || [],
+          scans: sanitized.scans || [],
+        },
+      });
+      if (serverSaved) return;
+
+      if (!db || !auth?.currentUser) {
         enqueuePendingCloudDomain('omr');
         return;
       }
       const firestore = db as Firestore;
-      const cleanScans = scans.slice(0, 600).map((sc) => {
-        const copy = { ...sc };
-        delete copy.warpedThumbnail;
-        return copy;
-      });
-      const sanitized = this.sanitizeFirestoreObject({
-        sessions: sessions.slice(0, 150),
-        scans: cleanScans,
-      });
       await withTimeout(
         setDoc(doc(firestore, 'academic_data', 'omr_store'), {
           sessions: sanitized.sessions || [],
@@ -2662,11 +2649,18 @@ class FirebaseSyncService {
     if (!data?.storageKey || typeof data?.value !== 'string') return 'skipped';
     const key = String(data.storageKey);
     if (!key.startsWith('sms_marks_')) return 'skipped';
+    const parsedIso =
+      typeof data.updatedAt === 'string' ? Date.parse(data.updatedAt) : NaN;
     const cloudSavedAt =
-      typeof data.clientUpdatedAt === 'number' ? data.clientUpdatedAt
-      : typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis()
-      : typeof data.updatedAt?.seconds === 'number' ? data.updatedAt.seconds * 1000
-      : undefined;
+      typeof data.clientUpdatedAt === 'number'
+        ? data.clientUpdatedAt
+        : typeof data.updatedAt?.toMillis === 'function'
+          ? data.updatedAt.toMillis()
+          : typeof data.updatedAt?.seconds === 'number'
+            ? data.updatedAt.seconds * 1000
+            : Number.isFinite(parsedIso)
+              ? parsedIso
+              : undefined;
     const localSavedAt = FirebaseSyncService.markSavedAtMap()[key];
     const apply = shouldApplyCloudMark({
       localValue: localStorage.getItem(key),
@@ -2675,23 +2669,46 @@ class FirebaseSyncService {
       cloudSavedAt,
     });
     if (!apply) return 'repush';
-    localStorage.setItem(key, data.value);
+    try {
+      localStorage.setItem(key, data.value);
+    } catch {
+      pruneRedundantLocalMarkAliases(new Set([key]));
+      try {
+        localStorage.setItem(key, data.value);
+      } catch {
+        return 'skipped';
+      }
+    }
     if (cloudSavedAt) FirebaseSyncService.stampMarkKeysSaved([key], cloudSavedAt);
     return 'applied';
   }
 
   /** Delete stale exam_marks docs (e.g. science-group keys for classes 6-8). */
   public async deleteMarkKeysFromCloud(keys: string[]): Promise<boolean> {
-    const unique = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
+    const unique = Array.from(new Set(keys)).filter(
+      (k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at'
+    );
     if (unique.length === 0) return true;
-    if (!db || typeof window === 'undefined' || !navigator.onLine) return false;
+    if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      return false;
+    }
     try {
-      await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) return false;
+      if (!(await this.waitForMarksCloudUser())) return false;
+      const docIds = unique.slice(0, 400).map((k) => safeFirestoreStorageDocId(k));
+      const serverDeleted = await this.mutateViaServerApi(
+        {
+          action: 'batch_delete',
+          collection: 'exam_marks',
+          docIds,
+        },
+        12000
+      );
+      if (serverDeleted) return true;
+
+      if (!db) return false;
       const firestore = db as Firestore;
       const batch = writeBatch(firestore);
-      unique.slice(0, 400).forEach((k) => {
-        const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
+      docIds.forEach((safeDocId) => {
         batch.delete(doc(firestore, 'exam_marks', safeDocId));
       });
       await withTimeout(batch.commit(), 6000);
@@ -2703,11 +2720,9 @@ class FirebaseSyncService {
   }
 
   /**
-   * Wait for a usable (non-anonymous) cloud user, polling up to ~8s total.
-   * Auth can lag a few seconds after page load / login; a single 2s wait
-   * produced false "cloud upload failed" alarms. Anonymous sessions carry
-   * no teacher/admin role claim, so rules reject their marks writes —
-   * treat them as not-ready too.
+   * Wait for a usable (non-anonymous) cloud user and actively recover via
+   * `teacherAuthService.ensureCloudSession()` when the Firebase custom-token
+   * session expired or was not yet hydrated in this tab.
    */
   private async waitForMarksCloudUser(): Promise<boolean> {
     const usable = () => {
@@ -2716,7 +2731,16 @@ class FirebaseSyncService {
     };
     if (usable()) return true;
     await this.waitForCloudAuthReady(2000);
-    const deadline = Date.now() + 6000;
+    if (usable()) return true;
+
+    try {
+      if (teacherAuthService.getSession()) {
+        await teacherAuthService.ensureCloudSession();
+      }
+    } catch {}
+    if (usable()) return true;
+
+    const deadline = Date.now() + 3000;
     while (!usable() && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
@@ -2736,48 +2760,92 @@ class FirebaseSyncService {
 
   /**
    * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore.
-   * Detailed variant: reports WHY it failed so the UI toast can say so.
+   * Primary path: Server-First atomic `documents:commit` via `/api/workspace/mutate`
+   * (immune to unpublished Console firestore.rules and browser long-polling stalls).
+   * Fallback path: Chunked client `writeBatch(firestore)`.
    */
   public async syncMarksKeysToCloudDetailed(keys: string[]): Promise<MarksCloudSyncResult> {
     const uniqueKeys = Array.from(new Set(keys)).filter(
       (k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at'
     );
-    // Nothing to sync is not a failure — never alarm the user for it.
     if (uniqueKeys.length === 0) return { ok: true };
     if (typeof window === 'undefined') return { ok: true };
-    if (!db || typeof navigator === 'undefined' || !navigator.onLine) {
-      return this.marksSyncFailure('offline', !db ? 'no-firestore' : 'offline');
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return this.marksSyncFailure('offline', 'offline');
     }
+
     try {
       if (!(await this.waitForMarksCloudUser())) {
         return this.marksSyncFailure('login', 'auth/no-current-user');
       }
-      const firestore = db as Firestore;
-      const batch = writeBatch(firestore);
-      let writes = 0;
-      uniqueKeys.slice(0, 400).forEach((k) => {
+
+      const entries: Array<{ docId: string; storageKey: string; value: string }> = [];
+      for (const k of uniqueKeys) {
         const val = localStorage.getItem(k);
         if (val) {
-          writes += 1;
-          const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
-          const mRef = doc(firestore, 'exam_marks', safeDocId);
-          // No clientUpdatedAt value: rules isValidExamMark allows only
-          // storageKey/value/updatedAt/createdAt/schoolId — that extra
-          // field made teacher (non-admin) writes fail validation.
-          // deleteField() purges the legacy field from older docs, which
-          // a plain merge would keep. Pull-compare derives cloud time
-          // from updatedAt (server timestamp); local stamps stay local.
-          batch.set(mRef, {
+          entries.push({
+            docId: safeFirestoreStorageDocId(k),
             storageKey: k,
             value: val,
-            clientUpdatedAt: deleteField(),
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId
-          }, { merge: true });
+          });
         }
-      });
-      if (writes === 0) return { ok: true };
-      await withTimeout(batch.commit(), 15000);
+      }
+      if (entries.length === 0) return { ok: true };
+
+      const chunkSize = 150;
+      const failedClientChunks: Array<Array<{ docId: string; storageKey: string; value: string }>> = [];
+
+      for (let i = 0; i < entries.length; i += chunkSize) {
+        const chunk = entries.slice(i, i + chunkSize);
+        const serverOk = await this.mutateViaServerApi(
+          {
+            action: 'batch_set',
+            collection: 'exam_marks',
+            replace: true,
+            items: chunk.map((e) => ({
+              docId: e.docId,
+              data: {
+                storageKey: e.storageKey,
+                value: e.value,
+              },
+            })),
+          },
+          15000
+        );
+        if (!serverOk) {
+          failedClientChunks.push(chunk);
+        }
+      }
+
+      if (failedClientChunks.length === 0) {
+        this.lastMarksCloudSyncError = null;
+        return { ok: true };
+      }
+
+      // Fallback to direct client Firestore SDK for any chunk when server API was unreachable
+      if (!db) {
+        return this.marksSyncFailure('offline', 'no-firestore');
+      }
+      const firestore = db as Firestore;
+      for (const chunk of failedClientChunks) {
+        const batch = writeBatch(firestore);
+        for (const e of chunk) {
+          const mRef = doc(firestore, 'exam_marks', e.docId);
+          batch.set(
+            mRef,
+            {
+              storageKey: e.storageKey,
+              value: e.value,
+              clientUpdatedAt: deleteField(),
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId,
+            },
+            { merge: true }
+          );
+        }
+        await withTimeout(batch.commit(), 15000);
+      }
+
       this.lastMarksCloudSyncError = null;
       return { ok: true };
     } catch (err: any) {
@@ -2814,35 +2882,83 @@ class FirebaseSyncService {
    * 📋 Sync specific Attendance keys (sms_attendance_*) to Firestore
    */
   public async syncAttendanceKeysToCloud(keys: string[]): Promise<boolean> {
-    if (!db || typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.onLine) {
+    if (typeof window === 'undefined' || (typeof navigator !== 'undefined' && !navigator.onLine)) {
       enqueuePendingCloudDomain('attendance');
       return false;
     }
+    const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_attendance_'));
+    if (uniqueKeys.length === 0) return true;
+
     try {
-      await this.waitForCloudAuthReady();
-      if (!auth?.currentUser) {
+      if (!(await this.waitForMarksCloudUser())) {
+        enqueuePendingCloudDomain('attendance');
+        return false;
+      }
+
+      const entries: Array<{ docId: string; storageKey: string; value: string }> = [];
+      for (const k of uniqueKeys) {
+        const val = localStorage.getItem(k);
+        if (val) {
+          entries.push({
+            docId: safeFirestoreStorageDocId(k),
+            storageKey: k,
+            value: val,
+          });
+        }
+      }
+      if (entries.length === 0) return true;
+
+      const chunkSize = 150;
+      const failedClientChunks: Array<Array<{ docId: string; storageKey: string; value: string }>> = [];
+
+      for (let i = 0; i < entries.length; i += chunkSize) {
+        const chunk = entries.slice(i, i + chunkSize);
+        const serverOk = await this.mutateViaServerApi(
+          {
+            action: 'batch_set',
+            collection: 'attendance_records',
+            replace: true,
+            items: chunk.map((e) => ({
+              docId: e.docId,
+              data: {
+                storageKey: e.storageKey,
+                value: e.value,
+              },
+            })),
+          },
+          15000
+        );
+        if (!serverOk) {
+          failedClientChunks.push(chunk);
+        }
+      }
+
+      if (failedClientChunks.length === 0) {
+        return true;
+      }
+
+      if (!db) {
         enqueuePendingCloudDomain('attendance');
         return false;
       }
       const firestore = db as Firestore;
-      const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_attendance_'));
-      if (uniqueKeys.length === 0) return false;
-
-      const batch = writeBatch(firestore);
-      uniqueKeys.slice(0, 350).forEach((k) => {
-        const val = localStorage.getItem(k);
-        if (val) {
-          const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
-          const aRef = doc(firestore, 'attendance_records', safeDocId);
-          batch.set(aRef, {
-            storageKey: k,
-            value: val,
-            updatedAt: serverTimestamp(),
-            schoolId: firebaseConfig.projectId
-          }, { merge: true });
+      for (const chunk of failedClientChunks) {
+        const batch = writeBatch(firestore);
+        for (const e of chunk) {
+          const aRef = doc(firestore, 'attendance_records', e.docId);
+          batch.set(
+            aRef,
+            {
+              storageKey: e.storageKey,
+              value: e.value,
+              updatedAt: serverTimestamp(),
+              schoolId: firebaseConfig.projectId,
+            },
+            { merge: true }
+          );
         }
-      });
-      await withTimeout(batch.commit(), 6000);
+        await withTimeout(batch.commit(), 10000);
+      }
       return true;
     } catch (err) {
       enqueuePendingCloudDomain('attendance');
@@ -4696,14 +4812,18 @@ class FirebaseSyncService {
    * Guarantees mutations persist to Cloud Firestore even when browser WebChannel/long-polling
    * or client-side rules fail behind ISP proxies.
    */
-  private async mutateViaServerApi(payload: {
-    action: 'set' | 'patch' | 'delete' | 'batch_set';
-    collection: string;
-    docId?: string;
-    data?: Record<string, any>;
-    items?: Array<{ docId: string; data: Record<string, any> }>;
-    replace?: boolean;
-  }): Promise<boolean> {
+  private async mutateViaServerApi(
+    payload: {
+      action: 'set' | 'patch' | 'delete' | 'batch_set' | 'batch_delete';
+      collection: string;
+      docId?: string;
+      data?: Record<string, any>;
+      items?: Array<{ docId: string; data: Record<string, any> }>;
+      docIds?: string[];
+      replace?: boolean;
+    },
+    timeoutMs: number = 9000
+  ): Promise<boolean> {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
     try {
@@ -4722,7 +4842,7 @@ class FirebaseSyncService {
           },
           body: JSON.stringify(payload),
         }),
-        7000
+        timeoutMs
       );
       if (!res.ok) return false;
       const data = (await res.json().catch(() => null)) as { success?: boolean } | null;

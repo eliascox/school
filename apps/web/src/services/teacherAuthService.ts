@@ -624,12 +624,14 @@ export const teacherAuthService = {
         const loginUrl = buildApiUrl('/api/auth/teacher-login', { settingsBackendUrl: apiBackendUrl });
         const remoteRes = await fetch(loginUrl, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: cleanInput, phone: cleanInput, password: cleanPass }),
         });
         const remoteData = (await remoteRes.json().catch(() => null)) as {
           success?: boolean;
           error?: string;
+          customToken?: string;
           teacher?: Record<string, any>;
         } | null;
 
@@ -651,11 +653,27 @@ export const teacherAuthService = {
             localStorage.setItem('sms_rbac_teachers', JSON.stringify(nextList));
           } catch {}
 
+          let cloudUid: string | undefined;
+          let cloudSignedIn = false;
+          if (remoteData.customToken && isFirebaseConfigured()) {
+            try {
+              const { firebaseSyncService } = await import('./firebaseSyncService');
+              const tokenRes = await firebaseSyncService.signInWithStaffCustomToken(
+                remoteData.customToken
+              );
+              if (tokenRes.success && tokenRes.user) {
+                cloudUid = tokenRes.user.uid;
+                cloudSignedIn = true;
+              }
+            } catch {}
+          }
+
           const session: UserSession = {
             role: 'teacher',
             teacherId: String(safeTeacher.id),
             teacherName: String(safeTeacher.name || 'শিক্ষক'),
-            authSource: 'firebase-cloud',
+            cloudUid,
+            authSource: cloudSignedIn ? 'firebase-cloud' : 'local-offline',
             loginAt: Date.now(),
           };
           teacherAuthService.setSession(session);

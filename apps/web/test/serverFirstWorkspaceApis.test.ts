@@ -8,6 +8,7 @@ const mockListColAdmin = vi.fn();
 const mockSetDocAdmin = vi.fn();
 const mockPatchDocAdmin = vi.fn();
 const mockDeleteDocAdmin = vi.fn();
+const mockCommitBatchAdmin = vi.fn();
 const mockIsSaConfigured = vi.fn(() => true);
 const mockVerifyToken = vi.fn();
 
@@ -17,6 +18,7 @@ vi.mock('../src/lib/firebaseServerAdmin', () => ({
   setFirestoreDocumentAdmin: (...args: any[]) => mockSetDocAdmin(...args),
   patchFirestoreDocumentAdmin: (...args: any[]) => mockPatchDocAdmin(...args),
   deleteFirestoreDocumentAdmin: (...args: any[]) => mockDeleteDocAdmin(...args),
+  commitFirestoreBatchAdmin: (...args: any[]) => mockCommitBatchAdmin(...args),
   isServiceAccountConfigured: () => mockIsSaConfigured(),
 }));
 

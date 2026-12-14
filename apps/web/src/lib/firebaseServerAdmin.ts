@@ -349,6 +349,104 @@ export async function deleteFirestoreDocumentAdmin(
   return res.ok || res.status === 404;
 }
 
+export type FirestoreAdminBatchWriteOp =
+  | {
+      type: 'set' | 'patch';
+      collection: string;
+      docId: string;
+      fields: Record<string, unknown>;
+    }
+  | {
+      type: 'delete';
+      collection: string;
+      docId: string;
+    };
+
+/**
+ * Commits up to 450 writes per atomic HTTP call via Firestore REST v1 `documents:commit`.
+ * Eliminates 200x parallel HTTP PATCH throttling and purges legacy fields cleanly when `type === 'set'`.
+ */
+export async function commitFirestoreBatchAdmin(
+  ops: FirestoreAdminBatchWriteOp[],
+  fetchFn: typeof fetch = fetch
+): Promise<{ ok: boolean; committed: number; error?: string }> {
+  if (!Array.isArray(ops) || ops.length === 0) {
+    return { ok: true, committed: 0 };
+  }
+
+  const token = await getGoogleAccessToken(undefined, fetchFn);
+  if (!token) {
+    return { ok: false, committed: 0, error: 'Service account access token unavailable.' };
+  }
+
+  const chunkSize = 450;
+  let committed = 0;
+  const commitUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents:commit`;
+
+  for (let offset = 0; offset < ops.length; offset += chunkSize) {
+    const slice = ops.slice(offset, offset + chunkSize);
+    const writes: Array<Record<string, unknown>> = [];
+
+    for (const op of slice) {
+      const docName = `projects/${token.projectId}/databases/(default)/documents/${op.collection}/${op.docId}`;
+      if (op.type === 'delete') {
+        writes.push({ delete: docName });
+        continue;
+      }
+
+      const entries = Object.entries(op.fields).filter(([, v]) => v !== undefined);
+      const encodedFields: Record<string, FirestoreRestValue> = {};
+      for (const [k, v] of entries) {
+        encodedFields[k] = jsToFirestoreValue(v);
+      }
+
+      if (op.type === 'patch') {
+        writes.push({
+          update: {
+            name: docName,
+            fields: encodedFields,
+          },
+          updateMask: {
+            fieldPaths: entries.map(([k]) => k),
+          },
+        });
+      } else {
+        writes.push({
+          update: {
+            name: docName,
+            fields: encodedFields,
+          },
+        });
+      }
+    }
+
+    if (writes.length === 0) continue;
+
+    const res = await fetchFn(commitUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token.accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ writes }),
+      signal: AbortSignal.timeout(12000),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      return {
+        ok: false,
+        committed,
+        error: errBody ? errBody.slice(0, 300) : `Firestore batch commit failed (${res.status})`,
+      };
+    }
+
+    committed += writes.length;
+  }
+
+  return { ok: true, committed };
+}
+
 export async function updateFirebaseAuthPasswordAdmin(
   uid: string,
   newPassword: string,

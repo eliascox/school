@@ -815,9 +815,9 @@ service cloud.firestore {
                        data.keys().hasAll(['storageKey', 'value']) &&
                        data.storageKey is string &&
                        data.storageKey.matches('^sms_marks_.*') &&
-                       data.storageKey.size() <= 200 &&
+                       data.storageKey.size() <= 500 &&
                        data.value is string &&
-                       data.value.size() <= 250000 &&
+                       data.value.size() <= 500000 &&
                        isOptStr(data, 'schoolId', 0, 64) &&
                        isOptTimestamp(data, 'updatedAt') &&
                        isOptTimestamp(data, 'createdAt');
@@ -860,9 +860,9 @@ service cloud.firestore {
                        data.keys().hasAll(['storageKey', 'value']) &&
                        data.storageKey is string &&
                        data.storageKey.matches('^sms_attendance_.*') &&
-                       data.storageKey.size() <= 200 &&
+                       data.storageKey.size() <= 500 &&
                        data.value is string &&
-                       data.value.size() <= 250000 &&
+                       data.value.size() <= 500000 &&
                        isOptStr(data, 'schoolId', 0, 64) &&
                        isOptTimestamp(data, 'updatedAt') &&
                        isOptTimestamp(data, 'createdAt');

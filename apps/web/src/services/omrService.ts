@@ -21,6 +21,11 @@ import { filterStudentsBySubjectReligion, getStudentReligion, isReligionSubject 
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { curriculumService } from './curriculumService';
 import { SUBJECT_SYNONYMS, getAllSubjectAliases } from '@/lib/markStorageUtils';
+import {
+  candidateMarkKeys,
+  canonicalMarkKeysForSubject,
+  writeCanonicalSubjectMarksToStorage,
+} from '@/lib/markSyncUtils';
 import { auditTrailService } from './auditTrailService';
 import { syncQueueService } from './syncQueueService';
 
@@ -2037,22 +2042,34 @@ class OmrService {
     });
 
     const jsonVal = JSON.stringify(mergedRows);
-    const storageKeysWritten: string[] = [];
-
-    for (const gp of groupsToSave) {
-      for (const ident of allIdentifiers) {
-        if (!ident) continue;
-        const key = `sms_marks_${session.examTitle}_${session.grade}_${session.branch}_${gp}_${ident}`;
-        localStorage.setItem(key, jsonVal);
-        storageKeysWritten.push(key);
-      }
-    }
+    const canonicalKeys = canonicalMarkKeysForSubject({
+      exam: session.examTitle,
+      grade: session.grade,
+      branch: session.branch,
+      selectedGroup: groupCode,
+      subjectCode: session.subjectCode,
+      subjectName: session.subjectName,
+    });
+    const allCandidateKeys = candidateMarkKeys(
+      session.examTitle,
+      session.grade,
+      session.branch,
+      groupCode,
+      allIdentifiers,
+    );
+    const { writtenKeys: storageKeysWritten } = writeCanonicalSubjectMarksToStorage({
+      canonicalKeys,
+      allCandidateKeysForSubject: allCandidateKeys,
+      jsonValue: jsonVal,
+    });
 
     const now = new Date();
-    localStorage.setItem(
-      'sms_last_mark_save',
-      `${now.toLocaleDateString('bn-BD')} ${now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`,
-    );
+    try {
+      localStorage.setItem(
+        'sms_last_mark_save',
+        `${now.toLocaleDateString('bn-BD')} ${now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`,
+      );
+    } catch {}
 
     const syncedAt = now.toISOString();
     const allScans = this.getAllScans();

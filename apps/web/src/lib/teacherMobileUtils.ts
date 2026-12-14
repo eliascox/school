@@ -7,6 +7,12 @@ import { syncQueueService } from '@/services/syncQueueService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
 import {
+  candidateMarkKeys,
+  canonicalMarkKeysForSubject,
+  mergeMarkRows,
+  writeCanonicalSubjectMarksToStorage,
+} from '@/lib/markSyncUtils';
+import {
   filterStudentsBySubjectReligion,
   getStudentReligion,
   isReligionSubject,
@@ -203,28 +209,36 @@ export function loadMobileMarkRows(params: {
 
   const savedMap: Record<string, MobileMarkRow> = {};
   if (typeof window !== 'undefined') {
-    const candidateKeys = [
-      `sms_marks_${exam}_${grade}_${effectiveBranch}_${is9or10 ? group : 'সাধারণ'}_${subject}`,
-      `sms_marks_${exam}_${grade}_${effectiveBranch}_${targetGroupBn}_${subject}`,
-      `sms_marks_${exam}_${grade}_${effectiveBranch}__${subject}`,
-    ];
+    const configuredSubjectsList = getActiveCurriculumSubjects(grade, group);
+    const currSubObj = configuredSubjectsList.find((s) => s.name === subject || s.code === subject);
+    const aliases = getAllSubjectAliases(subject);
+    const allIdents = Array.from(
+      new Set([
+        subject,
+        currSubObj?.code || subject,
+        currSubObj?.name || subject,
+        ...aliases.names,
+        ...aliases.codes,
+      ]),
+    ).filter(Boolean);
+    const candidateKeys = candidateMarkKeys(exam, grade, effectiveBranch, group, allIdents);
+    const lists: MobileMarkRow[][] = [];
     for (const key of candidateKeys) {
       const saved = localStorage.getItem(key);
-      if (saved) {
-        try {
-          const parsed: MobileMarkRow[] = JSON.parse(saved);
-          if (Array.isArray(parsed)) {
-            parsed.forEach((st) => {
-              if (st.roll) savedMap[st.roll] = st;
-              if (st.id) savedMap[st.id] = st;
-            });
-            break;
-          }
-        } catch {
-          // Ignore malformed local entry
+      if (!saved) continue;
+      try {
+        const parsed: MobileMarkRow[] = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          lists.push(parsed);
         }
+      } catch {
+        // Ignore malformed local entry
       }
     }
+    const merged = mergeMarkRows(lists);
+    merged.forEach((row, key) => {
+      savedMap[key] = row;
+    });
   }
 
   const rows: MobileMarkRow[] = rawStudents
@@ -321,23 +335,29 @@ export function saveTeacherSubjectMarks(params: {
     new Set([subject, currSubObj?.code || subject, currSubObj?.name || subject, ...aliases.names, ...aliases.codes]),
   ).filter(Boolean);
 
-  const targetGroupBn = is9or10 ? groupKeyToBn(group) : 'সাধারণ';
-  const groupsToSave = is9or10 ? [group, targetGroupBn, ''] : ['সাধারণ', ''];
+  const canonicalKeys = canonicalMarkKeysForSubject({
+    exam,
+    grade,
+    branch: effectiveBranch,
+    selectedGroup: group,
+    subjectCode: currSubObj?.code || subject,
+    subjectName: currSubObj?.name || subject,
+    fallbackIdent: subject,
+  });
+  const allCandidateKeys = candidateMarkKeys(exam, grade, effectiveBranch, group, allIdentifiers);
   const jsonVal = JSON.stringify(normalizedRows);
-  const savedKeys: string[] = [];
-
-  for (const gp of groupsToSave) {
-    for (const ident of allIdentifiers) {
-      const k = `sms_marks_${exam}_${grade}_${effectiveBranch}_${gp}_${ident}`;
-      localStorage.setItem(k, jsonVal);
-      savedKeys.push(k);
-    }
-  }
+  const { writtenKeys: savedKeys } = writeCanonicalSubjectMarksToStorage({
+    canonicalKeys,
+    allCandidateKeysForSubject: allCandidateKeys,
+    jsonValue: jsonVal,
+  });
 
   const now = new Date();
   const shortTimeBn = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
   const timeStr = `${now.toLocaleDateString('bn-BD')} ${shortTimeBn}`;
-  localStorage.setItem('sms_last_mark_save', timeStr);
+  try {
+    localStorage.setItem('sms_last_mark_save', timeStr);
+  } catch {}
 
   const throttleKey = `marks:${exam}:${grade}:${effectiveBranch}:${subject}`;
   const lastAuditAt = autoAuditThrottleMap.get(throttleKey) || 0;

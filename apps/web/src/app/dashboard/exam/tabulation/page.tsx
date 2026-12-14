@@ -15,6 +15,7 @@ import {
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { examService } from '@/services/examService';
+import { resolveUnifiedExamOptions, STANDARD_BENGALI_EXAM_TITLES } from '@/lib/markSyncUtils';
 import { resultService } from '@/services/resultService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
@@ -66,8 +67,7 @@ export default function DynamicTabulationSheetPage() {
   const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [examOptions, setExamOptions] = useState<string[]>([
-    'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
-    'বার্ষিক পরীক্ষা ২০২৬',
+    ...STANDARD_BENGALI_EXAM_TITLES,
   ]);
   const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState<TabulationGradeId>('8th');
@@ -111,9 +111,10 @@ export default function DynamicTabulationSheetPage() {
       const titles = Array.from(
         new Set(active.map((e) => e.title?.trim()).filter((t): t is string => Boolean(t))),
       );
-      if (titles.length > 0) {
-        setExamOptions(titles);
-        setSelectedExam((prev) => (titles.includes(prev) ? prev : titles[0]));
+      const unified = resolveUnifiedExamOptions(titles);
+      if (unified.length > 0) {
+        setExamOptions(unified);
+        setSelectedExam((prev) => (unified.includes(prev) ? prev : unified[0]));
       }
     };
     syncExams();

@@ -11,13 +11,13 @@ import { clientLicenseService } from './clientLicenseService';
 import { getConfiguredCentralApiUrl, getCentralApiBaseUrl } from '@/lib/centralApiConfig';
 import {
   candidateMarkKeys,
+  canonicalMarkKeysForSubject,
   enqueueGroupForGrade,
   isClass9or10Grade,
   isStaleGroupMarkKey,
   markStorageKey,
   mergeMarkRows,
-  saveGroupsForGrade,
-  stampMarkKeysSaved,
+  writeCanonicalSubjectMarksToStorage,
 } from '@/lib/markSyncUtils';
 
 const STORAGE_KEY_QUEUE = 'sms_offline_sync_queue_v2';
@@ -373,19 +373,19 @@ class SyncQueueService {
           const idents = [p.subject, p.subjectName, p.subjectCode].filter(Boolean);
           let keys: string[] = [];
           if (p.examId && p.grade && p.branch && idents.length > 0) {
-            // Classes 6-8 save only under সাধারণ/'' — never create a
-            // science/humanities/commerce key for them (stale-snapshot bug).
             const group = enqueueGroupForGrade(String(p.grade), String(p.group || 'সাধারণ'));
-            const groups = saveGroupsForGrade(String(p.grade), group);
-            keys = Array.from(new Set(
-              idents.flatMap((ident: string) =>
-                groups.map((g) => markStorageKey(p.examId, p.grade, p.branch, g, ident))
-              )
-            ));
+            const canonicalKeys = canonicalMarkKeysForSubject({
+              exam: String(p.examId),
+              grade: String(p.grade),
+              branch: String(p.branch),
+              selectedGroup: group,
+              subjectCode: p.subjectCode ? String(p.subjectCode) : undefined,
+              subjectName: String(p.subjectName || p.subject || idents[0]),
+            });
+            const allCandidates = candidateMarkKeys(p.examId, p.grade, p.branch, group, idents);
+            keys = canonicalKeys;
             if (Array.isArray(p.marks)) {
-              // Newest payload always wins locally (merge keeps any higher
-              // non-zero marks already saved), then upload the merged rows.
-              const existingLists = candidateMarkKeys(p.examId, p.grade, p.branch, group, idents)
+              const existingLists = allCandidates
                 .map((k) => {
                   try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : []; }
                   catch { return []; }
@@ -395,12 +395,16 @@ class SyncQueueService {
                 new Map(Array.from(merged.values()).map((r: any) => [String(r.id || r.roll), r])).values()
               );
               const json = JSON.stringify(mergedRows);
-              keys.forEach((k) => { try { localStorage.setItem(k, json); } catch {} });
-              stampMarkKeysSaved(keys);
+              const { writtenKeys } = writeCanonicalSubjectMarksToStorage({
+                canonicalKeys,
+                allCandidateKeysForSubject: allCandidates,
+                jsonValue: json,
+              });
+              if (writtenKeys.length > 0) keys = writtenKeys;
               // One-time cleanup of stale group keys for classes 6-8.
               if (!isClass9or10Grade(String(p.grade))) {
-                const stale = candidateMarkKeys(p.examId, p.grade, p.branch, group, idents)
-                  .filter((k) => isStaleGroupMarkKey(k, String(p.grade)) && localStorage.getItem(k));
+                const stale = allCandidates
+                  .filter((k) => isStaleGroupMarkKey(k, String(p.grade)));
                 stale.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
                 if (stale.length > 0) void firebaseSyncService.deleteMarkKeysFromCloud(stale);
               }

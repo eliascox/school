@@ -2,11 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import {
+  createFirebaseCustomTokenAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
   patchFirestoreDocumentAdmin,
 } from '@/lib/firebaseServerAdmin';
 import { checkOtpRequestRateLimit, normalizeBdPhone } from '@/lib/smsGatewayServer';
+import {
+  cloudRefreshSetCookieHeader,
+  createCloudRefreshCookieValue,
+} from '@/lib/cloudRefreshCookie';
 
 function getClientIp(req: NextRequest): string {
   const fwd = req.headers.get('x-forwarded-for');
@@ -117,9 +122,21 @@ export async function POST(req: NextRequest) {
     }).catch(() => {});
   }
 
+  const customToken = createFirebaseCustomTokenAdmin(`teacher_${found.id}`, {
+    role: 'teacher',
+    teacherId: found.id,
+    email_verified: true,
+  });
+  const teacherRefresh = createCloudRefreshCookieValue({
+    kind: 'teacher',
+    id: String(found.id),
+    role: 'teacher',
+  });
+
   return NextResponse.json(
     {
       success: true,
+      customToken,
       teacher: {
         id: found.id,
         name: String(found.name || 'শিক্ষক'),
@@ -133,6 +150,11 @@ export async function POST(req: NextRequest) {
         status: String(found.status || 'active'),
       },
     },
-    { status: 200, headers: cors }
+    {
+      status: 200,
+      headers: teacherRefresh
+        ? { ...cors, 'Set-Cookie': cloudRefreshSetCookieHeader(teacherRefresh) }
+        : cors,
+    }
   );
 }

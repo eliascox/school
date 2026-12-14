@@ -18,6 +18,8 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { studentService } from '@/services/studentService';
+import { examService } from '@/services/examService';
+import { syncQueueService } from '@/services/syncQueueService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService } from '@/services/teacherRBACService';
 import {
@@ -29,7 +31,17 @@ import {
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases, getUniversalStudentMark } from '@/lib/markStorageUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
-import { normalizeRollNumber, parseCsvRows, saveGroupsForGrade, stampMarkKeysSaved } from '@/lib/markSyncUtils';
+import {
+  candidateMarkKeys,
+  canonicalMarkKeysForSubject,
+  enqueueGroupForGrade,
+  normalizeRollNumber,
+  parseCsvRows,
+  resolveUnifiedExamOptions,
+  STANDARD_BENGALI_EXAM_TITLES,
+  stampMarkKeysSaved,
+  writeCanonicalSubjectMarksToStorage,
+} from '@/lib/markSyncUtils';
 
 interface SubjectConfig {
   code: string;
@@ -85,6 +97,7 @@ const calculateGP = (obtained: number, full: number) => {
 
 export default function BulkMarkEntryPage() {
   const [mounted, setMounted] = useState(false);
+  const [examOptions, setExamOptions] = useState<string[]>([...STANDARD_BENGALI_EXAM_TITLES]);
   const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState('6th');
   const [selectedBranch, setSelectedBranch] = useState('A');
@@ -95,7 +108,13 @@ export default function BulkMarkEntryPage() {
   const [session, setSession] = useState<UserSession | null>(null);
 
   const [studentRows, setStudentRows] = useState<StudentBulkRow[]>([]);
-  const [syncStatus, setSyncStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [workspaceTick, setWorkspaceTick] = useState(0);
+  const [isSavingCloud, setIsSavingCloud] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<{
+    ok: boolean;
+    text: string;
+    needsLogin?: boolean;
+  } | null>(null);
   const pendingCloudKeysRef = useRef<Set<string>>(new Set());
   const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -108,6 +127,30 @@ export default function BulkMarkEntryPage() {
       return;
     }
     setSession(s);
+
+    const refreshExams = () => {
+      const activeTitles = examService
+        .getActiveExams()
+        .map((e) => e.title?.trim())
+        .filter((t): t is string => Boolean(t));
+      const unified = resolveUnifiedExamOptions(activeTitles);
+      if (unified.length > 0) {
+        setExamOptions(unified);
+        setSelectedExam((prev) => (unified.includes(prev) ? prev : unified[0]));
+      }
+    };
+    refreshExams();
+
+    const onWorkspaceUpdate = () => {
+      refreshExams();
+      setWorkspaceTick((t) => t + 1);
+    };
+    window.addEventListener('sms_workspace_synced', onWorkspaceUpdate);
+    window.addEventListener('storage', onWorkspaceUpdate);
+    return () => {
+      window.removeEventListener('sms_workspace_synced', onWorkspaceUpdate);
+      window.removeEventListener('storage', onWorkspaceUpdate);
+    };
   }, [router]);
 
   const isAdminRole = session?.role === 'admin' || session?.role === 'super_admin';
@@ -255,7 +298,7 @@ export default function BulkMarkEntryPage() {
     });
 
     setStudentRows(rows);
-  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, subjects, isClass9or10]);
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, subjects, isClass9or10, workspaceTick]);
 
   // Handle single cell total mark update
   const handleCellMarkChange = (studentId: string, subCode: string, subFullMarks: number, value: number) => {
@@ -367,48 +410,110 @@ export default function BulkMarkEntryPage() {
     saveSingleSubjectToStorage(subCode, updatedRows);
   };
 
-  // Coalesce cloud uploads: CSV import / Save All touch every subject at
-  // once; one batched sync (with local save stamps so a later cloud pull
-  // cannot overwrite these newer local marks) instead of many racing
-  // silent batches. Failure is shown, and the sync service queues a retry.
+  const flushPendingCloudSync = useCallback(async (extraKeys: string[] = []): Promise<boolean> => {
+    if (cloudSyncTimerRef.current) {
+      clearTimeout(cloudSyncTimerRef.current);
+      cloudSyncTimerRef.current = null;
+    }
+    extraKeys.forEach((k) => pendingCloudKeysRef.current.add(k));
+    const batch = Array.from(pendingCloudKeysRef.current);
+    pendingCloudKeysRef.current.clear();
+    if (batch.length === 0) return true;
+
+    stampMarkKeysSaved(batch);
+    setIsSavingCloud(true);
+    try {
+      const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+      const res = await firebaseSyncService.syncMarksKeysToCloudDetailed(batch);
+      if (res.ok) {
+        setSyncStatus({
+          ok: true,
+          text: `✅ ফলাফল সফলভাবে Firebase ক্লাউডে সেভ হয়েছে (${batch.length}টি শীট সিঙ্ক সম্পন্ন)`,
+        });
+        return true;
+      }
+      const why =
+        res.reason === 'login'
+          ? 'ক্লাউড সেশন বিচ্ছিন্ন হয়েছে — পাশে "পুনরায় লগইন করুন" বাটনে চাপ দিন'
+          : res.reason === 'offline'
+            ? 'ইন্টারনেট নেই — অনলাইন হলেই স্বয়ংক্রিয়ভাবে ক্লাউডে উঠবে'
+            : res.reason === 'permission'
+              ? 'ক্লাউড লেখার অনুমতি মেলেনি'
+              : res.reason === 'timeout'
+                ? 'নেটওয়ার্ক ধীরগতির কারণে সময় বেশি লেগেছে — আবার চেষ্টা করা হবে'
+                : 'সাময়িক সংযোগ ত্রুটি — ব্যাকগ্রাউন্ডে আবার চেষ্টা করা হবে';
+      setSyncStatus({
+        ok: false,
+        needsLogin: res.reason === 'login',
+        text: `⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (${why})`,
+      });
+      return false;
+    } catch {
+      setSyncStatus({
+        ok: false,
+        text: '⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (স্বয়ংক্রিয়ভাবে আবার চেষ্টা করা হবে)',
+      });
+      return false;
+    } finally {
+      setIsSavingCloud(false);
+    }
+  }, []);
+
+  // Flush any pending mark edits immediately if user navigates away (e.g. clicks "টেবুলেশন শীট ↗") or hides tab
+  useEffect(() => {
+    const flushIfPending = () => {
+      if (pendingCloudKeysRef.current.size > 0) {
+        void flushPendingCloudSync();
+      }
+    };
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') flushIfPending();
+    };
+    window.addEventListener('pagehide', flushIfPending);
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      window.removeEventListener('pagehide', flushIfPending);
+      document.removeEventListener('visibilitychange', onVisChange);
+      flushIfPending();
+    };
+  }, [flushPendingCloudSync]);
+
   const queueCloudSync = (keys: string[]) => {
     if (keys.length === 0) return;
     stampMarkKeysSaved(keys);
-    keys.forEach(k => pendingCloudKeysRef.current.add(k));
+    keys.forEach((k) => pendingCloudKeysRef.current.add(k));
     if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
     cloudSyncTimerRef.current = setTimeout(() => {
-      const batch = Array.from(pendingCloudKeysRef.current);
-      pendingCloudKeysRef.current.clear();
-      import('@/services/firebaseSyncService')
-        .then(({ firebaseSyncService }) => firebaseSyncService.syncMarksKeysToCloudDetailed(batch))
-        .then((res) => {
-          if (res.ok) {
-            setSyncStatus({ ok: true, text: '✅ নম্বর ক্লাউডে সেভ হয়েছে' });
-          } else {
-            const why = res.reason === 'login'
-              ? 'ক্লাউড সাইন-ইন নেই — উপরের ব্যানার থেকে ক্লাউড সংযুক্ত করুন'
-              : res.reason === 'offline'
-              ? 'ইন্টারনেট নেই — অনলাইন হলেই নিজে থেকে উঠবে'
-              : res.reason === 'permission'
-              ? 'ক্লাউড অনুমতি পাওয়া যায়নি'
-              : 'আবার চেষ্টা করা হবে';
-            setSyncStatus({ ok: false, text: `⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (${why})` });
-          }
-        })
-        .catch(() => setSyncStatus({ ok: false, text: '⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (আবার চেষ্টা করা হবে)' }));
-    }, 800);
+      void flushPendingCloudSync();
+    }, 650);
   };
 
-  // Save changes to localStorage for a subject so Mark Entry & Tabulation stay perfectly synced
-  const saveSingleSubjectToStorage = (subCode: string, currentRows: StudentBulkRow[]) => {
-    const subObj = subjects.find(s => s.code === subCode);
-    if (!subObj) return;
+  // Save changes to localStorage using canonical keys (2-4 keys per subject instead of 57x alias copies)
+  const saveSingleSubjectToStorage = (
+    subCode: string,
+    currentRows: StudentBulkRow[],
+    options?: { deferCloudFlush?: boolean }
+  ): string[] => {
+    const subObj = subjects.find((s) => s.code === subCode);
+    if (!subObj) return [];
 
     const subName = subObj.name;
-    const isRel = subCode === 'REL-111' || ['111', '112', '113', '114'].includes(String(subCode)) || subName.includes('ধর্ম') || subName.toLowerCase().includes('islam') || subName.toLowerCase().includes('hindu');
+    const isRel =
+      subCode === 'REL-111' ||
+      ['111', '112', '113', '114'].includes(String(subCode)) ||
+      subName.includes('ধর্ম') ||
+      subName.toLowerCase().includes('islam') ||
+      subName.toLowerCase().includes('hindu') ||
+      subName.toLowerCase().includes('buddh') ||
+      subName.toLowerCase().includes('christ');
 
     const buildMarkItem = (r: StudentBulkRow) => {
-      const bd = r.subjectBreakdown?.[subCode] || { cq: r.marks[subCode] || 0, mcq: 0, practical: 0, total: r.marks[subCode] || 0 };
+      const bd = r.subjectBreakdown?.[subCode] || {
+        cq: r.marks[subCode] || 0,
+        mcq: 0,
+        practical: 0,
+        total: r.marks[subCode] || 0,
+      };
       const tot = bd.total || r.marks[subCode] || 0;
       return {
         id: r.id,
@@ -418,65 +523,139 @@ export default function BulkMarkEntryPage() {
         written: bd.cq || 0,
         mcq: bd.mcq || 0,
         practical: bd.practical || 0,
-        total: tot
+        total: tot,
       };
     };
 
+    const enqueueGroup = enqueueGroupForGrade(selectedGrade, selectedGroup);
+    const writtenAll: string[] = [];
+
     if (isRel) {
-      const muslimStudents = currentRows.filter(r => r.religion === 'Muslim').map(buildMarkItem);
-      const hinduStudents = currentRows.filter(r => r.religion === 'Hindu').map(buildMarkItem);
+      const relBuckets: Array<{
+        rel: ReligionType;
+        code: string;
+        name: string;
+        alwaysSave?: boolean;
+      }> = [
+        { rel: 'Muslim', code: '111', name: 'ইসলাম ও নৈতিক শিক্ষা', alwaysSave: true },
+        { rel: 'Hindu', code: '112', name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', alwaysSave: true },
+        { rel: 'Buddhist', code: '113', name: 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা' },
+        { rel: 'Christian', code: '114', name: 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা' },
+      ];
 
-      // Same save groups as mark-entry: classes 6-8 only সাধারণ/'' —
-      // never recreate a stale science-group key that shadows real marks.
-      const groups = saveGroupsForGrade(selectedGrade, selectedGroup);
-      const islamIdents = ['ইসলাম ও নৈতিক শিক্ষা', '111', 'REL-111'];
-      const hinduIdents = ['হিন্দুধর্ম ও নৈতিক শিক্ষা', '112', 'REL-112'];
-      const islamKeys = groups.flatMap(g => islamIdents.map(id => `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${g}_${id}`));
-      const hinduKeys = groups.flatMap(g => hinduIdents.map(id => `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${g}_${id}`));
+      for (const bucket of relBuckets) {
+        const bucketRows = currentRows.filter((r) => r.religion === bucket.rel).map(buildMarkItem);
+        if (!bucket.alwaysSave && bucketRows.length === 0) continue;
 
-      const islamJson = JSON.stringify(muslimStudents);
-      const hinduJson = JSON.stringify(hinduStudents);
+        const canonicalKeys = canonicalMarkKeysForSubject({
+          exam: selectedExam,
+          grade: selectedGrade,
+          branch: selectedBranch,
+          selectedGroup,
+          subjectCode: bucket.code,
+          subjectName: bucket.name,
+        });
+        const relAliases = getReligionSubjectKeys(bucket.rel);
+        const allCandidateKeys = candidateMarkKeys(
+          selectedExam,
+          selectedGrade,
+          selectedBranch,
+          selectedGroup,
+          [bucket.code, bucket.name, ...relAliases.names, ...relAliases.codes]
+        );
+        const { writtenKeys } = writeCanonicalSubjectMarksToStorage({
+          canonicalKeys,
+          allCandidateKeysForSubject: allCandidateKeys,
+          jsonValue: JSON.stringify(bucketRows),
+        });
+        writtenAll.push(...writtenKeys);
 
-      islamKeys.forEach(k => localStorage.setItem(k, islamJson));
-      hinduKeys.forEach(k => localStorage.setItem(k, hinduJson));
-      // Religion marks must reach the cloud too (previously local-only).
-      queueCloudSync([...islamKeys, ...hinduKeys]);
+        if (bucketRows.length > 0) {
+          const entityId = `${selectedExam}-${selectedGrade}-${selectedBranch}-${bucket.name}`;
+          syncQueueService
+            .enqueue('exam_mark', entityId, 'UPDATE', {
+              examId: selectedExam,
+              grade: selectedGrade,
+              branch: selectedBranch,
+              group: enqueueGroup,
+              subject: bucket.name,
+              subjectCode: bucket.code,
+              marksCount: bucketRows.length,
+              marks: bucketRows,
+            })
+            .catch(() => {});
+        }
+      }
     } else {
       const markArray = currentRows.map(buildMarkItem);
       const jsonVal = JSON.stringify(markArray);
 
+      const canonicalKeys = canonicalMarkKeysForSubject({
+        exam: selectedExam,
+        grade: selectedGrade,
+        branch: selectedBranch,
+        selectedGroup,
+        subjectCode: subCode,
+        subjectName: subName,
+      });
       const aliases = getAllSubjectAliases(subName || subCode);
-      const allIdentifiers = Array.from(new Set([
-        subCode,
-        subName,
-        ...aliases.names,
-        ...aliases.codes
-      ]));
+      const allCandidateKeys = candidateMarkKeys(
+        selectedExam,
+        selectedGrade,
+        selectedBranch,
+        selectedGroup,
+        [subCode, subName, ...aliases.names, ...aliases.codes]
+      );
 
-      const targetGroupBn = isClass9or10 ? (selectedGroup === 'science' ? 'বিজ্ঞান' : selectedGroup === 'humanities' ? 'মানবিক' : 'ব্যবসায় শিক্ষা') : 'সাধারণ';
-      const groupsToSave = isClass9or10 ? [selectedGroup, targetGroupBn, ''] : ['সাধারণ', ''];
+      const { writtenKeys } = writeCanonicalSubjectMarksToStorage({
+        canonicalKeys,
+        allCandidateKeysForSubject: allCandidateKeys,
+        jsonValue: jsonVal,
+      });
+      writtenAll.push(...writtenKeys);
 
-      const savedKeys: string[] = [];
-      for (const gp of groupsToSave) {
-        for (const ident of allIdentifiers) {
-          if (!ident) continue;
-          const k = `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${gp}_${ident}`;
-          localStorage.setItem(k, jsonVal);
-          savedKeys.push(k);
-        }
-      }
-
-      queueCloudSync(savedKeys);
+      const entityId = `${selectedExam}-${selectedGrade}-${selectedBranch}-${subName || subCode}`;
+      syncQueueService
+        .enqueue('exam_mark', entityId, 'UPDATE', {
+          examId: selectedExam,
+          grade: selectedGrade,
+          branch: selectedBranch,
+          group: enqueueGroup,
+          subject: subName,
+          subjectCode: subCode,
+          marksCount: markArray.length,
+          marks: markArray,
+        })
+        .catch(() => {});
     }
+
+    const now = new Date();
+    try {
+      localStorage.setItem(
+        'sms_last_mark_save',
+        `${now.toLocaleDateString('bn-BD')} ${now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })}`
+      );
+    } catch {}
+
+    if (!options?.deferCloudFlush && writtenAll.length > 0) {
+      queueCloudSync(writtenAll);
+    }
+    return writtenAll;
   };
 
-  // Bulk Save All Subjects
-  const handleSaveAll = () => {
+  // Bulk Save All Subjects — immediate awaited cloud commit (no 800ms timer drop on navigation)
+  const handleSaveAll = async () => {
+    const keysToSync: string[] = [];
     subjects.forEach((sub) => {
       if (canEditSubject(sub.name)) {
-        saveSingleSubjectToStorage(sub.code, studentRows);
+        const written = saveSingleSubjectToStorage(sub.code, studentRows, {
+          deferCloudFlush: true,
+        });
+        keysToSync.push(...written);
       }
     });
+    setSyncStatus({ ok: true, text: '⏳ নম্বর Firebase ক্লাউডে সেভ হচ্ছে...' });
+    await flushPendingCloudSync(keysToSync);
   };
 
   // Download Sample CSV / Excel Template
@@ -641,14 +820,28 @@ export default function BulkMarkEntryPage() {
       }
 
       setStudentRows(updatedRows);
+      const csvKeys: string[] = [];
       subjects.forEach((sub) => {
-        saveSingleSubjectToStorage(sub.code, updatedRows);
+        if (canEditSubject(sub.name)) {
+          csvKeys.push(
+            ...saveSingleSubjectToStorage(sub.code, updatedRows, { deferCloudFlush: true })
+          );
+        }
       });
       setSyncStatus({
         ok: unmatchedRolls.length === 0,
-        text: unmatchedRolls.length === 0
-          ? `✅ CSV থেকে ${matchedCount} জন শিক্ষার্থীর নম্বর যোগ হয়েছে, ক্লাউডে পাঠানো হচ্ছে...`
-          : `⚠️ ${matchedCount} জনের নম্বর যোগ হয়েছে; এই রোলগুলো মেলেনি: ${unmatchedRolls.slice(0, 15).join(', ')}`,
+        text:
+          unmatchedRolls.length === 0
+            ? `⏳ CSV থেকে ${matchedCount} জন শিক্ষার্থীর নম্বর যোগ হয়েছে — Firebase ক্লাউডে সেভ হচ্ছে...`
+            : `⚠️ ${matchedCount} জনের নম্বর যোগ হয়েছে (ক্লাউডে সেভ হচ্ছে); এই রোলগুলো মেলেনি: ${unmatchedRolls.slice(0, 15).join(', ')}`,
+      });
+      void flushPendingCloudSync(csvKeys).then((cloudOk) => {
+        if (cloudOk && unmatchedRolls.length > 0) {
+          setSyncStatus({
+            ok: false,
+            text: `✅ ${matchedCount} জনের নম্বর ক্লাউডে সেভ হয়েছে; তবে এই রোলগুলো তালিকায় মেলেনি: ${unmatchedRolls.slice(0, 15).join(', ')}`,
+          });
+        }
       });
     };
 
@@ -720,16 +913,37 @@ export default function BulkMarkEntryPage() {
         </label>
 
         <button
-          onClick={handleSaveAll}
-          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
+          onClick={() => { void handleSaveAll(); }}
+          disabled={isSavingCloud}
+          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
         >
-          <Save size={14} /> সেভ করুন
+          <Save size={14} /> {isSavingCloud ? 'ক্লাউডে সেভ হচ্ছে...' : 'সেভ করুন'}
         </button>
       </div>
 
       {syncStatus && (
-        <div className={`px-4 py-3 rounded-2xl text-xs font-bold border print:hidden ${syncStatus.ok ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'}`}>
-          {syncStatus.text}
+        <div className={`px-4 py-3 rounded-2xl text-xs font-bold border flex items-center justify-between gap-3 flex-wrap print:hidden ${syncStatus.ok ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'}`}>
+          <span>{syncStatus.text}</span>
+          {!syncStatus.ok && (
+            <div className="flex items-center gap-2">
+              {syncStatus.needsLogin && (
+                <Link
+                  href="/login"
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-[11px] transition"
+                >
+                  পুনরায় লগইন করুন →
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={() => { void handleSaveAll(); }}
+                disabled={isSavingCloud}
+                className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black text-[11px] transition cursor-pointer"
+              >
+                আবার চেষ্টা করুন
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -744,9 +958,11 @@ export default function BulkMarkEntryPage() {
               onChange={(e) => setSelectedExam(e.target.value)}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
-              <option value="অর্ধ-বার্ষিক পরীক্ষা ২০২৬">অর্ধ-বার্ষিক পরীক্ষা ২০২৬</option>
-              <option value="বার্ষিক পরীক্ষা ২০২৬">বার্ষিক পরীক্ষা ২০২৬</option>
-              <option value="এসএসসি প্রাক-নির্বাচনী ২০২৬">এসএসসি প্রাক-নির্বাচনী ২০২৬</option>
+              {examOptions.map((examTitle) => (
+                <option key={examTitle} value={examTitle}>
+                  {examTitle}
+                </option>
+              ))}
             </select>
           </div>
 
