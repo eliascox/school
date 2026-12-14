@@ -994,6 +994,7 @@ export const teacherAuthService = {
 
         const res = await fetch(staffLoginUrl, {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: cleanInput, password: cleanPass }),
         });
@@ -1837,6 +1838,58 @@ export const teacherAuthService = {
     };
   },
 
+
+  /**
+   * Silent cloud auto-reconnect: if the dashboard session exists but the
+   * Firebase Auth user has dropped, exchange the httpOnly refresh cookie
+   * (issued at password-verified login) for a fresh custom token and sign
+   * back in — no password prompt. Pending sync flushes automatically via
+   * subscribeCloudSession once identity returns.
+   */
+  ensureCloudSession: async (): Promise<boolean> => {
+    if (typeof window === 'undefined') return false;
+    if (!teacherAuthService.getSession()) return false;
+    if (process.env.NODE_ENV === 'test' || !isFirebaseConfigured()) return false;
+    const w = window as unknown as { __smsCloudReconnect?: Promise<boolean> };
+    if (w.__smsCloudReconnect) return w.__smsCloudReconnect;
+    w.__smsCloudReconnect = (async () => {
+      try {
+        const { firebaseSyncService } = await import('./firebaseSyncService');
+        const existing = await firebaseSyncService.getVerifiedCloudIdentity();
+        if (existing) return true;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+        const refreshUrl = buildApiUrl('/api/auth/cloud-refresh', {
+          settingsBackendUrl: apiBackendUrl,
+        });
+        const res = await fetch(refreshUrl, {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        const data = (await res.json().catch(() => null)) as {
+          success?: boolean;
+          customToken?: string;
+        } | null;
+        if (!res.ok || !data?.success || !data.customToken) return false;
+        const tokenRes = await firebaseSyncService.signInWithStaffCustomToken(
+          data.customToken
+        );
+        if (!tokenRes.success) return false;
+        void firebaseSyncService.flushPendingCloudMutations().catch(() => {});
+        return true;
+      } catch {
+        return false;
+      } finally {
+        setTimeout(() => {
+          w.__smsCloudReconnect = undefined;
+        }, 5000);
+      }
+    })();
+    return w.__smsCloudReconnect;
+  },
+
   // Logout (clears both local SchoolPro session & Firebase Cloud Auth session on shared PCs)
   logout: () => {
     if (typeof window !== 'undefined') {
@@ -1846,6 +1899,13 @@ export const teacherAuthService = {
       } catch {}
       window.dispatchEvent(new Event('storage'));
       if (process.env.NODE_ENV !== 'test') {
+        try {
+          const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+          void fetch(
+            buildApiUrl('/api/auth/cloud-refresh', { settingsBackendUrl: apiBackendUrl }),
+            { method: 'DELETE', credentials: 'include' }
+          ).catch(() => {});
+        } catch {}
         import('./firebaseSyncService')
           .then(({ firebaseSyncService }) => {
             firebaseSyncService.signOutCloudAdmin().catch(() => {});

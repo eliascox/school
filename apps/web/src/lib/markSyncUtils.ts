@@ -166,3 +166,55 @@ export function stampMarkKeysSaved(keys: string[], at: number = Date.now()): voi
     localStorage.setItem(MARK_SAVED_AT_KEY, JSON.stringify(map));
   } catch {}
 }
+
+const BENGALI_DIGITS = '০১২৩৪৫৬৭৮৯';
+
+/**
+ * Normalize a roll for matching: Bengali digits -> English, drop leading
+ * zeros and any non-digit noise. Excel turns a quoted "01" roll into 1
+ * when a CSV template is edited and re-saved, so exact string matching
+ * silently dropped rolls 1-9 in bulk import while 10+ matched.
+ * Returns '' when there is no usable roll number.
+ */
+export function normalizeRollNumber(roll: unknown): string {
+  if (roll === null || roll === undefined) return '';
+  const en = String(roll).replace(/[০-৯]/g, (d) => String(BENGALI_DIGITS.indexOf(d)));
+  const digits = en.replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  return String(parseInt(digits, 10));
+}
+
+export function rollsMatch(a: unknown, b: unknown): boolean {
+  const na = normalizeRollNumber(a);
+  return na !== '' && na === normalizeRollNumber(b);
+}
+
+/** Minimal RFC-4180 CSV parser: quoted fields, embedded commas/newlines, BOM. */
+export function parseCsvRows(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field); field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  row.push(field);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows.map((r) => r.map((c) => c.trim()));
+}

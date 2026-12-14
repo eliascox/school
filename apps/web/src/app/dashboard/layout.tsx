@@ -174,6 +174,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [cloudAdminRestoreAttempted, setCloudAdminRestoreAttempted] = useState(false);
   const [cloudRestoringMsg, setCloudRestoringMsg] = useState<string | null>(null);
   const [cloudBannerDismissed, setCloudBannerDismissed] = useState(false);
+  const [cloudReconnectFailed, setCloudReconnectFailed] = useState(false);
   const pathname = usePathname() || '';
   const router = useRouter();
   const pendingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -400,6 +401,46 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [firebaseAuth.ready, firebaseAuth.status, firebaseAuth.isAdmin, firebaseAuth.identity, session]);
 
+
+  // ☁️ Silent cloud auto-reconnect: dashboard session আছে কিন্তু Firebase
+  // session ছিন্ন হলে password না চেয়ে refresh cookie দিয়ে নিজে থেকে
+  // আবার যুক্ত হওয়ার চেষ্টা করে। Banner শুধু সত্যিই ব্যর্থ হলে দেখায়।
+  useEffect(() => {
+    if (!session || !cloudAuthReady || cloudConnectedEmail) {
+      if (cloudConnectedEmail) setCloudReconnectFailed(false);
+      return;
+    }
+    let active = true;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tryReconnect = async () => {
+      attempts += 1;
+      const ok = await teacherAuthService.ensureCloudSession().catch(() => false);
+      if (!active) return;
+      if (ok) {
+        setCloudReconnectFailed(false);
+        return;
+      }
+      if (attempts >= 3) {
+        setCloudReconnectFailed(true);
+        return;
+      }
+      timer = setTimeout(tryReconnect, attempts * 5000);
+    };
+    tryReconnect();
+    const onOnline = () => {
+      attempts = 0;
+      setCloudReconnectFailed(false);
+      tryReconnect();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [session, cloudAuthReady, cloudConnectedEmail]);
+
   // Central route guard — evaluated synchronously on every render/navigation so a
   // forbidden page is never painted, and allowed navigation never flashes a loader.
   const waitingForFirebaseRestore =
@@ -494,6 +535,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {!cloudRestoringMsg &&
             cloudAuthReady &&
             !cloudConnectedEmail &&
+            cloudReconnectFailed &&
             isAdmin &&
             !cloudBannerDismissed &&
             normalizedPath !== '/dashboard/settings' && (

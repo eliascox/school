@@ -9,6 +9,10 @@ import {
 } from '@/lib/firebaseServerAdmin';
 import { checkOtpRequestRateLimit, normalizeBdPhone } from '@/lib/smsGatewayServer';
 import type { SessionRole } from '@/lib/routeAccess';
+import {
+  cloudRefreshSetCookieHeader,
+  createCloudRefreshCookieValue,
+} from '@/lib/cloudRefreshCookie';
 
 function getClientIp(req: NextRequest): string {
   const fwd = req.headers.get('x-forwarded-for');
@@ -146,6 +150,11 @@ export async function POST(req: NextRequest) {
       lastLoginAt: new Date().toISOString(),
     }).catch(() => {});
 
+    const staffRefresh = createCloudRefreshCookieValue({
+      kind: 'staff',
+      id: String(matchedStaff.id),
+      role,
+    });
     return NextResponse.json(
       {
         success: true,
@@ -161,7 +170,12 @@ export async function POST(req: NextRequest) {
           status: 'active',
         },
       },
-      { status: 200, headers: cors }
+      {
+        status: 200,
+        headers: staffRefresh
+          ? { ...cors, 'Set-Cookie': cloudRefreshSetCookieHeader(staffRefresh) }
+          : cors,
+      }
     );
   }
 
@@ -228,6 +242,11 @@ export async function POST(req: NextRequest) {
     email_verified: true,
   });
 
+  const teacherRefresh = createCloudRefreshCookieValue({
+    kind: 'teacher',
+    id: String(matchedTeacher.id),
+    role: 'teacher',
+  });
   return NextResponse.json(
     {
       success: true,
@@ -248,6 +267,11 @@ export async function POST(req: NextRequest) {
         status: 'active',
       },
     },
-    { status: 200, headers: cors }
+    {
+      status: 200,
+      headers: teacherRefresh
+        ? { ...cors, 'Set-Cookie': cloudRefreshSetCookieHeader(teacherRefresh) }
+        : cors,
+    }
   );
 }

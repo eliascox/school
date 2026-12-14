@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Edit3,
   Save,
@@ -29,6 +29,7 @@ import {
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases, getUniversalStudentMark } from '@/lib/markStorageUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import { normalizeRollNumber, parseCsvRows, saveGroupsForGrade, stampMarkKeysSaved } from '@/lib/markSyncUtils';
 
 interface SubjectConfig {
   code: string;
@@ -94,6 +95,9 @@ export default function BulkMarkEntryPage() {
   const [session, setSession] = useState<UserSession | null>(null);
 
   const [studentRows, setStudentRows] = useState<StudentBulkRow[]>([]);
+  const [syncStatus, setSyncStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const pendingCloudKeysRef = useRef<Set<string>>(new Set());
+  const cloudSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const router = useRouter();
   useEffect(() => {
@@ -363,6 +367,38 @@ export default function BulkMarkEntryPage() {
     saveSingleSubjectToStorage(subCode, updatedRows);
   };
 
+  // Coalesce cloud uploads: CSV import / Save All touch every subject at
+  // once; one batched sync (with local save stamps so a later cloud pull
+  // cannot overwrite these newer local marks) instead of many racing
+  // silent batches. Failure is shown, and the sync service queues a retry.
+  const queueCloudSync = (keys: string[]) => {
+    if (keys.length === 0) return;
+    stampMarkKeysSaved(keys);
+    keys.forEach(k => pendingCloudKeysRef.current.add(k));
+    if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
+    cloudSyncTimerRef.current = setTimeout(() => {
+      const batch = Array.from(pendingCloudKeysRef.current);
+      pendingCloudKeysRef.current.clear();
+      import('@/services/firebaseSyncService')
+        .then(({ firebaseSyncService }) => firebaseSyncService.syncMarksKeysToCloudDetailed(batch))
+        .then((res) => {
+          if (res.ok) {
+            setSyncStatus({ ok: true, text: '✅ নম্বর ক্লাউডে সেভ হয়েছে' });
+          } else {
+            const why = res.reason === 'login'
+              ? 'ক্লাউড সাইন-ইন নেই — উপরের ব্যানার থেকে ক্লাউড সংযুক্ত করুন'
+              : res.reason === 'offline'
+              ? 'ইন্টারনেট নেই — অনলাইন হলেই নিজে থেকে উঠবে'
+              : res.reason === 'permission'
+              ? 'ক্লাউড অনুমতি পাওয়া যায়নি'
+              : 'আবার চেষ্টা করা হবে';
+            setSyncStatus({ ok: false, text: `⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (${why})` });
+          }
+        })
+        .catch(() => setSyncStatus({ ok: false, text: '⚠️ নম্বর ডিভাইসে সেভ হয়েছে, ক্লাউডে পাঠানো যায়নি (আবার চেষ্টা করা হবে)' }));
+    }, 800);
+  };
+
   // Save changes to localStorage for a subject so Mark Entry & Tabulation stay perfectly synced
   const saveSingleSubjectToStorage = (subCode: string, currentRows: StudentBulkRow[]) => {
     const subObj = subjects.find(s => s.code === subCode);
@@ -390,28 +426,21 @@ export default function BulkMarkEntryPage() {
       const muslimStudents = currentRows.filter(r => r.religion === 'Muslim').map(buildMarkItem);
       const hinduStudents = currentRows.filter(r => r.religion === 'Hindu').map(buildMarkItem);
 
-      const islamKeys = [
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_ইসলাম ও নৈতিক শিক্ষা`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_ইসলাম ও নৈতিক শিক্ষা`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_111`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_111`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_REL-111`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_REL-111`
-      ];
-      const hinduKeys = [
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_হিন্দুধর্ম ও নৈতিক শিক্ষা`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_হিন্দুধর্ম ও নৈতিক শিক্ষা`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_112`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_112`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_REL-112`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_REL-112`
-      ];
+      // Same save groups as mark-entry: classes 6-8 only সাধারণ/'' —
+      // never recreate a stale science-group key that shadows real marks.
+      const groups = saveGroupsForGrade(selectedGrade, selectedGroup);
+      const islamIdents = ['ইসলাম ও নৈতিক শিক্ষা', '111', 'REL-111'];
+      const hinduIdents = ['হিন্দুধর্ম ও নৈতিক শিক্ষা', '112', 'REL-112'];
+      const islamKeys = groups.flatMap(g => islamIdents.map(id => `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${g}_${id}`));
+      const hinduKeys = groups.flatMap(g => hinduIdents.map(id => `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${g}_${id}`));
 
       const islamJson = JSON.stringify(muslimStudents);
       const hinduJson = JSON.stringify(hinduStudents);
 
       islamKeys.forEach(k => localStorage.setItem(k, islamJson));
       hinduKeys.forEach(k => localStorage.setItem(k, hinduJson));
+      // Religion marks must reach the cloud too (previously local-only).
+      queueCloudSync([...islamKeys, ...hinduKeys]);
     } else {
       const markArray = currentRows.map(buildMarkItem);
       const jsonVal = JSON.stringify(markArray);
@@ -437,10 +466,7 @@ export default function BulkMarkEntryPage() {
         }
       }
 
-      // ☁️ Auto-sync saved marks to Cloud Firestore so /result works on all devices
-      import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.syncMarksKeysToCloud(savedKeys).catch(() => {});
-      }).catch(() => {});
+      queueCloudSync(savedKeys);
     }
   };
 
@@ -509,16 +535,34 @@ export default function BulkMarkEntryPage() {
       const text = event.target?.result as string;
       if (!text) return;
 
-      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-      if (lines.length <= 1) return;
+      const csvRows = parseCsvRows(text);
+      if (csvRows.length <= 1) {
+        setSyncStatus({ ok: false, text: '⚠️ CSV ফাইলে নম্বরের সারি পাওয়া যায়নি' });
+        return;
+      }
 
-      const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim());
+      const headers = csvRows[0];
+      // Roll column by header name when present, else first column.
+      const rollCol = Math.max(0, headers.findIndex(h => /roll|রোল/i.test(h)));
+      const nameCol = headers.findIndex(h => /name|নাম/i.test(h));
       const updatedRows = [...studentRows];
+      let matchedCount = 0;
+      const unmatchedRolls: string[] = [];
 
-      for (let i = 1; i < lines.length; i++) {
-        const parts = lines[i].split(',').map(p => p.replace(/"/g, '').trim());
-        const roll = parts[0];
-        const rowIdx = updatedRows.findIndex(r => r.roll === roll);
+      for (let i = 1; i < csvRows.length; i++) {
+        const parts = csvRows[i];
+        const roll = parts[rollCol] ?? '';
+        // Excel re-saving the template turns quoted "01" into 1 (and rolls
+        // may be Bengali digits): match by normalized number, not exact
+        // string, or rolls 1-9 silently never import.
+        const normRoll = normalizeRollNumber(roll);
+        if (!normRoll) continue; // blank / repeated header row
+        let rowIdx = updatedRows.findIndex(r => normalizeRollNumber(r.roll) === normRoll);
+        if (rowIdx === -1 && nameCol >= 0 && parts[nameCol]) {
+          const nm = parts[nameCol].trim().toLowerCase();
+          rowIdx = updatedRows.findIndex(r => r.name.trim().toLowerCase() === nm);
+        }
+        if (rowIdx === -1) unmatchedRolls.push(roll);
 
         if (rowIdx !== -1) {
           const row = updatedRows[rowIdx];
@@ -592,6 +636,7 @@ export default function BulkMarkEntryPage() {
             grade: overallGrade,
             hasFailed: failed
           };
+          matchedCount++;
         }
       }
 
@@ -599,9 +644,16 @@ export default function BulkMarkEntryPage() {
       subjects.forEach((sub) => {
         saveSingleSubjectToStorage(sub.code, updatedRows);
       });
+      setSyncStatus({
+        ok: unmatchedRolls.length === 0,
+        text: unmatchedRolls.length === 0
+          ? `✅ CSV থেকে ${matchedCount} জন শিক্ষার্থীর নম্বর যোগ হয়েছে, ক্লাউডে পাঠানো হচ্ছে...`
+          : `⚠️ ${matchedCount} জনের নম্বর যোগ হয়েছে; এই রোলগুলো মেলেনি: ${unmatchedRolls.slice(0, 15).join(', ')}`,
+      });
     };
 
     reader.readAsText(file, 'UTF-8');
+    e.target.value = '';
   };
 
   const filteredRows = studentRows.filter(r =>
@@ -674,6 +726,12 @@ export default function BulkMarkEntryPage() {
           <Save size={14} /> সেভ করুন
         </button>
       </div>
+
+      {syncStatus && (
+        <div className={`px-4 py-3 rounded-2xl text-xs font-bold border print:hidden ${syncStatus.ok ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'}`}>
+          {syncStatus.text}
+        </div>
+      )}
 
       {/* FILTER & SELECTOR CONTROLS */}
       <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 print:hidden">
