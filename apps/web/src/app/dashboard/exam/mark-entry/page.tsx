@@ -28,6 +28,15 @@ import {
   ReligionType,
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
+import {
+  candidateMarkKeys,
+  enqueueGroupForGrade,
+  isStaleGroupMarkKey,
+  markStorageKey,
+  mergeMarkRows,
+  saveGroupsForGrade,
+  stampMarkKeysSaved,
+} from '@/lib/markSyncUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 
 interface StudentMarkRow {
@@ -91,6 +100,7 @@ export default function ProfessionalMarkEntryPage() {
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [printMarksheetModal, setPrintMarksheetModal] = useState(false);
+  const [cloudSaveState, setCloudSaveState] = useState<'ok' | 'saving' | 'error'>('ok');
 
   // Teacher RBAC Session State
   const [session, setSession] = useState<UserSession | null>(null);
@@ -106,6 +116,16 @@ export default function ProfessionalMarkEntryPage() {
     setSession(activeSession);
 
     if (typeof window !== 'undefined') {
+      try {
+        const savedSel = JSON.parse(localStorage.getItem('sms_mark_entry_selection') || 'null');
+        if (savedSel) {
+          if (savedSel.exam) setSelectedExam(savedSel.exam);
+          if (savedSel.grade) setSelectedGrade(savedSel.grade);
+          if (savedSel.branch) setSelectedBranch(savedSel.branch);
+          if (savedSel.group) setSelectedGroup(savedSel.group);
+          if (savedSel.subject) setSelectedSubject(savedSel.subject);
+        }
+      } catch {}
       const urlParams = new URLSearchParams(window.location.search);
       const g = urlParams.get('grade');
       const b = urlParams.get('branch');
@@ -148,6 +168,16 @@ export default function ProfessionalMarkEntryPage() {
       }
     }
   }, [selectedGrade, selectedBranch]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    try {
+      localStorage.setItem('sms_mark_entry_selection', JSON.stringify({
+        exam: selectedExam, grade: selectedGrade, branch: selectedBranch,
+        group: enqueueGroupForGrade(selectedGrade, selectedGroup), subject: selectedSubject,
+      }));
+    } catch {}
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, selectedSubject]);
 
   const configuredSubjectsList = useMemo(
     () => getDynamicConfiguredSubjects(selectedGrade, selectedGroup),
@@ -271,38 +301,54 @@ export default function ProfessionalMarkEntryPage() {
       ]),
     ).filter(Boolean);
 
-    const savedMap: Record<string, StudentMarkRow> = {};
-    for (const ident of candidateIdents) {
-      const candidateKeys = [
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}_${ident}`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}_সাধারণ_${ident}`,
-        `sms_marks_${selectedExam}_${selectedGrade}_${selectedBranch}__${ident}`,
-      ];
-      let loaded = false;
-      for (const k of candidateKeys) {
-        const saved = localStorage.getItem(k);
-        if (saved) {
-          try {
-            const parsedSaved: StudentMarkRow[] = JSON.parse(saved);
-            if (Array.isArray(parsedSaved) && parsedSaved.length > 0) {
-              parsedSaved.forEach((st) => {
-                if (st.roll) savedMap[st.roll] = st;
-                if (st.id) savedMap[st.id] = st;
-              });
-              loaded = true;
-              break;
-            }
-          } catch (e) {
-            console.error(e);
-          }
+    // Merge every candidate key (real সাধারণ/'' keys first); per student
+    // the higher non-zero marks win, so a stale science-group snapshot
+    // can never shadow real marks for classes 6-8.
+    const allCandidateKeys = candidateMarkKeys(
+      selectedExam, selectedGrade, selectedBranch, selectedGroup, candidateIdents,
+    );
+    const candidateLists: StudentMarkRow[][] = [];
+    const staleKeysFound: string[] = [];
+    for (const k of allCandidateKeys) {
+      const saved = localStorage.getItem(k);
+      if (!saved) continue;
+      try {
+        const parsedSaved: StudentMarkRow[] = JSON.parse(saved);
+        if (Array.isArray(parsedSaved) && parsedSaved.length > 0) {
+          candidateLists.push(parsedSaved);
+          if (isStaleGroupMarkKey(k, selectedGrade)) staleKeysFound.push(k);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    const savedMap = mergeMarkRows(candidateLists);
+
+    // One-time cleanup: merged marks now live under the real save keys;
+    // remove stale science/humanities/commerce keys (local + cloud).
+    if (staleKeysFound.length > 0 && savedMap.size > 0) {
+      const mergedRows = Array.from(
+        new Map(Array.from(savedMap.values()).map((r) => [String(r.id || r.roll), r])).values(),
+      );
+      const realKeys: string[] = [];
+      for (const ident of candidateIdents) {
+        for (const gp of saveGroupsForGrade(selectedGrade, selectedGroup)) {
+          realKeys.push(markStorageKey(selectedExam, selectedGrade, selectedBranch, gp, ident));
         }
       }
-      if (loaded) break;
+      const json = JSON.stringify(mergedRows);
+      realKeys.forEach((k) => { try { localStorage.setItem(k, json); } catch {} });
+      stampMarkKeysSaved(realKeys);
+      staleKeysFound.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {
+        void firebaseSyncService.syncMarksKeysToCloud(realKeys);
+        void firebaseSyncService.deleteMarkKeysFromCloud(staleKeysFound);
+      }).catch(() => {});
     }
 
     // Recalculate marks and totals cleanly according to current subject's config
     const normalized = directoryList.map(st => {
-      const savedSt = savedMap[st.roll] || savedMap[st.id];
+      const savedSt = savedMap.get(st.roll) || savedMap.get(st.id);
       const rawWritten = savedSt ? savedSt.written : st.written;
       const rawMcq = savedSt ? savedSt.mcq : st.mcq;
       const rawPractical = savedSt ? savedSt.practical : st.practical;
@@ -391,6 +437,8 @@ export default function ProfessionalMarkEntryPage() {
       }
     }
 
+    stampMarkKeysSaved(savedKeys);
+
     // ☁️ Debounced Cloud Firestore & SyncQueue push (600ms) so fast mark typing never freezes UI
     if (cloudSyncTimerRef.current) clearTimeout(cloudSyncTimerRef.current);
     const markEntityId = `${selectedExam}-${selectedGrade}-${selectedBranch}-${selectedSubject}`;
@@ -398,10 +446,19 @@ export default function ProfessionalMarkEntryPage() {
     const snapSavedKeys = savedKeys;
     const snapPerformer = session?.teacherName || (session?.role === 'admin' || session?.role === 'super_admin' ? 'অ্যাডমিন' : 'শিক্ষক');
     const snapDetails = `শ্রেণি ${selectedGrade} (${selectedBranch}) এর বিষয় '${selectedSubject}' এর নম্বর আপডেট করা হয়েছে`;
+    setCloudSaveState('saving');
     cloudSyncTimerRef.current = setTimeout(() => {
       import('@/services/firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.syncMarksKeysToCloud(snapSavedKeys).catch(() => {});
-      }).catch(() => {});
+        firebaseSyncService.syncMarksKeysToCloud(snapSavedKeys)
+          .then((ok) => {
+            setCloudSaveState(ok ? 'ok' : 'error');
+            if (!ok) showToast('নম্বর এই ডিভাইসে সেভ হয়েছে, কিন্তু ক্লাউডে পাঠানো যায়নি। ইন্টারনেট/লগইন যাচাই করুন।', 'error');
+          })
+          .catch(() => {
+            setCloudSaveState('error');
+            showToast('নম্বর এই ডিভাইসে সেভ হয়েছে, কিন্তু ক্লাউডে পাঠানো যায়নি।', 'error');
+          });
+      }).catch(() => setCloudSaveState('error'));
 
       auditTrailService.addLog({
         action: 'UPDATE_EXAM_MARKS',
@@ -419,7 +476,10 @@ export default function ProfessionalMarkEntryPage() {
         subject: selectedSubject,
         marksCount: snapUpdated.length,
         marks: snapUpdated
-      }).catch(() => {});
+      }).catch(() => {
+        setCloudSaveState('error');
+        showToast('নম্বর সিঙ্ক কিউতে রাখা যায়নি। পেজটি আবার লোড করে চেষ্টা করুন।', 'error');
+      });
     }, 600);
 
     // Track last save time for Teacher Portal display
@@ -813,9 +873,17 @@ export default function ProfessionalMarkEntryPage() {
             তালিকাভুক্ত মোট শিক্ষার্থী: <strong className="text-slate-900 dark:text-white font-bold">{filteredMarks.length} জন</strong>
           </p>
 
-          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 px-4 py-2 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 font-extrabold">
-            <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 animate-pulse" />
-            <span>লাইভ অটো-সেভ সক্রিয় (ইন্সট্যান্ট সেভ হচ্ছে)</span>
+          <div className={`flex items-center gap-2 px-4 py-2 rounded-2xl border font-extrabold ${cloudSaveState === 'error'
+            ? 'text-rose-800 dark:text-rose-200 bg-rose-50 dark:bg-rose-950/50 border-rose-200/80 dark:border-rose-800/60'
+            : 'text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/80 dark:border-emerald-800/60'}`}>
+            {cloudSaveState === 'error'
+              ? <AlertCircle size={16} className="text-rose-600 dark:text-rose-400" />
+              : <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 animate-pulse" />}
+            <span>{cloudSaveState === 'error'
+              ? 'ডিভাইসে সেভ হয়েছে, ক্লাউড সেভ ব্যর্থ — আবার চেষ্টা হবে'
+              : cloudSaveState === 'saving'
+                ? 'অটো-সেভ হচ্ছে...'
+                : 'লাইভ অটো-সেভ সক্রিয় (ইন্সট্যান্ট সেভ হচ্ছে)'}</span>
           </div>
         </div>
 

@@ -56,6 +56,7 @@ import { noticeService, Notice } from './noticeService';
 import { teacherAuthService, TeacherAccount } from './teacherAuthService';
 import { smsService } from './smsService';
 import { canonicalizeLocalStorageKeys } from '../lib/storageMigration';
+import { shouldApplyCloudMark } from '../lib/markSyncUtils';
 import {
   CLOUD_SYNC_SCHEMA_VERSION,
   hasHydratedLocalWorkspace,
@@ -1334,7 +1335,7 @@ class FirebaseSyncService {
         // 6c. Exam Marks (sms_marks_*) & Attendance (sms_attendance_*)
         try {
           const allLocalKeys = Object.keys(localStorage);
-          const markKeys = allLocalKeys.filter((k) => k.startsWith('sms_marks_'));
+          const markKeys = allLocalKeys.filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
           for (let i = 0; i < markKeys.length; i += 350) {
             const chunk = markKeys.slice(i, i + 350);
             const markBatch = writeBatch(firestore);
@@ -1346,6 +1347,7 @@ class FirebaseSyncService {
                 markBatch.set(mRef, {
                   storageKey: k,
                   value: val,
+                  clientUpdatedAt: FirebaseSyncService.markSavedAtMap()[k] || Date.now(),
                   updatedAt: serverTimestamp(),
                   schoolId: firebaseConfig.projectId
                 }, { merge: true });
@@ -1714,12 +1716,15 @@ class FirebaseSyncService {
             name: 'exam_marks',
             run: async () => {
               const marksSnap = await withTimeout(getDocs(collection(firestore, 'exam_marks')), perCallTimeoutMs);
+              const repushKeys: string[] = [];
               marksSnap.forEach((d) => {
                 const data = d.data();
-                if (data?.storageKey && typeof data?.value === 'string') {
-                  localStorage.setItem(data.storageKey, data.value);
-                }
+                if (this.applyCloudMarkDoc(data) === 'repush') repushKeys.push(String(data.storageKey));
               });
+              if (repushKeys.length > 0) {
+                // Local marks were newer than cloud: keep them and re-upload.
+                void this.syncMarksKeysToCloud(repushKeys);
+              }
             },
           },
           {
@@ -2603,6 +2608,72 @@ class FirebaseSyncService {
     }
   }
 
+
+  /** Local save stamps for sms_marks_* keys (ms epoch), for pull conflict checks. */
+  public static markSavedAtMap(): Record<string, number> {
+    try {
+      const raw = localStorage.getItem('sms_marks_saved_at');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch { return {}; }
+  }
+
+  public static stampMarkKeysSaved(keys: string[], at: number = Date.now()): void {
+    try {
+      const map = FirebaseSyncService.markSavedAtMap();
+      keys.forEach((k) => { map[k] = at; });
+      localStorage.setItem('sms_marks_saved_at', JSON.stringify(map));
+    } catch {}
+  }
+
+  /**
+   * Apply one pulled exam_marks doc without clobbering locally-newer marks.
+   * Returns 'repush' when local marks were kept and should be re-uploaded.
+   */
+  private applyCloudMarkDoc(data: any): 'applied' | 'repush' | 'skipped' {
+    if (!data?.storageKey || typeof data?.value !== 'string') return 'skipped';
+    const key = String(data.storageKey);
+    if (!key.startsWith('sms_marks_')) return 'skipped';
+    const cloudSavedAt =
+      typeof data.clientUpdatedAt === 'number' ? data.clientUpdatedAt
+      : typeof data.updatedAt?.toMillis === 'function' ? data.updatedAt.toMillis()
+      : typeof data.updatedAt?.seconds === 'number' ? data.updatedAt.seconds * 1000
+      : undefined;
+    const localSavedAt = FirebaseSyncService.markSavedAtMap()[key];
+    const apply = shouldApplyCloudMark({
+      localValue: localStorage.getItem(key),
+      cloudValue: data.value,
+      localSavedAt,
+      cloudSavedAt,
+    });
+    if (!apply) return 'repush';
+    localStorage.setItem(key, data.value);
+    if (cloudSavedAt) FirebaseSyncService.stampMarkKeysSaved([key], cloudSavedAt);
+    return 'applied';
+  }
+
+  /** Delete stale exam_marks docs (e.g. science-group keys for classes 6-8). */
+  public async deleteMarkKeysFromCloud(keys: string[]): Promise<boolean> {
+    const unique = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
+    if (unique.length === 0) return true;
+    if (!db || typeof window === 'undefined' || !navigator.onLine) return false;
+    try {
+      await this.waitForCloudAuthReady();
+      if (!auth?.currentUser) return false;
+      const firestore = db as Firestore;
+      const batch = writeBatch(firestore);
+      unique.slice(0, 400).forEach((k) => {
+        const safeDocId = encodeURIComponent(k).replace(/\./g, '%2E');
+        batch.delete(doc(firestore, 'exam_marks', safeDocId));
+      });
+      await withTimeout(batch.commit(), 6000);
+      return true;
+    } catch (err) {
+      console.warn('[FirebaseSync] Stale mark keys delete warning:', err);
+      return false;
+    }
+  }
+
   /**
    * 📊 Sync specific Exam Mark keys (sms_marks_*) to Firestore
    */
@@ -2618,7 +2689,7 @@ class FirebaseSyncService {
         return false;
       }
       const firestore = db as Firestore;
-      const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_'));
+      const uniqueKeys = Array.from(new Set(keys)).filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
       if (uniqueKeys.length === 0) return false;
 
       const batch = writeBatch(firestore);
@@ -2630,6 +2701,7 @@ class FirebaseSyncService {
           batch.set(mRef, {
             storageKey: k,
             value: val,
+            clientUpdatedAt: FirebaseSyncService.markSavedAtMap()[k] || Date.now(),
             updatedAt: serverTimestamp(),
             schoolId: firebaseConfig.projectId
           }, { merge: true });
@@ -2739,13 +2811,14 @@ class FirebaseSyncService {
       let markKeysCount = 0;
       try {
         const marksSnap = await getDocs(collection(firestore, 'exam_marks'));
+        const repushKeys: string[] = [];
         marksSnap.forEach((d) => {
           const data = d.data();
-          if (data?.storageKey && typeof data?.value === 'string') {
-            localStorage.setItem(data.storageKey, data.value);
-            markKeysCount++;
-          }
+          const res = this.applyCloudMarkDoc(data);
+          if (res === 'applied') markKeysCount++;
+          else if (res === 'repush') repushKeys.push(String(data.storageKey));
         });
+        if (repushKeys.length > 0) void this.syncMarksKeysToCloud(repushKeys);
       } catch (e) {}
 
       return { synced: true, studentCount, markKeysCount };
@@ -3907,7 +3980,7 @@ class FirebaseSyncService {
         for (const c of classes) await this.syncClassToCloud(c);
       },
       marks: async () => {
-        const keys = Object.keys(localStorage).filter((k) => k.startsWith('sms_marks_'));
+        const keys = Object.keys(localStorage).filter((k) => k.startsWith('sms_marks_') && k !== 'sms_marks_saved_at');
         if (keys.length > 0 && !(await this.syncMarksKeysToCloud(keys))) {
           throw new Error('marks sync failed');
         }
@@ -4438,11 +4511,13 @@ class FirebaseSyncService {
 
       // Exam Marks & Attendance key/value records
       if (Array.isArray(d.examMarks)) {
+        const repushKeys: string[] = [];
         d.examMarks.forEach((m: any) => {
-          if (m?.storageKey && typeof m?.value === 'string') {
-            try { localStorage.setItem(m.storageKey, m.value); } catch {}
-          }
+          try {
+            if (this.applyCloudMarkDoc(m) === 'repush') repushKeys.push(String(m.storageKey));
+          } catch {}
         });
+        if (repushKeys.length > 0) void this.syncMarksKeysToCloud(repushKeys);
       }
       if (Array.isArray(d.attendanceRecords)) {
         d.attendanceRecords.forEach((a: any) => {

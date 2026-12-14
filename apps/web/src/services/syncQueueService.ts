@@ -9,6 +9,16 @@ import type {
 } from '@sms/shared-types';
 import { clientLicenseService } from './clientLicenseService';
 import { getConfiguredCentralApiUrl, getCentralApiBaseUrl } from '@/lib/centralApiConfig';
+import {
+  candidateMarkKeys,
+  enqueueGroupForGrade,
+  isClass9or10Grade,
+  isStaleGroupMarkKey,
+  markStorageKey,
+  mergeMarkRows,
+  saveGroupsForGrade,
+  stampMarkKeysSaved,
+} from '@/lib/markSyncUtils';
 
 const STORAGE_KEY_QUEUE = 'sms_offline_sync_queue_v2';
 const STORAGE_KEY_LAST_SYNC = 'sms_last_successful_sync_timestamp';
@@ -360,16 +370,41 @@ class SyncQueueService {
         let ok = false;
         if (item.entityType === 'exam_mark') {
           const p: any = item.payload || {};
-          const keys: string[] = [];
-          if (p.examId && p.grade && p.branch) {
-            const group = p.group || 'সাধারণ';
-            if (p.subjectName) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subjectName}`);
-            if (p.subjectCode) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subjectCode}`);
-            if (p.subject) keys.push(`sms_marks_${p.examId}_${p.grade}_${p.branch}_${group}_${p.subject}`);
-          }
-          // Ensure the payload marks exist locally under a derivable key.
-          if (keys.length > 0 && Array.isArray(p.marks) && !localStorage.getItem(keys[0])) {
-            try { localStorage.setItem(keys[0], JSON.stringify(p.marks)); } catch {}
+          const idents = [p.subject, p.subjectName, p.subjectCode].filter(Boolean);
+          let keys: string[] = [];
+          if (p.examId && p.grade && p.branch && idents.length > 0) {
+            // Classes 6-8 save only under সাধারণ/'' — never create a
+            // science/humanities/commerce key for them (stale-snapshot bug).
+            const group = enqueueGroupForGrade(String(p.grade), String(p.group || 'সাধারণ'));
+            const groups = saveGroupsForGrade(String(p.grade), group);
+            keys = Array.from(new Set(
+              idents.flatMap((ident: string) =>
+                groups.map((g) => markStorageKey(p.examId, p.grade, p.branch, g, ident))
+              )
+            ));
+            if (Array.isArray(p.marks)) {
+              // Newest payload always wins locally (merge keeps any higher
+              // non-zero marks already saved), then upload the merged rows.
+              const existingLists = candidateMarkKeys(p.examId, p.grade, p.branch, group, idents)
+                .map((k) => {
+                  try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : []; }
+                  catch { return []; }
+                });
+              const merged = mergeMarkRows([p.marks, ...existingLists]);
+              const mergedRows = Array.from(
+                new Map(Array.from(merged.values()).map((r: any) => [String(r.id || r.roll), r])).values()
+              );
+              const json = JSON.stringify(mergedRows);
+              keys.forEach((k) => { try { localStorage.setItem(k, json); } catch {} });
+              stampMarkKeysSaved(keys);
+              // One-time cleanup of stale group keys for classes 6-8.
+              if (!isClass9or10Grade(String(p.grade))) {
+                const stale = candidateMarkKeys(p.examId, p.grade, p.branch, group, idents)
+                  .filter((k) => isStaleGroupMarkKey(k, String(p.grade)) && localStorage.getItem(k));
+                stale.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+                if (stale.length > 0) void firebaseSyncService.deleteMarkKeysFromCloud(stale);
+              }
+            }
           }
           ok = keys.length > 0
             ? await firebaseSyncService.syncMarksKeysToCloud(keys)
@@ -560,7 +595,8 @@ class SyncQueueService {
     if (!change.data || !change.data.marks) return;
     const { examId, grade, branch, group, subject, marks } = change.data;
     if (examId && grade && branch && marks) {
-      const primaryKey = `sms_marks_${examId}_${grade}_${branch}_${group || 'সাধারণ'}_${subject}`;
+      const safeGroup = enqueueGroupForGrade(String(grade), String(group || 'সাধারণ'));
+      const primaryKey = markStorageKey(examId, grade, branch, safeGroup, subject);
       localStorage.setItem(primaryKey, JSON.stringify(marks));
     }
   }
