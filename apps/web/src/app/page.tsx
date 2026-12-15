@@ -199,7 +199,7 @@ export default function PublicSchoolHomePage() {
             key="stats"
             totalStudents={totalStudents}
             totalTeachers={teachers.length}
-            estdYear={settings?.estdYear}
+            estdYear={settings?.estdYear || landingConfig.about?.foundingYear}
             statsConfig={landingConfig.stats}
             students={students}
             schoolName={resolvedSchoolName}

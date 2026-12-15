@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeRollDigits,
+  parseLocalizedInt,
   toBanglaDigits,
   formatPortalClassName,
   formatPortalGroupName,
@@ -13,6 +14,15 @@ describe('resultPortalUtils', () => {
     expect(normalizeRollDigits(' ০১৫ ')).toBe('015');
     expect(normalizeRollDigits('104')).toBe('104');
     expect(toBanglaDigits('GPA 5.00 (2026)')).toBe('GPA ৫.০০ (২০২৬)');
+  });
+
+  it('parses localized Bengali and English numbers for Founded year and passing rate without resetting to 0', () => {
+    expect(parseLocalizedInt('১৯৬৯', 0)).toBe(1969);
+    expect(parseLocalizedInt('১৯৬৯ খ্রি.', 0)).toBe(1969);
+    expect(parseLocalizedInt('1969', 0)).toBe(1969);
+    expect(parseLocalizedInt('৯৫%', 100)).toBe(95);
+    expect(parseLocalizedInt('', 0)).toBe(0);
+    expect(parseLocalizedInt(undefined, 100)).toBe(100);
   });
 
   it('formats class and group labels in both Bangla and English', () => {

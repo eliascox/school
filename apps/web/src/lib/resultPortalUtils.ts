@@ -31,6 +31,17 @@ export function toBanglaDigits(value: string | number | null | undefined): strin
   return String(value ?? '').replace(/[0-9]/g, (d) => EN_TO_BN_DIGITS[Number(d)] ?? d);
 }
 
+/**
+ * Extracts an integer from strings containing either Bengali digits ('১৯৬৯', '৯৫%')
+ * or ASCII digits ('1969', '100%'), returning `fallback` when no digits exist.
+ */
+export function parseLocalizedInt(value: unknown, fallback = 0): number {
+  const digits = normalizeRollDigits(String(value ?? '')).replace(/\D/g, '');
+  if (!digits) return fallback;
+  const parsed = parseInt(digits, 10);
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
 export function formatPortalNumber(value: string | number, lang: PortalLang): string {
   return lang === 'bn' ? toBanglaDigits(value) : String(value);
 }

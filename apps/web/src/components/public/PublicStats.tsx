@@ -16,7 +16,7 @@ import {
 import { StatsConfig } from '@/services/landingPageService';
 import { Student } from '@/services/studentService';
 import { SchoolSettings } from '@/services/settingsService';
-import { toBanglaDigits } from '@/lib/resultPortalUtils';
+import { parseLocalizedInt, toBanglaDigits } from '@/lib/resultPortalUtils';
 
 interface PublicStatsProps {
   totalStudents?: number;
@@ -119,7 +119,7 @@ export default function PublicStats({
           (s) => s.id === 'stat-6' || s.className.includes('ষষ্ঠ') || s.className.includes('৬')
         )?.count ?? 0;
 
-  const targetEstd = parseInt(String(estdYear || settings?.estdYear || '').replace(/\D/g, ''), 10) || 0;
+  const targetEstd = parseLocalizedInt(estdYear || settings?.estdYear, 0);
   const targetTeachers =
     totalTeachers && totalTeachers > 0
       ? totalTeachers
@@ -128,8 +128,7 @@ export default function PublicStats({
     totalStudents && totalStudents > 0
       ? totalStudents
       : statsConfig?.totalStudentsOverride || count10 + count9 + count8 + count7 + count6 || 0;
-  const passRateClean =
-    parseInt((statsConfig?.passingRate || '100').replace(/[^0-9]/g, ''), 10) || 100;
+  const passRateClean = parseLocalizedInt(statsConfig?.passingRate || '100', 100);
 
   const targetsRef = useRef({
     estd: targetEstd,
@@ -236,7 +235,7 @@ export default function PublicStats({
   const milestoneData = [
     {
       id: 'founded',
-      number: toBanglaDigits(displayEstd),
+      number: targetEstd > 0 ? toBanglaDigits(displayEstd) : '—',
       suffix: '',
       label: 'স্থাপিত (Founded)',
       subtitle: 'ঐতিহ্যের ৫৫+ বছরের গৌরবময় ইতিহাস',
