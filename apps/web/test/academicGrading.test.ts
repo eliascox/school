@@ -4,6 +4,7 @@ import {
   evaluateSubjectGradeAndPass,
   resultService,
 } from '../src/services/resultService';
+import { getActiveCurriculumSubjects } from '../src/lib/curriculumUtils';
 import { generateStudentMarksheetData } from '../src/components/OfficialMarksheetSheet';
 
 describe('Academic NCTB Grading Scale & Calculation Unit Tests', () => {
@@ -306,5 +307,157 @@ describe('Academic NCTB Grading Scale & Calculation Unit Tests', () => {
     expect(hinduRow?.totalMarks).toBe(88);
     expect(hinduRow?.letterGrade).toBe('A+');
     expect(marksheet.subjects.some((s) => s.code === '111')).toBe(false);
+  });
+
+  it('enforces Class 9-10 Bangla (CQ>=46 & MCQ>=20) and English (>=66) combined pass rules regardless of subject order', () => {
+    const store: Record<string, string> = {};
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => { store[k] = v; },
+      removeItem: (k: string) => { delete store[k]; },
+      clear: () => { for (const k of Object.keys(store)) delete store[k]; },
+    };
+    (globalThis as any).window = { dispatchEvent: () => true, localStorage: (globalThis as any).localStorage };
+
+    const student = {
+      id: 'STD-910',
+      roll: '02',
+      name: 'সাব্বির হোসেন',
+      grade: '9th',
+      gradeBn: '৯ম শ্রেণি',
+      section: 'Science',
+      group: 'বিজ্ঞান',
+      fatherName: 'রফিকুল ইসলাম',
+      motherName: 'সালেহা বেগম',
+      session: '২০২৬',
+      optionalSubject: 'উচ্চতর গণিত',
+    };
+
+    const setExamMarks = (
+      exam: string,
+      b1: { cq: number; mcq: number },
+      b2: { cq: number; mcq: number },
+      e1Total: number,
+      e2Total: number,
+    ) => {
+      store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_101`] = JSON.stringify([
+        { id: 'STD-910', roll: '02', written: b1.cq, mcq: b1.mcq, total: b1.cq + b1.mcq },
+      ]);
+      store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_102`] = JSON.stringify([
+        { id: 'STD-910', roll: '02', written: b2.cq, mcq: b2.mcq, total: b2.cq + b2.mcq },
+      ]);
+      store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_107`] = JSON.stringify([
+        { id: 'STD-910', roll: '02', written: e1Total, mcq: 0, total: e1Total },
+      ]);
+      store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_108`] = JSON.stringify([
+        { id: 'STD-910', roll: '02', written: e2Total, mcq: 0, total: e2Total },
+      ]);
+      // Pass all other compulsory subjects cleanly
+      for (const code of ['109', '111', '150']) {
+        store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_${code}`] = JSON.stringify([
+          { id: 'STD-910', roll: '02', written: 40, mcq: 15, total: 55 },
+        ]);
+      }
+      store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_154`] = JSON.stringify([
+        { id: 'STD-910', roll: '02', written: 0, mcq: 15, practical: 15, total: 30 },
+      ]);
+      for (const code of ['136', '137', '138', '126']) {
+        store[`sms_marks_${exam}_9th_Science_বিজ্ঞান_${code}`] = JSON.stringify([
+          { id: 'STD-910', roll: '02', written: 30, mcq: 15, practical: 15, total: 60 },
+        ]);
+      }
+    };
+
+    // Pass boundary with reordered custom curriculum (2nd papers listed BEFORE 1st papers, Math placed between them!)
+    const baseSubjects = getActiveCurriculumSubjects('9th', 'বিজ্ঞান');
+    const reorderedSubjects = [...baseSubjects].reverse();
+    store['sms_curriculum_subjects'] = JSON.stringify(
+      reorderedSubjects.map((s) => ({ ...s, grade: '9th' })),
+    );
+
+    // Bangla: CQ = 30+16 = 46 (>=46), MCQ = 12+8 = 20 (>=20) -> PASS even though Bangla 2nd individually is 24!
+    // English: Total = 40+26 = 66 (>=66) -> PASS!
+    setExamMarks('exam_pass', { cq: 30, mcq: 12 }, { cq: 16, mcq: 8 }, 40, 26);
+
+    const passRes = resultService.calculateStudentResult({
+      examId: 'exam_pass',
+      student,
+      grade: '9th',
+      branch: 'Science',
+      group: 'বিজ্ঞান',
+      customSubjects: reorderedSubjects,
+    });
+    expect(passRes?.subjectMarks['101']?.isPassed).toBe(true);
+    expect(passRes?.subjectMarks['102']?.isPassed).toBe(true);
+    expect(passRes?.subjectMarks['101']?.jointPairCode).toBe('102');
+    expect(passRes?.subjectMarks['107']?.isPassed).toBe(true);
+    expect(passRes?.subjectMarks['108']?.isPassed).toBe(true);
+    expect(passRes?.isPassed).toBe(true);
+
+    const passSheet = generateStudentMarksheetData(student, {
+      selectedExam: 'exam_pass',
+      selectedGrade: '9th',
+      selectedBranch: 'Science',
+    });
+    const mBangla1 = passSheet.subjects.find((s) => s.code === '101');
+    const mEnglish1 = passSheet.subjects.find((s) => s.code === '107');
+    expect(mBangla1?.isJointMaster).toBe(true);
+    expect(mBangla1?.isPassed).toBe(true);
+    expect(mBangla1?.jointCombinedTotal).toBe(66);
+    expect(mEnglish1?.isJointMaster).toBe(true);
+    expect(mEnglish1?.isPassed).toBe(true);
+    expect(mEnglish1?.jointCombinedTotal).toBe(66);
+    expect(passSheet.hasFailed).toBe(false);
+
+    // Boundary Fail Cases:
+    // 1) Bangla MCQ = 15 + 4 = 19 (<20) even with CQ = 60 -> MUST FAIL
+    setExamMarks('exam_mcq_fail', { cq: 40, mcq: 15 }, { cq: 20, mcq: 4 }, 40, 26);
+    const mcqFailRes = resultService.calculateStudentResult({
+      examId: 'exam_mcq_fail',
+      student,
+      grade: '9th',
+      branch: 'Science',
+      group: 'বিজ্ঞান',
+      customSubjects: reorderedSubjects,
+    });
+    expect(mcqFailRes?.subjectMarks['101']?.isPassed).toBe(false);
+    expect(mcqFailRes?.subjectMarks['101']?.failedComponents).toEqual(['MCQ (19/20)']);
+    expect(mcqFailRes?.isPassed).toBe(false);
+
+    // 2) Bangla CQ = 25 + 20 = 45 (<46) even with MCQ = 25 -> MUST FAIL
+    setExamMarks('exam_cq_fail', { cq: 25, mcq: 15 }, { cq: 20, mcq: 10 }, 40, 26);
+    const cqFailRes = resultService.calculateStudentResult({
+      examId: 'exam_cq_fail',
+      student,
+      grade: '9th',
+      branch: 'Science',
+      group: 'বিজ্ঞান',
+      customSubjects: reorderedSubjects,
+    });
+    expect(cqFailRes?.subjectMarks['101']?.isPassed).toBe(false);
+    expect(cqFailRes?.subjectMarks['101']?.failedComponents).toEqual(['CQ (45/46)']);
+
+    // 3) English combined = 40 + 25 = 65 (<66) -> MUST FAIL in both 'curriculum' and 'total' modes!
+    setExamMarks('exam_eng_fail', { cq: 30, mcq: 12 }, { cq: 16, mcq: 8 }, 40, 25);
+    const engFailCurriculum = resultService.calculateStudentResult({
+      examId: 'exam_eng_fail',
+      student,
+      grade: '9th',
+      branch: 'Science',
+      group: 'বিজ্ঞান',
+      passMode: 'curriculum',
+      customSubjects: reorderedSubjects,
+    });
+    const engFailTotal = resultService.calculateStudentResult({
+      examId: 'exam_eng_fail',
+      student,
+      grade: '9th',
+      branch: 'Science',
+      group: 'বিজ্ঞান',
+      passMode: 'total',
+      customSubjects: reorderedSubjects,
+    });
+    expect(engFailCurriculum?.subjectMarks['107']?.isPassed).toBe(false);
+    expect(engFailTotal?.subjectMarks['107']?.isPassed).toBe(false);
   });
 });

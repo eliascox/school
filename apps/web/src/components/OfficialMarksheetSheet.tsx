@@ -14,9 +14,11 @@ import {
   getSchoolInitials,
 } from '@/services/settingsService';
 import {
+  computeJointPassMarks,
   evaluateSubjectGradeAndPass,
   gpaToLetterGrade,
   PassEvaluationMode,
+  resolveJointPairMatch,
 } from '@/services/resultService';
 import {
   MarksheetBorderPreset,
@@ -443,38 +445,30 @@ export const generateStudentMarksheetData = (
     // Final guard: never push optional/4th subjects into main rows
     if (isOptionalSub(sub)) continue;
 
-    // Check if this subject is part of a joint pass pair
-    const nextSub = filteredRawSubjects[i + 1];
-    const isJointPair = Boolean(nextSub && (
-      (sub.name.includes('বাংলা ১ম') && (nextSub.name.includes('বাংলা ২য়') || nextSub.name.includes('বাংলা ২য়'))) ||
-      (sub.name.includes('ইংরেজি ১ম') && (nextSub.name.includes('ইংরেজি ২য়') || nextSub.name.includes('ইংরেজি ২য়'))) ||
-      (sub.isJointPass && (
-        (sub.code.startsWith('BAN') && nextSub.code.startsWith('BAN')) ||
-        (sub.code.startsWith('ENG') && nextSub.code.startsWith('ENG')) ||
-        sub.jointPairCode === nextSub.code
-      ))
-    ));
+    // Order-independent joint pass pair resolution (Bangla 1st+2nd, English 1st+2nd, or jointPairCode)
+    const jointMatch = resolveJointPairMatch(filteredRawSubjects, i, processedCodes, processedNames);
 
-    if (isJointPair) {
-      // Master = sub, Slave = nextSub
-      const jointCombinedTotal = sub.totalMarks + nextSub.totalMarks;
-      const jointCombinedFull = sub.fullMarks + nextSub.fullMarks;
+    if (jointMatch) {
+      const primarySub = jointMatch.primary;
+      const partnerSub = jointMatch.partner;
+      const jointCombinedTotal = primarySub.totalMarks + partnerSub.totalMarks;
+      const jointCombinedFull = primarySub.fullMarks + partnerSub.fullMarks;
       const jointEval = evaluateSubjectGradeAndPass(
         {
-          cq: (sub.cq || 0) + (nextSub.cq || 0),
-          mcq: (sub.mcq || 0) + (nextSub.mcq || 0),
-          practical: (sub.practical || 0) + (nextSub.practical || 0),
-          ca: (sub.ca || 0) + (nextSub.ca || 0),
+          cq: (primarySub.cq || 0) + (partnerSub.cq || 0),
+          mcq: (primarySub.mcq || 0) + (partnerSub.mcq || 0),
+          practical: (primarySub.practical || 0) + (partnerSub.practical || 0),
+          ca: (primarySub.ca || 0) + (partnerSub.ca || 0),
           total: jointCombinedTotal,
         },
         {
           fullMarks: jointCombinedFull,
-          cq: (sub.cqFull || 0) + (nextSub.cqFull || 0),
-          mcq: (sub.mcqFull || 0) + (nextSub.mcqFull || 0),
-          practical: (sub.practicalFull || 0) + (nextSub.practicalFull || 0),
-          ca: (sub.caFull || 0) + (nextSub.caFull || 0),
-          passMarks: (sub.passMarks || 0) + (nextSub.passMarks || 0),
-          passRules: sub.passRules || nextSub.passRules,
+          cq: (primarySub.cqFull || 0) + (partnerSub.cqFull || 0),
+          mcq: (primarySub.mcqFull || 0) + (partnerSub.mcqFull || 0),
+          practical: (primarySub.practicalFull || 0) + (partnerSub.practicalFull || 0),
+          ca: (primarySub.caFull || 0) + (partnerSub.caFull || 0),
+          passMarks: computeJointPassMarks(primarySub, partnerSub),
+          passRules: primarySub.passRules || partnerSub.passRules,
         },
         passMode,
       );
@@ -483,14 +477,14 @@ export const generateStudentMarksheetData = (
 
       totalObtained += jointCombinedTotal;
       totalFull += jointCombinedFull;
-      totalCq += (sub.cq || 0) + (nextSub.cq || 0);
-      totalMcq += (sub.mcq || 0) + (nextSub.mcq || 0);
-      totalPrac += (sub.practical || sub.ca || 0) + (nextSub.practical || nextSub.ca || 0);
+      totalCq += (primarySub.cq || 0) + (partnerSub.cq || 0);
+      totalMcq += (primarySub.mcq || 0) + (partnerSub.mcq || 0);
+      totalPrac += (primarySub.practical || primarySub.ca || 0) + (partnerSub.practical || partnerSub.ca || 0);
       mainGradePoints += jointEval.gradePoint;
       mainUnitsCount++;
 
       processedSubjects.push({
-        ...sub,
+        ...primarySub,
         isJointMaster: true,
         isPassed: jointEval.isPassed,
         failedComponents: jointEval.failedComponents,
@@ -502,7 +496,7 @@ export const generateStudentMarksheetData = (
       });
 
       processedSubjects.push({
-        ...nextSub,
+        ...partnerSub,
         isJointSlave: true,
         isPassed: jointEval.isPassed,
         failedComponents: jointEval.failedComponents,
@@ -510,10 +504,10 @@ export const generateStudentMarksheetData = (
         gradePoint: jointEval.gradePoint
       });
 
-      processedCodes.add(sub.code);
-      processedCodes.add(nextSub.code);
-      processedNames.add(sub.name);
-      processedNames.add(nextSub.name);
+      processedCodes.add(primarySub.code);
+      processedCodes.add(partnerSub.code);
+      processedNames.add(primarySub.name);
+      processedNames.add(partnerSub.name);
     } else {
       // Single non-joint subject
       const evalRes = evaluateSubjectGradeAndPass(

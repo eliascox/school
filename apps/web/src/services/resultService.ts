@@ -181,6 +181,132 @@ export const evaluateSubjectGradeAndPass = (
   };
 };
 
+export interface JointPairCandidate {
+  code: string;
+  name: string;
+  fullMarks?: number;
+  passMarks?: number;
+  isJointPass?: boolean;
+  jointPairCode?: string;
+}
+
+const isBangla1st = (s: JointPairCandidate) => {
+  const c = String(s.code || '').trim().toUpperCase();
+  const n = String(s.name || '').toLowerCase();
+  return (
+    c === '101' ||
+    c === 'BAN-101' ||
+    /^BAN-[678]01$/.test(c) ||
+    n.includes('বাংলা ১ম') ||
+    n.includes('bangla 1st')
+  );
+};
+
+const isBangla2nd = (s: JointPairCandidate) => {
+  const c = String(s.code || '').trim().toUpperCase();
+  const n = String(s.name || '').toLowerCase();
+  return (
+    c === '102' ||
+    c === 'BAN-102' ||
+    /^BAN-[678]02$/.test(c) ||
+    n.includes('বাংলা ২য়') ||
+    n.includes('বাংলা ২য়') ||
+    n.includes('bangla 2nd')
+  );
+};
+
+const isEnglish1st = (s: JointPairCandidate) => {
+  const c = String(s.code || '').trim().toUpperCase();
+  const n = String(s.name || '').toLowerCase();
+  return (
+    c === '107' ||
+    c === 'ENG-107' ||
+    /^ENG-[678]01$/.test(c) ||
+    n.includes('ইংরেজি ১ম') ||
+    n.includes('english 1st')
+  );
+};
+
+const isEnglish2nd = (s: JointPairCandidate) => {
+  const c = String(s.code || '').trim().toUpperCase();
+  const n = String(s.name || '').toLowerCase();
+  return (
+    c === '108' ||
+    c === 'ENG-108' ||
+    /^ENG-[678]02$/.test(c) ||
+    n.includes('ইংরেজি ২য়') ||
+    n.includes('ইংরেজি ২য়') ||
+    n.includes('english 2nd')
+  );
+};
+
+/**
+ * Order-independent joint subject pair matcher (supports Bangla 1st+2nd, English 1st+2nd,
+ * and explicit `jointPairCode` metadata even if custom curriculums reorder subjects).
+ * Always returns `[paper1st, paper2nd]` when available so Paper 1 stays primary.
+ */
+export function resolveJointPairMatch<T extends JointPairCandidate>(
+  subjects: T[],
+  currentIndex: number,
+  processedCodes: Set<string>,
+  processedNames: Set<string>,
+): { primary: T; partner: T } | null {
+  const current = subjects[currentIndex];
+  if (!current) return null;
+
+  const isCandidateUnused = (c: T, idx: number) =>
+    idx !== currentIndex && !processedCodes.has(c.code) && !processedNames.has(c.name);
+
+  let partner: T | undefined;
+
+  if (current.jointPairCode) {
+    const targetCode = String(current.jointPairCode).trim().toUpperCase();
+    partner = subjects.find(
+      (c, idx) =>
+        isCandidateUnused(c, idx) &&
+        (String(c.code || '').trim().toUpperCase() === targetCode ||
+          String(c.jointPairCode || '').trim().toUpperCase() ===
+            String(current.code || '').trim().toUpperCase()),
+    );
+  }
+
+  if (!partner && isBangla1st(current)) {
+    partner = subjects.find((c, idx) => isCandidateUnused(c, idx) && isBangla2nd(c));
+  } else if (!partner && isBangla2nd(current)) {
+    partner = subjects.find((c, idx) => isCandidateUnused(c, idx) && isBangla1st(c));
+  } else if (!partner && isEnglish1st(current)) {
+    partner = subjects.find((c, idx) => isCandidateUnused(c, idx) && isEnglish2nd(c));
+  } else if (!partner && isEnglish2nd(current)) {
+    partner = subjects.find((c, idx) => isCandidateUnused(c, idx) && isEnglish1st(c));
+  } else if (!partner && current.isJointPass) {
+    const pfx = String(current.code || '').slice(0, 3).toUpperCase();
+    if (pfx === 'BAN' || pfx === 'ENG') {
+      partner = subjects.find(
+        (c, idx) =>
+          isCandidateUnused(c, idx) &&
+          Boolean(c.isJointPass) &&
+          String(c.code || '').toUpperCase().startsWith(pfx),
+      );
+    }
+  }
+
+  if (!partner) return null;
+
+  const currentIsSecond = isBangla2nd(current) || isEnglish2nd(current);
+  const partnerIsFirst = isBangla1st(partner) || isEnglish1st(partner);
+  if (currentIsSecond && partnerIsFirst) {
+    return { primary: partner, partner: current };
+  }
+  return { primary: current, partner };
+}
+
+/** Computes combined pass marks for a joint pair (e.g. 33+33=66 for 200 marks, 33+17=50 for 150 marks). */
+export function computeJointPassMarks(primary: JointPairCandidate, partner: JointPairCandidate): number {
+  const pPass = Number(primary.passMarks) || Math.round((Number(primary.fullMarks) || 100) * 0.33);
+  const sPass = Number(partner.passMarks) || Math.round((Number(partner.fullMarks) || 100) * 0.33);
+  return pPass + sPass;
+}
+
 export const resultService = {
   /**
    * Universal NCTB Exam Result Calculator
@@ -308,23 +434,19 @@ export const resultService = {
         hasReligionProcessed = true;
       }
 
-      // Check Joint Pass Pair (e.g. Bangla 1st + 2nd, English 1st + 2nd)
-      const nextSub = compulsorySubjects[i + 1];
-      const isJoint = Boolean(
-        nextSub &&
-          (sub.isJointPass ||
-            sub.jointPairCode === nextSub.code ||
-            (sub.name.includes('বাংলা ১ম') && (nextSub.name.includes('বাংলা ২য়') || nextSub.name.includes('বাংলা ২য়'))) ||
-            (sub.name.includes('ইংরেজি ১ম') && (nextSub.name.includes('ইংরেজি ২য়') || nextSub.name.includes('ইংরেজি ২য়')))),
-      );
+      // Order-independent Joint Pass Pair lookup (Bangla 1st+2nd, English 1st+2nd, or jointPairCode)
+      const jointMatch = resolveJointPairMatch(compulsorySubjects, i, processedCodes, processedNames);
 
-      if (isJoint && nextSub) {
+      if (jointMatch) {
+        const primarySub = jointMatch.primary;
+        const partnerSub = jointMatch.partner;
+
         const mark1 = getUniversalStudentMark({
           exam: examId,
           grade,
           branch,
           group: effectiveGroup,
-          subjectCodeOrName: sub.code || sub.name,
+          subjectCodeOrName: primarySub.code || primarySub.name,
           studentRoll: student.roll,
           studentId: student.id,
           studentName: student.name,
@@ -336,7 +458,7 @@ export const resultService = {
           grade,
           branch,
           group: effectiveGroup,
-          subjectCodeOrName: nextSub.code || nextSub.name,
+          subjectCodeOrName: partnerSub.code || partnerSub.name,
           studentRoll: student.roll,
           studentId: student.id,
           studentName: student.name,
@@ -345,13 +467,13 @@ export const resultService = {
 
         expectedSubjectsCount += 2;
         if (mark1.hasMarks) enteredSubjectsCount += 1;
-        else pendingSubjectNames.push(sub.name);
+        else pendingSubjectNames.push(primarySub.name);
 
         if (mark2.hasMarks) enteredSubjectsCount += 1;
-        else pendingSubjectNames.push(nextSub.name);
+        else pendingSubjectNames.push(partnerSub.name);
 
         const jointTotal = mark1.total + mark2.total;
-        const jointFull = (sub.fullMarks || 100) + (nextSub.fullMarks || 100);
+        const jointFull = (primarySub.fullMarks || 100) + (partnerSub.fullMarks || 100);
         const evalRes = evaluateSubjectGradeAndPass(
           {
             cq: mark1.cq + mark2.cq,
@@ -362,24 +484,25 @@ export const resultService = {
           },
           {
             fullMarks: jointFull,
-            cq: (Number(sub.cq) || 0) + (Number(nextSub.cq) || 0),
-            mcq: (Number(sub.mcq) || 0) + (Number(nextSub.mcq) || 0),
-            practical: (Number(sub.practical) || 0) + (Number(nextSub.practical) || 0),
-            ca: (Number(sub.ca) || 0) + (Number(nextSub.ca) || 0),
-            passRules: sub.passRules || nextSub.passRules,
+            cq: (Number(primarySub.cq) || 0) + (Number(partnerSub.cq) || 0),
+            mcq: (Number(primarySub.mcq) || 0) + (Number(partnerSub.mcq) || 0),
+            practical: (Number(primarySub.practical) || 0) + (Number(partnerSub.practical) || 0),
+            ca: (Number(primarySub.ca) || 0) + (Number(partnerSub.ca) || 0),
+            passMarks: computeJointPassMarks(primarySub, partnerSub),
+            passRules: primarySub.passRules || partnerSub.passRules,
           },
           passMode,
         );
 
         if (!evalRes.isPassed) {
           failedCount++;
-          failedSubjects.push(`${sub.name} + ${nextSub.name}`);
+          failedSubjects.push(`${primarySub.name} + ${partnerSub.name}`);
         }
 
-        subjectMarks[sub.code] = {
-          subjectCode: sub.code,
-          subjectName: sub.name,
-          fullMarks: sub.fullMarks || 100,
+        subjectMarks[primarySub.code] = {
+          subjectCode: primarySub.code,
+          subjectName: primarySub.name,
+          fullMarks: primarySub.fullMarks || 100,
           cq: mark1.cq,
           mcq: mark1.mcq,
           practical: mark1.practical,
@@ -392,14 +515,14 @@ export const resultService = {
           passModeApplied: evalRes.passModeApplied,
           failedComponents: evalRes.failedComponents,
           isJointPass: true,
-          jointPairCode: nextSub.code,
-          jointPairName: nextSub.name,
+          jointPairCode: partnerSub.code,
+          jointPairName: partnerSub.name,
         };
 
-        subjectMarks[nextSub.code] = {
-          subjectCode: nextSub.code,
-          subjectName: nextSub.name,
-          fullMarks: nextSub.fullMarks || 100,
+        subjectMarks[partnerSub.code] = {
+          subjectCode: partnerSub.code,
+          subjectName: partnerSub.name,
+          fullMarks: partnerSub.fullMarks || 100,
           cq: mark2.cq,
           mcq: mark2.mcq,
           practical: mark2.practical,
@@ -412,8 +535,8 @@ export const resultService = {
           passModeApplied: evalRes.passModeApplied,
           failedComponents: evalRes.failedComponents,
           isJointPass: true,
-          jointPairCode: sub.code,
-          jointPairName: sub.name,
+          jointPairCode: primarySub.code,
+          jointPairName: primarySub.name,
         };
 
         totalObtained += jointTotal;
@@ -421,10 +544,10 @@ export const resultService = {
         mainGPPoints += evalRes.gradePoint;
         mainUnitsCount += 1;
 
-        processedCodes.add(sub.code);
-        processedCodes.add(nextSub.code);
-        processedNames.add(sub.name);
-        processedNames.add(nextSub.name);
+        processedCodes.add(primarySub.code);
+        processedCodes.add(partnerSub.code);
+        processedNames.add(primarySub.name);
+        processedNames.add(partnerSub.name);
       } else {
         const mark = getUniversalStudentMark({
           exam: examId,
