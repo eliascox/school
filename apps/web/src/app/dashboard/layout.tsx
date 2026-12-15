@@ -381,7 +381,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ? firebaseAuth.identity.email || firebaseAuth.identity.uid
           : null
       );
-      if (firebaseAuth.status === 'authenticated' && session === null) {
+      if (
+        firebaseAuth.status === 'authenticated' &&
+        session === null &&
+        !teacherAuthService.isExplicitLogoutActive()
+      ) {
         teacherAuthService
           .tryRestoreVerifiedCloudAdminSession()
           .then((restored) => {
@@ -445,6 +449,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // forbidden page is never painted, and allowed navigation never flashes a loader.
   const waitingForFirebaseRestore =
     session === null &&
+    !teacherAuthService.isExplicitLogoutActive() &&
     shouldPauseDashboardGuardForCloudRestore({
       hasSession: false,
       firebaseStatus: firebaseAuth.status,

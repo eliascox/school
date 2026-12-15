@@ -129,7 +129,12 @@ function LoginForm() {
       }
 
       // Auto-resume already-signed-in verified Firebase Cloud session (any of the 4 roles!)
-      if (roleParam !== 'teacher' && roleParam !== 'switch') {
+      if (
+        roleParam !== 'teacher' &&
+        roleParam !== 'switch' &&
+        searchParams.get('loggedOut') !== '1' &&
+        !teacherAuthService.isExplicitLogoutActive()
+      ) {
         teacherAuthService
           .tryRestoreVerifiedCloudAdminSession()
           .then((restored) => {
@@ -152,6 +157,8 @@ function LoginForm() {
     if (
       !shouldAutoResumeLoginPage({
         roleParam: searchParams.get('role'),
+        loggedOutParam: searchParams.get('loggedOut'),
+        explicitLogoutActive: teacherAuthService.isExplicitLogoutActive(),
         activeRole: 'unified',
         isLoading,
         firebaseReady: firebaseAuth.ready,

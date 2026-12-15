@@ -225,9 +225,9 @@ function SidebarContent({
     if (onClose) onClose();
   };
 
-  const handleLogout = () => {
-    teacherAuthService.logout();
-    window.location.href = '/login/';
+  const handleLogout = async () => {
+    await teacherAuthService.logout();
+    window.location.assign('/login/?loggedOut=1');
   };
 
   return (

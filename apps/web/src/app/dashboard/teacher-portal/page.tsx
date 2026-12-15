@@ -394,9 +394,9 @@ function TeacherPortalContent() {
     };
   }, [loadAllPortalData]);
 
-  const handleLogout = useCallback(() => {
-    teacherAuthService.logout();
-    router.push('/login');
+  const handleLogout = useCallback(async () => {
+    await teacherAuthService.logout();
+    router.replace('/login?loggedOut=1');
   }, [router]);
 
   const handleRefreshHomeworks = useCallback(() => {

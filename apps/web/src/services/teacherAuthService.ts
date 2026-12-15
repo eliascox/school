@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import { isFirebaseConfigured } from '@/lib/firebase';
 import { buildApiUrl } from '@/lib/apiOrigin';
 import { DESIGNATED_FIREBASE_ADMIN_UID } from '@/lib/firebaseAuthCore';
+import { firebaseAuthService } from './firebaseAuthService';
 import {
   getRoleHomeRoute,
   ROLE_LABELS_BN,
@@ -168,6 +169,10 @@ export const teacherAuthService = {
   // credentials repeatedly on their own devices until they explicitly click Logout.
   setSession: (session: UserSession) => {
     if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem('sms_explicit_logout_at');
+        sessionStorage.removeItem('sms_explicit_logout');
+      } catch {}
       const now = Date.now();
       const defaultTtlMs =
         session.authSource === 'firebase-cloud'
@@ -182,6 +187,20 @@ export const teacherAuthService = {
       sessionWithTiming.sig = computeSessionSignature(sessionWithTiming);
       localStorage.setItem('sms_current_session', JSON.stringify(sessionWithTiming));
       window.dispatchEvent(new Event('storage'));
+    }
+  },
+
+  isExplicitLogoutActive: (windowMs: number = 15_000): boolean => {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (sessionStorage.getItem('sms_explicit_logout') === '1') {
+        const ts = Number(localStorage.getItem('sms_explicit_logout_at') || '0');
+        if (!ts || Date.now() - ts <= windowMs) return true;
+      }
+      const ts = Number(localStorage.getItem('sms_explicit_logout_at') || '0');
+      return ts > 0 && Date.now() - ts <= windowMs;
+    } catch {
+      return false;
     }
   },
 
@@ -211,6 +230,7 @@ export const teacherAuthService = {
    */
   tryRestoreVerifiedCloudAdminSession: async (): Promise<UserSession | null> => {
     if (typeof window === 'undefined') return null;
+    if (teacherAuthService.isExplicitLogoutActive()) return null;
     const existing = teacherAuthService.getSession();
     if (existing) return existing;
     if (process.env.NODE_ENV === 'test' || !isFirebaseConfigured()) return null;
@@ -1908,28 +1928,38 @@ export const teacherAuthService = {
     return w.__smsCloudReconnect;
   },
 
-  // Logout (clears both local SchoolPro session & Firebase Cloud Auth session on shared PCs)
-  logout: () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('sms_current_session');
-      try {
-        sessionStorage.removeItem('sms_cloud_restore_checked');
-      } catch {}
-      window.dispatchEvent(new Event('storage'));
-      if (process.env.NODE_ENV !== 'test') {
+  // Logout (synchronously blocks cloud auto-resume and awaits Firebase/cookie teardown)
+  logout: async (): Promise<void> => {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem('sms_explicit_logout_at', String(Date.now()));
+    } catch {}
+    try {
+      sessionStorage.setItem('sms_explicit_logout', '1');
+      sessionStorage.removeItem('sms_cloud_restore_checked');
+    } catch {}
+    localStorage.removeItem('sms_current_session');
+    window.dispatchEvent(new Event('storage'));
+
+    if (process.env.NODE_ENV !== 'test') {
+      const clearRefreshCookie = (() => {
         try {
           const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-          void fetch(
+          return fetch(
             buildApiUrl('/api/auth/cloud-refresh', { settingsBackendUrl: apiBackendUrl }),
             { method: 'DELETE', credentials: 'include' }
           ).catch(() => {});
-        } catch {}
-        import('./firebaseSyncService')
-          .then(({ firebaseSyncService }) => {
-            firebaseSyncService.signOutCloudAdmin().catch(() => {});
-          })
-          .catch(() => {});
-      }
+        } catch {
+          return Promise.resolve();
+        }
+      })();
+
+      const clearFirebase = firebaseAuthService.signOutUser().catch(() => {});
+
+      await Promise.race([
+        Promise.allSettled([clearRefreshCookie, clearFirebase]),
+        new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+      ]);
     }
   },
 

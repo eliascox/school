@@ -79,6 +79,8 @@ export function shouldPauseDashboardGuardForCloudRestore(params: {
 
 export function shouldAutoResumeLoginPage(params: {
   roleParam: string | null;
+  loggedOutParam?: string | null;
+  explicitLogoutActive?: boolean;
   activeRole: 'super_admin' | 'admin' | 'accounts' | 'teacher' | 'unified';
   isLoading: boolean;
   firebaseReady: boolean;
@@ -86,6 +88,7 @@ export function shouldAutoResumeLoginPage(params: {
   firebaseAuthenticated?: boolean;
 }): boolean {
   if (params.isLoading) return false;
+  if (params.explicitLogoutActive || params.loggedOutParam === '1') return false;
   if (params.roleParam === 'teacher' || params.activeRole === 'teacher') return false;
   return params.firebaseReady && Boolean(params.firebaseIsAdmin || params.firebaseAuthenticated);
 }

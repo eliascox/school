@@ -815,9 +815,10 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
 
           {/* Logout Button */}
           <button
-            onClick={() => {
-              teacherAuthService.logout();
-              router.push('/login');
+            type="button"
+            onClick={async () => {
+              await teacherAuthService.logout();
+              router.replace('/login?loggedOut=1');
             }}
             className="min-w-[44px] min-h-[44px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center ml-1 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
             title={currentLang === 'bn' ? 'লগআউট' : 'Sign Out'}

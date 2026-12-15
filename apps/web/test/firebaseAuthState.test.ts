@@ -123,4 +123,30 @@ describe('firebaseAuthState — Deterministic Next.js 16 Provider State', () => 
       })
     ).toBe(true);
   });
+
+  it('prevents 1-click logout bounce-back by blocking auto-resume on loggedOut=1 or explicitLogoutActive', () => {
+    expect(
+      shouldAutoResumeLoginPage({
+        roleParam: null,
+        loggedOutParam: '1',
+        activeRole: 'unified',
+        isLoading: false,
+        firebaseReady: true,
+        firebaseIsAdmin: true,
+        firebaseAuthenticated: true,
+      })
+    ).toBe(false);
+
+    expect(
+      shouldAutoResumeLoginPage({
+        roleParam: null,
+        explicitLogoutActive: true,
+        activeRole: 'unified',
+        isLoading: false,
+        firebaseReady: true,
+        firebaseIsAdmin: true,
+        firebaseAuthenticated: true,
+      })
+    ).toBe(false);
+  });
 });
