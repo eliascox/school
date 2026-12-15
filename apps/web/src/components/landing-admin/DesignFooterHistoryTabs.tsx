@@ -131,8 +131,8 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
               }
               className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
             >
-              <option value="SolaimanLipi">SolaimanLipi (ডিফল্ট ক্লাসিক বাংলা)</option>
-              <option value="Hind Siliguri">Hind Siliguri (আধুনিক ও পরিচ্ছন্ন)</option>
+              <option value="Hind Siliguri">Hind Siliguri (ডিফল্ট — আধুনিক ও পরিচ্ছন্ন)</option>
+              <option value="SolaimanLipi">SolaimanLipi (ক্লাসিক বাংলা)</option>
               <option value="Noto Sans Bengali">Noto Sans Bengali (Google Standard)</option>
               <option value="Inter">Inter (ইন্টারন্যাশনাল)</option>
             </select>

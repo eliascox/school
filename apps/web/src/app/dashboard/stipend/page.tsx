@@ -424,7 +424,7 @@ export default function StipendPage() {
             printOrientation === 'landscape' ? 'max-w-[297mm]' : 'max-w-[210mm]'
           }`}
           style={{
-            fontFamily: "'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Arial', sans-serif"
+            fontFamily: "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Arial', sans-serif"
           }}
         >
           {/* ─── 1. INSTITUTIONAL HEADER (উপরে সুন্দর প্রাতিষ্ঠানিক হেডার) ───── */}

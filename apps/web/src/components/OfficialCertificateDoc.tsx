@@ -56,7 +56,7 @@ const CURSIVE_FONT_STACK =
 const EDITORIAL_SERIF_STACK =
   "'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', 'Hind Siliguri', serif";
 const BENGALI_PAD_FONT_STACK =
-  "'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Hind Siliguri', 'Times New Roman', serif";
+  "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif";
 
 export interface OfficialCertificateDocProps {
   cert: CertificateRecord;

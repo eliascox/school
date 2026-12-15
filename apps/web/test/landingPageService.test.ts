@@ -31,7 +31,7 @@ describe('landingPageService CMS tests', () => {
     const config = landingPageService.getPublishedConfig();
     expect(config.header.schoolName).toBe('বরইতলী উচ্চ বিদ্যালয়');
     expect(config.sections.length).toBeGreaterThan(5);
-    expect(config.theme.fontFamily).toBe('SolaimanLipi');
+    expect(config.theme.fontFamily).toBe('Hind Siliguri');
   });
 
   it('saves draft config and detects changes against published', () => {

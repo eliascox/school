@@ -258,7 +258,7 @@ export default function SchoolPadWrapper({
           minHeight: '297mm',
           height: '297mm',
           boxSizing: 'border-box',
-          fontFamily: "'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Hind Siliguri', 'Times New Roman', serif",
+          fontFamily: "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif",
         }}
       >
         {/* ─── 1. UPLOADED PDF / IMAGE PAD TEMPLATE BACKGROUND ─────────── */}

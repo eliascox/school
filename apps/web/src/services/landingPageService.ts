@@ -901,7 +901,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     backgroundColor: '#ffffff',
     cardBgColor: '#ffffff',
     textColor: '#0f172a',
-    fontFamily: 'SolaimanLipi',
+    fontFamily: 'Hind Siliguri',
     borderRadius: 'lg',
     containerWidth: 'wide',
     sectionSpacing: 'normal',
