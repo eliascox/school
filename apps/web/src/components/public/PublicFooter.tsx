@@ -207,13 +207,13 @@ export default function PublicFooter({
             <div className="bg-white dark:bg-slate-900/90 rounded-2xl p-3.5 border border-slate-200/90 dark:border-slate-800 space-y-2 text-xs shadow-2xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">EIIN নম্বর:</span>
-                <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400 font-mono">
+                <span className="font-bold text-[#0B5D3B] dark:text-emerald-400 font-sans tabular-nums">
                   {info.eiin}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-600 dark:text-slate-300">স্কুল কোড:</span>
-                <span className="font-bold text-slate-900 dark:text-white font-mono">
+                <span className="font-bold text-slate-900 dark:text-white font-sans tabular-nums">
                   {info.schoolCode}
                 </span>
               </div>

@@ -297,7 +297,7 @@ export default function PublicHero({
             {eiinDisplay && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/55 border border-white/15 backdrop-blur-xs">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                <span>EIIN: <strong className="font-mono text-white">{eiinDisplay}</strong></span>
+                <span>EIIN: <strong className="font-sans tabular-nums text-white">{eiinDisplay}</strong></span>
               </span>
             )}
             {estdDisplay && (

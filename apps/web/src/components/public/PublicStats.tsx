@@ -406,16 +406,16 @@ export default function PublicStats({
                   {item.icon}
                 </div>
 
-                <div className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-mono">
+                <div className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-sans tabular-nums">
                   <span>{item.number}</span>
                   {item.suffix && (
-                    <span className="text-lg sm:text-2xl font-extrabold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">
+                    <span className="text-lg sm:text-2xl font-bold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">
                       {item.suffix}
                     </span>
                   )}
                 </div>
 
-                <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white mt-2">
+                <h3 className="text-xs sm:text-base font-bold text-slate-900 dark:text-white mt-2">
                   {item.label}
                 </h3>
                 <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
@@ -443,12 +443,12 @@ export default function PublicStats({
                   {item.icon}
                 </div>
 
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-mono">
+                <div className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-baseline justify-center font-sans tabular-nums">
                   <span>{toBanglaDigits(item.count)}</span>
                   <span className="text-base font-bold text-[#0B5D3B] dark:text-emerald-400 ml-0.5">+</span>
                 </div>
 
-                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white mt-2">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-2">
                   {item.name}
                 </h3>
                 <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 tracking-wider uppercase mt-0.5">

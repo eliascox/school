@@ -174,7 +174,7 @@ export function PublicPortalHeader({
                 {eiin && (
                   <>
                     <span className="text-slate-300 dark:text-slate-700 shrink-0">•</span>
-                    <span className="font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                    <span className="font-sans tabular-nums font-bold text-slate-600 dark:text-slate-300 shrink-0">
                       EIIN: {formatPortalNumber(eiin, lang)}
                     </span>
                   </>

@@ -98,7 +98,7 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
                     </div>
                   </div>
                   {eiin && (
-                    <span className="text-[11px] font-extrabold font-mono text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
+                    <span className="text-[11px] font-bold font-sans tabular-nums text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
                       EIIN: {eiin}
                     </span>
                   )}
@@ -239,7 +239,7 @@ export default function PublicAbout({ settings, aboutConfig }: PublicAboutProps)
                 {eiin && (
                   <>
                     <span aria-hidden="true">•</span>
-                    <span className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">
+                    <span className="font-sans tabular-nums font-bold text-[#0B5D3B] dark:text-emerald-400">
                       EIIN: {eiin}
                     </span>
                   </>
