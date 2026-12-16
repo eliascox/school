@@ -29,6 +29,7 @@ import {
   SlidersHorizontal,
   MoreHorizontal,
   GraduationCap,
+  PenLine,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -112,6 +113,7 @@ const INITIAL_ADD_FORM: AddTeacherPayload = {
   bloodGroup: '',
   subjectSpecialty: '',
   photoUrl: '',
+  signatureUrl: '',
 };
 
 function TeacherManagementContent() {
@@ -331,6 +333,7 @@ function TeacherManagementContent() {
       bloodGroup: t.bloodGroup || '',
       subjectSpecialty: t.subjectSpecialty || '',
       photoUrl: t.photoUrl || '',
+      signatureUrl: t.signatureUrl || '',
       password: '',
     });
     setShowEditTeacherModal(true);
@@ -492,6 +495,7 @@ function TeacherManagementContent() {
       bloodGroup: addForm.bloodGroup || undefined,
       subjectSpecialty: addForm.subjectSpecialty.trim() || undefined,
       photoUrl: addForm.photoUrl || undefined,
+      signatureUrl: addForm.signatureUrl || undefined,
     });
     if (res.success) {
       showAlert('success', res.message);
@@ -543,6 +547,7 @@ function TeacherManagementContent() {
       bloodGroup: editTeacherData.bloodGroup || undefined,
       subjectSpecialty: editTeacherData.subjectSpecialty?.trim() || undefined,
       photoUrl: editTeacherData.photoUrl || undefined,
+      signatureUrl: editTeacherData.signatureUrl || '',
     });
     if (res.success) {
       showAlert('success', res.message);
@@ -1056,6 +1061,7 @@ function TeacherManagementContent() {
                           <th className="px-4 py-3">পদবী ও শ্রেণি দায়িত্ব</th>
                           <th className="px-4 py-3">বরাদ্দকৃত বিষয় ও ক্লাস লোড</th>
                           <th className="px-4 py-3">মোবাইল (লগইন) ও স্ট্যাটাস</th>
+                          <th className="px-4 py-3 text-center">নমুনা স্বাক্ষর</th>
                           <th className="px-4 py-3 text-right print:hidden">দ্রুত অ্যাকশন</th>
                         </tr>
                       </thead>
@@ -1248,7 +1254,35 @@ function TeacherManagementContent() {
                                 </div>
                               </td>
 
-                              {/* 5. Quick Actions */}
+                              {/* 5. Specimen Signature */}
+                              <td className="px-4 py-3 align-middle text-center">
+                                {t.signatureUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModalFor(t)}
+                                    className="inline-flex flex-col items-center justify-center px-2 py-1 bg-white rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B] transition cursor-pointer print:border-slate-300"
+                                    title="স্বাক্ষর পরিবর্তন করতে ক্লিক করুন"
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={t.signatureUrl}
+                                      alt={`${t.name} স্বাক্ষর`}
+                                      className="h-7 max-w-[110px] object-contain"
+                                    />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModalFor(t)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-[#0B5D3B] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-dashed border-slate-200 dark:border-slate-700 transition cursor-pointer print:hidden"
+                                    title="স্বাক্ষর যুক্ত করুন"
+                                  >
+                                    <PenLine size={11} /> যুক্ত করুন
+                                  </button>
+                                )}
+                              </td>
+
+                              {/* 6. Quick Actions */}
                               <td className="px-4 py-3 align-top text-right print:hidden">
                                 <div className="inline-flex items-center justify-end gap-1">
                                   <button
@@ -1396,6 +1430,15 @@ function TeacherManagementContent() {
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300">
                                 <Clock size={10} className="text-[#0B5D3B] dark:text-emerald-400" />
                                 {toBanglaDigits(weeklyPeriods)} পিরিয়ড/সপ্তাহ
+                              </span>
+                            )}
+                            {t.signatureUrl ? (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold">
+                                <PenLine size={10} /> স্বাক্ষর সংযুক্ত
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-semibold">
+                                <PenLine size={10} /> স্বাক্ষর নেই
                               </span>
                             )}
                           </div>

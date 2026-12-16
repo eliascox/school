@@ -1626,7 +1626,11 @@ class FirebaseSyncService {
                 return t;
               });
               localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
-              localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
+              // Signature images live only in sms_rbac_teachers (avoid doubling localStorage usage)
+              localStorage.setItem(
+                'sms_teachers_list',
+                JSON.stringify(mergedTeachers.map(({ signatureUrl: _sig, ...rest }) => rest)),
+              );
             }
           },
         },
@@ -3877,7 +3881,7 @@ class FirebaseSyncService {
       const firestore = db as Firestore;
       const allowed = new Set([
         'id', 'name', 'designation', 'subject', 'qualification',
-        'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo',
+        'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo', 'signatureUrl',
         'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash', 'uid',
         'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
         'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
@@ -4682,7 +4686,11 @@ class FirebaseSyncService {
         });
         try {
           localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
-          localStorage.setItem('sms_teachers_list', JSON.stringify(mergedTeachers));
+          // Signature images live only in sms_rbac_teachers (avoid doubling localStorage usage)
+          localStorage.setItem(
+            'sms_teachers_list',
+            JSON.stringify(mergedTeachers.map(({ signatureUrl: _sig, ...rest }: any) => rest)),
+          );
         } catch {}
       }
 

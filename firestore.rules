@@ -86,6 +86,7 @@ rules_version = '2';
 //     - address: string (optional, <= 400), salary, basicSalary: string (<= 40) | number (0..10000000) (optional)
 //     - email: email string | '' (optional, <= 160)
 //     - photoUrl, photo: media/path string (optional, <= 500000)
+//     - signatureUrl: media/path string (optional, <= 200000)
 //     - status: 'active' | 'inactive' (optional), mustChangePassword: bool (optional)
 //     - passwordHash: string (optional, <= 256) [plaintext 'password' & 'role' disallowed]
 //     - uid, schoolId: string (optional, <= 128), updatedAt: timestamp (optional), createdAt: timestamp (optional, immutable)
@@ -559,7 +560,7 @@ service cloud.firestore {
       // Strictly disallow plaintext 'password' and self-assignable 'role' fields
       let allowed = [
         'id', 'name', 'designation', 'subject', 'qualification',
-        'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo',
+        'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo', 'signatureUrl',
         'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash',
         'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
         'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
@@ -579,6 +580,7 @@ service cloud.firestore {
              isOptStr(data, 'dob', 0, 40) &&
              (!('photoUrl' in data) || isValidMediaOrPath(data.photoUrl, 500000)) &&
              (!('photo' in data) || isValidMediaOrPath(data.photo, 500000)) &&
+             (!('signatureUrl' in data) || isValidMediaOrPath(data.signatureUrl, 200000)) &&
              (!('status' in data) || data.status in ['active', 'inactive']) &&
              isOptStr(data, 'isClassTeacherOf', 0, 100) &&
              isOptBool(data, 'mustChangePassword') &&

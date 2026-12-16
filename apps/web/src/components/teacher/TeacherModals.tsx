@@ -32,6 +32,7 @@ import {
   TeacherRecord,
 } from '@/services/teacherRBACService';
 import { compressImage } from '@/lib/imageUtils';
+import { TeacherSignatureField } from './TeacherSignatureField';
 import {
   BLOOD_GROUP_OPTIONS,
   TEACHER_DESIGNATION_PRESETS,
@@ -54,6 +55,7 @@ export interface AddTeacherPayload {
   bloodGroup: string;
   subjectSpecialty: string;
   photoUrl: string;
+  signatureUrl?: string;
 }
 
 export interface EditTeacherPayload {
@@ -71,6 +73,7 @@ export interface EditTeacherPayload {
   bloodGroup?: string;
   subjectSpecialty?: string;
   photoUrl?: string;
+  signatureUrl?: string;
 }
 
 const INPUT_CLASS =
@@ -237,6 +240,12 @@ export function AddTeacherModal({
             name={form.name}
             photoUrl={form.photoUrl}
             onPhotoChange={(photoUrl) => setForm((prev) => ({ ...prev, photoUrl }))}
+          />
+
+          <TeacherSignatureField
+            value={form.signatureUrl}
+            teacherName={form.name}
+            onChange={(signatureUrl) => setForm((prev) => ({ ...prev, signatureUrl }))}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -645,6 +654,12 @@ export function EditTeacherModal({
             onPhotoChange={(photoUrl) => setData({ ...data, photoUrl })}
           />
 
+          <TeacherSignatureField
+            value={data.signatureUrl}
+            teacherName={data.name}
+            onChange={(signatureUrl) => setData({ ...data, signatureUrl })}
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className={LABEL_CLASS}>শিক্ষকের পূর্ণ নাম *</label>
@@ -1030,6 +1045,30 @@ export function ViewTeacherModal({
                   </strong>
                 </div>
               </>
+            )}
+          </div>
+
+          {/* Official Specimen Signature */}
+          <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
+            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block mb-1.5">
+              নমুনা স্বাক্ষর (Specimen Signature)
+            </span>
+            {teacher.signatureUrl ? (
+              <div className="inline-flex flex-col items-center px-4 pt-1 pb-1 bg-white rounded-lg border border-slate-200 min-w-[180px]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={teacher.signatureUrl}
+                  alt={`${teacher.name} এর স্বাক্ষর`}
+                  className="max-h-14 max-w-[240px] object-contain"
+                />
+                <div className="w-full border-t border-dashed border-slate-400 mt-0.5 pt-0.5 text-center text-[10px] font-semibold text-slate-600">
+                  {teacher.name}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-400 font-medium">
+                স্বাক্ষর এখনও যুক্ত করা হয়নি — “সম্পাদনা” থেকে যুক্ত করুন।
+              </p>
             )}
           </div>
 

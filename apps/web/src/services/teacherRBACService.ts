@@ -14,6 +14,8 @@ export interface TeacherRecord {
   designation: string;
   dob: string; // YYYY-MM-DD
   photoUrl?: string;
+  /** Transparent PNG data URL of the teacher's specimen signature (optional). */
+  signatureUrl?: string;
   qualification?: string; // e.g. এম.এসসি, বি.এড
   indexNo?: string; // MPO / Index No
   joiningDate?: string; // YYYY-MM-DD
@@ -89,6 +91,7 @@ class TeacherRBACService {
           mustChangePassword: t.mustChangePassword !== undefined ? t.mustChangePassword : true,
           createdAt: t.createdAt || new Date().toISOString(),
           photoUrl: t.photoUrl || undefined,
+          signatureUrl: t.signatureUrl || undefined,
           qualification: t.qualification || undefined,
           indexNo: t.indexNo || undefined,
           joiningDate: t.joiningDate || undefined,
