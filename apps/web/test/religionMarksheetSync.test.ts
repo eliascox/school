@@ -43,6 +43,13 @@ import {
   getReligionSubjectKeys,
 } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
+import {
+  DEFAULT_TABULATION_COLUMNS,
+  buildTabulationExcelRows,
+  buildTabulationRow,
+  type TabulationSubjectSpec,
+} from '@/lib/tabulationStudioUtils';
+import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 
 describe('Religion Marks Isolation, Exact Naming, and Marksheet Sync (Muslim & Hindu)', () => {
   beforeEach(() => {
@@ -189,6 +196,51 @@ describe('Religion Marks Isolation, Exact Naming, and Marksheet Sync (Muslim & H
     });
     expect(hinduRes?.subjectMarks['112']?.subjectName).toBe('হিন্দু ধর্ম ও নৈতিক শিক্ষা');
     expect(hinduRes?.subjectMarks['112']?.totalMarks).toBe(91);
+
+    // 4. Tabulation Sheet maps Hindu (112) & Muslim (111) onto the unified Religion column (111) cleanly!
+    const classSubjects: TabulationSubjectSpec[] = getActiveCurriculumSubjects('6th', 'সাধারণ').map(
+      (s) => ({
+        code: s.code,
+        name: s.name,
+        fullMarks: s.fullMarks || 100,
+        cqFull: s.cq ?? 0,
+        mcqFull: s.mcq ?? 0,
+        practicalFull: s.practical ?? 0,
+        caFull: s.ca ?? 0,
+        isJointPass: Boolean(s.isJointPass),
+        jointPairCode: s.jointPairCode,
+        category: s.category,
+      }),
+    );
+    const relCol = classSubjects.find((s) => s.code === '111')!;
+    expect(relCol).toBeDefined();
+
+    const hinduTabRow = buildTabulationRow(
+      {
+        id: hinduProfile.id,
+        roll: hinduProfile.roll,
+        name: hinduProfile.name,
+        gradeKey: '6th',
+        sectionNorm: 'A',
+        groupBn: 'সাধারণ',
+        optionalSubject: hinduProfile.optionalSubject,
+        religion: 'Hindu',
+      },
+      hinduRes,
+      classSubjects,
+    );
+    expect(hinduTabRow.subjectMarksMap[relCol.code]?.total).toBe(91);
+    expect(hinduTabRow.subjectMarksMap[relCol.code]?.grade).toBe('A+');
+    expect(hinduTabRow.totalObtained).toBe(91);
+
+    const excelRows = buildTabulationExcelRows({
+      rows: [hinduTabRow],
+      subjects: classSubjects,
+      lang: 'bn',
+      columns: DEFAULT_TABULATION_COLUMNS,
+    });
+    expect(excelRows.length).toBe(1);
+    expect(Object.values(excelRows[0]).some((v) => String(v).includes('৯১') || v === 91)).toBe(true);
   });
 
   it('does not allow a stale zero-mark sheet to shadow real non-zero religion marks saved under legacy aliases', () => {

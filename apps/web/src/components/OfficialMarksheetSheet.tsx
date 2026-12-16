@@ -845,7 +845,7 @@ function MarksheetSheetCardInner({
     showWatermark !== undefined ? showWatermark : settings?.showWatermark !== false;
 
   const isCompactTable = (data?.subjects?.length || 0) >= 11;
-  const cellPadY = isCompactTable ? 'py-[3.5px]' : 'py-[5.5px]';
+  const cellPadY = isCompactTable ? 'py-[3px]' : 'py-[4.5px]';
   const isClass9or10 = student.grade === '9th' || student.grade === '10th';
   const percentageVal =
     data?.totalFull > 0 ? Number(((data.totalObtained / data.totalFull) * 100).toFixed(1)) : 0;
@@ -915,11 +915,12 @@ function MarksheetSheetCardInner({
       style={{
         width: '210mm',
         maxWidth: '100%',
-        minHeight: '297mm',
-        padding: '11mm',
+        height: '297mm',
+        padding: '9mm',
         boxSizing: 'border-box',
         position: 'relative',
         background: '#ffffff',
+        overflow: 'hidden',
       }}
     >
       {/* ── CUSTOM PNG BORDER OVERLAY ── */}
@@ -943,10 +944,10 @@ function MarksheetSheetCardInner({
 
       {/* ── INNER OFFICIAL A4 DOCUMENT FRAME ── */}
       <div
-        className="h-full min-h-[275mm] print:min-h-0 print:h-full flex flex-col justify-between relative z-10"
+        className="h-full flex flex-col justify-between relative z-10 overflow-hidden"
         style={{
           border: useCustomPngBorder ? 'none' : `2.2px solid ${palette.outerBorderColor}`,
-          padding: useCustomPngBorder ? '4mm' : '3.5mm',
+          padding: useCustomPngBorder ? '4mm' : '3mm',
         }}
       >
         {/* Inner Hairline Double Frame & Ornamental Corner L-Brackets */}
@@ -1022,12 +1023,9 @@ function MarksheetSheetCardInner({
         {/* ══ TOP & BODY CONTENT ══ */}
         <div className="relative z-10 px-2 pt-1.5">
           {/* 1. SERVER-SYNCED 4-LINE SCHOOL IDENTITY BANNER */}
-          <div className="mb-2.5">
-            <div className="flex items-center justify-center gap-3.5">
-              <div
-                className="w-14 h-14 sm:w-[60px] sm:h-[60px] rounded-full flex items-center justify-center overflow-hidden shrink-0 bg-white p-1"
-                style={{ border: `1.5px solid ${palette.innerBorderColor}` }}
-              >
+          <div className="mb-2">
+            <div className="relative flex items-center justify-center min-h-[76px] sm:pl-[86px] sm:pr-[86px] print:pl-[86px] print:pr-[86px]">
+              <div className="w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] print:w-[78px] print:h-[78px] sm:absolute sm:left-1 print:absolute print:left-1 top-1/2 sm:-translate-y-1/2 print:-translate-y-1/2 flex items-center justify-center shrink-0 bg-transparent">
                 {settings?.schoolLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1036,14 +1034,11 @@ function MarksheetSheetCardInner({
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <div
-                    className="w-full h-full rounded-full flex flex-col items-center justify-center p-1"
-                    style={{ border: `1px solid ${palette.outerBorderColor}` }}
-                  >
-                    <span className="text-[10px] font-bold" style={{ color: palette.innerBorderColor }}>
+                  <div className="w-full h-full flex flex-col items-center justify-center p-1">
+                    <span className="text-xs font-bold" style={{ color: palette.innerBorderColor }}>
                       ★
                     </span>
-                    <span className="text-[9px] font-black tracking-tighter text-slate-950">
+                    <span className="text-[10px] font-black tracking-tighter text-slate-950">
                       {schoolInitials}
                     </span>
                   </div>
@@ -1144,8 +1139,8 @@ function MarksheetSheetCardInner({
               </div>
             </div>
 
-            {/* Student Identity Grid (clears top-right grading scale cleanly) */}
-            <div className="py-1.5 px-2.5 text-[10.5px] font-bold grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 sm:mr-[132px] print:mr-[132px] bg-slate-50/70 border border-slate-300">
+            {/* Student Identity Grid (clean borderless & unshaded, clears top-right grading scale) */}
+            <div className="py-1 px-0.5 text-[10.5px] font-bold grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 sm:mr-[132px] print:mr-[132px] bg-transparent border-0">
               <div className="space-y-1">
                 <div className="flex items-baseline">
                   <span className="w-[86px] text-slate-600 font-bold shrink-0">Student&apos;s Name</span>
@@ -1501,7 +1496,7 @@ function MarksheetSheetCardInner({
           </div>
 
           {/* 5. ATTENDANCE, CO-CURRICULAR CONDUCT & ACADEMIC EVALUATION (BALANCED A4 LOWER SECTION) */}
-          <div className="mt-3 grid grid-cols-12 gap-2.5">
+          <div className="mt-2.5 grid grid-cols-12 gap-2.5">
             {/* Left Panel: Attendance & Promotion Record */}
             <div className="col-span-5 border border-slate-800 bg-white overflow-hidden flex flex-col">
               <div
@@ -1617,20 +1612,10 @@ function MarksheetSheetCardInner({
               </div>
             </div>
           </div>
-
-          {/* 6. COMPACT OFFICIAL TRANSCRIPT LEGEND & NOTE */}
-          <div className="mt-2.5 px-2.5 py-1.5 bg-slate-50/90 border border-slate-300 text-[8px] text-slate-700 leading-relaxed flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-            <span>
-              <strong className="text-slate-900 uppercase">Note:</strong> Pass Mark is <strong>33%</strong> in each subject (Joint pass applies to Bangla 1st+2nd &amp; English 1st+2nd). 4th Subject GP above <strong>2.00</strong> adds to Final GPA (max <strong>5.00</strong>).
-            </span>
-            <span className="font-mono font-bold text-slate-600">
-              Official Computer-Generated Transcript
-            </span>
-          </div>
         </div>
 
-        {/* ══ 7. OFFICIAL QR VERIFICATION & THREE-SIGNATURE FOOTER ══ */}
-        <div className="relative z-10 px-2 pb-1.5 pt-2.5">
+        {/* ══ 6. OFFICIAL QR VERIFICATION & THREE-SIGNATURE FOOTER ══ */}
+        <div className="relative z-10 px-2 pb-1.5 pt-2">
           <div className="flex items-end justify-between gap-4">
             {/* Synchronous Vector QR Verification Seal */}
             {qrData ? (

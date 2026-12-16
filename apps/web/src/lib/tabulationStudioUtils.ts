@@ -13,7 +13,7 @@ import {
 } from '@/services/settingsService';
 import type { Student } from '@/services/studentService';
 import type { StudentExamResult, SubjectMarkEntry } from '@/services/resultService';
-import { getStudentReligion, type ReligionType } from '@/lib/religionUtils';
+import { getStudentReligion, isReligionSubject, type ReligionType } from '@/lib/religionUtils';
 import { toAsciiDigits, toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
   RANK_GRADE_BN_MAP,
@@ -377,6 +377,9 @@ export function buildTabulationRow(
 ): TabulationRow {
   const subjectMarksMap: Record<string, TabulationCellMark> = {};
   const specByCode = new Map(configuredSubjects.map((s) => [s.code, s]));
+  const religionColSpec = configuredSubjects.find((s) =>
+    isReligionSubject(`${s.code} ${s.name}`),
+  );
 
   const mapEntry = (
     entry: SubjectMarkEntry,
@@ -403,7 +406,17 @@ export function buildTabulationRow(
 
   if (evaluated) {
     for (const [code, entry] of Object.entries(evaluated.subjectMarks || {})) {
-      subjectMarksMap[code] = mapEntry(entry, false, specByCode.get(code));
+      const matchedSpec = specByCode.get(code);
+      subjectMarksMap[code] = mapEntry(entry, false, matchedSpec);
+      // Map faith-specific religion marks (e.g. Hindu 112, Buddhist 113, Christian 114)
+      // onto the unified Tabulation Sheet Religion column (e.g. 111) so they display & sum cleanly.
+      if (
+        religionColSpec &&
+        code !== religionColSpec.code &&
+        isReligionSubject(`${code} ${entry.subjectName}`)
+      ) {
+        subjectMarksMap[religionColSpec.code] = mapEntry(entry, false, religionColSpec);
+      }
     }
     if (evaluated.optionalSubjectMark) {
       const opt = evaluated.optionalSubjectMark;
