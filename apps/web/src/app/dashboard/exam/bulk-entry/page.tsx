@@ -847,10 +847,10 @@ export default function BulkMarkEntryPage() {
               const val = Number(parts[hIdx]) || 0;
               if (h.includes(sub.name) || h.includes(sub.code)) {
                 foundInHeader = true;
-                if (h.includes('(CQ)') || h.includes('_CQ') || h.includes('CQ') || h.includes('লিখিত')) {
-                  cqVal = val;
-                } else if (h.includes('(MCQ)') || h.includes('_MCQ') || h.includes('MCQ') || h.includes('এমসিকিউ')) {
+                if (h.includes('(MCQ)') || h.includes('_MCQ') || h.includes('MCQ') || h.includes('এমসিকিউ')) {
                   mcqVal = val;
+                } else if (h.includes('(CQ)') || h.includes('_CQ') || h.includes('CQ') || h.includes('লিখিত')) {
+                  cqVal = val;
                 } else if (h.includes('(Practical)') || h.includes('_Pr') || h.includes('Practical') || h.includes('ব্যবহারিক')) {
                   prVal = val;
                 } else if (h.includes('(Total)') || h.includes('Total') || h.includes('মোট')) {
