@@ -32,6 +32,10 @@ import {
 import { getAllSubjectAliases, getUniversalStudentMark } from '@/lib/markStorageUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import {
+  getSyncedExamSetup,
+  useAcademicSetupSync,
+} from '@/lib/academicSetupSync';
+import {
   candidateMarkKeys,
   canonicalMarkKeysForSubject,
   enqueueGroupForGrade,
@@ -97,12 +101,19 @@ const calculateGP = (obtained: number, full: number) => {
 
 export default function BulkMarkEntryPage() {
   const [mounted, setMounted] = useState(false);
-  const [examOptions, setExamOptions] = useState<string[]>([...STANDARD_BENGALI_EXAM_TITLES]);
-  const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState('6th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState('A');
   const [selectedGroup, setSelectedGroup] = useState<'science' | 'humanities' | 'commerce'>('science');
   const [entryMode, setEntryMode] = useState<'breakdown' | 'total'>('breakdown');
+  const userPickedExamRef = useRef(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [session, setSession] = useState<UserSession | null>(null);
@@ -128,26 +139,42 @@ export default function BulkMarkEntryPage() {
     }
     setSession(s);
 
-    const refreshExams = () => {
-      const activeTitles = examService
-        .getActiveExams()
-        .map((e) => e.title?.trim())
-        .filter((t): t is string => Boolean(t));
-      const unified = resolveUnifiedExamOptions(activeTitles);
-      if (unified.length > 0) {
-        setExamOptions(unified);
-        setSelectedExam((prev) => (unified.includes(prev) ? prev : unified[0]));
+    let urlExamParam: string | null = null;
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const exParam = urlParams.get('exam');
+      const g = urlParams.get('grade');
+      const b = urlParams.get('branch');
+      if (exParam) urlExamParam = decodeURIComponent(exParam).trim();
+      if (g) setSelectedGrade(g);
+      if (b) setSelectedBranch(b);
+    }
+
+    const syncExamSelection = () => {
+      const snap = getSyncedExamSetup();
+      if (urlExamParam && snap.examOptions.includes(urlExamParam)) {
+        userPickedExamRef.current = true;
+        setSelectedExam(urlExamParam);
+        return;
       }
+      setSelectedExam((prev) => {
+        if (userPickedExamRef.current && snap.examOptions.includes(prev)) {
+          return prev;
+        }
+        return snap.defaultActiveExam;
+      });
     };
-    refreshExams();
+    syncExamSelection();
 
     const onWorkspaceUpdate = () => {
-      refreshExams();
+      syncExamSelection();
       setWorkspaceTick((t) => t + 1);
     };
+    window.addEventListener('sms_exam_setup_changed', syncExamSelection);
     window.addEventListener('sms_workspace_synced', onWorkspaceUpdate);
     window.addEventListener('storage', onWorkspaceUpdate);
     return () => {
+      window.removeEventListener('sms_exam_setup_changed', syncExamSelection);
       window.removeEventListener('sms_workspace_synced', onWorkspaceUpdate);
       window.removeEventListener('storage', onWorkspaceUpdate);
     };
@@ -194,17 +221,28 @@ export default function BulkMarkEntryPage() {
   };
 
   useEffect(() => {
-    if (selectedGrade === '9th' || selectedGrade === '10th') {
-      if (selectedBranch === 'A' || selectedBranch === 'B' || selectedBranch === 'C') {
-        setSelectedGroup('science');
-        setSelectedBranch('Science');
-      }
-    } else {
-      if (['Science', 'Humanities', 'Commerce', 'বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].includes(selectedBranch)) {
-        setSelectedBranch('A');
-      }
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
     }
-  }, [selectedGrade, selectedBranch]);
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade === '9th' || selectedGrade === '10th') {
+      const validGroupCodes = groupsForGrade.map((g) => g.code);
+      if (!validGroupCodes.includes(selectedGroup)) {
+        const firstGroup = groupsForGrade[0];
+        if (firstGroup) {
+          setSelectedGroup(firstGroup.code);
+          setSelectedBranch(firstGroup.branch);
+        }
+      } else if (!['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
+        const matched = groupsForGrade.find((g) => g.code === selectedGroup) || groupsForGrade[0];
+        if (matched) setSelectedBranch(matched.branch);
+      }
+    } else if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+      setSelectedBranch(sectionValuesForGrade[0]);
+    }
+  }, [selectedGrade, selectedBranch, selectedGroup, sectionValuesForGrade, groupsForGrade]);
 
   const subjects = useMemo(
     () => getDynamicConfiguredSubjects(selectedGrade, selectedGroup),
@@ -676,7 +714,49 @@ export default function BulkMarkEntryPage() {
 
     const header = headerCols.map(c => `"${c}"`).join(',');
 
-    const body = studentRows.map(r => {
+    const sampleGroupLabel = isClass9or10
+      ? selectedGroup === 'science'
+        ? 'বিজ্ঞান'
+        : selectedGroup === 'humanities'
+          ? 'মানবিক'
+          : 'ব্যবসায় শিক্ষা'
+      : 'সাধারণ';
+
+    const sourceRows: StudentBulkRow[] =
+      studentRows.length > 0
+        ? studentRows
+        : [
+            {
+              id: 'sample-1',
+              roll: '01',
+              name: 'নমুনা শিক্ষার্থী ১',
+              religion: 'Islam' as ReligionType,
+              group: sampleGroupLabel,
+              marks: {},
+              subjectBreakdown: {},
+              totalObtained: 0,
+              totalFull: 0,
+              gpa: 0,
+              grade: 'F',
+              hasFailed: false,
+            },
+            {
+              id: 'sample-2',
+              roll: '02',
+              name: 'নমুনা শিক্ষার্থী ২',
+              religion: 'Islam' as ReligionType,
+              group: sampleGroupLabel,
+              marks: {},
+              subjectBreakdown: {},
+              totalObtained: 0,
+              totalFull: 0,
+              gpa: 0,
+              grade: 'F',
+              hasFailed: false,
+            },
+          ];
+
+    const body = sourceRows.map(r => {
       const rowCols: string[] = [`"${r.roll}"`, `"${r.name}"`, `"${r.religion}"`];
       if (type === 'breakdown') {
         subjects.forEach(s => {
@@ -696,9 +776,12 @@ export default function BulkMarkEntryPage() {
     }).join('\n');
 
     const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(header + '\n' + body);
+    const scopeSlug = isClass9or10
+      ? `${selectedGrade}_${selectedGroup}`
+      : `${selectedGrade}_Section_${selectedBranch}`;
     const link = document.createElement('a');
     link.setAttribute('href', csvContent);
-    link.setAttribute('download', `Bulk_Marks_${selectedGrade}_${selectedBranch}_${selectedGroup}_${type}.csv`);
+    link.setAttribute('download', `Bulk_Marks_${scopeSlug}_${type}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -955,7 +1038,10 @@ export default function BulkMarkEntryPage() {
             <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Exam)</label>
             <select
               value={selectedExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
+              onChange={(e) => {
+                userPickedExamRef.current = true;
+                setSelectedExam(e.target.value);
+              }}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               {examOptions.map((examTitle) => (
@@ -990,19 +1076,17 @@ export default function BulkMarkEntryPage() {
               onChange={(e) => handleGroupBranchChange(e.target.value)}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
-              {isClass9or10 ? (
-                <>
-                  <option value="science">🧪 বিজ্ঞান বিভাগ (Science Group)</option>
-                  <option value="humanities">📚 মানবিক বিভাগ (Humanities Group)</option>
-                  <option value="commerce">💼 ব্যবসায় শিক্ষা বিভাগ (Commerce Group)</option>
-                </>
-              ) : (
-                <>
-                  <option value="A">Section A (ক শাখা)</option>
-                  <option value="B">Section B (খ শাখা)</option>
-                  <option value="C">Section C (গ শাখা)</option>
-                </>
-              )}
+              {isClass9or10
+                ? groupsForGrade.map((grp) => (
+                    <option key={grp.code} value={grp.code}>
+                      {grp.fullLabel}
+                    </option>
+                  ))
+                : sectionsForGrade.map((sec) => (
+                    <option key={sec.id} value={sec.value}>
+                      {sec.label}
+                    </option>
+                  ))}
             </select>
           </div>
 

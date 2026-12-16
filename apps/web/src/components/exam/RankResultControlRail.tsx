@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   ClassRankSummaryStats,
   CombinedRankCriteria,
@@ -137,6 +138,19 @@ export function RankResultControlRail({
   const [showCustomCriteria, setShowCustomCriteria] = useState(false);
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const activePreset = detectRankPresetMode(criteria);
+  const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(selectedGrade);
+  const sectionColsClass =
+    sectionsForGrade.length === 1
+      ? 'grid-cols-1'
+      : sectionsForGrade.length === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-3';
+  const groupColsClass =
+    groupsForGrade.length === 1
+      ? 'grid-cols-1'
+      : groupsForGrade.length === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-3';
 
   return (
     <aside className="w-full lg:w-[300px] xl:w-[312px] shrink-0 space-y-3 print:hidden">
@@ -295,42 +309,37 @@ export function RankResultControlRail({
                 {isClass9or10 ? 'বিভাগ' : 'শাখা'}
               </label>
               {isClass9or10 ? (
-                <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                  {(
-                    [
-                      { id: 'বিজ্ঞান', label: 'বিজ্ঞান' },
-                      { id: 'মানবিক', label: 'মানবিক' },
-                      { id: 'ব্যবসায় শিক্ষা', label: 'ব্যবসায়' },
-                    ] as const
-                  ).map((g) => (
+                <div className={`grid ${groupColsClass} gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800`}>
+                  {groupsForGrade.map((g) => (
                     <button
-                      key={g.id}
+                      key={g.groupBn}
                       type="button"
-                      onClick={() => onSelectGroup(g.id)}
-                      className={`h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        selectedGroup === g.id
+                      onClick={() => onSelectGroup(g.groupBn)}
+                      className={`h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate px-1 ${
+                        selectedGroup === g.groupBn
                           ? 'bg-[#0B5D3B] text-white shadow-2xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
-                      {g.label}
+                      {g.shortBn}
                     </button>
                   ))}
                 </div>
               ) : (
-                <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800">
-                  {(['A', 'B', 'C'] as const).map((sec) => (
+                <div className={`grid ${sectionColsClass} gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800`}>
+                  {sectionsForGrade.map((sec) => (
                     <button
-                      key={sec}
+                      key={sec.id}
                       type="button"
-                      onClick={() => onSelectBranch(sec)}
-                      className={`h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                        selectedBranch === sec
+                      onClick={() => onSelectBranch(sec.value)}
+                      className={`h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer truncate px-1.5 ${
+                        selectedBranch === sec.value
                           ? 'bg-[#0B5D3B] text-white shadow-2xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
+                      title={sec.label}
                     >
-                      শাখা {sec}
+                      {sectionsForGrade.length === 1 ? sec.label : sec.pillLabel}
                     </button>
                   ))}
                 </div>

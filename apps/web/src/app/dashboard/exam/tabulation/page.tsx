@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Eye,
@@ -15,7 +15,7 @@ import {
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { examService } from '@/services/examService';
-import { resolveUnifiedExamOptions, STANDARD_BENGALI_EXAM_TITLES } from '@/lib/markSyncUtils';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { resultService } from '@/services/resultService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
@@ -66,15 +66,18 @@ export default function DynamicTabulationSheetPage() {
   const [mounted, setMounted] = useState(false);
   const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
-  const [examOptions, setExamOptions] = useState<string[]>([
-    ...STANDARD_BENGALI_EXAM_TITLES,
-  ]);
-  const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState<TabulationGradeId>('8th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionValuesForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedSection, setSelectedSection] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<TabulationGroupBn>('বিজ্ঞান');
   const [statusFilter, setStatusFilter] = useState<TabulationStatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const userPickedExamRef = useRef(false);
 
   // Print & Display Controls
   const [paperSize, setPaperSize] = useState<TabulationPaperSize>('a4');
@@ -107,15 +110,13 @@ export default function DynamicTabulationSheetPage() {
     }
 
     const syncExams = () => {
-      const active = examService.getActiveExams();
-      const titles = Array.from(
-        new Set(active.map((e) => e.title?.trim()).filter((t): t is string => Boolean(t))),
-      );
-      const unified = resolveUnifiedExamOptions(titles);
-      if (unified.length > 0) {
-        setExamOptions(unified);
-        setSelectedExam((prev) => (unified.includes(prev) ? prev : unified[0]));
-      }
+      const snap = getSyncedExamSetup();
+      setSelectedExam((prev) => {
+        if (userPickedExamRef.current && snap.examOptions.includes(prev)) {
+          return prev;
+        }
+        return snap.defaultActiveExam;
+      });
     };
     syncExams();
 
@@ -133,6 +134,20 @@ export default function DynamicTabulationSheetPage() {
       unsubExams();
     };
   }, []);
+
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade !== '9th' && selectedGrade !== '10th') {
+      if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedSection)) {
+        setSelectedSection(sectionValuesForGrade[0]);
+      }
+    }
+  }, [selectedGrade, selectedSection, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const scopeSummary = useMemo(() => summarizeAdmitScopes(allStudents), [allStudents]);

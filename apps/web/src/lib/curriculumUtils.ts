@@ -162,6 +162,70 @@ function getNormalizedStoredCurriculum(): any[] | null {
   return normalized;
 }
 
+const EXCLUSIVE_9_TO_10_CODES = new Set([
+  '110',
+  '126',
+  '136',
+  '137',
+  '138',
+  '140',
+  '141',
+  '142',
+  '143',
+  '146',
+  '152',
+  '153',
+]);
+
+const EXCLUSIVE_9_TO_10_GROUPS = new Set([
+  'বিজ্ঞান',
+  'মানবিক',
+  'ব্যবসায় শিক্ষা',
+  'ব্যবসায় শিক্ষা',
+  'মানবিক ও ব্যবসায় শিক্ষা',
+  'মানবিক ও ব্যবসায় শিক্ষা',
+]);
+
+export function isExclusiveClass9To10Subject(subject: {
+  code?: string;
+  name?: string;
+  nameBn?: string;
+  nameEn?: string;
+  group?: string;
+}): boolean {
+  const code = String(subject.code || '').trim();
+  if (EXCLUSIVE_9_TO_10_CODES.has(code)) return true;
+
+  const grp = String(subject.group || '').trim();
+  if (EXCLUSIVE_9_TO_10_GROUPS.has(grp)) return true;
+
+  const text = `${subject.name || ''} ${subject.nameBn || ''} ${subject.nameEn || ''}`.toLowerCase();
+  return (
+    text.includes('উচ্চতর গণিত') ||
+    text.includes('higher math') ||
+    text.includes('পদার্থবিজ্ঞান') ||
+    text.includes('physics') ||
+    text.includes('রসায়ন') ||
+    text.includes('রসায়ন') ||
+    text.includes('chemistry') ||
+    text.includes('জীববিজ্ঞান') ||
+    text.includes('biology') ||
+    text.includes('পৌরনীতি') ||
+    text.includes('civics') ||
+    text.includes('হিসাববিজ্ঞান') ||
+    text.includes('accounting') ||
+    text.includes('ফিন্যান্স') ||
+    text.includes('finance') ||
+    text.includes('ব্যবসায় উদ্যোগ') ||
+    text.includes('ব্যবসায় উদ্যোগ') ||
+    text.includes('entrepreneurship') ||
+    text.includes('বিশ্বসভ্যতা') ||
+    text.includes('ভূগোল ও পরিবেশ') ||
+    text.includes('অর্থনীতি') ||
+    text.includes('economics')
+  );
+}
+
 /**
  * Loads dynamic subjects configured in Curriculum (/dashboard/academic/curriculum)
  * or falls back to standardized NCTB syllabus.
@@ -235,7 +299,8 @@ export function getActiveCurriculumSubjects(
                 return false;
               });
             } else {
-              resultSubjects = mapped;
+              // Strictly exclude any Class 9–10 stream-only subjects from Classes 6–8
+              resultSubjects = mapped.filter((s) => !isExclusiveClass9To10Subject(s));
             }
 
             // Pick the best religion subject slot for the queried context

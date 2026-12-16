@@ -7,48 +7,137 @@ export interface ExamItem {
   status: string;
   totalStudents?: number;
   isActive: boolean;
+  /** Marks the primary active exam selected by default across all exam & result modules. */
+  isDefault?: boolean;
   isPublished?: boolean; // Controls whether public online result lookup is enabled
   publishedAt?: string;
 }
 
 const STORAGE_KEY = 'sms_exam_setup';
 
-const DEFAULT_EXAMS: ExamItem[] = [
-  {
-    id: 'ex-annual-2026',
-    title: 'Annual Examination 2026',
-    date: '15 November 2026 - 05 December 2026',
-    status: 'Upcoming',
-    isActive: true,
-    isPublished: false
-  },
+export const DEFAULT_EXAMS: ExamItem[] = [
   {
     id: 'ex-half-yearly-2026',
-    title: 'Half-Yearly Examination 2026',
-    date: '15 May 2026 - 25 May 2026',
-    status: 'Completed',
+    title: 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
+    date: '১৫ মে ২০২৬ - ২৫ মে ২০২৬',
+    status: 'চলমান (Ongoing)',
     isActive: true,
-    isPublished: false
+    isDefault: true,
+    isPublished: false,
   },
-  {
-    id: 'ex-terminal-1-2026',
-    title: '1st Terminal Examination 2026',
-    date: '10 March 2026 - 20 March 2026',
-    status: 'Completed',
-    isActive: true,
-    isPublished: false
-  }
 ];
+
+function normalizeRawExamList(parsed: unknown): ExamItem[] {
+  if (!parsed) return [];
+
+  let rawList: unknown[] = [];
+  let explicitActiveTitle = '';
+
+  if (Array.isArray(parsed)) {
+    rawList = parsed;
+  } else if (typeof parsed === 'object') {
+    const obj = parsed as { activeExam?: unknown; exams?: unknown };
+    if (typeof obj.activeExam === 'string' && obj.activeExam.trim()) {
+      explicitActiveTitle = obj.activeExam.trim();
+    }
+    if (Array.isArray(obj.exams)) {
+      rawList = obj.exams;
+    }
+  }
+
+  const normalized: ExamItem[] = [];
+  const seenTitles = new Set<string>();
+
+  rawList.forEach((raw, idx) => {
+    if (typeof raw === 'string') {
+      const title = raw.trim();
+      if (!title || seenTitles.has(title)) return;
+      seenTitles.add(title);
+      normalized.push({
+        id: `ex-custom-${idx + 1}`,
+        title,
+        date: 'তারিখ নির্ধারিত নয়',
+        status: 'সচল (Active)',
+        isActive: true,
+        isDefault: Boolean(explicitActiveTitle && title === explicitActiveTitle),
+        isPublished: false,
+      });
+      return;
+    }
+
+    if (!raw || typeof raw !== 'object') return;
+    const item = raw as Partial<ExamItem> & { name?: string };
+    const title = String(item.title ?? item.name ?? '').trim();
+    if (!title || seenTitles.has(title)) return;
+    seenTitles.add(title);
+
+    const isActive = item.isActive !== false;
+    const isDefault =
+      isActive &&
+      (Boolean(item.isDefault) || (Boolean(explicitActiveTitle) && title === explicitActiveTitle));
+
+    normalized.push({
+      id: String(item.id || `ex-${idx + 1}`),
+      title,
+      date: String(item.date || 'তারিখ নির্ধারিত নয়'),
+      status: String(item.status || (isActive ? 'চলমান (Ongoing)' : 'সম্পন্ন (Completed)')),
+      ...(typeof item.totalStudents === 'number' ? { totalStudents: item.totalStudents } : {}),
+      isActive,
+      ...(isDefault ? { isDefault: true } : {}),
+      isPublished: Boolean(item.isPublished),
+      ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
+    });
+  });
+
+  if (explicitActiveTitle && !seenTitles.has(explicitActiveTitle)) {
+    normalized.unshift({
+      id: 'ex-active-primary',
+      title: explicitActiveTitle,
+      date: 'তারিখ নির্ধারিত নয়',
+      status: 'চলমান (Ongoing)',
+      isActive: true,
+      isDefault: true,
+      isPublished: false,
+    });
+  }
+
+  // Ensure at most one active exam carries isDefault=true; if none set, first active exam is primary
+  let foundDefault = false;
+  for (const ex of normalized) {
+    if (ex.isActive && ex.isDefault && !foundDefault) {
+      foundDefault = true;
+    } else if (ex.isDefault) {
+      ex.isDefault = false;
+    }
+  }
+  if (!foundDefault) {
+    const firstActive = normalized.find((ex) => ex.isActive);
+    if (firstActive) {
+      firstActive.isDefault = true;
+    }
+  }
+
+  return normalized;
+}
 
 class ExamService {
   private listeners: Array<(exams: ExamItem[]) => void> = [];
+  private isSavingInternal = false;
 
   constructor() {
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', (e) => {
-        if (e.key === STORAGE_KEY) {
+        if (!e.key || e.key === STORAGE_KEY) {
           this.notifyListeners();
         }
+      });
+      window.addEventListener('sms_exam_setup_changed', () => {
+        if (!this.isSavingInternal) {
+          this.notifyListeners();
+        }
+      });
+      window.addEventListener('sms_workspace_synced', () => {
+        this.notifyListeners();
       });
     }
   }
@@ -58,29 +147,40 @@ class ExamService {
     try {
       const data = localStorage.getItem(STORAGE_KEY);
       if (!data) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_EXAMS));
         return DEFAULT_EXAMS;
       }
-      const parsed: ExamItem[] = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(ex => ({
-          ...ex,
-          isPublished: Boolean(ex.isPublished)
-        }));
-      }
-      return DEFAULT_EXAMS;
+      const parsed = JSON.parse(data);
+      const normalized = normalizeRawExamList(parsed);
+      return normalized.length > 0 ? normalized : DEFAULT_EXAMS;
     } catch (err) {
       console.error('Failed to load exams from localStorage', err);
       return DEFAULT_EXAMS;
     }
   }
 
+  /**
+   * Returns configured exams ordered with the default Active exam first,
+   * followed by other Active exams, then Inactive configured exams.
+   */
+  public getOrderedExams(): ExamItem[] {
+    const exams = this.getExams();
+    const defaultActive = exams.filter((ex) => ex.isActive !== false && ex.isDefault);
+    const otherActive = exams.filter((ex) => ex.isActive !== false && !ex.isDefault);
+    const inactive = exams.filter((ex) => ex.isActive === false);
+    return [...defaultActive, ...otherActive, ...inactive];
+  }
+
   public getActiveExams(): ExamItem[] {
-    return this.getExams().filter(ex => ex.isActive !== false);
+    return this.getOrderedExams().filter((ex) => ex.isActive !== false);
+  }
+
+  public getDefaultActiveExam(): ExamItem | undefined {
+    const ordered = this.getOrderedExams();
+    return ordered.find((ex) => ex.isActive !== false) || ordered[0];
   }
 
   public getExamById(id: string): ExamItem | undefined {
-    return this.getExams().find(e => e.id === id);
+    return this.getExams().find((e) => e.id === id);
   }
 
   public addExam(examData: {
@@ -89,20 +189,31 @@ class ExamService {
     status?: string;
     totalStudents?: number;
     isActive?: boolean;
+    isDefault?: boolean;
     isPublished?: boolean;
   }): ExamItem {
-    const exams = this.getExams();
+    const existingRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
+    const exams = existingRaw ? this.getExams() : [];
+    const isActive = examData.isActive !== undefined ? examData.isActive : true;
+    const shouldBeDefault =
+      isActive &&
+      (examData.isDefault === true || !exams.some((ex) => ex.isActive && ex.isDefault));
+
     const newExam: ExamItem = {
       id: `ex-${Date.now()}`,
       title: examData.title.trim(),
-      date: examData.date?.trim() || 'Schedule TBD',
-      status: examData.status?.trim() || 'Active',
+      date: examData.date?.trim() || 'তারিখ নির্ধারিত নয়',
+      status: examData.status?.trim() || (isActive ? 'চলমান (Ongoing)' : 'প্রস্তুতিাধীন (Draft)'),
       totalStudents: examData.totalStudents ?? 0,
-      isActive: examData.isActive !== undefined ? examData.isActive : true,
-      isPublished: Boolean(examData.isPublished)
+      isActive,
+      ...(shouldBeDefault ? { isDefault: true } : {}),
+      isPublished: Boolean(examData.isPublished),
     };
 
-    const updated = [newExam, ...exams];
+    const nextBase = shouldBeDefault
+      ? exams.map((ex) => ({ ...ex, isDefault: false }))
+      : exams;
+    const updated = [newExam, ...nextBase];
     this.saveExams(updated);
     return newExam;
   }
@@ -110,32 +221,64 @@ class ExamService {
   public updateExam(id: string, updates: Partial<ExamItem>): ExamItem | null {
     const exams = this.getExams();
     let updatedExam: ExamItem | null = null;
-    const updated = exams.map(ex => {
+    const makeDefault = Boolean(updates.isDefault && (updates.isActive ?? true));
+
+    const updated = exams.map((ex) => {
       if (ex.id === id) {
-        updatedExam = { ...ex, ...updates };
+        const nextActive = updates.isActive !== undefined ? updates.isActive : ex.isActive;
+        updatedExam = {
+          ...ex,
+          ...updates,
+          isActive: nextActive,
+          isDefault: nextActive ? (updates.isDefault ?? ex.isDefault) : false,
+        };
         return updatedExam;
+      }
+      if (makeDefault && ex.isDefault) {
+        return { ...ex, isDefault: false };
       }
       return ex;
     });
 
     if (updatedExam) {
-      this.saveExams(updated);
+      this.saveExams(normalizeRawExamList(updated));
     }
     return updatedExam;
+  }
+
+  public setDefaultActiveExam(id: string): ExamItem | null {
+    const exams = this.getExams();
+    let targetExam: ExamItem | null = null;
+    const updated = exams.map((ex) => {
+      if (ex.id === id) {
+        targetExam = { ...ex, isActive: true, isDefault: true };
+        return targetExam;
+      }
+      return { ...ex, isDefault: false };
+    });
+
+    if (targetExam) {
+      this.saveExams(updated);
+    }
+    return targetExam;
   }
 
   public toggleExamActive(id: string): boolean {
     const exams = this.getExams();
     let newState = false;
-    const updated = exams.map(ex => {
+    const updated = exams.map((ex) => {
       if (ex.id === id) {
         newState = !ex.isActive;
-        return { ...ex, isActive: newState };
+        return {
+          ...ex,
+          isActive: newState,
+          isDefault: newState ? ex.isDefault : false,
+        };
       }
       return ex;
     });
 
-    this.saveExams(updated);
+    this.saveExams(normalizeRawExamList(updated));
     return newState;
   }
 
@@ -148,12 +291,13 @@ class ExamService {
     const clean = examTitleOrId.trim().toLowerCase();
     const formatted = this.formatExamNameForDisplay(examTitleOrId).trim().toLowerCase();
     const exams = this.getExams();
-    const target = exams.find(e => 
-      e.id.toLowerCase() === clean ||
-      e.title.toLowerCase() === clean ||
-      this.formatExamNameForDisplay(e.title).toLowerCase() === clean ||
-      this.formatExamNameForDisplay(e.title).toLowerCase() === formatted ||
-      e.title.toLowerCase() === formatted
+    const target = exams.find(
+      (e) =>
+        e.id.toLowerCase() === clean ||
+        e.title.toLowerCase() === clean ||
+        this.formatExamNameForDisplay(e.title).toLowerCase() === clean ||
+        this.formatExamNameForDisplay(e.title).toLowerCase() === formatted ||
+        e.title.toLowerCase() === formatted,
     );
     return Boolean(target?.isPublished);
   }
@@ -165,14 +309,14 @@ class ExamService {
     const exams = this.getExams();
     let newState = false;
     let targetTitle = '';
-    const updated = exams.map(ex => {
+    const updated = exams.map((ex) => {
       if (ex.id === id) {
         newState = !Boolean(ex.isPublished);
         targetTitle = ex.title;
-        return { 
-          ...ex, 
+        return {
+          ...ex,
           isPublished: newState,
-          publishedAt: newState ? new Date().toISOString() : undefined
+          publishedAt: newState ? new Date().toISOString() : undefined,
         };
       }
       return ex;
@@ -186,7 +330,7 @@ class ExamService {
         category: 'EXAMINATION',
         details: `"${targetTitle}" পরীক্ষার ফলাফল ${newState ? 'অনলাইনে পাবলিশ (উন্মুক্ত)' : 'অপ্রকাশিত (বন্ধ)'} করা হয়েছে।`,
         performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
-        status: 'SUCCESS'
+        status: 'SUCCESS',
       });
     } catch (e) {
       console.warn('Audit log failed', e);
@@ -201,13 +345,13 @@ class ExamService {
   public setResultPublished(id: string, isPublished: boolean): void {
     const exams = this.getExams();
     let targetTitle = '';
-    const updated = exams.map(ex => {
+    const updated = exams.map((ex) => {
       if (ex.id === id) {
         targetTitle = ex.title;
-        return { 
-          ...ex, 
+        return {
+          ...ex,
           isPublished,
-          publishedAt: isPublished ? (ex.publishedAt || new Date().toISOString()) : undefined
+          publishedAt: isPublished ? ex.publishedAt || new Date().toISOString() : undefined,
         };
       }
       return ex;
@@ -221,7 +365,7 @@ class ExamService {
         category: 'EXAMINATION',
         details: `"${targetTitle}" পরীক্ষার ফলাফল ${isPublished ? 'অনলাইনে পাবলিশ' : 'অপ্রকাশিত'} সেট করা হয়েছে।`,
         performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
-        status: 'SUCCESS'
+        status: 'SUCCESS',
       });
     } catch (e) {
       console.warn('Audit log failed', e);
@@ -230,9 +374,9 @@ class ExamService {
 
   public deleteExam(id: string): boolean {
     const exams = this.getExams();
-    const filtered = exams.filter(ex => ex.id !== id);
+    const filtered = exams.filter((ex) => ex.id !== id);
     if (filtered.length !== exams.length) {
-      this.saveExams(filtered);
+      this.saveExams(normalizeRawExamList(filtered));
       return true;
     }
     return false;
@@ -241,28 +385,32 @@ class ExamService {
   public subscribe(listener: (exams: ExamItem[]) => void): () => void {
     this.listeners.push(listener);
     return () => {
-      this.listeners = this.listeners.filter(l => l !== listener);
+      this.listeners = this.listeners.filter((l) => l !== listener);
     };
   }
 
   private saveExams(exams: ExamItem[]): void {
     if (typeof window === 'undefined') return;
     try {
+      this.isSavingInternal = true;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(exams));
       this.notifyListeners();
-      // Dispatch custom window event for same-tab reactive syncing
       window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: exams }));
-      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-        firebaseSyncService.syncExamsToCloud(exams).catch(() => {});
-      }).catch(() => {});
+      import('./firebaseSyncService')
+        .then(({ firebaseSyncService }) => {
+          firebaseSyncService.syncExamsToCloud(exams).catch(() => {});
+        })
+        .catch(() => {});
     } catch (err) {
       console.error('Failed to save exams', err);
+    } finally {
+      this.isSavingInternal = false;
     }
   }
 
   private notifyListeners(): void {
     const exams = this.getExams();
-    this.listeners.forEach(l => l(exams));
+    this.listeners.forEach((l) => l(exams));
   }
 
   /**
@@ -271,7 +419,6 @@ class ExamService {
   public formatExamNameForDisplay(rawTitle: string): string {
     if (!rawTitle) return 'Annual Examination 2026';
     const t = rawTitle.trim();
-    // If it has both Bengali and English like "অর্ধ-বার্ষিক পরীক্ষা ২০২৬ (Half Yearly Exam)", extract English
     const engMatch = t.match(/\(([^)]+)\)/);
     if (engMatch && engMatch[1]) {
       const inside = engMatch[1].trim();
@@ -280,14 +427,19 @@ class ExamService {
       }
     }
 
-    // Standard translation dictionary
     if (t.includes('বার্ষিক') || t.toLowerCase().includes('annual')) return 'Annual Examination 2026';
-    if (t.includes('অর্ধ-বার্ষিক') || t.includes('অর্ধবার্ষিক') || t.toLowerCase().includes('half')) return 'Half-Yearly Examination 2026';
-    if (t.includes('১ম সাময়িক') || t.includes('১ম সাময়িক') || t.toLowerCase().includes('1st terminal')) return '1st Terminal Examination 2026';
-    if (t.includes('২য় সাময়িক') || t.includes('২য় সাময়িক') || t.toLowerCase().includes('2nd terminal')) return '2nd Terminal Examination 2026';
-    if (t.includes('মডেল টেস্ট') || t.toLowerCase().includes('model test')) return 'Model Test Examination 2026';
-    if (t.includes('নির্বাচনী') || t.toLowerCase().includes('test exam')) return 'Test Examination 2026';
-    if (t.includes('প্রাক-নির্বাচনী') || t.toLowerCase().includes('pre-selection')) return 'SSC Pre-Selection Examination 2026';
+    if (t.includes('অর্ধ-বার্ষিক') || t.includes('অর্ধবার্ষিক') || t.toLowerCase().includes('half'))
+      return 'Half-Yearly Examination 2026';
+    if (t.includes('১ম সাময়িক') || t.includes('১ম সাময়িক') || t.toLowerCase().includes('1st terminal'))
+      return '1st Terminal Examination 2026';
+    if (t.includes('২য় সাময়িক') || t.includes('২য় সাময়িক') || t.toLowerCase().includes('2nd terminal'))
+      return '2nd Terminal Examination 2026';
+    if (t.includes('মডেল টেস্ট') || t.toLowerCase().includes('model test'))
+      return 'Model Test Examination 2026';
+    if (t.includes('নির্বাচনী') || t.toLowerCase().includes('test exam'))
+      return 'Test Examination 2026';
+    if (t.includes('প্রাক-নির্বাচনী') || t.toLowerCase().includes('pre-selection'))
+      return 'SSC Pre-Selection Examination 2026';
 
     return t;
   }

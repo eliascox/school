@@ -38,6 +38,11 @@ import {
 } from '@/components/OfficialMarksheetSheet';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
+  getConfiguredSectionsForGrade,
+  getSyncedExamSetup,
+  useAcademicSetupSync,
+} from '@/lib/academicSetupSync';
+import {
   MARKSHEET_BORDER_PRESETS,
   MarksheetBatchFilterMode,
   MarksheetBorderPreset,
@@ -83,17 +88,24 @@ const HEADER_LANG_KEY = 'sms_marksheet_header_lang';
 export default function AcademicMarksheetPage() {
   const [mounted, setMounted] = useState(false);
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
-  const [exams, setExams] = useState<ExamItem[]>([]);
 
   // Studio Tab & Design Drawer
   const [activeTab, setActiveTab] = useState<StudioTab>('single');
   const [showDesignDrawer, setShowDesignDrawer] = useState(false);
 
   // Scope Filters (Class 9–10 Group <-> Branch strictly auto-synced!)
-  const [selectedExam, setSelectedExam] = useState<string>(FALLBACK_EXAMS[0]);
   const [selectedGrade, setSelectedGrade] = useState<'6th' | '7th' | '8th' | '9th' | '10th'>('8th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<string>('সাধারণ');
+  const userPickedExamRef = useRef(false);
 
   // Directory Search, Status Filter, Active Student & Checkbox Selection
   const [searchQuery, setSearchQuery] = useState('');
@@ -121,11 +133,15 @@ export default function AcademicMarksheetPage() {
     const initialSettings = settingsService.getSettings();
     setSettings(initialSettings);
 
-    const activeExams = examService.getActiveExams();
-    setExams(activeExams);
-    if (activeExams.length > 0) {
-      setSelectedExam(activeExams[0].title);
-    }
+    const syncExam = () => {
+      const snap = getSyncedExamSetup();
+      setSelectedExam((prev) =>
+        userPickedExamRef.current && snap.examOptions.includes(prev)
+          ? prev
+          : snap.defaultActiveExam,
+      );
+    };
+    syncExam();
 
     if (typeof window !== 'undefined') {
       const savedPng = localStorage.getItem('sms_marksheet_border_png');
@@ -188,9 +204,14 @@ export default function AcademicMarksheetPage() {
     }
 
     const unsubSettings = settingsService.subscribe((s) => setSettings(s));
-    const unsubExams = examService.subscribe((updated) =>
-      setExams(updated.filter((ex) => ex.isActive !== false)),
-    );
+    const unsubExams = examService.subscribe(() => {
+      const snap = getSyncedExamSetup();
+      setSelectedExam((prev) =>
+        userPickedExamRef.current && snap.examOptions.includes(prev)
+          ? prev
+          : snap.defaultActiveExam,
+      );
+    });
     return () => {
       active = false;
       unsubSettings();
@@ -198,23 +219,19 @@ export default function AcademicMarksheetPage() {
     };
   }, []);
 
-  const examOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const ex of exams) {
-      if (ex.title && !seen.has(ex.title)) {
-        seen.add(ex.title);
-        list.push(ex.title);
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade !== '9th' && selectedGrade !== '10th') {
+      if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+        setSelectedBranch(sectionValuesForGrade[0]);
       }
     }
-    for (const title of FALLBACK_EXAMS) {
-      if (!seen.has(title)) {
-        seen.add(title);
-        list.push(title);
-      }
-    }
-    return list;
-  }, [exams]);
+  }, [selectedGrade, selectedBranch, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const gradeLabelBn =
@@ -233,7 +250,10 @@ export default function AcademicMarksheetPage() {
       setSelectedBranch(aligned.normalizedBranch);
       setSelectedGroup(aligned.normalizedGroupBn);
     } else {
-      setSelectedBranch(['A', 'B', 'C'].includes(selectedBranch) ? selectedBranch : 'A');
+      const nextSections = getConfiguredSectionsForGrade(nextGrade).map((s) => s.value);
+      setSelectedBranch(
+        nextSections.includes(selectedBranch) ? selectedBranch : nextSections[0] || 'A',
+      );
       setSelectedGroup('সাধারণ');
     }
     setCheckedStudentIds([]);
@@ -657,7 +677,10 @@ export default function AcademicMarksheetPage() {
                 </label>
                 <select
                   value={selectedExam}
-                  onChange={(e) => setSelectedExam(e.target.value)}
+                  onChange={(e) => {
+                    userPickedExamRef.current = true;
+                    setSelectedExam(e.target.value);
+                  }}
                   className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#0B5D3B] cursor-pointer"
                 >
                   {examOptions.map((title) => (
@@ -690,9 +713,23 @@ export default function AcademicMarksheetPage() {
               </div>
 
               {/* Auto-Synced Group (9th–10th) OR Section (6th–8th) Pills */}
-              <div className="grid grid-cols-3 gap-1">
+              <div
+                className={`grid gap-1 ${
+                  isClass9or10
+                    ? groupsForGrade.length === 1
+                      ? 'grid-cols-1'
+                      : groupsForGrade.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                    : sectionsForGrade.length === 1
+                      ? 'grid-cols-1'
+                      : sectionsForGrade.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                }`}
+              >
                 {isClass9or10
-                  ? GROUPS_9_10.map((grp) => {
+                  ? groupsForGrade.map((grp) => {
                       const active = normalizedGroupBn === grp.groupBn;
                       return (
                         <button
@@ -714,25 +751,26 @@ export default function AcademicMarksheetPage() {
                         </button>
                       );
                     })
-                  : SECTIONS_6_8.map((sec) => {
-                      const active = normalizedBranch === sec;
+                  : sectionsForGrade.map((sec) => {
+                      const active = normalizedBranch === sec.value;
                       return (
                         <button
-                          key={sec}
+                          key={sec.id}
                           type="button"
                           onClick={() => {
-                            setSelectedBranch(sec);
+                            setSelectedBranch(sec.value);
                             setSelectedGroup('সাধারণ');
                             setCheckedStudentIds([]);
                             setSelectedStudentId('');
                           }}
-                          className={`h-7 px-2 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                          className={`h-7 px-2 rounded-lg text-[11px] font-bold border transition-all truncate cursor-pointer ${
                             active
                               ? 'bg-emerald-50 dark:bg-emerald-950/50 border-[#0B5D3B] text-[#0B5D3B] dark:text-emerald-300'
                               : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
                           }`}
+                          title={sec.label}
                         >
-                          শাখা {sec}
+                          {sectionsForGrade.length === 1 ? sec.label : sec.pillLabel}
                         </button>
                       );
                     })}

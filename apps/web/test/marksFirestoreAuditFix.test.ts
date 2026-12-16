@@ -190,14 +190,12 @@ describe('Marks Firestore Audit Fixes (Server-First Batch, Long Bengali DocId, C
     expect(pruneRedundantLocalMarkAliases()).toBe(0);
   });
 
-  it('resolves unified exam titles across active Exam Setup, existing sms_marks_* keys, and Bengali presets', () => {
+  it('resolves unified exam titles strictly from Exam Setup without leaking ghost sms_marks_* or unconfigured presets', () => {
     localStorage.setItem('sms_marks_বিশেষ মডেল টেস্ট ২০২৬_10th_Science_বিজ্ঞান_109', '[]');
-    const options = resolveUnifiedExamOptions(['Annual Examination 2026']);
+    const options = resolveUnifiedExamOptions(['অর্ধ-বার্ষিক পরীক্ষা ২০২৬', 'বার্ষিক পরীক্ষা ২০২৬']);
 
-    expect(options[0]).toBe('Annual Examination 2026');
-    expect(options).toContain('বিশেষ মডেল টেস্ট ২০২৬');
-    expect(options).toContain('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
-    expect(options).toContain('বার্ষিক পরীক্ষা ২০২৬');
+    expect(options).toEqual(['অর্ধ-বার্ষিক পরীক্ষা ২০২৬', 'বার্ষিক পরীক্ষা ২০২৬']);
+    expect(options).not.toContain('বিশেষ মডেল টেস্ট ২০২৬');
   });
 
   it('POST /api/workspace/mutate batch_set commits 600-byte Bengali mark docIds atomically with replace=true for teachers', async () => {

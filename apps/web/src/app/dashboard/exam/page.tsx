@@ -19,7 +19,8 @@ import {
   Trash2,
   Globe,
   Lock,
-  Radio
+  Radio,
+  Star
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -80,6 +81,14 @@ export default function ExamPage() {
     if (!target) return;
     const nextState = examService.toggleExamActive(id);
     showToast(`"${target.title}" পরীক্ষাটি ${nextState ? 'সচল (Active)' : 'বন্ধ (Inactive)'} করা হয়েছে!`);
+  };
+
+  // Set Primary Default Active Exam across all Mark Entry & Result pages
+  const handleSetDefaultActive = (id: string) => {
+    const target = exams.find(e => e.id === id);
+    if (!target) return;
+    examService.setDefaultActiveExam(id);
+    showToast(`"${target.title}" পরীক্ষাটি সকল নম্বর এন্ট্রি ও ফলাফল পাতার ডিফল্ট সচল পরীক্ষা হিসেবে সেট করা হয়েছে!`);
   };
 
   // Toggle Result Publication Status (ফলাফল পাবলিশ বাটন)
@@ -244,10 +253,28 @@ export default function ExamPage() {
           >
             <div className="space-y-3.5">
               {/* Header Badges: Status & Actions */}
-              <div className="flex items-center justify-between">
-                <span className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold text-[10px] rounded-full border border-slate-200 dark:border-slate-700">
-                  {ex.status}
-                </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="px-2.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-extrabold text-[10px] rounded-full border border-slate-200 dark:border-slate-700">
+                    {ex.status}
+                  </span>
+                  {ex.isActive && ex.isDefault ? (
+                    <span className="px-2.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-black text-[10px] rounded-full border border-indigo-200 dark:border-indigo-800 inline-flex items-center gap-1">
+                      <Star size={10} className="fill-indigo-600 text-indigo-600 dark:fill-indigo-400 dark:text-indigo-400" />
+                      ডিফল্ট সচল
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSetDefaultActive(ex.id)}
+                      className="px-2 py-0.5 bg-white hover:bg-indigo-50 dark:bg-slate-950 dark:hover:bg-indigo-950/40 text-slate-600 hover:text-indigo-700 dark:text-slate-400 dark:hover:text-indigo-300 font-bold text-[10px] rounded-full border border-slate-200 hover:border-indigo-300 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer"
+                      title="নম্বর এন্ট্রি ও ফলাফল পাতায় ডিফল্ট সচল পরীক্ষা হিসেবে সেট করুন"
+                    >
+                      <Star size={10} />
+                      ডিফল্ট করুন
+                    </button>
+                  )}
+                </div>
 
                 <div className="flex items-center gap-1.5">
                   {/* Edit Exam Button */}
@@ -357,13 +384,13 @@ export default function ExamPage() {
               {ex.isActive ? (
                 <div className="flex items-center gap-1.5">
                   <Link 
-                    href="/dashboard/exam/mark-entry" 
+                    href={`/dashboard/exam/mark-entry?exam=${encodeURIComponent(ex.title)}`}
                     className="px-2.5 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 rounded-xl font-extrabold text-[11px] transition"
                   >
                     বিষয়ভিত্তিক ➔
                   </Link>
                   <Link 
-                    href="/dashboard/exam/bulk-entry" 
+                    href={`/dashboard/exam/bulk-entry?exam=${encodeURIComponent(ex.title)}`}
                     className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-extrabold text-[11px] shadow-sm transition flex items-center gap-1"
                   >
                     📊 বাল্ক এন্ট্রি ➔

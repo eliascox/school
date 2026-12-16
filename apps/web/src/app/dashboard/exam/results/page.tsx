@@ -36,6 +36,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   buildFailList,
   buildSubjectWiseReport,
@@ -174,13 +175,20 @@ function ResultStudioContent() {
   const [lang, setLang] = useState<AppLanguage>('bn');
   const [activeView, setActiveView] = useState<ResultReportViewKey>(initialView);
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
-  const [exams, setExams] = useState<ExamItem[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
 
-  const [selectedExam, setSelectedExam] = useState<string>('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState<string>('8th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<string>('সাধারণ');
+  const userPickedExamRef = useRef(false);
   const [passMode, setPassMode] = useState<PassEvaluationMode>('curriculum');
   const [hideHeader, setHideHeader] = useState(false);
   const [showHighestStats, setShowHighestStats] = useState(true);
@@ -204,13 +212,12 @@ function ResultStudioContent() {
       typeof window !== 'undefined' ? window.localStorage.getItem('sms_marksheet_border_png') : null;
     setBorderImageUrl(savedBorder || s.customBorderPng || '');
 
-    const loadedExams = examService.getExams();
-    setExams(loadedExams);
-    if (loadedExams.length > 0) {
-      setSelectedExam((prev) =>
-        loadedExams.some((ex) => ex.title === prev) ? prev : loadedExams[0].title,
-      );
-    }
+    const snap = getSyncedExamSetup();
+    setSelectedExam((prev) =>
+      userPickedExamRef.current && snap.examOptions.includes(prev)
+        ? prev
+        : snap.defaultActiveExam,
+    );
 
     const loadedStudents = studentService.getAllStudents();
     setStudents(loadedStudents);
@@ -390,11 +397,19 @@ function ResultStudioContent() {
       : 'All Sections'
     : `${lang === 'bn' ? 'শাখা' : 'Section'} ${selectedBranch}`;
 
-  const examOptions = useMemo(() => {
-    const titles = new Set<string>(exams.map((e) => e.title));
-    for (const def of DEFAULT_EXAM_OPTIONS) titles.add(def);
-    return Array.from(titles);
-  }, [exams]);
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade !== '9th' && selectedGrade !== '10th' && selectedBranch !== 'all') {
+      if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+        setSelectedBranch(sectionValuesForGrade[0]);
+      }
+    }
+  }, [selectedGrade, selectedBranch, sectionValuesForGrade]);
 
   const handleExportExcel = async () => {
     const { downloadResultWorkbook } = await import('@/lib/resultExcelExport');
@@ -598,7 +613,10 @@ function ResultStudioContent() {
             </span>
             <select
               value={selectedExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
+              onChange={(e) => {
+                userPickedExamRef.current = true;
+                setSelectedExam(e.target.value);
+              }}
               className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500"
             >
               {examOptions.map((title) => (
@@ -669,30 +687,27 @@ function ResultStudioContent() {
             >
               {isClass9or10 ? (
                 <>
-                  <option value="বিজ্ঞান">
-                    {lang === 'bn' ? 'বিজ্ঞান বিভাগ' : 'Science'} ({fmtNum(sectionOrGroupCounts['বিজ্ঞান'] || 0, lang)})
-                  </option>
-                  <option value="মানবিক">
-                    {lang === 'bn' ? 'মানবিক বিভাগ' : 'Humanities'} ({fmtNum(sectionOrGroupCounts['মানবিক'] || 0, lang)})
-                  </option>
-                  <option value="ব্যবসায় শিক্ষা">
-                    {lang === 'bn' ? 'ব্যবসায় শিক্ষা' : 'Business Studies'} ({fmtNum(sectionOrGroupCounts['ব্যবসায় শিক্ষা'] || 0, lang)})
-                  </option>
+                  {groupsForGrade.map((grp) => (
+                    <option key={grp.groupBn} value={grp.groupBn}>
+                      {lang === 'bn' ? grp.labelBn : grp.labelEn} (
+                      {fmtNum(sectionOrGroupCounts[grp.groupBn] || 0, lang)})
+                    </option>
+                  ))}
                 </>
               ) : (
                 <>
-                  <option value="A">
-                    {lang === 'bn' ? 'শাখা A' : 'Section A'} ({fmtNum(sectionOrGroupCounts.A || 0, lang)})
-                  </option>
-                  <option value="B">
-                    {lang === 'bn' ? 'শাখা B' : 'Section B'} ({fmtNum(sectionOrGroupCounts.B || 0, lang)})
-                  </option>
-                  <option value="C">
-                    {lang === 'bn' ? 'শাখা C' : 'Section C'} ({fmtNum(sectionOrGroupCounts.C || 0, lang)})
-                  </option>
-                  <option value="all">
-                    {lang === 'bn' ? 'সকল শাখা' : 'All Sections'} ({fmtNum(sectionOrGroupCounts.all || 0, lang)})
-                  </option>
+                  {sectionsForGrade.map((sec) => (
+                    <option key={sec.id} value={sec.value}>
+                      {lang === 'bn' ? sec.label : sec.labelEn} (
+                      {fmtNum(sectionOrGroupCounts[sec.value] || 0, lang)})
+                    </option>
+                  ))}
+                  {sectionsForGrade.length > 1 && (
+                    <option value="all">
+                      {lang === 'bn' ? 'সকল শাখা' : 'All Sections'} (
+                      {fmtNum(sectionOrGroupCounts.all || 0, lang)})
+                    </option>
+                  )}
                 </>
               )}
             </select>

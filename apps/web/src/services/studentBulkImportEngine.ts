@@ -16,6 +16,7 @@ import { Student, studentService } from './studentService';
 import { auditTrailService } from './auditTrailService';
 import { syncQueueService } from './syncQueueService';
 import { sanitizeCsvField } from '@/lib/securityUtils';
+import { extractSectionToken } from '@/lib/classesSectionUtils';
 
 export type RollSortStrategy = 'roll_asc' | 'name_asc' | 'file_order' | 'prev_roll' | 'roll_desc' | 'name_desc';
 
@@ -514,12 +515,27 @@ export function normalizeStudentRow(
   }
 
   // 3. Section / Branch
-  let rawSec = (row['section'] || 'A').toUpperCase().trim();
-  if (rawSec === 'ক' || rawSec.includes('পদ্মা') || rawSec.includes('PADMA')) rawSec = 'A';
-  else if (rawSec === 'খ' || rawSec.includes('মেঘনা') || rawSec.includes('MEGHNA')) rawSec = 'B';
-  else if (rawSec === 'গ' || rawSec.includes('যমুনা') || rawSec.includes('JAMUNA')) rawSec = 'C';
-  else if (rawSec === 'ঘ' || rawSec.includes('কর্ণফুলী') || rawSec.includes('KARNAFULI')) rawSec = 'D';
-  else if (!['A', 'B', 'C', 'D'].includes(rawSec)) rawSec = rawSec.slice(0, 1) || 'A';
+  const rawSecInput = String(row['section'] || 'A').trim();
+  const rawSecUpper = rawSecInput.toUpperCase();
+  let rawSec = 'A';
+  if (rawSecInput === 'ক' || rawSecInput.includes('পদ্মা') || rawSecUpper.includes('PADMA')) {
+    rawSec = 'A';
+  } else if (rawSecInput === 'খ' || rawSecInput.includes('মেঘনা') || rawSecUpper.includes('MEGHNA')) {
+    rawSec = 'B';
+  } else if (rawSecInput === 'গ' || rawSecInput.includes('যমুনা') || rawSecUpper.includes('JAMUNA')) {
+    rawSec = 'C';
+  } else if (rawSecInput === 'ঘ' || rawSecInput.includes('কর্ণফুলী') || rawSecUpper.includes('KARNAFULI')) {
+    rawSec = 'D';
+  } else {
+    const extracted = extractSectionToken(rawSecInput);
+    if (/^[A-Z]$/.test(extracted)) {
+      rawSec = extracted;
+    } else if (extracted) {
+      rawSec = extracted.toUpperCase();
+    } else {
+      rawSec = 'A';
+    }
+  }
 
   // 4. Academic Group
   const rawGroup = row['group'] || rawRow['_sheetGroup'] || '';
@@ -589,9 +605,14 @@ export function normalizeStudentRow(
   if (rawMobile.length > 11) rawMobile = rawMobile.slice(-11);
 
   // 10. Birth Reg No, Board Reg No, SSC Roll & NIDs
+  const isSecondary9or10 = gradeVal === '9th' || gradeVal === '10th';
   const brnVal = bnToEnDigits(row['birthRegNo'] || '').replace(/[^0-9]/g, '');
-  const regNoVal = bnToEnDigits(row['registrationNo'] || '').replace(/[^0-9]/g, '');
-  const sscRollVal = bnToEnDigits(row['sscRoll'] || '').replace(/[^0-9]/g, '');
+  const regNoVal = isSecondary9or10
+    ? bnToEnDigits(row['registrationNo'] || '').replace(/[^0-9]/g, '')
+    : '';
+  const sscRollVal = isSecondary9or10
+    ? bnToEnDigits(row['sscRoll'] || '').replace(/[^0-9]/g, '')
+    : '';
   const fatherNidVal = bnToEnDigits(row['fatherNid'] || '').replace(/[^0-9]/g, '');
   const motherNidVal = bnToEnDigits(row['motherNid'] || '').replace(/[^0-9]/g, '');
   const dobVal = bnToEnDigits(row['dob'] || '').trim();
@@ -602,21 +623,25 @@ export function normalizeStudentRow(
   const motherVal = (row['motherName'] || '').trim();
   const guardianVal = (row['guardian'] || '').trim() || fatherVal || motherVal || '';
 
-  // 12. Optional Subject
-  let optSub = row['optionalSubject'] || '';
+  // 12. Optional Subject (Grade-guarded: Classes 6–8 never receive Class 9–10 stream subjects)
+  let optSub = (row['optionalSubject'] || '').trim();
   const optLower = optSub.toLowerCase();
-  if (optLower.includes('higher math') || optSub.includes('উচ্চতর গণিত')) {
-    optSub = 'উচ্চতর গণিত';
-  } else if (optLower.includes('agri') || optSub.includes('কৃষি')) {
+  if (optLower.includes('agri') || optSub.includes('কৃষি')) {
     optSub = 'কৃষি শিক্ষা';
   } else if (optLower.includes('home science') || optSub.includes('গার্হস্থ্য')) {
     optSub = 'গার্হস্থ্য বিজ্ঞান';
   } else if (optLower.includes('computer') || optSub.includes('কম্পিউটার')) {
     optSub = 'কম্পিউটার শিক্ষা';
+  } else if (
+    isSecondary9or10 &&
+    (optLower.includes('higher math') || optSub.includes('উচ্চতর গণিত'))
+  ) {
+    optSub = 'উচ্চতর গণিত';
+  } else if (!isSecondary9or10) {
+    // Strip any accidental Class 9–10 subjects (Higher Math, Biology, Civics, Physics, etc.) from Classes 6–8
+    optSub = 'কৃষি শিক্ষা';
   } else if (!optSub) {
-    optSub = ['9th', '10th'].includes(gradeVal)
-      ? groupVal === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা'
-      : 'কৃষি শিক্ষা';
+    optSub = groupVal === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা';
   }
 
   // 13. Stipend

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ChevronLeft,
@@ -20,6 +20,7 @@ import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { examService } from '@/services/examService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
@@ -52,15 +53,17 @@ export default function ProfessionalAdmitCardPage() {
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(() =>
     settingsService.getSettings(),
   );
-  const [examOptions, setExamOptions] = useState<string[]>([
-    'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
-    'বার্ষিক পরীক্ষা ২০২৬',
-  ]);
-  const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState<AdmitGradeId>('6th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionValuesForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedSection, setSelectedSection] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<AdmitGroupBn>('বিজ্ঞান');
   const [searchQuery, setSearchQuery] = useState('');
+  const userPickedExamRef = useRef(false);
 
   // Studio Controls
   const [layoutId, setLayoutId] = useState<AdmitCardLayoutId>('a5_two_per_a4');
@@ -132,18 +135,12 @@ export default function ProfessionalAdmitCardPage() {
     }
 
     const syncExams = () => {
-      const active = examService.getActiveExams();
-      const titles = Array.from(
-        new Set(
-          active
-            .map((e) => e.title?.trim())
-            .filter((t): t is string => Boolean(t)),
-        ),
+      const snap = getSyncedExamSetup();
+      setSelectedExam((prev) =>
+        userPickedExamRef.current && snap.examOptions.includes(prev)
+          ? prev
+          : snap.defaultActiveExam,
       );
-      if (titles.length > 0) {
-        setExamOptions(titles);
-        setSelectedExam((prev) => (titles.includes(prev) ? prev : titles[0]));
-      }
     };
     syncExams();
 
@@ -166,6 +163,20 @@ export default function ProfessionalAdmitCardPage() {
       window.removeEventListener('storage', onStorage);
     };
   }, [syncPhotosFromStorage]);
+
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade !== '9th' && selectedGrade !== '10th') {
+      if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedSection)) {
+        setSelectedSection(sectionValuesForGrade[0]);
+      }
+    }
+  }, [selectedGrade, selectedSection, sectionValuesForGrade]);
 
   // Load Exam Routine whenever exam / grade / group changes
   const curriculumSubjects = useMemo(() => {

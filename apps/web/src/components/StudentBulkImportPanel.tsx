@@ -34,221 +34,24 @@ import {
   GroupWiseRollResult,
   BatchValidationReport,
 } from '@/services/studentBulkImportEngine';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
+import {
+  BULK_TEMPLATE_GRADES,
+  BulkTemplateGradeKey,
+  buildBulkClassCurriculumRows,
+  buildBulkFieldGuideRows,
+  buildBulkStudentSampleRows,
+  getBulkTemplateMetadata,
+} from '@/lib/studentBulkTemplateBuilder';
 
-// ─── 1. BENGALI SAMPLE DATA (Pure Bengali Headers & Data per Specification) ─
-export const SAMPLE_STUDENTS_BN = [
-  {
-    রোল: '০১',
-    বিভাগ: 'বিজ্ঞান',
-    'শিক্ষার্থীর নাম': 'সাদিয়া বিনতে সুলতান',
-    লিঙ্গ: 'মহিলা',
-    'পিতার নাম': 'সুলতান মাহমুদ',
-    'মাতার নাম': 'নাছিমা আক্তার',
-    ধর্ম: 'ইসলাম',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০১',
-    'এসএসসি রোল': '১০৬১৮১',
-    'জন্ম তারিখ': '১৮/০৯/২০১০',
-    ঠিকানা: 'পূর্ব বরইতলী, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৮১২৩৪৫৬০১',
-    'ঐচ্ছিক বিষয়': 'উচ্চতর গণিত',
-  },
-  {
-    রোল: '০২',
-    বিভাগ: 'বিজ্ঞান',
-    'শিক্ষার্থীর নাম': 'তাহমিদ ইসলাম চৌধুরী',
-    লিঙ্গ: 'পুরুষ',
-    'পিতার নাম': 'নুরুল ইসলাম চৌধুরী',
-    'মাতার নাম': 'আমেনা বেগম',
-    ধর্ম: 'ইসলাম',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০২',
-    'এসএসসি রোল': '১০৬১৮২',
-    'জন্ম তারিখ': '১৫/০৩/২০১০',
-    ঠিকানা: 'দক্ষিণ বরইতলী, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৮১২৩৪৫৬০২',
-    'ঐচ্ছিক বিষয়': 'জীববিজ্ঞান',
-  },
-  {
-    রোল: '০১',
-    বিভাগ: 'মানবিক',
-    'শিক্ষার্থীর নাম': 'ফারহানা আক্তার মিলি',
-    লিঙ্গ: 'মহিলা',
-    'পিতার নাম': 'মফিজুর রহমান',
-    'মাতার নাম': 'হাসিনা বেগম',
-    ধর্ম: 'ইসলাম',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০৩',
-    'এসএসসি রোল': '১০৬১৮৩',
-    'জন্ম তারিখ': '০৩/১২/২০১০',
-    ঠিকানা: 'গোয়াবাগান, বরইতলী, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৮১২৩৪৫৬০৩',
-    'ঐচ্ছিক বিষয়': 'কৃষি শিক্ষা',
-  },
-  {
-    রোল: '০২',
-    বিভাগ: 'মানবিক',
-    'শিক্ষার্থীর নাম': 'অনিন্দ্য পাল দীপ',
-    লিঙ্গ: 'পুরুষ',
-    'পিতার নাম': 'সুনীল কুমার পাল',
-    'মাতার নাম': 'সুচিত্রা সেন পাল',
-    ধর্ম: 'হিন্দু',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০৪',
-    'এসএসসি রোল': '১০৬১৮৪',
-    'জন্ম তারিখ': '১০/০৫/২০১০',
-    ঠিকানা: 'শান্তিবাজার, হারবাং, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৭১২৩৪৫৬০৪',
-    'ঐচ্ছিক বিষয়': 'পৌরনীতি ও নাগরিকতা',
-  },
-  {
-    রোল: '০১',
-    বিভাগ: 'ব্যবসায় শিক্ষা',
-    'শিক্ষার্থীর নাম': 'তানভীর আহমেদ রিফাত',
-    লিঙ্গ: 'পুরুষ',
-    'পিতার নাম': 'কামরুল আহসান',
-    'মাতার নাম': 'শাহিনুর বেগম',
-    ধর্ম: 'ইসলাম',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০৫',
-    'এসএসসি রোল': '১০৬১৮৫',
-    'জন্ম তারিখ': '২৫/০১/২০১০',
-    ঠিকানা: 'কলেজ রোড, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৮১২৩৪৫৬০৫',
-    'ঐচ্ছিক বিষয়': 'কৃষি শিক্ষা',
-  },
-  {
-    রোল: '০২',
-    বিভাগ: 'ব্যবসায় শিক্ষা',
-    'শিক্ষার্থীর নাম': 'শ্রাবন্তী দাশ তিথী',
-    লিঙ্গ: 'মহিলা',
-    'পিতার নাম': 'সুধীর চন্দ্র দাশ',
-    'মাতার নাম': 'সন্ধ্যা রানী দাশ',
-    ধর্ম: 'হিন্দু',
-    'রেজিস্ট্রেশন নম্বর': '২১১৫৬৮৪৩০৬',
-    'এসএসসি রোল': '১০৬১৮৬',
-    'জন্ম তারিখ': '১৪/০৮/২০১০',
-    ঠিকানা: 'মাস্টারপাড়া, বরইতলী, চকরিয়া, কক্সবাজার',
-    মোবাইল: '০১৭১২৩৪৫৬০৬',
-    'ঐচ্ছিক বিষয়': 'গার্হস্থ্য বিজ্ঞান',
-  },
-];
+type GradeOptionKey = BulkTemplateGradeKey;
 
-// ─── 2. ENGLISH SAMPLE DATA (Exact English Headers per User Specification) ─
-export const SAMPLE_STUDENTS_EN = [
-  {
-    Roll: '01',
-    Group: 'Science',
-    'Student Name': 'Sadia Binte Sultan',
-    Gender: 'Female',
-    "Father's Name": 'Sultan Mahmud',
-    "Mother's Name": 'Nasima Akhter',
-    Religion: 'Islam',
-    'Registration Number': '2115684301',
-    'SSC Roll': '106181',
-    'Date of Birth': '2010-09-18',
-    Address: 'East Baraitali, Chakaria, Coxs Bazar',
-    Mobile: '01812345601',
-    'Optional Subject': 'Higher Mathematics',
-  },
-  {
-    Roll: '02',
-    Group: 'Science',
-    'Student Name': 'Tahmid Islam Chowdhury',
-    Gender: 'Male',
-    "Father's Name": 'Nurul Islam Chowdhury',
-    "Mother's Name": 'Amena Begum',
-    Religion: 'Islam',
-    'Registration Number': '2115684302',
-    'SSC Roll': '106182',
-    'Date of Birth': '2010-03-15',
-    Address: 'South Baraitali, Chakaria, Coxs Bazar',
-    Mobile: '01812345602',
-    'Optional Subject': 'Biology',
-  },
-  {
-    Roll: '01',
-    Group: 'Humanities',
-    'Student Name': 'Farhana Akhter Mili',
-    Gender: 'Female',
-    "Father's Name": 'Mofizur Rahman',
-    "Mother's Name": 'Hasina Begum',
-    Religion: 'Islam',
-    'Registration Number': '2115684303',
-    'SSC Roll': '106183',
-    'Date of Birth': '2010-12-03',
-    Address: 'Goabagan, Baraitali, Chakaria, Coxs Bazar',
-    Mobile: '01812345603',
-    'Optional Subject': 'Agriculture Studies',
-  },
-  {
-    Roll: '02',
-    Group: 'Humanities',
-    'Student Name': 'Anindya Paul Dip',
-    Gender: 'Male',
-    "Father's Name": 'Sunil Kumar Paul',
-    "Mother's Name": 'Suchitra Sen Paul',
-    Religion: 'Hindu',
-    'Registration Number': '2115684304',
-    'SSC Roll': '106184',
-    'Date of Birth': '2010-05-10',
-    Address: 'Shantibazar, Harbang, Chakaria, Coxs Bazar',
-    Mobile: '01712345604',
-    'Optional Subject': 'Civics',
-  },
-  {
-    Roll: '01',
-    Group: 'Business Studies',
-    'Student Name': 'Tanvir Ahmed Rifat',
-    Gender: 'Male',
-    "Father's Name": 'Kamrul Ahsan',
-    "Mother's Name": 'Shahinur Begum',
-    Religion: 'Islam',
-    'Registration Number': '2115684305',
-    'SSC Roll': '106185',
-    'Date of Birth': '2010-01-25',
-    Address: 'College Road, Chakaria, Coxs Bazar',
-    Mobile: '01812345605',
-    'Optional Subject': 'Agriculture Studies',
-  },
-  {
-    Roll: '02',
-    Group: 'Business Studies',
-    'Student Name': 'Srabanti Das Tithi',
-    Gender: 'Female',
-    "Father's Name": 'Sudhir Chandra Das',
-    "Mother's Name": 'Sandhya Rani Das',
-    Religion: 'Hindu',
-    'Registration Number': '2115684306',
-    'SSC Roll': '106186',
-    'Date of Birth': '2010-08-14',
-    Address: 'Masterpara, Baraitali, Chakaria, Coxs Bazar',
-    Mobile: '01712345606',
-    'Optional Subject': 'Home Science',
-  },
-];
-
-// ─── 3. FIELD SPECIFICATION GUIDE (Exact 13 Specified Columns) ──────────────
-export const FIELD_GUIDE_ROWS = [
-  { field: 'Roll', bnName: 'রোল', required: 'আবশ্যক', sampleEn: '01', sampleBn: '০১', desc: 'শিক্ষার্থীর রোল নম্বর (বিভাগ বা শ্রেণি অনুসারে)' },
-  { field: 'Group', bnName: 'বিভাগ / গ্রুপ', required: 'আবশ্যক (৯ম-১০ম)', sampleEn: 'Science / Humanities / Business Studies', sampleBn: 'বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা', desc: '৬ষ্ঠ–৮ম শ্রেণির জন্য সাধারণ; ৯ম–১০ম শ্রেণির জন্য বিভাগ' },
-  { field: 'Student Name', bnName: 'শিক্ষার্থীর নাম', required: 'আবশ্যক', sampleEn: 'Sadia Binte Sultan', sampleBn: 'সাদিয়া বিনতে সুলতান', desc: 'ইংরেজি বা বাংলা পূর্ণাঙ্গ নাম' },
-  { field: 'Gender', bnName: 'লিঙ্গ', required: 'ঐচ্ছিক', sampleEn: 'Male / Female', sampleBn: 'পুরুষ / মহিলা', desc: 'পুরুষ (Male) বা মহিলা (Female)' },
-  { field: "Father's Name", bnName: 'পিতার নাম', required: 'ঐচ্ছিক', sampleEn: 'Sultan Mahmud', sampleBn: 'সুলতান মাহমুদ', desc: 'পিতার পূর্ণ নাম' },
-  { field: "Mother's Name", bnName: 'মাতার নাম', required: 'ঐচ্ছিক', sampleEn: 'Nasima Akhter', sampleBn: 'নাছিমা আক্তার', desc: 'মাতার পূর্ণ নাম' },
-  { field: 'Religion', bnName: 'ধর্ম', required: 'ঐচ্ছিক', sampleEn: 'Islam / Hindu / Buddhist / Christian', sampleBn: 'ইসলাম / হিন্দু / বৌদ্ধ / খ্রিস্টান', desc: 'ধর্মবিশ্বাস' },
-  { field: 'Registration Number', bnName: 'রেজিস্ট্রেশন নম্বর', required: 'ঐচ্ছিক (৯ম-১০ম)', sampleEn: '2115684301', sampleBn: '২১১৫৬৮৪৩০১', desc: 'শিক্ষা বোর্ড প্রদত্ত রেজিস্ট্রেশন নম্বর' },
-  { field: 'SSC Roll', bnName: 'এসএসসি রোল', required: 'ঐচ্ছিক', sampleEn: '106184', sampleBn: '১০৬১৮৪', desc: 'শিক্ষা বোর্ড প্রদত্ত এসএসসি রোল নম্বর' },
-  { field: 'Date of Birth', bnName: 'জন্ম তারিখ', required: 'ঐচ্ছিক', sampleEn: '2010-09-18', sampleBn: '১৮/০৯/২০১০', desc: 'YYYY-MM-DD অথবা DD/MM/YYYY' },
-  { field: 'Address', bnName: 'ঠিকানা', required: 'ঐচ্ছিক', sampleEn: 'East Baraitali, Chakaria', sampleBn: 'পূর্ব বরইতলী, চকরিয়া', desc: 'বর্তমান বা স্থায়ী ঠিকানা' },
-  { field: 'Mobile', bnName: 'মোবাইল নম্বর', required: 'প্রস্তাবিত', sampleEn: '01812345601', sampleBn: '০১৮১২৩৪৫৬০১', desc: '১১ ডিজিটের অভিভাবকের মোবাইল নম্বর' },
-  { field: 'Optional Subject', bnName: 'ঐচ্ছিক / ৪র্থ বিষয়', required: 'ঐচ্ছিক', sampleEn: 'Higher Mathematics / Agriculture Studies', sampleBn: 'উচ্চতর গণিত / কৃষি শিক্ষা', desc: 'শিক্ষার্থীর ৪র্থ বা ঐচ্ছিক বিষয়' },
-];
-
-const GRADE_OPTIONS = [
-  { key: '6th', labelBn: '৬ষ্ঠ শ্রেণি', shortBn: '৬ষ্ঠ', fileTag: 'Class_6' },
-  { key: '7th', labelBn: '৭ম শ্রেণি', shortBn: '৭ম', fileTag: 'Class_7' },
-  { key: '8th', labelBn: '৮ম শ্রেণি', shortBn: '৮ম', fileTag: 'Class_8' },
-  { key: '9th', labelBn: '৯ম শ্রেণি', shortBn: '৯ম', fileTag: 'Class_9' },
-  { key: '10th', labelBn: '১০ম শ্রেণি', shortBn: '১০ম', fileTag: 'Class_10' },
-] as const;
-
-type GradeOptionKey = (typeof GRADE_OPTIONS)[number]['key'];
+const GRADE_OPTIONS = BULK_TEMPLATE_GRADES.map((g) => ({
+  key: g.gradeKey,
+  labelBn: g.labelBn,
+  shortBn: g.shortBn,
+  fileTag: g.fileTag,
+}));
 
 interface StudentBulkImportPanelProps {
   onSuccess?: (count: number) => void;
@@ -261,7 +64,9 @@ export default function StudentBulkImportPanel({
   onParsedChange,
   compactMode = false,
 }: StudentBulkImportPanelProps) {
-  const [targetGrade, setTargetGrade] = useState<GradeOptionKey>('9th');
+  const [targetGrade, setTargetGrade] = useState<GradeOptionKey>('6th');
+  const { sectionsForGrade, sectionValuesForGrade, groupsForGrade } =
+    useAcademicSetupSync(targetGrade);
   const [file, setFile] = useState<File | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [parsing, setParsing] = useState(false);
@@ -280,11 +85,21 @@ export default function StudentBulkImportPanel({
   const [currentDbStats, setCurrentDbStats] = useState({ total: 0, byGrade: {} as Record<string, number> });
 
   const activeGradeMeta = useMemo(
-    () => GRADE_OPTIONS.find((g) => g.key === targetGrade) || GRADE_OPTIONS[3],
+    () => getBulkTemplateMetadata(targetGrade),
     [targetGrade],
   );
 
-  const isSecondaryStreamClass = targetGrade === '9th' || targetGrade === '10th';
+  const isSecondaryStreamClass = activeGradeMeta.isSecondaryStream;
+
+  const activeFieldGuideRows = useMemo(
+    () => buildBulkFieldGuideRows(targetGrade, sectionValuesForGrade),
+    [targetGrade, sectionValuesForGrade],
+  );
+
+  const activeCurriculumPreviewRows = useMemo(
+    () => buildBulkClassCurriculumRows(targetGrade, 'bn'),
+    [targetGrade],
+  );
 
   const loadDbStats = () => {
     if (typeof window !== 'undefined') {
@@ -330,30 +145,37 @@ export default function StudentBulkImportPanel({
     }
   }, [rolledResult.students]);
 
-  // ─── DOWNLOAD EXCEL TEMPLATE ─────────────────────────────────────────────
+  // ─── DOWNLOAD EXCEL TEMPLATE (GRADE-ACCURATE 3-SHEET WORKBOOK) ──────────
   const downloadExcelTemplate = async (lang: 'bn' | 'en') => {
     try {
       const XLSX = await import('xlsx');
-      const data = lang === 'bn' ? SAMPLE_STUDENTS_BN : SAMPLE_STUDENTS_EN;
+      const data = buildBulkStudentSampleRows(targetGrade, lang, sectionValuesForGrade);
       const wsStudents = XLSX.utils.json_to_sheet(data);
-      wsStudents['!cols'] = [
+      wsStudents['!cols'] = Object.keys(data[0] || {}).map((header) => {
+        if (header.includes('ঠিকানা') || header === 'Address') return { wch: 36 };
+        if (header.includes('নাম') || header.includes('Name')) return { wch: 26 };
+        if (header.includes('নিবন্ধন') || header.includes('Registration')) return { wch: 22 };
+        if (header.includes('ঐচ্ছিক') || header.includes('Optional')) return { wch: 22 };
+        return { wch: 15 };
+      });
+
+      const curriculumRows = buildBulkClassCurriculumRows(targetGrade, lang);
+      const wsCurriculum = XLSX.utils.json_to_sheet(curriculumRows);
+      wsCurriculum['!cols'] = [
         { wch: 10 },
-        { wch: 20 },
-        { wch: 28 },
-        { wch: 12 },
-        { wch: 26 },
-        { wch: 26 },
+        { wch: 16 },
+        ...(isSecondaryStreamClass ? [{ wch: 24 }] : []),
         { wch: 14 },
-        { wch: 22 },
+        { wch: 34 },
         { wch: 16 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 12 },
         { wch: 16 },
-        { wch: 38 },
-        { wch: 18 },
-        { wch: 22 },
       ];
 
       const wsGuide = XLSX.utils.json_to_sheet(
-        FIELD_GUIDE_ROWS.map((g) => ({
+        activeFieldGuideRows.map((g) => ({
           'কলাম (English)': g.field,
           'বাংলা শিরোনাম (Bengali)': g.bnName,
           'স্ট্যাটাস (Status)': g.required,
@@ -362,15 +184,26 @@ export default function StudentBulkImportPanel({
           'নিয়মাবলী (Instructions)': g.desc,
         })),
       );
-      wsGuide['!cols'] = [{ wch: 20 }, { wch: 22 }, { wch: 18 }, { wch: 24 }, { wch: 24 }, { wch: 60 }];
+      wsGuide['!cols'] = [{ wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 26 }, { wch: 26 }, { wch: 56 }];
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(
         wb,
         wsStudents,
-        lang === 'bn' ? 'শিক্ষার্থী_তালিকা' : `${activeGradeMeta.fileTag}_Students`,
+        lang === 'bn' ? activeGradeMeta.studentSheetNameBn : activeGradeMeta.studentSheetNameEn,
       );
-      XLSX.utils.book_append_sheet(wb, wsGuide, 'Field_Guide');
+      XLSX.utils.book_append_sheet(
+        wb,
+        wsCurriculum,
+        lang === 'bn'
+          ? activeGradeMeta.curriculumSheetNameBn
+          : activeGradeMeta.curriculumSheetNameEn,
+      );
+      XLSX.utils.book_append_sheet(
+        wb,
+        wsGuide,
+        lang === 'bn' ? activeGradeMeta.guideSheetNameBn : activeGradeMeta.guideSheetNameEn,
+      );
 
       const fileName =
         lang === 'bn'
@@ -380,7 +213,7 @@ export default function StudentBulkImportPanel({
       XLSX.writeFile(wb, fileName);
       setAlertInfo({
         type: 'success',
-        message: `${activeGradeMeta.labelBn}-এর ${lang === 'bn' ? 'বাংলা' : 'ইংরেজি'} এক্সেল টেমপ্লেট ডাউনলোড হয়েছে। তথ্য পূরণ করে বাম পাশের ড্রপজোনে আপলোড করুন।`,
+        message: `${activeGradeMeta.labelBn}-এর পাঠ্যক্রম ও শাখা অনুযায়ী ${lang === 'bn' ? 'বাংলা' : 'ইংরেজি'} এক্সেল টেমপ্লেট ডাউনলোড হয়েছে। তথ্য পূরণ করে বাম পাশের ড্রপজোনে আপলোড করুন।`,
       });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '';
@@ -388,13 +221,13 @@ export default function StudentBulkImportPanel({
     }
   };
 
-  // ─── DOWNLOAD CSV TEMPLATE ───────────────────────────────────────────────
+  // ─── DOWNLOAD CSV TEMPLATE (GRADE-ACCURATE) ──────────────────────────────
   const downloadCsvTemplate = (lang: 'bn' | 'en') => {
     try {
-      const data = lang === 'bn' ? SAMPLE_STUDENTS_BN : SAMPLE_STUDENTS_EN;
-      const headers = Object.keys(data[0]);
+      const data = buildBulkStudentSampleRows(targetGrade, lang, sectionValuesForGrade);
+      const headers = Object.keys(data[0] || {});
       const rows = data.map((row) =>
-        headers.map((h) => `"${String((row as Record<string, unknown>)[h] ?? '')}"`).join(','),
+        headers.map((h) => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(','),
       );
       const csvString = '\uFEFF' + [headers.join(','), ...rows].join('\r\n');
 
@@ -413,7 +246,7 @@ export default function StudentBulkImportPanel({
 
       setAlertInfo({
         type: 'success',
-        message: `${activeGradeMeta.labelBn}-এর ${lang === 'bn' ? 'বাংলা' : 'ইংরেজি'} CSV টেমপ্লেট ডাউনলোড হয়েছে।`,
+        message: `${activeGradeMeta.labelBn}-এর পাঠ্যক্রম ও শাখা অনুযায়ী ${lang === 'bn' ? 'বাংলা' : 'ইংরেজি'} CSV টেমপ্লেট ডাউনলোড হয়েছে।`,
       });
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : '';
@@ -451,9 +284,16 @@ export default function StudentBulkImportPanel({
           'guide',
           'instructions',
           'instruction',
+          'subjects',
+          'subject',
+          'curriculum',
           'নিয়মাবলী',
           'সহায়িকা',
           'নির্দেশিকা',
+          'ফিল্ডনির্দেশিকা',
+          'পাঠ্যক্রম',
+          'বিষয়সমূহ',
+          'বিষয়সমূহ',
         ];
         const studentSheets = workbook.SheetNames.filter((sn) => {
           const lower = sn.toLowerCase().trim().replace(/[\s_\-]+/g, '');
@@ -811,11 +651,46 @@ export default function StudentBulkImportPanel({
               <div>
                 <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Download size={16} className="text-emerald-600 dark:text-emerald-400" />
-                  নমুনা টেমপ্লেট ডাউনলোড
+                  নমুনা টেমপ্লেট ডাউনলোড ({activeGradeMeta.labelBn})
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  বাংলা বা ইংরেজি যেকোনো কলাম হেডারে ফাইল প্রস্তুত করুন — সিস্টেম স্বয়ংক্রিয়ভাবে চিনতে পারবে।
+                  {isSecondaryStreamClass
+                    ? `${activeGradeMeta.labelBn}-এর নির্ধারিত বিভাগ (${groupsForGrade.map((g) => g.groupBn).join(', ')}) ও ৪র্থ বিষয় অনুযায়ী প্রস্তুতকৃত ফাইল।`
+                    : `${activeGradeMeta.labelBn}-এর সাধারণ পাঠ্যক্রম ও সেটআপকৃত শাখা (${sectionsForGrade.map((s) => s.value).join(', ')}) অনুযায়ী প্রস্তুতকৃত ফাইল।`}
                 </p>
+              </div>
+              <span className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10.5px] font-black shrink-0">
+                {activeGradeMeta.shortBn} শ্রেণি
+              </span>
+            </div>
+
+            {/* Active Class Curriculum Summary Strip */}
+            <div className="p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
+              <div className="flex items-center justify-between text-[10.5px] font-extrabold text-emerald-900 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-1">
+                  <BookOpen size={12} className="text-emerald-600 dark:text-emerald-400" />
+                  {activeGradeMeta.labelBn}-এর সংযুক্ত পাঠ্যক্রম ({enToBnDigits(activeCurriculumPreviewRows.length)}টি বিষয়)
+                </span>
+                <span className="text-[10px] font-bold text-emerald-700/90 dark:text-emerald-400/90">
+                  {isSecondaryStreamClass
+                    ? 'বিভাগভিত্তিক শিটসহ'
+                    : `শাখা: ${sectionsForGrade.map((s) => s.label).join(', ')}`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {activeCurriculumPreviewRows.slice(0, 8).map((row, idx) => (
+                  <span
+                    key={`${String(row['বিষয় কোড'] || idx)}-${idx}`}
+                    className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800/60 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                  >
+                    {String(row['বিষয়ের নাম'] || '')}
+                  </span>
+                ))}
+                {activeCurriculumPreviewRows.length > 8 && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-900/50 text-[10px] font-black text-emerald-800 dark:text-emerald-200">
+                    +{enToBnDigits(activeCurriculumPreviewRows.length - 8)}টি
+                  </span>
+                )}
               </div>
             </div>
 
@@ -828,11 +703,11 @@ export default function StudentBulkImportPanel({
                       বাংলা ফরম্যাট
                     </span>
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
-                      বাংলা কলাম ও নমুনা ডাটা
+                      {activeGradeMeta.labelBn} বাংলা টেমপ্লেট
                     </span>
                   </div>
                   <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400">
-                    ১৩ কলাম
+                    {enToBnDigits(activeFieldGuideRows.length)} কলাম • ৩ শিট
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -861,11 +736,11 @@ export default function StudentBulkImportPanel({
                       English Format
                     </span>
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
-                      Standard English Headers
+                      {activeGradeMeta.labelEn} Standard Headers
                     </span>
                   </div>
                   <span className="text-[10.5px] font-bold text-indigo-700 dark:text-indigo-400">
-                    13 Columns
+                    {activeFieldGuideRows.length} Cols • 3 Sheets
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -896,7 +771,7 @@ export default function StudentBulkImportPanel({
           >
             <span className="inline-flex items-center gap-1.5">
               <Info size={14} className="text-indigo-600 dark:text-indigo-400" />
-              ১৩টি কলাম ও ফিল্ড নির্দেশিকা দেখুন
+              {activeGradeMeta.labelBn}-এর {enToBnDigits(activeFieldGuideRows.length)}টি কলাম ও ফিল্ড নির্দেশিকা দেখুন
             </span>
             {showGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
@@ -909,7 +784,7 @@ export default function StudentBulkImportPanel({
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-950/60">
             <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
               <BookOpen size={14} className="text-indigo-600 dark:text-indigo-400" />
-              কলাম ও ফিল্ড নির্দেশিকা (মোট {enToBnDigits(FIELD_GUIDE_ROWS.length)}টি কলাম)
+              {activeGradeMeta.labelBn} কলাম ও ফিল্ড নির্দেশিকা (মোট {enToBnDigits(activeFieldGuideRows.length)}টি কলাম)
             </span>
             <span className="text-[11px] font-semibold text-slate-500">
               বাংলা বা ইংরেজি যেকোনো শিরোনাম স্বয়ংক্রিয়ভাবে ম্যাচ হবে
@@ -929,7 +804,7 @@ export default function StudentBulkImportPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                {FIELD_GUIDE_ROWS.map((g, i) => (
+                {activeFieldGuideRows.map((g, i) => (
                   <tr key={i} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
                     <td className="py-2 px-3.5 font-mono font-bold text-indigo-700 dark:text-indigo-400">{g.field}</td>
                     <td className="py-2 px-3 font-bold text-slate-900 dark:text-white">{g.bnName}</td>

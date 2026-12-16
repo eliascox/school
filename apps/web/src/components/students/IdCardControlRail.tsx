@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   BUILT_IN_ID_CARD_TEMPLATES,
   type IdCardDocLang,
@@ -143,19 +144,30 @@ export function IdCardControlRail({
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const is9or10 = gradeFilter === '9th' || gradeFilter === '10th';
+  const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(
+    gradeFilter === 'all' ? '6th' : gradeFilter,
+  );
   const sectionPills =
     gradeFilter === 'all'
       ? [
           { id: 'all', label: 'সব' },
-          { id: 'A', label: 'A' },
-          { id: 'B', label: 'B' },
+          ...sectionsForGrade.map((s) => ({ id: s.value, label: s.pillLabel })),
           { id: 'Science', label: 'বিজ্ঞান' },
           { id: 'Humanities', label: 'মানবিক' },
           { id: 'Commerce', label: 'ব্যবসায়' },
         ]
       : is9or10
-        ? SECTION_PILLS_910
-        : SECTION_PILLS_68;
+        ? [
+            { id: 'all', label: 'সব বিভাগ' },
+            ...groupsForGrade.map((g) => ({ id: g.branch, label: g.shortBn })),
+          ]
+        : [
+            ...(sectionsForGrade.length > 1 ? [{ id: 'all', label: 'সকল শাখা' }] : []),
+            ...sectionsForGrade.map((s) => ({
+              id: s.value,
+              label: sectionsForGrade.length === 1 ? s.label : s.pillLabel,
+            })),
+          ];
 
   const targetCount = selectedCount > 0 ? selectedCount : filteredStudentsCount;
 

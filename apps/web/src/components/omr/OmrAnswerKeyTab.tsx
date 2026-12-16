@@ -55,6 +55,7 @@ import type { SchoolSettings } from '@/services/settingsService';
 import { decodeOmrImageBuffer } from '@/lib/omr/omrVisionEngine';
 import { loadImageFileToRgbaBuffer } from '@/lib/omr/omrPdfBatchLoader';
 import { showToast } from '@/components/ui/ToastProvider';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 
 const GRADES_LIST: Array<{ id: string; shortBn: string; labelBn: string }> = [
   { id: '6th', shortBn: '৬ষ্ঠ', labelBn: '৬ষ্ঠ শ্রেণি' },
@@ -132,6 +133,7 @@ export default function OmrAnswerKeyTab({
 }: OmrAnswerKeyTabProps) {
   const validSets = useMemo(() => getSessionSetCodes(session), [session]);
   const [activeSet, setActiveSet] = useState<string>(validSets[0] || 'default');
+  const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(selectedGrade);
   const [isScanningKey, setIsScanningKey] = useState(false);
 
   // Left-pane directory filters
@@ -650,9 +652,23 @@ export default function OmrAnswerKeyTab({
             </div>
 
             {/* Group / Section Quick Pills */}
-            <div className="grid grid-cols-3 gap-1">
+            <div
+              className={`grid gap-1 ${
+                isClass9or10
+                  ? groupsForGrade.length === 1
+                    ? 'grid-cols-1'
+                    : groupsForGrade.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-3'
+                  : sectionsForGrade.length === 1
+                    ? 'grid-cols-1'
+                    : sectionsForGrade.length === 2
+                      ? 'grid-cols-2'
+                      : 'grid-cols-3'
+              }`}
+            >
               {isClass9or10
-                ? GROUPS_9_10.map((grp) => {
+                ? groupsForGrade.map((grp) => {
                     const active = selectedGroup === grp.code;
                     return (
                       <button
@@ -667,24 +683,25 @@ export default function OmrAnswerKeyTab({
                             : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
                         }`}
                       >
-                        {grp.labelBn}
+                        {grp.groupBn}
                       </button>
                     );
                   })
-                : SECTIONS_6_8.map((sec) => {
-                    const active = selectedBranch === sec;
+                : sectionsForGrade.map((sec) => {
+                    const active = selectedBranch === sec.value;
                     return (
                       <button
-                        key={sec}
+                        key={sec.id}
                         type="button"
-                        onClick={() => onChangeContext({ branch: sec })}
-                        className={`h-7 px-2 rounded-lg text-[11px] font-bold border transition-all ${
+                        onClick={() => onChangeContext({ branch: sec.value })}
+                        className={`h-7 px-2 rounded-lg text-[11px] font-bold border transition-all truncate ${
                           active
                             ? 'bg-emerald-50 dark:bg-emerald-950/50 border-[#0B5D3B] text-[#0B5D3B] dark:text-emerald-300'
                             : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
                         }`}
+                        title={sec.label}
                       >
-                        শাখা {sec}
+                        {sectionsForGrade.length === 1 ? sec.label : sec.pillLabel}
                       </button>
                     );
                   })}

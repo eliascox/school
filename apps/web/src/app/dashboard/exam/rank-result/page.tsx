@@ -18,6 +18,7 @@ import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { getStudentReligion } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   CombinedRankCriteria,
   EvaluatedRankStudent,
@@ -65,14 +66,19 @@ const DEFAULT_FALLBACK_EXAMS = [
 export default function FreshRankBasedResultPage() {
   const [mounted, setMounted] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<RankMainTab>('class_rank');
-  const [exams, setExams] = useState<ExamItem[]>([]);
-  const [selectedExam, setSelectedExam] = useState<string>(DEFAULT_FALLBACK_EXAMS[0]);
   const [selectedGrade, setSelectedGrade] = useState<RankGradeId>('8th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionValuesForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<RankGroupBn>('সাধারণ');
   const [searchQuery, setSearchQuery] = useState('');
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [studentVersion, setStudentVersion] = useState(0);
+  const userPickedExamRef = useRef(false);
 
   // Fast Studio Controls (Left Control Rail)
   const [showLeftRail, setShowLeftRail] = useState(true);
@@ -104,14 +110,18 @@ export default function FreshRankBasedResultPage() {
   useEffect(() => {
     setMounted(true);
     setSchoolSettings(settingsService.getSettings());
-    const activeExams = examService.getActiveExams();
-    setExams(activeExams);
-    if (activeExams.length > 0) {
-      setSelectedExam(activeExams[0].title);
-    }
+    const syncExam = () => {
+      const snap = getSyncedExamSetup();
+      setSelectedExam((prev) =>
+        userPickedExamRef.current && snap.examOptions.includes(prev)
+          ? prev
+          : snap.defaultActiveExam,
+      );
+    };
+    syncExam();
 
-    const unsubExams = examService.subscribe((updated) => {
-      setExams(updated.filter((ex) => ex.isActive !== false));
+    const unsubExams = examService.subscribe(() => {
+      syncExam();
     });
     const unsubSettings = settingsService.subscribe((updated) => {
       setSchoolSettings(updated);
@@ -126,6 +136,9 @@ export default function FreshRankBasedResultPage() {
       if (!e.key || e.key === 'sms_students' || e.key === 'sms_uploaded_students') {
         setStudentVersion((v) => v + 1);
       }
+      if (!e.key || e.key === 'sms_exam_setup') {
+        syncExam();
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => {
@@ -136,23 +149,19 @@ export default function FreshRankBasedResultPage() {
     };
   }, []);
 
-  const examOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const list: string[] = [];
-    for (const ex of exams) {
-      if (ex.title && !seen.has(ex.title)) {
-        seen.add(ex.title);
-        list.push(ex.title);
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade !== '9th' && selectedGrade !== '10th') {
+      if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+        setSelectedBranch(sectionValuesForGrade[0]);
       }
     }
-    for (const title of DEFAULT_FALLBACK_EXAMS) {
-      if (!seen.has(title)) {
-        seen.add(title);
-        list.push(title);
-      }
-    }
-    return list;
-  }, [exams]);
+  }, [selectedGrade, selectedBranch, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const considerationStorageKey = `sms_special_considered_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}`;

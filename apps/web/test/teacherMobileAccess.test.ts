@@ -288,9 +288,11 @@ describe('Mobile App Teacher Login, Assigned Subject Mark Entry & Class Teacher 
     );
 
     const exams = getAvailableExamNames();
-    expect(exams[0]).toBe('মডেল টেস্ট ২০২৬');
-    expect(exams).toContain('প্রি-টেস্ট ২০২৬');
-    expect(exams).toContain(STANDARD_EXAMS[0]);
+    expect(exams).toEqual(['মডেল টেস্ট ২০২৬', 'প্রি-টেস্ট ২০২৬']);
+    expect(exams).not.toContain(STANDARD_EXAMS[0]);
+
+    localStorage.removeItem('sms_exam_setup');
+    expect(getAvailableExamNames()).toEqual([...STANDARD_EXAMS]);
 
     const rowIds = ['ST-8A-1', 'ST-8A-2'];
     // Written + MCQ + Practical subject

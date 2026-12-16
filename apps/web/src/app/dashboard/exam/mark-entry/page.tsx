@@ -42,6 +42,10 @@ import {
   writeCanonicalSubjectMarksToStorage,
 } from '@/lib/markSyncUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import {
+  getSyncedExamSetup,
+  useAcademicSetupSync,
+} from '@/lib/academicSetupSync';
 
 interface StudentMarkRow {
   id: string;
@@ -95,12 +99,19 @@ const getSubjectMarksConfig = (subjectName: string, classSubjectsList: any[] = [
 
 export default function ProfessionalMarkEntryPage() {
   const [mounted, setMounted] = useState(false);
-  const [examOptions, setExamOptions] = useState<string[]>([...STANDARD_BENGALI_EXAM_TITLES]);
-  const [selectedExam, setSelectedExam] = useState('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState('6th');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExam, setSelectedExam] = useState(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState('A');
   const [selectedGroup, setSelectedGroup] = useState<'science' | 'humanities' | 'commerce'>('science');
   const [selectedSubject, setSelectedSubject] = useState('বাংলা ১ম পত্র');
+  const userPickedExamRef = useRef(false);
   
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
   const [workspaceTick, setWorkspaceTick] = useState(0);
@@ -122,50 +133,57 @@ export default function ProfessionalMarkEntryPage() {
     }
     setSession(activeSession);
 
-    let initialSavedExam: string | undefined;
+    let urlExamParam: string | null = null;
     if (typeof window !== 'undefined') {
       try {
         const savedSel = JSON.parse(localStorage.getItem('sms_mark_entry_selection') || 'null');
         if (savedSel) {
-          if (savedSel.exam) {
-            initialSavedExam = savedSel.exam;
-            setSelectedExam(savedSel.exam);
-          }
           if (savedSel.grade) setSelectedGrade(savedSel.grade);
           if (savedSel.branch) setSelectedBranch(savedSel.branch);
-          if (savedSel.group) setSelectedGroup(savedSel.group);
+          if (savedSel.group && ['science', 'humanities', 'commerce'].includes(savedSel.group)) {
+            setSelectedGroup(savedSel.group);
+          }
           if (savedSel.subject) setSelectedSubject(savedSel.subject);
         }
       } catch {}
       const urlParams = new URLSearchParams(window.location.search);
+      const exParam = urlParams.get('exam');
       const g = urlParams.get('grade');
       const b = urlParams.get('branch');
       const s = urlParams.get('subject');
+      if (exParam) {
+        urlExamParam = decodeURIComponent(exParam).trim();
+      }
       if (g) setSelectedGrade(g);
       if (b) setSelectedBranch(b);
       if (s) setSelectedSubject(decodeURIComponent(s));
     }
 
-    const refreshExams = () => {
-      const activeTitles = examService
-        .getActiveExams()
-        .map((e) => e.title?.trim())
-        .filter((t): t is string => Boolean(t));
-      const unified = resolveUnifiedExamOptions(activeTitles, initialSavedExam);
-      if (unified.length > 0) {
-        setExamOptions(unified);
-        setSelectedExam((prev) => (unified.includes(prev) ? prev : unified[0]));
+    const syncExamSelection = () => {
+      const snap = getSyncedExamSetup();
+      if (urlExamParam && snap.examOptions.includes(urlExamParam)) {
+        userPickedExamRef.current = true;
+        setSelectedExam(urlExamParam);
+        return;
       }
+      setSelectedExam((prev) => {
+        if (userPickedExamRef.current && snap.examOptions.includes(prev)) {
+          return prev;
+        }
+        return snap.defaultActiveExam;
+      });
     };
-    refreshExams();
+    syncExamSelection();
 
     const onWorkspaceUpdate = () => {
-      refreshExams();
+      syncExamSelection();
       setWorkspaceTick((t) => t + 1);
     };
+    window.addEventListener('sms_exam_setup_changed', syncExamSelection);
     window.addEventListener('sms_workspace_synced', onWorkspaceUpdate);
     window.addEventListener('storage', onWorkspaceUpdate);
     return () => {
+      window.removeEventListener('sms_exam_setup_changed', syncExamSelection);
       window.removeEventListener('sms_workspace_synced', onWorkspaceUpdate);
       window.removeEventListener('storage', onWorkspaceUpdate);
     };
@@ -192,17 +210,28 @@ export default function ProfessionalMarkEntryPage() {
   };
 
   useEffect(() => {
-    if (selectedGrade === '9th' || selectedGrade === '10th') {
-      if (selectedBranch === 'A' || selectedBranch === 'B' || selectedBranch === 'C') {
-        setSelectedGroup('science');
-        setSelectedBranch('Science');
-      }
-    } else {
-      if (['Science', 'Humanities', 'Commerce', 'বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা'].includes(selectedBranch)) {
-        setSelectedBranch('A');
-      }
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
     }
-  }, [selectedGrade, selectedBranch]);
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (selectedGrade === '9th' || selectedGrade === '10th') {
+      const validGroupCodes = groupsForGrade.map((g) => g.code);
+      if (!validGroupCodes.includes(selectedGroup)) {
+        const firstGroup = groupsForGrade[0];
+        if (firstGroup) {
+          setSelectedGroup(firstGroup.code);
+          setSelectedBranch(firstGroup.branch);
+        }
+      } else if (!['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
+        const matched = groupsForGrade.find((g) => g.code === selectedGroup) || groupsForGrade[0];
+        if (matched) setSelectedBranch(matched.branch);
+      }
+    } else if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+      setSelectedBranch(sectionValuesForGrade[0]);
+    }
+  }, [selectedGrade, selectedBranch, selectedGroup, sectionValuesForGrade, groupsForGrade]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -755,7 +784,10 @@ export default function ProfessionalMarkEntryPage() {
             <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Examination)</label>
             <select
               value={selectedExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
+              onChange={(e) => {
+                userPickedExamRef.current = true;
+                setSelectedExam(e.target.value);
+              }}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               {examOptions.map((examTitle) => (
@@ -792,19 +824,17 @@ export default function ProfessionalMarkEntryPage() {
               onChange={(e) => handleGroupBranchChange(e.target.value)}
               className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
-              {isClass9or10 ? (
-                <>
-                  <option value="science">🧪 বিজ্ঞান বিভাগ (Science Group)</option>
-                  <option value="humanities">📚 মানবিক বিভাগ (Humanities Group)</option>
-                  <option value="commerce">💼 ব্যবসায় শিক্ষা বিভাগ (Commerce Group)</option>
-                </>
-              ) : (
-                <>
-                  <option value="A">Section A (ক শাখা)</option>
-                  <option value="B">Section B (খ শাখা)</option>
-                  <option value="C">Section C (গ শাখা)</option>
-                </>
-              )}
+              {isClass9or10
+                ? groupsForGrade.map((grp) => (
+                    <option key={grp.code} value={grp.code}>
+                      {grp.fullLabel}
+                    </option>
+                  ))
+                : sectionsForGrade.map((sec) => (
+                    <option key={sec.id} value={sec.value}>
+                      {sec.label}
+                    </option>
+                  ))}
             </select>
           </div>
 

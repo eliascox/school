@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   ADMIT_LAYOUT_PRESETS,
   type AdmitCardDesignOptions,
@@ -110,6 +111,22 @@ export function AdmitCardControlRail({
   const [routineOpen, setRoutineOpen] = useState(false);
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const currentLayoutMeta = ADMIT_LAYOUT_PRESETS[layoutId];
+  const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(selectedGrade);
+  const effectiveGroups =
+    groupsForGrade.length > 0
+      ? groupsForGrade.map((g) => ({ id: g.groupBn as AdmitGroupBn, labelBn: g.groupBn }))
+      : GROUP_OPTIONS;
+  const pillColsClass = isClass9or10
+    ? effectiveGroups.length === 1
+      ? 'grid-cols-1'
+      : effectiveGroups.length === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-3'
+    : sectionsForGrade.length === 1
+      ? 'grid-cols-1'
+      : sectionsForGrade.length === 2
+        ? 'grid-cols-2'
+        : 'grid-cols-3';
 
   const handleScheduleField = (
     idx: number,
@@ -227,9 +244,9 @@ export function AdmitCardControlRail({
           <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
             {isClass9or10 ? '৩. বিভাগ / গ্রুপ' : '৩. শাখা'}
           </label>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className={`grid ${pillColsClass} gap-1.5`}>
             {isClass9or10
-              ? GROUP_OPTIONS.map((grp) => {
+              ? effectiveGroups.map((grp) => {
                   const active = selectedGroup === grp.id;
                   return (
                     <button
@@ -246,20 +263,21 @@ export function AdmitCardControlRail({
                     </button>
                   );
                 })
-              : SECTION_OPTIONS.map((sec) => {
-                  const active = selectedSection === sec;
+              : sectionsForGrade.map((sec) => {
+                  const active = selectedSection === sec.value;
                   return (
                     <button
-                      key={sec}
+                      key={sec.id}
                       type="button"
-                      onClick={() => onSelectSection(sec)}
-                      className={`py-2 px-2 rounded-xl border text-[11px] font-black transition cursor-pointer ${
+                      onClick={() => onSelectSection(sec.value)}
+                      className={`py-2 px-2 rounded-xl border text-[11px] font-black transition cursor-pointer truncate ${
                         active
                           ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                           : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
                       }`}
+                      title={sec.label}
                     >
-                      শাখা {sec}
+                      {sectionsForGrade.length === 1 ? sec.label : sec.pillLabel}
                     </button>
                   );
                 })}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import {
   GraduationCap,
@@ -27,6 +27,7 @@ import { alumniService } from '@/services/alumniService';
 import { auditTrailService } from '@/services/auditTrailService';
 import { generateStudentMarksheetData } from '@/components/OfficialMarksheetSheet';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   PROMOTION_STEPS,
   getPromotionStep,
@@ -65,8 +66,9 @@ export default function StudentPromotionPage() {
   const [targetSession, setTargetSession] = useState<string>('২০২৭');
   const [targetGroup, setTargetGroup] = useState<string>('বিজ্ঞান');
   const [groupFilter, setGroupFilter] = useState<string>('all');
-  const [selectedExam, setSelectedExam] = useState<string>('বার্ষিক পরীক্ষা ২০২৬');
-  const [availableExams, setAvailableExams] = useState<ExamItem[]>([]);
+  const { examOptions, defaultActiveExam } = useAcademicSetupSync(fromGrade);
+  const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
+  const userPickedExamRef = useRef(false);
 
   // Inline table filters & roll policy
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -214,10 +216,21 @@ export default function StudentPromotionPage() {
 
   useEffect(() => {
     setMounted(true);
-    setAvailableExams(examService.getExams());
-    loadStudents('6th', 'বার্ষিক পরীক্ষা ২০২৬');
+    const snap = getSyncedExamSetup();
+    setSelectedExam(snap.defaultActiveExam);
+    loadStudents('6th', snap.defaultActiveExam);
     loadLogs();
   }, [loadStudents, loadLogs]);
+
+  useEffect(() => {
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+      loadStudents(fromGrade, defaultActiveExam);
+    } else if (!userPickedExamRef.current && selectedExam !== defaultActiveExam) {
+      setSelectedExam(defaultActiveExam);
+      loadStudents(fromGrade, defaultActiveExam);
+    }
+  }, [examOptions, selectedExam, defaultActiveExam, fromGrade, loadStudents]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -253,6 +266,7 @@ export default function StudentPromotionPage() {
   };
 
   const handleExamChange = (newExam: string) => {
+    userPickedExamRef.current = true;
     setSelectedExam(newExam);
     loadStudents(fromGrade, newExam);
   };
@@ -504,7 +518,7 @@ export default function StudentPromotionPage() {
                 aria-label="মূল্যায়ন পরীক্ষা"
                 className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer truncate w-full"
               >
-                {DEFAULT_EXAM_OPTIONS.map((title) => (
+                {examOptions.map((title) => (
                   <option
                     key={title}
                     value={title}
@@ -513,17 +527,6 @@ export default function StudentPromotionPage() {
                     {title}
                   </option>
                 ))}
-                {availableExams
-                  .filter((e) => !DEFAULT_EXAM_OPTIONS.includes(e.title))
-                  .map((ex) => (
-                    <option
-                      key={ex.id}
-                      value={ex.title}
-                      className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-                    >
-                      {ex.title}
-                    </option>
-                  ))}
               </select>
             </div>
 

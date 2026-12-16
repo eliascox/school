@@ -31,12 +31,19 @@ export type MarkInputField = 'written' | 'mcq' | 'practical';
 const autoAuditThrottleMap = new Map<string, number>();
 const AUTO_AUDIT_THROTTLE_MS = 30_000;
 
-/** Returns active + custom exams configured in sms_exam_setup merged with STANDARD_EXAMS. */
+/** Returns exams configured in sms_exam_setup (active/default exam first); falls back to STANDARD_EXAMS only when setup is empty. */
 export function getAvailableExamNames(): string[] {
-  const ordered: string[] = [];
-  const pushUnique = (name?: unknown) => {
+  const activeOrdered: string[] = [];
+  const inactiveOrdered: string[] = [];
+  const pushUnique = (target: string[], name?: unknown, front = false) => {
     const clean = typeof name === 'string' ? name.trim() : '';
-    if (clean && !ordered.includes(clean)) ordered.push(clean);
+    if (!clean) return;
+    if (activeOrdered.includes(clean) || inactiveOrdered.includes(clean)) return;
+    if (front) {
+      target.unshift(clean);
+    } else {
+      target.push(clean);
+    }
   };
 
   if (typeof window !== 'undefined') {
@@ -44,11 +51,31 @@ export function getAvailableExamNames(): string[] {
       const raw = localStorage.getItem('sms_exam_setup');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed?.activeExam) pushUnique(parsed.activeExam);
-        if (Array.isArray(parsed?.exams)) {
-          parsed.exams.forEach((item: any) => {
-            pushUnique(typeof item === 'string' ? item : item?.name || item?.title);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((item: any) => {
+            const title = typeof item === 'string' ? item : item?.title || item?.name;
+            if (item && typeof item === 'object' && item.isActive === false) {
+              pushUnique(inactiveOrdered, title);
+            } else if (item && typeof item === 'object' && item.isDefault) {
+              pushUnique(activeOrdered, title, true);
+            } else {
+              pushUnique(activeOrdered, title);
+            }
           });
+        } else if (parsed && typeof parsed === 'object') {
+          if (parsed.activeExam) pushUnique(activeOrdered, parsed.activeExam, true);
+          if (Array.isArray(parsed.exams)) {
+            parsed.exams.forEach((item: any) => {
+              const title = typeof item === 'string' ? item : item?.name || item?.title;
+              if (item && typeof item === 'object' && item.isActive === false) {
+                pushUnique(inactiveOrdered, title);
+              } else if (item && typeof item === 'object' && item.isDefault) {
+                pushUnique(activeOrdered, title, true);
+              } else {
+                pushUnique(activeOrdered, title);
+              }
+            });
+          }
         }
       }
     } catch {
@@ -56,8 +83,12 @@ export function getAvailableExamNames(): string[] {
     }
   }
 
-  STANDARD_EXAMS.forEach((ex) => pushUnique(ex));
-  return ordered;
+  const configured = [...activeOrdered, ...inactiveOrdered];
+  if (configured.length > 0) {
+    return configured;
+  }
+
+  return [...STANDARD_EXAMS];
 }
 
 /** Computes the next logical cell key (`studentId:field`) for keyboard/keypad auto-advance during rapid marks entry. */

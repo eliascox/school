@@ -18,6 +18,7 @@ import { UserSession } from '@/services/teacherAuthService';
 import { SubjectAssignment } from '@/services/teacherRBACService';
 import { evaluateSubjectGradeAndPass } from '@/services/resultService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   GroupKey,
   MarkInputField,
@@ -374,8 +375,15 @@ export default function RapidMarksEntryPanel({
   onDirtyChange,
   onMarksSaved,
 }: RapidMarksEntryPanelProps) {
-  const examOptions = useMemo(() => getAvailableExamNames(), []);
-  const [selectedExam, setSelectedExam] = useState<string>(() => examOptions[0] || 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
+  const {
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(markGrade);
+  const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
+  const userPickedExamRef = useRef(false);
   const [markRows, setMarkRows] = useState<MobileMarkRow[]>([]);
   const [markSearch, setMarkSearch] = useState('');
   const [markFilter, setMarkFilter] = useState<'all' | 'pending' | 'fail'>('all');
@@ -417,12 +425,24 @@ export default function RapidMarksEntryPanel({
   }, [isAdmin, adminSubjectsForGrade, markSubject, setMarkSubject]);
 
   useEffect(() => {
-    if (isMarkClass9or10) {
-      setMarkBranch(groupKeyToBranch(markGroup));
-    } else if (!['A', 'B', 'C'].includes(markBranch)) {
-      setMarkBranch('A');
+    if (!examOptions.includes(selectedExam)) {
+      setSelectedExam(defaultActiveExam);
+    } else if (!userPickedExamRef.current && selectedExam !== defaultActiveExam) {
+      setSelectedExam(defaultActiveExam);
     }
-  }, [isMarkClass9or10, markGroup, markBranch, setMarkBranch]);
+  }, [examOptions, selectedExam, defaultActiveExam]);
+
+  useEffect(() => {
+    if (isMarkClass9or10) {
+      const validCodes = groupsForGrade.map((g) => g.code);
+      if (validCodes.length > 0 && !validCodes.includes(markGroup)) {
+        setMarkGroup(groupsForGrade[0].code);
+      }
+      setMarkBranch(groupKeyToBranch(markGroup));
+    } else if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(markBranch)) {
+      setMarkBranch(sectionValuesForGrade[0]);
+    }
+  }, [isMarkClass9or10, markGroup, markBranch, setMarkBranch, setMarkGroup, sectionValuesForGrade, groupsForGrade]);
 
   const markLimits = useMemo(
     () => resolveSubjectMarksConfig(markSubject || 'বাংলা ১ম পত্র', markGrade, markGroup),
@@ -798,7 +818,10 @@ export default function RapidMarksEntryPanel({
             <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block mb-1">পরীক্ষা</label>
             <select
               value={selectedExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
+              onChange={(e) => {
+                userPickedExamRef.current = true;
+                setSelectedExam(e.target.value);
+              }}
               aria-label="পরীক্ষা নির্বাচন"
               className="w-full px-2.5 py-2 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11.5px] font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
             >
@@ -870,40 +893,49 @@ export default function RapidMarksEntryPanel({
         )}
 
         {/* Branch / Group Switcher */}
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800">
+        <div
+          className={`grid gap-1 p-1 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200/70 dark:border-slate-800 ${
+            isMarkClass9or10
+              ? groupsForGrade.length === 1
+                ? 'grid-cols-1'
+                : groupsForGrade.length === 2
+                  ? 'grid-cols-2'
+                  : 'grid-cols-3'
+              : sectionsForGrade.length === 1
+                ? 'grid-cols-1'
+                : sectionsForGrade.length === 2
+                  ? 'grid-cols-2'
+                  : 'grid-cols-3'
+          }`}
+        >
           {isMarkClass9or10
-            ? (
-                [
-                  { k: 'science', label: 'বিজ্ঞান' },
-                  { k: 'humanities', label: 'মানবিক' },
-                  { k: 'commerce', label: 'ব্যবসায়' },
-                ] as const
-              ).map((gp) => (
+            ? groupsForGrade.map((gp) => (
                 <button
-                  key={gp.k}
+                  key={gp.code}
                   type="button"
-                  onClick={() => setMarkGroup(gp.k)}
+                  onClick={() => setMarkGroup(gp.code)}
                   className={`py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                    markGroup === gp.k
+                    markGroup === gp.code
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  {gp.label}
+                  {gp.shortBn}
                 </button>
               ))
-            : (['A', 'B', 'C'] as const).map((br) => (
+            : sectionsForGrade.map((sec) => (
                 <button
-                  key={br}
+                  key={sec.id}
                   type="button"
-                  onClick={() => setMarkBranch(br)}
-                  className={`py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer ${
-                    markBranch === br
+                  onClick={() => setMarkBranch(sec.value)}
+                  className={`py-1.5 rounded-lg text-[11px] font-black transition cursor-pointer truncate px-1.5 ${
+                    markBranch === sec.value
                       ? 'bg-[#0B5D3B] text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
+                  title={sec.label}
                 >
-                  {branchLabel(br)}
+                  {sectionsForGrade.length === 1 ? sec.label : sec.pillLabel}
                 </button>
               ))}
         </div>

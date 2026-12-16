@@ -19,6 +19,7 @@ import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService } from '@/services/teacherRBACService';
 import { curriculumService } from '@/services/curriculumService';
+import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   OmrExamSession,
   OmrScanRecord,
@@ -56,14 +57,21 @@ export default function OmrStudioAndScannerPage() {
   const [mounted, setMounted] = useState(false);
   const [userSession, setUserSession] = useState<UserSession | null>(null);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
-  const [exams, setExams] = useState<ExamItem[]>([]);
-
   const [activeTab, setActiveTab] = useState<OmrActiveTab>('scanner');
-  const [selectedExamTitle, setSelectedExamTitle] = useState<string>('অর্ধ-বার্ষিক পরীক্ষা ২০২৬');
   const [selectedGrade, setSelectedGrade] = useState<string>('9th');
+  const {
+    exams,
+    examOptions,
+    defaultActiveExam,
+    sectionsForGrade,
+    sectionValuesForGrade,
+    groupsForGrade,
+  } = useAcademicSetupSync(selectedGrade);
+  const [selectedExamTitle, setSelectedExamTitle] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState<string>('Science');
   const [selectedGroup, setSelectedGroup] = useState<'science' | 'humanities' | 'commerce'>('science');
   const [selectedSubject, setSelectedSubject] = useState<string>('');
+  const userPickedExamRef = useRef(false);
 
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const contextMenuRef = useRef<HTMLDivElement | null>(null);
@@ -86,11 +94,8 @@ export default function OmrStudioAndScannerPage() {
     setUserSession(active);
     setSchoolSettings(settingsService.getSettings());
 
-    const examList = examService.getActiveExams();
-    setExams(examList);
-    if (examList.length > 0) {
-      setSelectedExamTitle(examList[0].title);
-    }
+    const snap = getSyncedExamSetup();
+    setSelectedExamTitle(snap.defaultActiveExam);
 
     const unsubOmr = omrService.subscribe(() => setVersionTick((t) => t + 1));
     const unsubCurr = curriculumService.subscribe(() => setCurriculumTick((t) => t + 1));
@@ -154,17 +159,32 @@ export default function OmrStudioAndScannerPage() {
     }
   }, [isTeacher, myAllAssignedSubjects, myAssignedSubjectsForGrade.length]);
 
+  useEffect(() => {
+    if (!examOptions.includes(selectedExamTitle)) {
+      setSelectedExamTitle(defaultActiveExam);
+    } else if (!userPickedExamRef.current && selectedExamTitle !== defaultActiveExam) {
+      setSelectedExamTitle(defaultActiveExam);
+    }
+  }, [examOptions, selectedExamTitle, defaultActiveExam]);
+
   // Keep branch aligned when toggling 6-8 vs 9-10
   useEffect(() => {
     if (isClass9or10) {
-      if (!['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
-        setSelectedGroup('science');
-        setSelectedBranch('Science');
+      const validCodes = groupsForGrade.map((g) => g.code);
+      if (!validCodes.includes(selectedGroup)) {
+        const firstGrp = groupsForGrade[0];
+        if (firstGrp) {
+          setSelectedGroup(firstGrp.code);
+          setSelectedBranch(firstGrp.branch);
+        }
+      } else if (!['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
+        const found = groupsForGrade.find((g) => g.code === selectedGroup) || groupsForGrade[0];
+        if (found) setSelectedBranch(found.branch);
       }
-    } else if (!SECTIONS_6_TO_8.includes(selectedBranch)) {
-      setSelectedBranch('A');
+    } else if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+      setSelectedBranch(sectionValuesForGrade[0]);
     }
-  }, [isClass9or10, selectedBranch]);
+  }, [isClass9or10, selectedBranch, selectedGroup, sectionValuesForGrade, groupsForGrade]);
 
   const configuredSubjects = useMemo(
     () =>
@@ -470,17 +490,17 @@ export default function OmrStudioAndScannerPage() {
                     </label>
                     <select
                       value={selectedExamTitle}
-                      onChange={(e) => setSelectedExamTitle(e.target.value)}
+                      onChange={(e) => {
+                        userPickedExamRef.current = true;
+                        setSelectedExamTitle(e.target.value);
+                      }}
                       className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
                     >
-                      {exams.map((ex) => (
-                        <option key={ex.id} value={ex.title}>
-                          {ex.title}
+                      {examOptions.map((title) => (
+                        <option key={title} value={title}>
+                          {title}
                         </option>
                       ))}
-                      {!exams.some((ex) => ex.title === selectedExamTitle) && (
-                        <option value={selectedExamTitle}>{selectedExamTitle}</option>
-                      )}
                     </select>
                   </div>
 
@@ -512,14 +532,14 @@ export default function OmrStudioAndScannerPage() {
                           onChange={(e) => {
                             const nextGrp = e.target.value as 'science' | 'humanities' | 'commerce';
                             setSelectedGroup(nextGrp);
-                            const found = GROUPS_9_TO_10.find((g) => g.code === nextGrp);
+                            const found = groupsForGrade.find((g) => g.code === nextGrp);
                             if (found) setSelectedBranch(found.branch);
                           }}
                           className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
                         >
-                          {GROUPS_9_TO_10.map((g) => (
+                          {groupsForGrade.map((g) => (
                             <option key={g.code} value={g.code}>
-                              {g.labelBn}
+                              {g.groupBn}
                             </option>
                           ))}
                         </select>
@@ -529,9 +549,9 @@ export default function OmrStudioAndScannerPage() {
                           onChange={(e) => setSelectedBranch(e.target.value)}
                           className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
                         >
-                          {SECTIONS_6_TO_8.map((sec) => (
-                            <option key={sec} value={sec}>
-                              শাখা {sec}
+                          {sectionsForGrade.map((sec) => (
+                            <option key={sec.id} value={sec.value}>
+                              {sec.label}
                             </option>
                           ))}
                         </select>

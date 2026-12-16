@@ -209,39 +209,68 @@ export const STANDARD_BENGALI_EXAM_TITLES = [
 ] as const;
 
 /**
- * Resolves the unified list of exam titles across Exam Setup (`sms_exam_setup`),
- * any existing `sms_marks_<exam>_*` keys already in localStorage (so previously saved
- * marks are never orphaned), and standard Bengali exam presets.
+ * Resolves the unified list of exam titles strictly from Exam Setup (`sms_exam_setup`),
+ * keeping active exams first without injecting stale `sms_marks_*` ghost titles or
+ * unconfigured fallback exam names.
  */
 export function resolveUnifiedExamOptions(
-  configuredActiveTitles: string[] = [],
-  currentSelection?: string,
+  configuredTitles: string[] = [],
+  _currentSelection?: string,
 ): string[] {
-  const discoveredFromMarks: string[] = [];
+  const cleanedConfigured = Array.from(
+    new Set(configuredTitles.map((t) => t?.trim()).filter((t): t is string => Boolean(t))),
+  );
+  if (cleanedConfigured.length > 0) {
+    return cleanedConfigured;
+  }
+
   if (typeof localStorage !== 'undefined') {
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (!k || !k.startsWith('sms_marks_') || k === MARK_SAVED_AT_KEY) continue;
-        const rest = k.slice('sms_marks_'.length);
-        const gradeMatch = rest.match(/^(.*?)_(6th|7th|8th|9th|10th)_/);
-        if (gradeMatch && gradeMatch[1]?.trim()) {
-          discoveredFromMarks.push(gradeMatch[1].trim());
+      const raw = localStorage.getItem('sms_exam_setup');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const rawList: unknown[] = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed?.exams)
+            ? parsed.exams
+            : [];
+        const activeFirst: string[] = [];
+        const inactiveNext: string[] = [];
+        const explicitActive =
+          typeof parsed?.activeExam === 'string' ? parsed.activeExam.trim() : '';
+        if (explicitActive) activeFirst.push(explicitActive);
+
+        for (const item of rawList) {
+          if (typeof item === 'string' && item.trim()) {
+            activeFirst.push(item.trim());
+          } else if (item && typeof item === 'object') {
+            const obj = item as {
+              title?: string;
+              name?: string;
+              isActive?: boolean;
+              isDefault?: boolean;
+            };
+            const title = String(obj.title ?? obj.name ?? '').trim();
+            if (!title) continue;
+            if (obj.isActive === false) {
+              inactiveNext.push(title);
+            } else if (obj.isDefault) {
+              activeFirst.unshift(title);
+            } else {
+              activeFirst.push(title);
+            }
+          }
+        }
+
+        const deduped = Array.from(new Set([...activeFirst, ...inactiveNext]));
+        if (deduped.length > 0) {
+          return deduped;
         }
       }
     } catch {}
   }
 
-  return Array.from(
-    new Set(
-      [
-        ...configuredActiveTitles.map((t) => t?.trim()).filter(Boolean),
-        ...discoveredFromMarks,
-        ...STANDARD_BENGALI_EXAM_TITLES,
-        currentSelection?.trim() || '',
-      ].filter(Boolean),
-    ),
-  );
+  return [STANDARD_BENGALI_EXAM_TITLES[0]];
 }
 
 /** Group value to put in a sync-queue payload (matches the save keys). */

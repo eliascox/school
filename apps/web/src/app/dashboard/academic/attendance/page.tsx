@@ -23,6 +23,7 @@ import { QrAndBiometricAttendancePanel } from '@/components/attendance/QrAndBiom
 import { localDateKey } from '@/lib/dateUtils';
 import { parseClassTeacherClassId } from '@/lib/teacherMobileUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
   type AttendancePrintLang,
   buildAttendanceExcelRows,
@@ -43,6 +44,8 @@ export default function AttendancePage() {
   const [activeTab, setActiveTab] = useState<AttendanceTab>('register');
   const [selectedDate, setSelectedDate] = useState<string>(() => localDateKey());
   const [selectedGrade, setSelectedGrade] = useState<string>('6th');
+  const { sectionsForGrade, sectionValuesForGrade, groupsForGrade } =
+    useAcademicSetupSync(selectedGrade);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [students, setStudents] = useState<StudentAttendanceRecord[]>([]);
   const [searchQuery] = useState<string>('');
@@ -110,15 +113,14 @@ export default function AttendancePage() {
 
   useEffect(() => {
     if (selectedGrade === '9th' || selectedGrade === '10th') {
-      if (selectedBranch === 'A' || !['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
-        setSelectedBranch('Science');
+      const validBranches = groupsForGrade.map((g) => g.branch);
+      if (!validBranches.includes(selectedBranch as 'Science' | 'Humanities' | 'Commerce')) {
+        setSelectedBranch(groupsForGrade[0]?.branch || 'Science');
       }
-    } else {
-      if (['Science', 'Humanities', 'Commerce'].includes(selectedBranch)) {
-        setSelectedBranch('A');
-      }
+    } else if (sectionValuesForGrade.length > 0 && !sectionValuesForGrade.includes(selectedBranch)) {
+      setSelectedBranch(sectionValuesForGrade[0]);
     }
-  }, [selectedGrade, selectedBranch]);
+  }, [selectedGrade, selectedBranch, sectionValuesForGrade, groupsForGrade]);
 
   const branchNameBn = useMemo(() => {
     if (isClass9or10) {
@@ -452,19 +454,17 @@ export default function AttendancePage() {
               </label>
               <select value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)}
                 className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer font-extrabold text-slate-900 dark:text-white">
-                {isClass9or10 ? (
-                  <>
-                    <option value="Science">🧪 বিজ্ঞান বিভাগ (Science Group)</option>
-                    <option value="Humanities">📚 মানবিক বিভাগ (Humanities Group)</option>
-                    <option value="Commerce">💼 ব্যবসায় শিক্ষা বিভাগ (Commerce Group)</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="A">Section A (ক শাখা)</option>
-                    <option value="B">Section B (খ শাখা)</option>
-                    <option value="C">Section C (গ শাখা)</option>
-                  </>
-                )}
+                {isClass9or10
+                  ? groupsForGrade.map((grp) => (
+                      <option key={grp.branch} value={grp.branch}>
+                        {grp.fullLabel}
+                      </option>
+                    ))
+                  : sectionsForGrade.map((sec) => (
+                      <option key={sec.id} value={sec.value}>
+                        {sec.label}
+                      </option>
+                    ))}
               </select>
             </div>
           </div>

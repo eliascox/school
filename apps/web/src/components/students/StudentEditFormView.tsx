@@ -15,6 +15,7 @@ import {
   Save,
 } from 'lucide-react';
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
+import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { AppLanguage } from '@/services/languageService';
 import { StudentRecord } from './studentTypes';
 
@@ -35,6 +36,9 @@ export function StudentEditFormView<T extends StudentRecord>({
   onSubmit,
   showToast,
 }: StudentEditFormViewProps<T>) {
+  const is9or10 = editFormData.grade === '9th' || editFormData.grade === '10th';
+  const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(editFormData.grade || '6th');
+
   return (
     <div className="space-y-6">
       {/* Executive Top Navigation Bar */}
@@ -273,23 +277,35 @@ export function StudentEditFormView<T extends StudentRecord>({
                   onChange={(e) => setEditFormData({ ...editFormData, branch: e.target.value })}
                   className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
                 >
-                  <option value="A">Section A</option>
-                  <option value="B">Section B</option>
-                  <option value="C">Section C</option>
+                  {sectionsForGrade.map((sec) => (
+                    <option key={sec.id} value={sec.value}>
+                      {currentLang === 'en' ? sec.labelEn : sec.label}
+                    </option>
+                  ))}
+                  {!sectionsForGrade.some((s) => s.value === editFormData.branch) &&
+                    editFormData.branch && (
+                      <option value={editFormData.branch}>{editFormData.branch}</option>
+                    )}
                 </select>
               </div>
 
               <div>
                 <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">বিভাগ / গ্রুপ</label>
                 <select
-                  value={editFormData.group}
+                  value={is9or10 ? editFormData.group : 'সাধারণ'}
                   onChange={(e) => setEditFormData({ ...editFormData, group: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  disabled={!is9or10}
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer disabled:opacity-70"
                 >
-                  <option value="সাধারণ">{currentLang === 'en' ? 'General' : 'সাধারণ'}</option>
-                  <option value="বিজ্ঞান">{currentLang === 'en' ? 'Science' : 'বিজ্ঞান'}</option>
-                  <option value="মানবিক">{currentLang === 'en' ? 'Humanities' : 'মানবিক'}</option>
-                  <option value="ব্যবসায় শিক্ষা">{currentLang === 'en' ? 'Business Studies' : 'ব্যবসায় শিক্ষা'}</option>
+                  {is9or10 ? (
+                    groupsForGrade.map((grp) => (
+                      <option key={grp.groupBn} value={grp.groupBn}>
+                        {currentLang === 'en' ? grp.labelEn : grp.groupBn}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="সাধারণ">{currentLang === 'en' ? 'General' : 'সাধারণ'}</option>
+                  )}
                 </select>
               </div>
 
@@ -328,9 +344,9 @@ export function StudentEditFormView<T extends StudentRecord>({
                   className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
                 >
                   <option value="কৃষি শিক্ষা">কৃষি শিক্ষা</option>
-                  <option value="উচ্চতর গণিত">উচ্চতর গণিত</option>
-                  <option value="কম্পিউটার শিক্ষা">কম্পিউটার শিক্ষা</option>
+                  {is9or10 && <option value="উচ্চতর গণিত">উচ্চতর গণিত</option>}
                   <option value="গার্হস্থ্য বিজ্ঞান">গার্হস্থ্য বিজ্ঞান</option>
+                  {!is9or10 && <option value="কম্পিউটার শিক্ষা">কম্পিউটার শিক্ষা</option>}
                 </select>
               </div>
 

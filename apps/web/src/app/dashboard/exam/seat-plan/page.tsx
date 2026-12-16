@@ -170,14 +170,15 @@ export default function ExamSeatPlanPage() {
   const [modalRoomGender, setModalRoomGender] = useState<ColumnGenderRule>('any');
 
   const loadData = useCallback(() => {
-    const activeEx = examService.getActiveExams();
-    const ex = activeEx.length > 0 ? activeEx : examService.getExams();
+    const orderedExams = examService.getOrderedExams();
     const rms = examSeatPlanService.getRooms();
     const allSt = studentService.getAllStudents();
     const cls = classSectionService.getClasses();
 
-    setExams(ex);
-    setSelectedExamId((prev) => (prev && ex.some((e) => e.id === prev) ? prev : ex[0]?.id || ''));
+    setExams(orderedExams);
+    setSelectedExamId((prev) =>
+      prev && orderedExams.some((e) => e.id === prev) ? prev : orderedExams[0]?.id || '',
+    );
     setStudents(allSt);
     setAcademicClasses(cls);
     setTeachers(teacherRBACService.getTeachers());
@@ -193,9 +194,17 @@ export default function ExamSeatPlanPage() {
 
   useEffect(() => {
     loadData();
-    const onStorage = () => loadData();
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    const onSync = () => loadData();
+    const unsubExams = examService.subscribe(onSync);
+    const unsubClasses = classSectionService.subscribe(onSync);
+    window.addEventListener('storage', onSync);
+    window.addEventListener('sms_workspace_synced', onSync);
+    return () => {
+      unsubExams();
+      unsubClasses();
+      window.removeEventListener('storage', onSync);
+      window.removeEventListener('sms_workspace_synced', onSync);
+    };
   }, [loadData]);
 
   // Live class groups aggregated from studentService
