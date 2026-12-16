@@ -59,6 +59,7 @@ import {
   SscRegisterTab,
   SscSettingsTab,
 } from '@/components/ssc-transcript/SscSettingsAndRegisterTabs';
+import CertificateFontsLoader from '@/components/certificates/CertificateFontsLoader';
 
 function SSCTestimonialsContent() {
   const router = useRouter();
@@ -1218,6 +1219,7 @@ export default function SSCTestimonialsPage() {
     <React.Suspense
       fallback={<div className="p-12 text-center text-slate-500 font-bold text-sm">প্রশংসাপত্র সিস্টেম লোড হচ্ছে...</div>}
     >
+      <CertificateFontsLoader />
       <SSCTestimonialsContent />
     </React.Suspense>
   );

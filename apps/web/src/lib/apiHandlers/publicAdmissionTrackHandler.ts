@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import {
+  enforcePublicRateLimit,
+  getPublicClientIp,
+  maskPublicPhone,
+} from '@/lib/publicApiGuard';
+import {
   getFirestoreDocumentAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
@@ -35,11 +40,11 @@ function sanitizeApplication(app: Record<string, unknown>): Record<string, unkno
     roll: app.roll || '',
     fatherName: app.fatherName || app.guardian || '',
     motherName: app.motherName || '',
-    mobile: app.mobile || app.phone || '',
+    mobile: maskPublicPhone(app.mobile || app.phone || ''),
     appliedAt: app.appliedAt || '',
     status: app.status || 'pending',
     adminRemarks: app.adminRemarks || '',
-    photo: app.photo || '',
+    photo: '',
   };
 }
 
@@ -49,6 +54,21 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const cors = buildCorsHeaders(req.headers.get('origin'));
+  const clientIp = getPublicClientIp(req);
+  const rate = enforcePublicRateLimit(`pub:adm-track:${clientIp}`, 20, 10 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'অতিরিক্ত অনুসন্ধান অনুরোধ পাঠানো হয়েছে। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।',
+      },
+      {
+        status: 429,
+        headers: { ...cors, 'Retry-After': String(rate.retryAfterSec) },
+      }
+    );
+  }
+
   if (!isServiceAccountConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Admission tracking service unavailable.' },

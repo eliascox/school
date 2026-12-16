@@ -46,6 +46,7 @@ import OfficialCertificateDoc from '@/components/OfficialCertificateDoc';
 import PadSettingsPanel from '@/components/PadSettingsPanel';
 import CertificateStudioWorkspace from '@/components/certificates/CertificateStudioWorkspace';
 import BatchCertificateStudio from '@/components/certificates/BatchCertificateStudio';
+import CertificateFontsLoader from '@/components/certificates/CertificateFontsLoader';
 import { ALL_CERTIFICATE_TYPES } from '@/components/certificates/certificateThemes';
 import { exportElementToPng } from '@/lib/certificatePngExport';
 
@@ -736,6 +737,7 @@ export default function CertificatesPage() {
         <div className="p-8 text-center text-slate-400 font-bold">প্রত্যয়ন স্টুডিও লোড হচ্ছে...</div>
       }
     >
+      <CertificateFontsLoader />
       <CertificatesPageContent />
     </Suspense>
   );

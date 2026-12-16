@@ -584,16 +584,40 @@ export function getUniversalStudentMark(params: {
   // 2. Build Permutations: only try student's current group + 'সাধারণ', NOT opposite groups
   const isClass9or10 = grade === '9th' || grade === '10th';
   let groupsToTry: string[] = ['সাধারণ', ''];
+  let forbiddenGroupTokens: string[] = [];
 
   if (isClass9or10 && group) {
-    if (group.includes('বিজ্ঞান') || group === 'science') {
+    const gLower = group.toLowerCase();
+    if (group.includes('বিজ্ঞান') || gLower.includes('sci')) {
       groupsToTry = ['বিজ্ঞান', 'science', 'সাধারণ', ''];
-    } else if (group.includes('ব্যবসায়') || group.includes('ব্যবসায়') || group === 'commerce') {
+      forbiddenGroupTokens = ['_মানবিক_', '_humanities_', '_arts_', '_ব্যবসায় শিক্ষা_', '_ব্যবসায় শিক্ষা_', '_commerce_', '_business_'];
+    } else if (group.includes('ব্যবসায়') || group.includes('ব্যবসায়') || gLower.includes('com') || gLower.includes('bus')) {
       groupsToTry = ['ব্যবসায় শিক্ষা', 'commerce', 'সাধারণ', ''];
-    } else if (group.includes('মানবিক') || group === 'humanities') {
+      forbiddenGroupTokens = ['_বিজ্ঞান_', '_science_', '_মানবিক_', '_humanities_', '_arts_'];
+    } else if (group.includes('মানবিক') || gLower.includes('hum') || gLower.includes('arts')) {
       groupsToTry = ['মানবিক', 'humanities', 'সাধারণ', ''];
+      forbiddenGroupTokens = ['_বিজ্ঞান_', '_science_', '_ব্যবসায় শিক্ষা_', '_ব্যবসায় শিক্ষা_', '_commerce_', '_business_'];
     }
   }
+
+  const isKeyScopeAllowed = (candidateKey: string): boolean => {
+    const kl = candidateKey.toLowerCase();
+    if (forbiddenGroupTokens.length > 0 && forbiddenGroupTokens.some((tok) => kl.includes(tok))) {
+      return false;
+    }
+    if (!isClass9or10 && branch && ['a', 'b', 'c', 'd'].includes(branch.trim().toLowerCase())) {
+      const targetSec = branch.trim().toLowerCase();
+      const gradeToken = `_${grade.toLowerCase()}_`;
+      const gIdx = kl.indexOf(gradeToken);
+      if (gIdx !== -1) {
+        const nextSeg = kl.slice(gIdx + gradeToken.length).split('_')[0] || '';
+        if (['a', 'b', 'c', 'd'].includes(nextSeg) && nextSeg !== targetSec) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
 
   const branchesToTry = Array.from(
     new Set([branch || 'A', 'A', 'B', 'C', 'Science', 'Humanities', 'Commerce', '']),
@@ -649,11 +673,12 @@ export function getUniversalStudentMark(params: {
       }
     }
 
-    // Resilient fallback keys from snapshot
+    // Resilient fallback keys from snapshot (strictly excluding opposite 9-10 groups & opposite 6-8 sections)
     for (const key of snapshot.marksKeys) {
       if (seenMatched.has(key)) continue;
       if (examsToTry.length > 0 && !examsToTry.some(ex => key.includes(ex))) continue;
       if (grade && !key.includes(grade)) continue;
+      if (!isKeyScopeAllowed(key)) continue;
       const keyMatchesSubject =
         targetNames.some(n => key.endsWith(`_${n}`) || key.includes(`_${n}_`)) ||
         targetCodes.some(c => key.endsWith(`_${c}`) || key.includes(`_${c}_`));
@@ -692,6 +717,7 @@ export function getUniversalStudentMark(params: {
       if (!key.startsWith('sms_marks_')) continue;
       if (examsToTry.length > 0 && !examsToTry.some(ex => key.includes(ex))) continue;
       if (grade && !key.includes(grade)) continue;
+      if (!isKeyScopeAllowed(key)) continue;
       const keyMatchesSubject =
         targetNames.some(n => key.endsWith(`_${n}`) || key.includes(`_${n}_`)) ||
         targetCodes.some(c => key.endsWith(`_${c}`) || key.includes(`_${c}_`));

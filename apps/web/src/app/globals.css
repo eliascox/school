@@ -268,15 +268,22 @@ input[type="number"] {
 /* ═══════════════════════════════════════════════════════════ */
 .form-input {
   width: 100%;
+  min-height: 44px;
   padding: 0.625rem 0.875rem;
   background: #f8fafc;
   border: 1px solid #cbd5e1;
   border-radius: 0.75rem;
-  font-size: 0.875rem;
+  font-size: 1rem; /* >=16px on mobile prevents iOS Safari auto-zoom */
   font-weight: 600;
   color: #0f172a;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   -webkit-appearance: none;
+}
+@media (min-width: 640px) {
+  .form-input {
+    min-height: 40px;
+    font-size: 0.875rem;
+  }
 }
 .form-input:focus {
   border-color: #0B5D3B;
@@ -788,4 +795,17 @@ main[id="main-content"]:focus {
   background: linear-gradient(135deg, #0B5D3B 0%, #0D9488 55%, #0284C7 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+/* Below-the-fold rendering optimization for 100% mobile performance */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+@media print {
+  .cv-auto {
+    content-visibility: visible !important;
+    contain-intrinsic-size: none !important;
+  }
 }

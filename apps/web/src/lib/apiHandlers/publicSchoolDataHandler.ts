@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import {
+  deduplicatePublicLandingAssets,
+  sanitizePublicSchoolSettings,
+} from '@/lib/publicApiGuard';
+import {
   getFirestoreDocumentAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
@@ -73,12 +77,10 @@ export async function GET(req: NextRequest) {
         listFirestoreCollectionAdmin('classes').catch(() => []),
       ]);
 
-    // 1. Clean settings (strip rogue keys like 'test')
-    let cleanSettings: Record<string, unknown> | null = null;
-    if (settingsDoc && typeof settingsDoc === 'object') {
-      cleanSettings = { ...settingsDoc };
-      delete cleanSettings.test;
-    }
+    // 1. Clean settings (strict public allowlist: strips uploadedPadTemplateUrl, principalSignature, customBorderPng, apiBackendUrl)
+    const cleanSettings = sanitizePublicSchoolSettings(
+      settingsDoc && typeof settingsDoc === 'object' ? (settingsDoc as Record<string, unknown>) : null
+    );
 
     // 2. Real-time student counts (class-by-class + total) — ZERO student PII exposed!
     const countsByGrade: Record<'6th' | '7th' | '8th' | '9th' | '10th', number> = {
@@ -167,13 +169,15 @@ export async function GET(req: NextRequest) {
       enrichedLanding.academic = prevAcad;
     }
 
+    const optimizedLanding = deduplicatePublicLandingAssets(enrichedLanding, cleanSettings);
+
     return NextResponse.json(
       {
         success: true,
         source: 'firestore-server-live',
         fetchedAt: new Date().toISOString(),
         settings: cleanSettings,
-        landingConfig: enrichedLanding,
+        landingConfig: optimizedLanding,
         teachers: publicTeachers,
         totalTeachers: publicTeachers.length,
         totalStudents,

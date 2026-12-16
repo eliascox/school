@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import {
+  enforcePublicRateLimit,
+  getPublicClientIp,
+  sanitizeVerifiedCertificate,
+  sanitizeVerifiedReceipt,
+} from '@/lib/publicApiGuard';
+import {
   getFirestoreDocumentAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
@@ -12,6 +18,21 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const cors = buildCorsHeaders(req.headers.get('origin'));
+  const clientIp = getPublicClientIp(req);
+  const rate = enforcePublicRateLimit(`pub:verify:${clientIp}`, 30, 10 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Too many verification requests. Please try again shortly.',
+      },
+      {
+        status: 429,
+        headers: { ...cors, 'Retry-After': String(rate.retryAfterSec) },
+      }
+    );
+  }
+
   const code = (req.nextUrl.searchParams.get('code') || '').trim();
   const typeHint = (req.nextUrl.searchParams.get('type') || '').trim().toLowerCase();
 
@@ -43,7 +64,11 @@ export async function GET(req: NextRequest) {
       const directTx = await getFirestoreDocumentAdmin('fee_payment_transactions', safeDocId);
       if (directTx) {
         return NextResponse.json(
-          { success: true, kind: 'receipt', record: { ...directTx, id: directTx.id || safeDocId } },
+          {
+            success: true,
+            kind: 'receipt',
+            record: sanitizeVerifiedReceipt({ ...directTx, id: directTx.id || safeDocId }),
+          },
           { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
         );
       }
@@ -56,7 +81,7 @@ export async function GET(req: NextRequest) {
       );
       if (matchedTx) {
         return NextResponse.json(
-          { success: true, kind: 'receipt', record: matchedTx },
+          { success: true, kind: 'receipt', record: sanitizeVerifiedReceipt(matchedTx) },
           { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
         );
       }
@@ -66,16 +91,22 @@ export async function GET(req: NextRequest) {
     const directCert = await getFirestoreDocumentAdmin('certificates', safeDocId);
     if (directCert) {
       return NextResponse.json(
-        { success: true, kind: 'certificate', record: { ...directCert, id: directCert.id || safeDocId } },
+        {
+          success: true,
+          kind: 'certificate',
+          record: sanitizeVerifiedCertificate({ ...directCert, id: directCert.id || safeDocId }),
+        },
         { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
       );
     }
 
     // 3. Case-insensitive lookup by ID, verificationCode, or refNo across certificates & ssc_testimonials
-    const [allCerts, allTestimonials] = await Promise.all([
+    const [rawCerts, rawTestimonials] = await Promise.all([
       listFirestoreCollectionAdmin('certificates'),
       listFirestoreCollectionAdmin('ssc_testimonials'),
     ]);
+    const allCerts = Array.isArray(rawCerts) ? rawCerts : [];
+    const allTestimonials = Array.isArray(rawTestimonials) ? rawTestimonials : [];
 
     const matchedCert = [...allCerts, ...allTestimonials].find(
       (c) =>
@@ -85,7 +116,7 @@ export async function GET(req: NextRequest) {
     );
     if (matchedCert) {
       return NextResponse.json(
-        { success: true, kind: 'certificate', record: matchedCert },
+        { success: true, kind: 'certificate', record: sanitizeVerifiedCertificate(matchedCert) },
         { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
       );
     }
@@ -101,7 +132,7 @@ export async function GET(req: NextRequest) {
       );
       if (matchedTx) {
         return NextResponse.json(
-          { success: true, kind: 'receipt', record: matchedTx },
+          { success: true, kind: 'receipt', record: sanitizeVerifiedReceipt(matchedTx) },
           { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
         );
       }

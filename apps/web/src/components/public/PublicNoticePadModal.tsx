@@ -43,6 +43,22 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function sanitizeSafeMediaSrc(rawUrl: string): string {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return '';
+  const isAllowedScheme =
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('/') ||
+    /^data:image\/(png|jpeg|jpg|pjpeg|webp|gif|svg\+xml);base64,[a-z0-9+/=\s]+$/i.test(trimmed);
+  return isAllowedScheme ? escapeHtml(trimmed) : '';
+}
+
+function clampSafeMarginInches(val: unknown, fallback: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(4, Math.max(0, Number(num.toFixed(3))));
+}
+
 function resolveSavedPrincipalSignature(settings?: SchoolSettings | null): string {
   const direct = settings?.principalSignature?.trim();
   if (direct) return direct;
@@ -192,12 +208,16 @@ export default function PublicNoticePadModal({
     const safeRole = escapeHtml(principalTitle);
     const safeCategory = escapeHtml(notice.category);
 
-    const signatureVisualHtml = principalSigUrl
-      ? `<img src="${principalSigUrl}" alt="Signature" style="height:46px;max-width:190px;object-fit:contain;margin:0 auto 4px;display:block;" />`
+    const safePrincipalSigSrc = sanitizeSafeMediaSrc(principalSigUrl);
+    const safePadBgSrc = sanitizeSafeMediaSrc(rawPadUrl);
+    const safeSchoolLogoSrc = sanitizeSafeMediaSrc(schoolLogo);
+
+    const signatureVisualHtml = safePrincipalSigSrc
+      ? `<img src="${safePrincipalSigSrc}" alt="Signature" style="height:46px;max-width:190px;object-fit:contain;margin:0 auto 4px;display:block;" />`
       : `<div style="width:168px;height:44px;margin:0 auto 2px;">${AUTO_CALLIGRAPHY_SIGNATURE_SVG}</div>`;
 
-    const padBgHtml = hasUploadedPad
-      ? `<img src="${rawPadUrl}" alt="School Pad" style="position:absolute;inset:0;width:210mm;height:297mm;object-fit:fill;z-index:0;" />`
+    const padBgHtml = hasUploadedPad && safePadBgSrc
+      ? `<img src="${safePadBgSrc}" alt="School Pad" style="position:absolute;inset:0;width:210mm;height:297mm;object-fit:fill;z-index:0;" />`
       : '';
 
     const padHeaderOverlayHtml = useHeaderBoxesOverlay
@@ -218,8 +238,8 @@ export default function PublicNoticePadModal({
         <div class="digital-header">
           <div class="header-row">
             ${
-              schoolLogo && !logoImgError
-                ? `<img src="${schoolLogo}" alt="Logo" class="logo" />`
+              safeSchoolLogoSrc && !logoImgError
+                ? `<img src="${safeSchoolLogoSrc}" alt="Logo" class="logo" />`
                 : ''
             }
             <div class="school-meta">
@@ -237,8 +257,14 @@ export default function PublicNoticePadModal({
       `
       : metaBarHtml;
 
+    const safeTopIn = clampSafeMarginInches(padMargins.top, DEFAULT_PAD_MARGINS.top);
+    const safeRightIn = clampSafeMarginInches(padMargins.right, DEFAULT_PAD_MARGINS.right);
+    const safeBottomIn = clampSafeMarginInches(padMargins.bottom, DEFAULT_PAD_MARGINS.bottom);
+    const safeLeftIn = clampSafeMarginInches(padMargins.left, DEFAULT_PAD_MARGINS.left);
+    const safeFontPx = Number.isFinite(Number(fontSize)) ? Math.min(17, Math.max(13, Number(fontSize))) : 14.5;
+
     const contentPaddingStyle = hasUploadedPad
-      ? `padding:${padMargins.top}in ${padMargins.right}in ${padMargins.bottom}in ${padMargins.left}in;`
+      ? `padding:${safeTopIn}in ${safeRightIn}in ${safeBottomIn}in ${safeLeftIn}in;`
       : `padding:16mm 18mm 16mm 18mm;`;
 
     printWin.document.write(`<!DOCTYPE html>
@@ -270,7 +296,7 @@ export default function PublicNoticePadModal({
     .notice-pill { display: inline-block; padding: 4px 24px; border: 2px solid #0B5D3B; border-radius: 4px; font-size: 18px; font-weight: 800; color: #0B5D3B; background: #ecfdf5; letter-spacing: 0.04em; }
     .notice-cat { display: block; font-size: 11px; font-weight: 700; color: #64748b; margin-top: 4px; }
     .notice-subject { font-size: 16.5px; font-weight: 800; color: #0f172a; text-align: center; margin: 0 0 14px; line-height: 1.45; }
-    .notice-body { font-size: ${fontSize}px; line-height: 1.9; text-align: justify; color: #0f172a; margin-bottom: 24px; }
+    .notice-body { font-size: ${safeFontPx}px; line-height: 1.9; text-align: justify; color: #0f172a; margin-bottom: 24px; }
     .copy-block { margin-top: 8px; font-size: 11.5px; color: #334155; line-height: 1.65; }
     .copy-block strong { text-decoration: underline; color: #0f172a; }
     .sig-row { margin-top: auto; padding-top: 28px; display: flex; justify-content: flex-end; page-break-inside: avoid; }
@@ -286,7 +312,7 @@ export default function PublicNoticePadModal({
   <div class="sheet">
     ${padBgHtml}
     ${padHeaderOverlayHtml}
-    ${!hasUploadedPad && schoolLogo && !logoImgError ? `<div class="watermark"><img src="${schoolLogo}" alt="" /></div>` : ''}
+    ${!hasUploadedPad && safeSchoolLogoSrc && !logoImgError ? `<div class="watermark"><img src="${safeSchoolLogoSrc}" alt="" /></div>` : ''}
     <div class="content">
       ${digitalHeaderHtml}
       <div class="notice-heading-wrap">

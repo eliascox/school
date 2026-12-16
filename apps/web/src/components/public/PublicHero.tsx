@@ -216,6 +216,10 @@ export default function PublicHero({
             <img
               src={resolvedImg}
               alt={isCurrent ? slide.title : ''}
+              width={1280}
+              height={838}
+              loading={index === 0 ? 'eager' : 'lazy'}
+              decoding={index === 0 ? 'sync' : 'async'}
               fetchPriority={index === 0 ? 'high' : 'auto'}
               onError={() => {
                 if (!failedImages[slide.id]) {
@@ -392,7 +396,7 @@ export default function PublicHero({
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
 
-          <span className="text-[11px] font-mono font-bold text-white px-1.5" aria-live="off">
+          <span className="text-[11px] font-sans tabular-nums font-bold text-white px-1.5" aria-live="off">
             {String(activeSlideIndex + 1).padStart(2, '0')}/{String(slides.length).padStart(2, '0')}
           </span>
 

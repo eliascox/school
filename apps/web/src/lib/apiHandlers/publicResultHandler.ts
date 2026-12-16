@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import {
+  enforcePublicRateLimit,
+  expandBilingualExamTokens,
+  getPublicClientIp,
+  isMarkStorageKeyCompatibleWithStudent,
+} from '@/lib/publicApiGuard';
+import {
   getFirestoreDocumentAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
@@ -57,7 +63,7 @@ function sanitizePublicStudent(st: Record<string, unknown>): Record<string, unkn
     session: st.session || '',
     registrationNo: st.registrationNo || '',
     sscRoll: st.sscRoll || '',
-    photo: st.photo || '',
+    photo: '',
     gender: st.gender || '',
     religion: st.religion || '',
   };
@@ -96,6 +102,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const cors = buildCorsHeaders(req.headers.get('origin'));
+  const clientIp = getPublicClientIp(req);
+  const rate = enforcePublicRateLimit(`pub:result:${clientIp}`, 60, 5 * 60 * 1000);
+  if (!rate.allowed) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'অতিরিক্ত ফলাফল অনুসন্ধান করা হয়েছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।',
+      },
+      {
+        status: 429,
+        headers: { ...cors, 'Retry-After': String(rate.retryAfterSec) },
+      }
+    );
+  }
+
   if (!isServiceAccountConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Public result service unavailable on this host.' },
@@ -122,13 +143,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Strict publication gate
+    // 1. Strict publication gate (supports bilingual Bangla <-> English exam titles)
     const examDoc = await getFirestoreDocumentAdmin('academic_data', 'exam_setup');
     const exams = Array.isArray(examDoc?.exams) ? (examDoc!.exams as Array<Record<string, unknown>>) : [];
+    const queryExamTokenSet = new Set(expandBilingualExamTokens([examTitle]));
     const matchedExam = exams.find((e) => {
       const idMatch = String(e.id || '').trim().toLowerCase() === examTitle.toLowerCase();
-      const titleMatch = String(e.title || e.name || '').trim().toLowerCase() === examTitle.toLowerCase();
-      return idMatch || titleMatch;
+      const titleLower = String(e.title || e.name || '').trim().toLowerCase();
+      return idMatch || (titleLower.length > 0 && queryExamTokenSet.has(titleLower));
     });
     const isPublished = matchedExam
       ? matchedExam.resultPublished === true || matchedExam.isPublished === true
@@ -169,17 +191,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Extract ONLY the matched student's marks rows (zero other students' PII leaked)
+    // 3. Extract ONLY the matched student's marks rows (bilingual exam match + strict section/group roll isolation)
     const allMarkDocs = await listFirestoreCollectionAdmin('exam_marks');
     const studentId = String(matchedStudent.id || '');
-    const examMatchTokens = new Set(
-      [
-        examTitle.toLowerCase(),
-        String(matchedExam?.id || '').toLowerCase(),
-        String(matchedExam?.title || '').toLowerCase(),
-        String(matchedExam?.name || '').toLowerCase(),
-      ].filter(Boolean)
+    const studentSection = String(matchedStudent.section || matchedStudent.branch || '');
+    const studentGroupKey = isClass9or10
+      ? normalizeGroupKey(matchedStudent.group || targetGroup)
+      : 'general';
+    const allRosterIds = new Set(
+      allStudents.map((s) => String(s.id || '').trim()).filter(Boolean)
     );
+    const examMatchTokens = expandBilingualExamTokens([
+      examTitle,
+      String(matchedExam?.id || ''),
+      String(matchedExam?.title || ''),
+      String(matchedExam?.name || ''),
+    ]);
 
     const markEntries: Record<string, string> = {};
     for (const docItem of allMarkDocs) {
@@ -187,18 +214,25 @@ export async function POST(req: NextRequest) {
       const rawVal = typeof docItem.value === 'string' ? docItem.value : '';
       if (!storageKey.startsWith('sms_marks_') || !rawVal) continue;
       const keyLower = storageKey.toLowerCase();
-      const gradeMatches = keyLower.includes(`_${targetGrade}_`) || keyLower.includes(targetGrade);
-      const examMatches = Array.from(examMatchTokens).some((tok) => keyLower.includes(tok));
-      if (!gradeMatches || !examMatches) continue;
+      const scopeCompatible = isMarkStorageKeyCompatibleWithStudent({
+        storageKey,
+        targetGrade,
+        studentSection,
+        targetGroup: studentGroupKey,
+      });
+      const examMatches = examMatchTokens.some((tok) => keyLower.includes(tok));
+      if (!scopeCompatible || !examMatches) continue;
 
       try {
         const parsed = JSON.parse(rawVal);
         if (Array.isArray(parsed)) {
-          const singleRows = parsed.filter(
-            (row: Record<string, unknown>) =>
-              (studentId && (row?.id === studentId || row?.studentId === studentId)) ||
-              normalizeDigits(row?.roll) === targetRoll
-          );
+          const singleRows = parsed.filter((row: Record<string, unknown>) => {
+            const rowId = String(row?.id || row?.studentId || '').trim();
+            if (studentId && rowId === studentId) return true;
+            // Never allow another known roster student's ID to match via shared Roll number
+            if (rowId && allRosterIds.has(rowId) && rowId !== studentId) return false;
+            return normalizeDigits(row?.roll) === targetRoll;
+          });
           if (singleRows.length > 0) {
             markEntries[storageKey] = JSON.stringify(singleRows);
           }

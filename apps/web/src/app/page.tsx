@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { noticeService, Notice } from '@/services/noticeService';
 import { teacherAuthService, TeacherAccount } from '@/services/teacherAuthService';
@@ -11,33 +12,38 @@ import {
   DEFAULT_LANDING_CONFIG,
   mergeCloudSettingsIntoLandingConfig,
 } from '@/services/landingPageService';
-import { firebaseSyncService, LandingPageCloudData } from '@/services/firebaseSyncService';
+import {
+  fetchPublicSchoolOverviewClient,
+  type PublicSchoolOverviewData,
+} from '@/lib/publicSchoolOverviewClient';
 import { resolvePublicNotices } from '@/lib/publicLandingUtils';
 
-// Public Landing Page Components
+// Above-the-fold & immediate viewport components (eager for zero CLS & instant LCP)
 import PublicNavbar from '@/components/public/PublicNavbar';
 import PublicNoticeTicker from '@/components/public/PublicNoticeTicker';
 import PublicHero from '@/components/public/PublicHero';
 import PublicStats from '@/components/public/PublicStats';
-import PublicHeadmasterMessage from '@/components/public/PublicHeadmasterMessage';
-import PublicAbout from '@/components/public/PublicAbout';
 import PublicServicesSection from '@/components/public/PublicServicesSection';
-import PublicAcademicSection from '@/components/public/PublicAcademicSection';
-import PublicTeachersSection from '@/components/public/PublicTeachersSection';
-import PublicCommitteeSection from '@/components/public/PublicCommitteeSection';
-import PublicBestStudentsSection from '@/components/public/PublicBestStudentsSection';
-import PublicFacilitiesSection from '@/components/public/PublicFacilitiesSection';
-import PublicGallerySection from '@/components/public/PublicGallerySection';
-import PublicBlogSection from '@/components/public/PublicBlogSection';
-import PublicContactSection from '@/components/public/PublicContactSection';
-import PublicFaqSection from '@/components/public/PublicFaqSection';
-import PublicMobileAppSection from '@/components/public/PublicMobileAppSection';
 import PublicFooter from '@/components/public/PublicFooter';
 import {
   ScrollRevealSection,
   LandingScrollFeatures,
   RevealVariant,
 } from '@/components/public/ScrollRevealSection';
+
+// Below-the-fold sections (code-split to cut initial JS execution & main-thread TBT on mobile)
+const PublicHeadmasterMessage = dynamic(() => import('@/components/public/PublicHeadmasterMessage'));
+const PublicAbout = dynamic(() => import('@/components/public/PublicAbout'));
+const PublicAcademicSection = dynamic(() => import('@/components/public/PublicAcademicSection'));
+const PublicTeachersSection = dynamic(() => import('@/components/public/PublicTeachersSection'));
+const PublicCommitteeSection = dynamic(() => import('@/components/public/PublicCommitteeSection'));
+const PublicBestStudentsSection = dynamic(() => import('@/components/public/PublicBestStudentsSection'));
+const PublicFacilitiesSection = dynamic(() => import('@/components/public/PublicFacilitiesSection'));
+const PublicGallerySection = dynamic(() => import('@/components/public/PublicGallerySection'));
+const PublicBlogSection = dynamic(() => import('@/components/public/PublicBlogSection'));
+const PublicContactSection = dynamic(() => import('@/components/public/PublicContactSection'));
+const PublicFaqSection = dynamic(() => import('@/components/public/PublicFaqSection'));
+const PublicMobileAppSection = dynamic(() => import('@/components/public/PublicMobileAppSection'));
 
 const SECTION_REVEAL_VARIANTS: Record<string, RevealVariant> = {
   stats: 'fade-scale',
@@ -56,6 +62,8 @@ const SECTION_REVEAL_VARIANTS: Record<string, RevealVariant> = {
   mobile_app: 'fade-scale',
 };
 
+const ABOVE_FOLD_SECTIONS = new Set<string>(['stats', 'services']);
+
 export default function PublicSchoolHomePage() {
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
   const [landingConfig, setLandingConfig] = useState<LandingPageConfig>(DEFAULT_LANDING_CONFIG);
@@ -65,6 +73,8 @@ export default function PublicSchoolHomePage() {
   const [totalStudents, setTotalStudents] = useState<number>(0);
 
   useEffect(() => {
+    let active = true;
+
     const loadData = () => {
       const currentSettings = settingsService.getSettings();
       setSettings(currentSettings);
@@ -88,7 +98,8 @@ export default function PublicSchoolHomePage() {
 
     loadData();
 
-    const applyCloudData = (cloudData: LandingPageCloudData) => {
+    const applyCloudData = (cloudData: PublicSchoolOverviewData) => {
+      if (!active) return;
       let nextSettings: SchoolSettings | null = null;
       if (cloudData.settings) {
         settingsService.updateSettings(cloudData.settings, { skipCloudSync: true });
@@ -134,26 +145,24 @@ export default function PublicSchoolHomePage() {
       }
     };
 
-    // Server-First Live School Overview (1 fast HTTP call returning live real students,
-    // class-wise stats, PII-free teacher directory, notices, and settings on ANY browser!)
-    firebaseSyncService
-      .fetchPublicSchoolOverviewFromServer()
-      .then((serverData) => {
-        if (serverData) {
-          applyCloudData(serverData);
-          return;
-        }
-        return firebaseSyncService
-          .fetchLandingPageCloudData()
-          .then((cloudData) => applyCloudData(cloudData));
-      })
-      .catch((err) => {
-        console.warn('[LandingPage] Cloud sync fetch fallback to local:', err);
-      });
+    let lastFetchedAt = 0;
+    const refreshFromServer = () => {
+      const now = Date.now();
+      if (now - lastFetchedAt < 45_000) return;
+      lastFetchedAt = now;
+      fetchPublicSchoolOverviewClient(settingsService.getSettings().apiBackendUrl)
+        .then((serverData) => {
+          if (serverData) applyCloudData(serverData);
+        })
+        .catch(() => {});
+    };
 
-    const unsubCloud = firebaseSyncService.subscribeLandingPageCloud((cloudUpdate) => {
-      applyCloudData(cloudUpdate);
-    });
+    refreshFromServer();
+
+    const onVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      refreshFromServer();
+    };
 
     const unsubSettings = settingsService.subscribe((s) => {
       setSettings(s);
@@ -171,21 +180,22 @@ export default function PublicSchoolHomePage() {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', loadData);
+      window.addEventListener('focus', onVisibilityOrFocus, { passive: true });
     }
 
     return () => {
-      unsubCloud();
+      active = false;
       unsubSettings();
       unsubLanding();
       unsubNotices();
       unsubStudents();
       if (typeof window !== 'undefined') {
         window.removeEventListener('storage', loadData);
+        window.removeEventListener('focus', onVisibilityOrFocus);
       }
     };
   }, []);
 
-  // Unified notices list shared between Notice Ticker & Notice Board
   const resolvedPublicNotices = useMemo(() => resolvePublicNotices(notices), [notices]);
   const resolvedSchoolName =
     settings?.schoolName?.trim() || landingConfig.header.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
@@ -310,6 +320,7 @@ export default function PublicSchoolHomePage() {
               key={sec.key}
               sectionKey={sec.key}
               variant={SECTION_REVEAL_VARIANTS[sec.key] || 'fade-up'}
+              className={ABOVE_FOLD_SECTIONS.has(sec.key) ? '' : 'cv-auto'}
             >
               {content}
             </ScrollRevealSection>
@@ -318,7 +329,7 @@ export default function PublicSchoolHomePage() {
 
         {!activeSections.some((s) => s.key === 'mobile_app') &&
           landingConfig.mobileApp?.enabled !== false && (
-            <ScrollRevealSection sectionKey="mobile_app_fallback" variant="fade-scale">
+            <ScrollRevealSection sectionKey="mobile_app_fallback" variant="fade-scale" className="cv-auto">
               <PublicMobileAppSection
                 appConfig={landingConfig.mobileApp}
                 settings={settings}

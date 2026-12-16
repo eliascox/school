@@ -8,10 +8,8 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import {
-  firebaseAuthService,
-  type FirebaseAuthOperationResult,
-} from '@/services/firebaseAuthService';
+import { usePathname } from 'next/navigation';
+import type { FirebaseAuthOperationResult } from '@/services/firebaseAuthService';
 import type { FirebaseAuthIdentity } from '@/lib/firebaseAuthCore';
 import {
   deriveFirebaseAuthState,
@@ -37,30 +35,57 @@ export interface FirebaseAuthContextValue extends FirebaseAuthStateSnapshot {
 
 const FirebaseAuthContext = createContext<FirebaseAuthContextValue | null>(null);
 
+const PUBLIC_AUTH_FREE_PATHS = new Set<string>([
+  '/',
+  '/index.html',
+  '/result',
+  '/admission',
+  '/notices',
+  '/verify-certificate',
+  '/verify',
+]);
+
+function isPublicAuthFreePathname(pathname: string | null | undefined): boolean {
+  const clean = (pathname || '/').replace(/\/+$/, '') || '/';
+  return PUBLIC_AUTH_FREE_PATHS.has(clean);
+}
+
+async function loadFirebaseAuthService() {
+  const mod = await import('@/services/firebaseAuthService');
+  return mod.firebaseAuthService;
+}
+
 export function FirebaseAuthProvider({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const pathname = usePathname();
+  const skipEagerBoot = isPublicAuthFreePathname(pathname);
   const [snapshot, setSnapshot] = useState<FirebaseAuthStateSnapshot>(
     INITIAL_FIREBASE_AUTH_STATE
   );
 
   useEffect(() => {
+    if (skipEagerBoot) return;
+
     let active = true;
+    let unsubscribe: (() => void) | null = null;
 
-    const unsubscribe = firebaseAuthService.subscribeIdentity((identity, ready) => {
-      if (!active) return;
-      setSnapshot(deriveFirebaseAuthState(identity, ready));
-    });
-
-    firebaseAuthService
-      .waitUntilReady()
-      .then((identity) => {
+    loadFirebaseAuthService()
+      .then((firebaseAuthService) => {
         if (!active) return;
-        setSnapshot((prev) =>
-          prev.ready ? prev : deriveFirebaseAuthState(identity, true)
-        );
+        unsubscribe = firebaseAuthService.subscribeIdentity((identity, ready) => {
+          if (!active) return;
+          setSnapshot(deriveFirebaseAuthState(identity, ready));
+        });
+
+        return firebaseAuthService.waitUntilReady().then((identity) => {
+          if (!active) return;
+          setSnapshot((prev) =>
+            prev.ready ? prev : deriveFirebaseAuthState(identity, true)
+          );
+        });
       })
       .catch(() => {
         if (!active) return;
@@ -71,9 +96,9 @@ export function FirebaseAuthProvider({
 
     return () => {
       active = false;
-      unsubscribe();
+      unsubscribe?.();
     };
-  }, []);
+  }, [skipEagerBoot]);
 
   const signIn = useCallback(
     async (
@@ -81,7 +106,8 @@ export function FirebaseAuthProvider({
       password: string,
       options?: { requireAdmin?: boolean }
     ) => {
-      const res = await firebaseAuthService.signInWithEmail(email, password, options);
+      const svc = await loadFirebaseAuthService();
+      const res = await svc.signInWithEmail(email, password, options);
       if (res.success && res.identity) {
         setSnapshot(deriveFirebaseAuthState(res.identity, true));
       }
@@ -91,27 +117,31 @@ export function FirebaseAuthProvider({
   );
 
   const signOut = useCallback(async () => {
-    await firebaseAuthService.signOutUser();
+    const svc = await loadFirebaseAuthService();
+    await svc.signOutUser();
     setSnapshot(deriveFirebaseAuthState(null, true));
   }, []);
 
-  const sendPasswordReset = useCallback((email: string) => {
-    return firebaseAuthService.sendPasswordReset(email);
+  const sendPasswordReset = useCallback(async (email: string) => {
+    const svc = await loadFirebaseAuthService();
+    return svc.sendPasswordReset(email);
   }, []);
 
   const changePassword = useCallback(
-    (currentPassword: string, newPassword: string, confirmPassword: string) => {
-      return firebaseAuthService.changePassword(
-        currentPassword,
-        newPassword,
-        confirmPassword
-      );
+    async (
+      currentPassword: string,
+      newPassword: string,
+      confirmPassword: string
+    ) => {
+      const svc = await loadFirebaseAuthService();
+      return svc.changePassword(currentPassword, newPassword, confirmPassword);
     },
     []
   );
 
   const refreshClaims = useCallback(async () => {
-    const updated = await firebaseAuthService.refreshClaims();
+    const svc = await loadFirebaseAuthService();
+    const updated = await svc.refreshClaims();
     setSnapshot(deriveFirebaseAuthState(updated, true));
     return updated;
   }, []);
@@ -140,11 +170,13 @@ export function useFirebaseAuth(): FirebaseAuthContextValue {
   if (!ctx) {
     return {
       ...INITIAL_FIREBASE_AUTH_STATE,
-      signIn: firebaseAuthService.signInWithEmail,
-      signOut: firebaseAuthService.signOutUser,
-      sendPasswordReset: firebaseAuthService.sendPasswordReset,
-      changePassword: firebaseAuthService.changePassword,
-      refreshClaims: firebaseAuthService.refreshClaims,
+      signIn: async (...args) => (await loadFirebaseAuthService()).signInWithEmail(...args),
+      signOut: async () => (await loadFirebaseAuthService()).signOutUser(),
+      sendPasswordReset: async (email) =>
+        (await loadFirebaseAuthService()).sendPasswordReset(email),
+      changePassword: async (...args) =>
+        (await loadFirebaseAuthService()).changePassword(...args),
+      refreshClaims: async () => (await loadFirebaseAuthService()).refreshClaims(),
     };
   }
   return ctx;

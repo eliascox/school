@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import ClientLicenseGuard from "@/components/ClientLicenseGuard";
 import PrintCoordinator from "@/components/PrintCoordinator";
@@ -6,14 +6,115 @@ import { FirebaseAuthProvider } from "@/components/auth/FirebaseAuthProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
 import "./globals.css";
 
+const SITE_URL = "https://baraitalihs.vercel.app";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0B5D3B" },
+    { media: "(prefers-color-scheme: dark)", color: "#064E3B" },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: "SchoolPro - স্কুল ম্যানেজমেন্ট",
-  description: "SchoolPro - ডিজিটাল স্কুল ম্যানেজমেন্ট সিস্টেম",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "বরইতলী উচ্চ বিদ্যালয় | Baraitali High School (EIIN: 106184)",
+    template: "%s | বরইতলী উচ্চ বিদ্যালয়",
+  },
+  description:
+    "বরইতলী উচ্চ বিদ্যালয় (Baraitali High School, EIIN: 106184) — ১৯৬৯ সালে প্রতিষ্ঠিত বরইতলী, চকরিয়া, কক্সবাজারের ঐতিহ্যবাহী মাধ্যমিক শিক্ষা প্রতিষ্ঠান। অনলাইন ভর্তি আবেদন, পরীক্ষার ফলাফল ও মার্কশিট, নোটিশ বোর্ড এবং ডিজিটাল সনদ যাচাই পোর্টাল।",
+  keywords: [
+    "বরইতলী উচ্চ বিদ্যালয়",
+    "Baraitali High School",
+    "Boroitoli High School",
+    "EIIN 106184",
+    "১০৬১৮৪",
+    "চকরিয়া স্কুল",
+    "কক্সবাজার উচ্চ বিদ্যালয়",
+    "Chakaria High School",
+    "Cox's Bazar School",
+    "অনলাইন পরীক্ষার ফলাফল",
+    "অনলাইন ভর্তি আবেদন",
+  ],
+  applicationName: "বরইতলী উচ্চ বিদ্যালয়",
   manifest: "/manifest.json",
+  alternates: {
+    canonical: "/",
+  },
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
+  openGraph: {
+    type: "website",
+    locale: "bn_BD",
+    url: `${SITE_URL}/`,
+    siteName: "বরইতলী উচ্চ বিদ্যালয় | Baraitali High School",
+    title: "বরইতলী উচ্চ বিদ্যালয় | Baraitali High School (EIIN: 106184)",
+    description:
+      "১৯৬৯ সালে প্রতিষ্ঠিত বরইতলী উচ্চ বিদ্যালয় (চকরিয়া, কক্সবাজার) — অনলাইন ভর্তি, পরীক্ষার ফলাফল, নোটিশ বোর্ড ও ডিজিটাল একাডেমিক পোর্টাল।",
+    images: [
+      {
+        url: "/school-campus.jpg",
+        width: 1280,
+        height: 838,
+        alt: "বরইতলী উচ্চ বিদ্যালয় ক্যাম্পাস",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "বরইতলী উচ্চ বিদ্যালয় | Baraitali High School (EIIN: 106184)",
+    description:
+      "বরইতলী উচ্চ বিদ্যালয় (চকরিয়া, কক্সবাজার) — অনলাইন ভর্তি আবেদন, পরীক্ষার ফলাফল ও নোটিশ বোর্ড।",
+    images: ["/school-campus.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "SchoolPro",
+    title: "বরইতলী উচ্চ বিদ্যালয়",
+  },
+  formatDetection: {
+    telephone: false,
+    date: false,
+    email: false,
+    address: false,
+  },
+};
+
+const SCHOOL_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "HighSchool",
+  "@id": `${SITE_URL}/#organization`,
+  name: "বরইতলী উচ্চ বিদ্যালয়",
+  alternateName: ["Baraitali High School", "Boroitoli High School"],
+  identifier: "EIIN: 106184",
+  foundingDate: "1969",
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/logo.png`,
+  image: `${SITE_URL}/school-campus.jpg`,
+  description:
+    "বরইতলী উচ্চ বিদ্যালয় (EIIN: 106184) — ১৯৬৯ সালে প্রতিষ্ঠিত বরইতলী, চকরিয়া, কক্সবাজারের মাধ্যমিক শিক্ষা প্রতিষ্ঠান।",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "বরইতলী",
+    addressLocality: "চকরিয়া",
+    addressRegion: "কক্সবাজার",
+    addressCountry: "BD",
   },
 };
 
@@ -30,18 +131,17 @@ export default function RootLayout({
       className="h-full antialiased"
     >
       <head>
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#0B5D3B" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="SchoolPro" />
-        <meta name="format-detection" content="telephone=no, date=no, email=no, address=no" />
-        <link rel="apple-touch-icon" href="/logo.png" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- RootLayout applies fonts across all App Router routes without requiring build-time network fetch */}
-        <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=Great+Vibes&family=Hind+Siliguri:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- RootLayout applies Hind Siliguri & Plus Jakarta Sans across all App Router routes without requiring build-time network fetch */}
+        <link
+          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(SCHOOL_JSON_LD) }}
+        />
       </head>
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
         <a href="#main-content" className="skip-link print:hidden">

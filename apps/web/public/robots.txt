@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /result/
+Allow: /admission/
+Allow: /notices/
+Allow: /verify-certificate/
+Allow: /mobile-app/
+Disallow: /api/
+Disallow: /dashboard/
+Disallow: /login/
+Disallow: /teacher-login/
+Disallow: /super-admin/
+Disallow: /register-school/
+Disallow: /landing/
+
+Sitemap: https://baraitalihs.vercel.app/sitemap.xml
