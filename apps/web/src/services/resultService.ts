@@ -1,6 +1,12 @@
 import { getActiveCurriculumSubjects, DynamicClassSubject } from '@/lib/curriculumUtils';
 import { getUniversalStudentMark } from '@/lib/markStorageUtils';
-import { getStudentReligion, isReligionSubject, ReligionType } from '@/lib/religionUtils';
+import {
+  getReligionSubjectCode,
+  getReligionSubjectDisplayName,
+  getStudentReligion,
+  isReligionSubject,
+  ReligionType,
+} from '@/lib/religionUtils';
 import { auditTrailService } from './auditTrailService';
 import { syncQueueService } from './syncQueueService';
 
@@ -568,24 +574,8 @@ export const resultService = {
         const fullMarks = sub.fullMarks || 100;
         const evalRes = evaluateSubjectGradeAndPass(mark, sub, passMode);
 
-        const outCode = isRel
-          ? studentRel === 'Hindu'
-            ? '112'
-            : studentRel === 'Buddhist'
-              ? '113'
-              : studentRel === 'Christian'
-                ? '114'
-                : '111'
-          : sub.code;
-        const outName = isRel
-          ? studentRel === 'Hindu'
-            ? 'হিন্দুধর্ম ও নৈতিক শিক্ষা'
-            : studentRel === 'Buddhist'
-              ? 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা'
-              : studentRel === 'Christian'
-                ? 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা'
-                : 'ইসলাম ও নৈতিক শিক্ষা'
-          : sub.name;
+        const outCode = isRel ? getReligionSubjectCode(studentRel) : sub.code;
+        const outName = isRel ? getReligionSubjectDisplayName(studentRel) : sub.name;
 
         if (!evalRes.isPassed) {
           failedCount++;

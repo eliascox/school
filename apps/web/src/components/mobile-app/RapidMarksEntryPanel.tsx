@@ -410,10 +410,11 @@ export default function RapidMarksEntryPanel({
     const pool = new Set<string>();
     list.forEach((s) => {
       if (s.name.includes('ধর্ম') || s.code.startsWith('REL-') || ['111', '112', '113', '114'].includes(String(s.code))) {
-        pool.add('ইসলাম ও নৈতিক শিক্ষা');
-        pool.add('হিন্দুধর্ম ও নৈতিক শিক্ষা');
+        pool.add('ইসলাম ধর্ম ও নৈতিক শিক্ষা');
+        pool.add('হিন্দু ধর্ম ও নৈতিক শিক্ষা');
+      } else {
+        pool.add(s.name);
       }
-      pool.add(s.name);
     });
     return Array.from(pool);
   }, [isAdmin, markGrade, markGroup]);

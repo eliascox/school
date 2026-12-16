@@ -115,6 +115,7 @@ export default function StudentPromotionPage() {
         gradeBn: gradeBnShort,
         section: st.section || st.branch || 'A',
         group: st.group || 'সাধারণ',
+        religion: st.religion || '',
         fatherName: st.fatherName || '',
         motherName: st.motherName || '',
         session: st.session || '২০২৬',

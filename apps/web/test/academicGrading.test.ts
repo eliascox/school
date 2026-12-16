@@ -303,7 +303,7 @@ describe('Academic NCTB Grading Scale & Calculation Unit Tests', () => {
 
     const hinduRow = marksheet.subjects.find((s) => s.code === '112');
     expect(hinduRow).toBeDefined();
-    expect(hinduRow?.name).toBe('হিন্দুধর্ম ও নৈতিক শিক্ষা');
+    expect(hinduRow?.name).toBe('হিন্দু ধর্ম ও নৈতিক শিক্ষা');
     expect(hinduRow?.totalMarks).toBe(88);
     expect(hinduRow?.letterGrade).toBe('A+');
     expect(marksheet.subjects.some((s) => s.code === '111')).toBe(false);

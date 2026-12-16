@@ -8,7 +8,15 @@
  * - Rank Result / Merit List (/dashboard/exam/rank-result)
  */
 
-import { getSubjectReligion, isReligionSubject } from '@/lib/religionUtils';
+import {
+  BUDDHIST_RELIGION_SUBJECT_NAME,
+  CHRISTIAN_RELIGION_SUBJECT_NAME,
+  GENERIC_RELIGION_SUBJECT_NAME,
+  HINDU_RELIGION_SUBJECT_NAME,
+  MUSLIM_RELIGION_SUBJECT_NAME,
+  getSubjectReligion,
+  isReligionSubject,
+} from '@/lib/religionUtils';
 import {
   ensureHinduReligionSubjects,
   normalizeLegacyNctbSubjectCodes,
@@ -17,18 +25,18 @@ import {
 function resolveFaithMeta(studentReligion?: string): { code: string; name: string } {
   const rel = (studentReligion || '').toLowerCase();
   if (rel.includes('hindu') || rel.includes('হিন্দু') || rel.includes('সনাতন')) {
-    return { code: '112', name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা' };
+    return { code: '112', name: HINDU_RELIGION_SUBJECT_NAME };
   }
   if (rel.includes('buddhist') || rel.includes('বৌদ্ধ')) {
-    return { code: '113', name: 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা' };
+    return { code: '113', name: BUDDHIST_RELIGION_SUBJECT_NAME };
   }
   if (rel.includes('christian') || rel.includes('খ্রিস্ট') || rel.includes('খ্রিষ্ট')) {
-    return { code: '114', name: 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা' };
+    return { code: '114', name: CHRISTIAN_RELIGION_SUBJECT_NAME };
   }
   if (rel.includes('muslim') || rel.includes('islam') || rel.includes('ইসলাম') || rel.includes('মুসলিম')) {
-    return { code: '111', name: 'ইসলাম ও নৈতিক শিক্ষা' };
+    return { code: '111', name: MUSLIM_RELIGION_SUBJECT_NAME };
   }
-  return { code: '111', name: 'ধর্ম ও নৈতিক শিক্ষা' };
+  return { code: '111', name: GENERIC_RELIGION_SUBJECT_NAME };
 }
 
 export interface DynamicClassSubject {
@@ -322,11 +330,19 @@ export function getActiveCurriculumSubjects(
                     (studentReligion.toLowerCase().includes('buddhist') && subRel === 'Buddhist')
                   );
                 });
-                selectedReligionSlot = exactRel || {
-                  ...religionRows[0],
-                  code: faith.code,
-                  name: faith.name,
-                };
+                selectedReligionSlot = exactRel
+                  ? {
+                      ...exactRel,
+                      code: faith.code,
+                      name: faith.name,
+                      nameBn: faith.name,
+                    }
+                  : {
+                      ...religionRows[0],
+                      code: faith.code,
+                      name: faith.name,
+                      nameBn: faith.name,
+                    };
               } else {
                 // Combined class-wide view (Bulk Entry, Tabulation, etc.): collapse multiple faiths into one slot
                 selectedReligionSlot =

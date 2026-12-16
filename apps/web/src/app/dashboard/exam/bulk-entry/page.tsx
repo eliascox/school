@@ -23,6 +23,10 @@ import { syncQueueService } from '@/services/syncQueueService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService } from '@/services/teacherRBACService';
 import {
+  BUDDHIST_RELIGION_SUBJECT_NAME,
+  CHRISTIAN_RELIGION_SUBJECT_NAME,
+  HINDU_RELIGION_SUBJECT_NAME,
+  MUSLIM_RELIGION_SUBJECT_NAME,
   getStudentReligion,
   getReligionSubjectKeys,
   getSubjectReligion,
@@ -190,12 +194,12 @@ export default function BulkMarkEntryPage() {
     if (studentReligion && isReligionSubject(subName)) {
       const targetRelSub =
         studentReligion === 'Hindu'
-          ? 'হিন্দুধর্ম ও নৈতিক শিক্ষা'
+          ? HINDU_RELIGION_SUBJECT_NAME
           : studentReligion === 'Buddhist'
-          ? 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা'
+          ? BUDDHIST_RELIGION_SUBJECT_NAME
           : studentReligion === 'Christian'
-          ? 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা'
-          : 'ইসলাম ও নৈতিক শিক্ষা';
+          ? CHRISTIAN_RELIGION_SUBJECT_NAME
+          : MUSLIM_RELIGION_SUBJECT_NAME;
       return teacherRBACService.validateSubjectOwnership(teacherIdentifier, selectedGrade, targetRelSub);
     }
     return teacherRBACService.validateSubjectOwnership(teacherIdentifier, selectedGrade, subName);
@@ -297,6 +301,7 @@ export default function BulkMarkEntryPage() {
           studentRoll: st.roll,
           studentId: st.id,
           studentName: st.name,
+          religion: rel,
         });
 
         const cq = resolved.hasMarks ? Number(resolved.cq || 0) : 0;
@@ -575,10 +580,10 @@ export default function BulkMarkEntryPage() {
         name: string;
         alwaysSave?: boolean;
       }> = [
-        { rel: 'Muslim', code: '111', name: 'ইসলাম ও নৈতিক শিক্ষা', alwaysSave: true },
-        { rel: 'Hindu', code: '112', name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', alwaysSave: true },
-        { rel: 'Buddhist', code: '113', name: 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা' },
-        { rel: 'Christian', code: '114', name: 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা' },
+        { rel: 'Muslim', code: '111', name: MUSLIM_RELIGION_SUBJECT_NAME, alwaysSave: true },
+        { rel: 'Hindu', code: '112', name: HINDU_RELIGION_SUBJECT_NAME, alwaysSave: true },
+        { rel: 'Buddhist', code: '113', name: BUDDHIST_RELIGION_SUBJECT_NAME },
+        { rel: 'Christian', code: '114', name: CHRISTIAN_RELIGION_SUBJECT_NAME },
       ];
 
       for (const bucket of relBuckets) {

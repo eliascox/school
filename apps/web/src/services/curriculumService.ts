@@ -35,8 +35,8 @@ const base6to8Subjects: Omit<SubjectCurriculumItem, 'id' | 'grade'>[] = [
   { code: '127', name: 'বিজ্ঞান (Science)', nameBn: 'বিজ্ঞান (Science)', nameEn: 'Science', group: 'সাধারণ', subjectType: 'general', cq: 100, mcq: '-', practical: 0, ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameBn: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameEn: 'ICT', group: 'সাধারণ', subjectType: 'general', cq: 25, mcq: '-', practical: 25, ca: 0, fullMarks: 50, passMarks: 17, passRuleMode: 'part', passRules: 'লিখিত ও ব্যবহারিকে পৃথকভাবে পাস', isJointPass: false, category: 'আবশ্যিক' },
   { code: '150', name: 'বাংলাদেশ ও বিশ্বপরিচয়', nameBn: 'বাংলাদেশ ও বিশ্বপরিচয়', nameEn: 'Bangladesh and Global Studies', group: 'সাধারণ', subjectType: 'general', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '111', name: 'ইসলাম ও নৈতিক শিক্ষা', nameBn: 'ইসলাম ও নৈতিক শিক্ষা', nameEn: 'Islam & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '112', name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
+  { code: '111', name: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameBn: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Islam & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
+  { code: '112', name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '134', name: 'কৃষি শিক্ষা (Agricultural Science)', nameBn: 'কৃষি শিক্ষা (Agricultural Science)', nameEn: 'Agriculture Studies', group: 'সাধারণ', subjectType: 'group', cq: 50, mcq: 25, practical: 25, ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ১৭ + MCQ ৮ + Practical ৮ (প্রতিটি অংশে পৃথক পাস)', isJointPass: false, category: '৪র্থ বিষয়' }
 ];
 
@@ -48,8 +48,8 @@ const base9to10Subjects: Omit<SubjectCurriculumItem, 'id' | 'grade'>[] = [
   { code: '108', name: 'English 2nd Paper', nameBn: 'ইংরেজি ২য় পত্র', nameEn: 'English 2nd Paper', group: 'সাধারণ', subjectType: 'general', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'ইংরেজি ১ম পত্রের সাথে যৌথ পাস (মোট ৬৬/২০০)', isJointPass: true, combinedWithCode: '107', jointPassInfo: 'যুগ্ম পত্র কোড: 107', category: 'আবশ্যিক' },
   { code: '109', name: 'সাধারণ গণিত (General Math)', nameBn: 'সাধারণ গণিত (General Math)', nameEn: 'Mathematics', group: 'সাধারণ', subjectType: 'general', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (পৃথক পাস আবশ্যক)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameBn: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameEn: 'ICT', group: 'সাধারণ', subjectType: 'general', cq: '-', mcq: 25, practical: 25, ca: 0, fullMarks: 50, passMarks: 17, passRuleMode: 'part', passRules: 'MCQ ৮ + Practical ৮ (পৃথক পাস)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '111', name: 'ইসলাম ও নৈতিক শিক্ষা', nameBn: 'ইসলাম ও নৈতিক শিক্ষা', nameEn: 'Islam & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (পৃথক পাস)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '112', name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দুধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (পৃথক পাস)', isJointPass: false, category: 'আবশ্যিক' },
+  { code: '111', name: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameBn: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Islam & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (পৃথক পাস)', isJointPass: false, category: 'আবশ্যিক' },
+  { code: '112', name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (পৃথক পাস)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '150', name: 'বাংলাদেশ ও বিশ্বপরিচয় (BGS)', nameBn: 'বাংলাদেশ ও বিশ্বপরিচয় (BGS)', nameEn: 'Bangladesh and Global Studies', group: 'বিজ্ঞান', subjectType: 'general', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (বিজ্ঞান বিভাগের আবশ্যিক)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '127', name: 'সাধারণ বিজ্ঞান (General Science)', nameBn: 'সাধারণ বিজ্ঞান (General Science)', nameEn: 'Science', group: 'মানবিক ও ব্যবসায় শিক্ষা', subjectType: 'general', cq: 70, mcq: 30, practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ২৩ + MCQ ১০ (মানবিক ও ব্যবসায় শিক্ষার আবশ্যিক)', isJointPass: false, category: 'আবশ্যিক' },
 
@@ -190,8 +190,8 @@ export function ensureHinduReligionSubjects(items: SubjectCurriculumItem[]): {
         changed = true;
         nextItem = {
           ...item,
-          name: 'ইসলাম ও নৈতিক শিক্ষা',
-          nameBn: 'ইসলাম ও নৈতিক শিক্ষা',
+          name: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা',
+          nameBn: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা',
           nameEn: 'Islam & Moral Education',
           subjectType: 'religion',
         };
@@ -203,8 +203,8 @@ export function ensureHinduReligionSubjects(items: SubjectCurriculumItem[]): {
         result.push({
           id: `curr-${grade}-112-auto`,
           code: '112',
-          name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা',
-          nameBn: 'হিন্দুধর্ম ও নৈতিক শিক্ষা',
+          name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা',
+          nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা',
           nameEn: 'Hindu Religion & Moral Education',
           grade,
           group: 'সাধারণ',
@@ -228,8 +228,8 @@ export function ensureHinduReligionSubjects(items: SubjectCurriculumItem[]): {
       result.push({
         id: `curr-${grade}-112-auto`,
         code: '112',
-        name: 'হিন্দুধর্ম ও নৈতিক শিক্ষা',
-        nameBn: 'হিন্দুধর্ম ও নৈতিক শিক্ষা',
+        name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা',
+        nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা',
         nameEn: 'Hindu Religion & Moral Education',
         grade,
         group: 'সাধারণ',

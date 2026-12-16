@@ -149,27 +149,27 @@ export const SUBJECT_SYNONYMS: Record<string, { names: string[]; codes: string[]
     codes: ['108', 'ENG-108', 'ENG-602', 'ENG-702', 'ENG-802']
   },
 
-  // Islam & Moral Education / ইসলাম ও নৈতিক শিক্ষা
+  // Islam & Moral Education / ইসলাম ধর্ম ও নৈতিক শিক্ষা
   islam: {
-    names: ['ইসলাম ও নৈতিক শিক্ষা', 'ইসলাম শিক্ষা', 'ইসলামিক শিক্ষা', 'Islam & Moral Education', 'ধর্ম ও নৈতিক শিক্ষা'],
+    names: ['ইসলাম ধর্ম ও নৈতিক শিক্ষা', 'ইসলাম ও নৈতিক শিক্ষা', 'ইসলাম শিক্ষা', 'ইসলামিক শিক্ষা', 'Islam & Moral Education', 'ধর্ম ও নৈতিক শিক্ষা'],
     codes: ['111', 'REL-111', 'REL-610', 'REL-710', 'REL-810']
   },
 
-  // Hindu Religion & Moral Education / হিন্দুধর্ম ও নৈতিক শিক্ষা
+  // Hindu Religion & Moral Education / হিন্দু ধর্ম ও নৈতিক শিক্ষা
   hindu: {
-    names: ['হিন্দুধর্ম ও নৈতিক শিক্ষা', 'হিন্দু ধর্ম', 'হিন্দুধর্ম', 'সনাতন ধর্ম', 'Hindu Religion & Moral Education', 'Hinduism & Moral Education'],
+    names: ['হিন্দু ধর্ম ও নৈতিক শিক্ষা', 'হিন্দুধর্ম ও নৈতিক শিক্ষা', 'হিন্দু ধর্ম', 'হিন্দুধর্ম', 'সনাতন ধর্ম', 'Hindu Religion & Moral Education', 'Hinduism & Moral Education'],
     codes: ['112', 'REL-112']
   },
 
-  // Buddhist Religion / বৌদ্ধধর্ম ও নৈতিক শিক্ষা
+  // Buddhist Religion / বৌদ্ধ ধর্ম ও নৈতিক শিক্ষা
   buddhist: {
-    names: ['বৌদ্ধধর্ম ও নৈতিক শিক্ষা', 'বৌদ্ধ ধর্ম', 'Buddhist Religion & Moral Education'],
+    names: ['বৌদ্ধ ধর্ম ও নৈতিক শিক্ষা', 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা', 'বৌদ্ধ ধর্ম', 'Buddhist Religion & Moral Education'],
     codes: ['113', 'REL-113']
   },
 
-  // Christian Religion / খ্রিষ্টধর্ম ও নৈতিক শিক্ষা
+  // Christian Religion / খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা
   christian: {
-    names: ['খ্রিষ্টধর্ম ও নৈতিক শিক্ষা', 'খ্রিস্টান ধর্ম', 'খ্রিস্টান ধর্ম ও নৈতিক শিক্ষা', 'Christian Religion & Moral Education'],
+    names: ['খ্রিষ্ট ধর্ম ও নৈতিক শিক্ষা', 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা', 'খ্রিস্টান ধর্ম', 'খ্রিস্টান ধর্ম ও নৈতিক শিক্ষা', 'Christian Religion & Moral Education'],
     codes: ['114', 'REL-114']
   }
 };
@@ -541,16 +541,21 @@ export function getUniversalStudentMark(params: {
   const normalizedRolls = normalizeRollKeyVariants(studentRoll || '1');
 
   // FAST PATH (O(1)): Reuse pre-resolved existing storage keys for this (exam, grade, branch, group, subject, religion)
+  // Prefer the first non-zero hit so a stale 0-mark sheet never shadows real marks in another alias key.
   const subjectCacheKey = `${exam}|${grade}|${branch || ''}|${group || ''}|${subjectCodeOrName}|${religion || ''}`;
   if (snapshot) {
     const cachedKeys = snapshot.subjectKeysCache.get(subjectCacheKey);
     if (cachedKeys !== undefined) {
+      let bestHit: RetrievedMark | null = null;
       for (const key of cachedKeys) {
         const sheet = getIndexedMarkSheet(key);
         const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
-        if (hit) return hit;
+        if (hit) {
+          if (hit.total > 0) return hit;
+          if (!bestHit) bestHit = hit;
+        }
       }
-      return defaultResult;
+      return bestHit || defaultResult;
     }
   }
 
@@ -689,15 +694,20 @@ export function getUniversalStudentMark(params: {
 
     snapshot.subjectKeysCache.set(subjectCacheKey, matchedKeyList);
 
+    let bestHit: RetrievedMark | null = null;
     for (const key of matchedKeyList) {
       const sheet = getIndexedMarkSheet(key);
       const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
-      if (hit) return hit;
+      if (hit) {
+        if (hit.total > 0) return hit;
+        if (!bestHit) bestHit = hit;
+      }
     }
-    return defaultResult;
+    return bestHit || defaultResult;
   }
 
   // Fallback for minimal mock `localStorage` implementations lacking `.length` / `.key(i)`
+  let bestFallbackHit: RetrievedMark | null = null;
   for (const ex of examsToTry) {
     for (const br of branchesToTry) {
       for (const gp of groupsToTry) {
@@ -705,7 +715,10 @@ export function getUniversalStudentMark(params: {
           const key = gp ? `sms_marks_${ex}_${grade}_${br}_${gp}_${ident}` : `sms_marks_${ex}_${grade}_${br}_${ident}`;
           const sheet = getIndexedMarkSheet(key);
           const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
-          if (hit) return hit;
+          if (hit) {
+            if (hit.total > 0) return hit;
+            if (!bestFallbackHit) bestFallbackHit = hit;
+          }
         }
       }
     }
@@ -724,12 +737,15 @@ export function getUniversalStudentMark(params: {
       if (!keyMatchesSubject) continue;
       const sheet = getIndexedMarkSheet(key);
       const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
-      if (hit) return hit;
+      if (hit) {
+        if (hit.total > 0) return hit;
+        if (!bestFallbackHit) bestFallbackHit = hit;
+      }
     }
   } catch (e) {
     console.error('Error in universal mark retrieval', e);
   }
 
-  return defaultResult;
+  return bestFallbackHit || defaultResult;
 }
 

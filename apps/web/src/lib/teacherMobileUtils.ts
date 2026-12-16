@@ -14,7 +14,10 @@ import {
 } from '@/lib/markSyncUtils';
 import {
   filterStudentsBySubjectReligion,
+  getReligionSubjectCode,
+  getReligionSubjectDisplayName,
   getStudentReligion,
+  getSubjectReligion,
   isReligionSubject,
   ReligionType,
 } from '@/lib/religionUtils';
@@ -366,13 +369,21 @@ export function saveTeacherSubjectMarks(params: {
     new Set([subject, currSubObj?.code || subject, currSubObj?.name || subject, ...aliases.names, ...aliases.codes]),
   ).filter(Boolean);
 
+  const subjectFaith = getSubjectReligion(subject);
+  const resolvedCode = subjectFaith
+    ? getReligionSubjectCode(subjectFaith)
+    : currSubObj?.code || subject;
+  const resolvedName = subjectFaith
+    ? getReligionSubjectDisplayName(subjectFaith)
+    : currSubObj?.name || subject;
+
   const canonicalKeys = canonicalMarkKeysForSubject({
     exam,
     grade,
     branch: effectiveBranch,
     selectedGroup: group,
-    subjectCode: currSubObj?.code || subject,
-    subjectName: currSubObj?.name || subject,
+    subjectCode: resolvedCode,
+    subjectName: resolvedName,
     fallbackIdent: subject,
   });
   const allCandidateKeys = candidateMarkKeys(exam, grade, effectiveBranch, group, allIdentifiers);

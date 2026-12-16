@@ -2,6 +2,8 @@
 
 import React from 'react';
 import {
+  getReligionSubjectCode,
+  getReligionSubjectDisplayName,
   getStudentReligion,
   isReligionSubject,
 } from '@/lib/religionUtils';
@@ -41,6 +43,7 @@ export interface StudentProfile {
   gradeBn: string;
   section: string;
   group: string;
+  religion?: string;
   fatherName: string;
   motherName: string;
   session: string;
@@ -188,6 +191,7 @@ export const getStudentsForClassSectionGroup = (
       gradeBn: gradeBn,
       section: isClass9or10 ? normalizedBranch : (st.section || st.branch || normalizedBranch),
       group: isClass9or10 ? targetGroup : 'সাধারণ',
+      religion: st.religion || '',
       fatherName: st.fatherName || (st as { guardian?: string }).guardian || '',
       motherName: st.motherName || '',
       session: st.session || currentYearBn,
@@ -286,21 +290,8 @@ export const generateStudentMarksheetData = (
     let displaySubjectName = cleanName;
     let displayCode = sub.code;
     if (isRel) {
-      if (studentRel === 'Hindu') {
-        displaySubjectName = 'হিন্দুধর্ম ও নৈতিক শিক্ষা';
-        displayCode = '112';
-      } else if (studentRel === 'Muslim') {
-        displaySubjectName = 'ইসলাম ও নৈতিক শিক্ষা';
-        displayCode = '111';
-      } else if (studentRel === 'Christian') {
-        displaySubjectName = 'খ্রিষ্টধর্ম ও নৈতিক শিক্ষা';
-        displayCode = '114';
-      } else if (studentRel === 'Buddhist') {
-        displaySubjectName = 'বৌদ্ধধর্ম ও নৈতিক শিক্ষা';
-        displayCode = '113';
-      } else {
-        displaySubjectName = 'ধর্ম ও নৈতিক শিক্ষা';
-      }
+      displaySubjectName = getReligionSubjectDisplayName(studentRel);
+      displayCode = getReligionSubjectCode(studentRel);
     }
 
     rawSubjects.push({

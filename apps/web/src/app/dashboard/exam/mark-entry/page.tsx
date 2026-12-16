@@ -25,8 +25,13 @@ import { settingsService } from '@/services/settingsService';
 import { showToast } from '@/components/ui/ToastProvider';
 import {
   getStudentReligion,
+  getSubjectReligion,
+  getReligionSubjectCode,
+  getReligionSubjectDisplayName,
   filterStudentsBySubjectReligion,
   isReligionSubject,
+  MUSLIM_RELIGION_SUBJECT_NAME,
+  HINDU_RELIGION_SUBJECT_NAME,
   ReligionType,
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
@@ -281,10 +286,12 @@ export default function ProfessionalMarkEntryPage() {
 
     configuredSubjectsList.forEach(sub => {
       if (sub.name.includes('ধর্ম') || sub.code === 'REL-111' || sub.code.startsWith('REL-') || ['111', '112', '113', '114'].includes(String(sub.code))) {
-        // Expand religion so teachers can select their specific religion subject
-        subjectPool.add('ইসলাম ও নৈতিক শিক্ষা');
-        subjectPool.add('হিন্দুধর্ম ও নৈতিক শিক্ষা');
-        subjectPool.add(sub.name);
+        // Expand religion so teachers select the exact faith subject (Islam 111 / Hindu 112)
+        subjectPool.add(MUSLIM_RELIGION_SUBJECT_NAME);
+        subjectPool.add(HINDU_RELIGION_SUBJECT_NAME);
+        if (sub.name !== 'ধর্ম ও নৈতিক শিক্ষা' && sub.name !== 'ইসলাম ও নৈতিক শিক্ষা' && sub.name !== 'হিন্দুধর্ম ও নৈতিক শিক্ষা') {
+          subjectPool.add(sub.name);
+        }
       } else {
         subjectPool.add(sub.name);
       }
@@ -354,13 +361,21 @@ export default function ProfessionalMarkEntryPage() {
 
     // 2. Load saved marks from LocalStorage and merge with directory student list
     const aliases = getAllSubjectAliases(selectedSubject);
+    const subjectFaith = getSubjectReligion(selectedSubject);
     const matchingCfg = configuredSubjectsList.find(
       (s) => s.name === selectedSubject || s.code === selectedSubject,
     );
+    const resolvedSubCode = subjectFaith
+      ? getReligionSubjectCode(subjectFaith)
+      : matchingCfg?.code || selectedSubject;
+    const resolvedSubName = subjectFaith
+      ? getReligionSubjectDisplayName(subjectFaith)
+      : matchingCfg?.name || selectedSubject;
     const candidateIdents = Array.from(
       new Set([
         selectedSubject,
-        ...(matchingCfg?.code ? [matchingCfg.code] : []),
+        resolvedSubCode,
+        resolvedSubName,
         ...aliases.names,
         ...aliases.codes,
       ]),
@@ -400,8 +415,8 @@ export default function ProfessionalMarkEntryPage() {
         grade: selectedGrade,
         branch: selectedBranch,
         selectedGroup,
-        subjectCode: matchingCfg?.code || selectedSubject,
-        subjectName: matchingCfg?.name || selectedSubject,
+        subjectCode: resolvedSubCode,
+        subjectName: resolvedSubName,
       });
       const json = JSON.stringify(mergedRows);
       writeCanonicalSubjectMarksToStorage({
@@ -519,11 +534,16 @@ export default function ProfessionalMarkEntryPage() {
       showToast('আপনার এই শ্রেণিতে এই বিষয়ের নম্বর পরিবর্তন করার অনুমতি নেই!', 'error');
       return;
     }
+    const subjectFaith = getSubjectReligion(selectedSubject);
     const currSubObj = configuredSubjectsList.find(
       (s) => s.name === selectedSubject || s.code === selectedSubject
     );
-    const subCode = currSubObj?.code || selectedSubject;
-    const subName = currSubObj?.name || selectedSubject;
+    const subCode = subjectFaith
+      ? getReligionSubjectCode(subjectFaith)
+      : currSubObj?.code || selectedSubject;
+    const subName = subjectFaith
+      ? getReligionSubjectDisplayName(subjectFaith)
+      : currSubObj?.name || selectedSubject;
     const canonicalKeys = canonicalMarkKeysForSubject({
       exam: selectedExam,
       grade: selectedGrade,
@@ -602,9 +622,14 @@ export default function ProfessionalMarkEntryPage() {
     setMarks(updated);
 
     // Save to LocalStorage using canonical keys (2-4 keys instead of 57x alias copies)
+    const subjectFaith = getSubjectReligion(selectedSubject);
     const currSubObj = configuredSubjectsList.find(s => s.name === selectedSubject || s.code === selectedSubject);
-    const subCode = currSubObj?.code || selectedSubject;
-    const subName = currSubObj?.name || selectedSubject;
+    const subCode = subjectFaith
+      ? getReligionSubjectCode(subjectFaith)
+      : currSubObj?.code || selectedSubject;
+    const subName = subjectFaith
+      ? getReligionSubjectDisplayName(subjectFaith)
+      : currSubObj?.name || selectedSubject;
 
     const canonicalKeys = canonicalMarkKeysForSubject({
       exam: selectedExam,
