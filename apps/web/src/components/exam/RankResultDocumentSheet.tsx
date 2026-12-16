@@ -108,10 +108,17 @@ export function RankResultDocumentSheet({
       ? `${selectedGroup} বিভাগ`
       : `শাখা: ${selectedBranch}`;
 
+  const showFailedCountCol =
+    activeMainTab === 'class_rank' &&
+    (printableListTitle.includes('অকৃতকার্য') ||
+      printableListTitle.toLowerCase().includes('unsuccessful') ||
+      printableListTitle.toLowerCase().includes('failed'));
+
   const classColSpan =
     7 +
     (columns.showMarks ? 1 : 0) +
     (columns.showSecondaryMetric ? 1 : 0) +
+    (showFailedCountCol ? 1 : 0) +
     (officeCopyMode ? 1 : 0) +
     1;
 
@@ -389,6 +396,11 @@ export function RankResultDocumentSheet({
                 <th className="px-2 py-2 text-center border-r border-slate-300 dark:border-slate-700 print:border-slate-950 w-14">
                   {isEn ? 'Grade' : 'গ্রেড'}
                 </th>
+                {showFailedCountCol && (
+                  <th className="px-2 py-2 text-center border-r border-slate-300 dark:border-slate-700 print:border-slate-950 min-w-[120px] max-w-[210px]">
+                    {isEn ? 'Failed Subjects' : 'অকৃতকার্য বিষয় সংখ্যা'}
+                  </th>
+                )}
                 <th
                   className={`px-2 py-2 text-center border-r border-slate-300 dark:border-slate-700 print:border-slate-950 w-32 ${
                     !officeCopyMode ? 'print:border-r-0' : ''
@@ -564,6 +576,50 @@ export function RankResultDocumentSheet({
                         {st.overallGrade}
                       </span>
                     </td>
+
+                    {showFailedCountCol && (
+                      <td className="px-2 py-1.5 text-center align-middle border-r border-slate-200 dark:border-slate-800 print:border-slate-400 max-w-[210px]">
+                        {st.hasFailed ? (
+                          (() => {
+                            const failCountVal =
+                              st.failedCount > 0 ? st.failedCount : st.failedSubjects.length;
+                            const paddedFailCount = fmtNum(String(failCountVal).padStart(2, '0'));
+                            return (
+                              <div className="flex flex-col items-center justify-center">
+                                <span
+                                  className="inline-flex items-center justify-center min-w-[30px] px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 print:bg-rose-100 text-rose-800 dark:text-rose-200 print:text-rose-900 border border-rose-200 dark:border-rose-800 print:border-rose-400 font-extrabold text-[11px] tabular-nums"
+                                  style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}
+                                >
+                                  {paddedFailCount}
+                                </span>
+                                {st.failedSubjects.length > 0 ? (
+                                  <div className="mt-1 flex flex-wrap items-center justify-center gap-1">
+                                    {st.failedSubjects.map((subName, subIdx) => (
+                                      <span
+                                        key={`${st.id}_fail_${subIdx}`}
+                                        className="inline-block px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 print:bg-rose-50 text-rose-800 dark:text-rose-300 print:text-rose-900 border border-rose-200/80 dark:border-rose-800/70 print:border-rose-300 text-[9.5px] font-semibold leading-tight"
+                                        style={{
+                                          WebkitPrintColorAdjust: 'exact',
+                                          printColorAdjust: 'exact',
+                                        }}
+                                      >
+                                        {subName}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="mt-1 text-[9.5px] font-medium text-slate-500 dark:text-slate-400 print:text-slate-700">
+                                    {isEn ? 'Incomplete marks' : 'নম্বর অসম্পূর্ণ'}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          <span className="text-slate-400 print:text-slate-600">—</span>
+                        )}
+                      </td>
+                    )}
 
                     <td
                       className={`px-2 py-1.5 text-center border-r border-slate-200 dark:border-slate-800 print:border-slate-400 ${
