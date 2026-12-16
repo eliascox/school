@@ -260,7 +260,23 @@ export function getAllSubjectAliases(subjectQuery: string): { names: string[]; c
     SUBJECT_SYNONYMS.math.names.forEach(n => names.add(n));
     SUBJECT_SYNONYMS.math.codes.forEach(c => codes.add(c));
   }
-  if (q === '127' || ((q.includes('বিজ্ঞান') || q.includes('science') || q.includes('sci')) && !q.includes('গার্হস্থ্য') && !q.includes('জীববিজ্ঞান') && !q.includes('সামাজিক') && !q.includes('উচ্চতর') && !q.includes('home'))) {
+  if (
+    q === '127' ||
+    ((q.includes('বিজ্ঞান') || q.includes('science') || q.includes('sci')) &&
+      !q.includes('গার্হস্থ্য') &&
+      !q.includes('জীব') &&
+      !q.includes('সামাজিক') &&
+      !q.includes('উচ্চতর') &&
+      !q.includes('হিসাব') &&
+      !q.includes('পদার্থ') &&
+      !q.includes('কৃষি') &&
+      !q.includes('home') &&
+      !q.includes('agr') &&
+      !q.includes('acc') &&
+      !q.includes('phy') &&
+      !q.includes('bio') &&
+      !q.includes('social'))
+  ) {
     SUBJECT_SYNONYMS.science.names.forEach(n => names.add(n));
     SUBJECT_SYNONYMS.science.codes.forEach(c => codes.add(c));
   }

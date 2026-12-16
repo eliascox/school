@@ -549,6 +549,17 @@ function ResultSearchContent() {
 
   const subjectsList: SubjectMark[] = foundMarksheetData?.subjects || [];
   const optionalSubMark: SubjectMark | null = foundMarksheetData?.optionalSubject || null;
+  const isPortalClass9or10 = Boolean(
+    foundStudent && /9|10|৯|১০|nine|ten/i.test(`${foundStudent.grade || ''} ${foundStudent.gradeBn || ''}`),
+  );
+  const showPortalMcqCol =
+    isPortalClass9or10 ||
+    subjectsList.some((s) => Number(s.mcq || 0) > 0) ||
+    Boolean(optionalSubMark && Number(optionalSubMark.mcq || 0) > 0);
+  const showPortalPracCol =
+    isPortalClass9or10 ||
+    subjectsList.some((s) => Number(s.practical || s.ca || 0) > 0) ||
+    Boolean(optionalSubMark && Number(optionalSubMark.practical || optionalSubMark.ca || 0) > 0);
   const currentYear = new Date().getFullYear();
 
   return (
@@ -1413,10 +1424,14 @@ function ResultSearchContent() {
                           {isBn ? 'পূর্ণমান' : 'Full'}
                         </th>
                         <th className="py-3 px-3 text-center font-bold">CQ</th>
-                        <th className="py-3 px-3 text-center font-bold">MCQ</th>
-                        <th className="py-3 px-3 text-center font-bold">
-                          {isBn ? 'ব্যব.' : 'Prac'}
-                        </th>
+                        {showPortalMcqCol && (
+                          <th className="py-3 px-3 text-center font-bold">MCQ</th>
+                        )}
+                        {showPortalPracCol && (
+                          <th className="py-3 px-3 text-center font-bold">
+                            {isBn ? 'ব্যব.' : 'Prac'}
+                          </th>
+                        )}
                         <th className="py-3 px-3 text-center font-bold">
                           {isBn ? 'মোট' : 'Total'}
                         </th>
@@ -1446,12 +1461,16 @@ function ResultSearchContent() {
                           <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
                             {formatPortalNumber(sub.cq, lang)}
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
-                            {formatPortalNumber(sub.mcq, lang)}
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
-                            {formatPortalNumber(sub.practical, lang)}
-                          </td>
+                          {showPortalMcqCol && (
+                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              {formatPortalNumber(sub.mcq, lang)}
+                            </td>
+                          )}
+                          {showPortalPracCol && (
+                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              {formatPortalNumber(sub.practical, lang)}
+                            </td>
+                          )}
                           <td className="py-3 px-3 text-center font-mono font-extrabold text-slate-900 dark:text-white">
                             {formatPortalNumber(sub.totalMarks, lang)}
                           </td>
@@ -1492,12 +1511,16 @@ function ResultSearchContent() {
                           <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
                             {formatPortalNumber(optionalSubMark.cq, lang)}
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
-                            {formatPortalNumber(optionalSubMark.mcq, lang)}
-                          </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
-                            {formatPortalNumber(optionalSubMark.practical, lang)}
-                          </td>
+                          {showPortalMcqCol && (
+                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              {formatPortalNumber(optionalSubMark.mcq, lang)}
+                            </td>
+                          )}
+                          {showPortalPracCol && (
+                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              {formatPortalNumber(optionalSubMark.practical, lang)}
+                            </td>
+                          )}
                           <td className="py-3 px-3 text-center font-mono font-extrabold text-slate-900 dark:text-white">
                             {formatPortalNumber(optionalSubMark.totalMarks, lang)}
                           </td>

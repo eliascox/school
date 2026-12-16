@@ -79,6 +79,7 @@ export interface SubjectMark {
   letterGrade?: string;
   gradePoint?: number;
   hasEnteredMarks?: boolean;
+  category?: string;
 }
 
 // NCTB Grading Scale Calculation
@@ -311,7 +312,8 @@ export const generateStudentMarksheetData = (
       passRules: sub.passRules || '',
       hasEnteredMarks: retrieved.hasMarks,
       isJointPass: Boolean(sub.isJointPass),
-      jointPairCode: sub.jointPairCode
+      jointPairCode: sub.jointPairCode,
+      category: sub.category,
     });
   }
 
@@ -323,6 +325,8 @@ export const generateStudentMarksheetData = (
   const OPTIONAL_CODE_PREFIXES = ['AGR', 'HMS', 'HMT', 'CMP'];
   const OPTIONAL_NCTB_CODES = ['126', '134', '151'];
   const isOptionalSub = (s: any) =>
+    s?.category === '৪র্থ বিষয়' ||
+    s?.category === 'ঐচ্ছিক' ||
     OPTIONAL_KEYWORDS.some(kw => s.name && String(s.name).toLowerCase().includes(kw)) ||
     OPTIONAL_CODE_PREFIXES.some(pfx => s.code && String(s.code).startsWith(pfx)) ||
     (s.code && OPTIONAL_NCTB_CODES.includes(String(s.code).trim()));
@@ -360,7 +364,8 @@ export const generateStudentMarksheetData = (
       'কৃষি শিক্ষা': '134',
       'গার্হস্থ্য বিজ্ঞান': '151',
       'জীববিজ্ঞান': '138',
-      'কম্পিউটার শিক্ষা': '135'
+      'কম্পিউটার শিক্ষা': '135',
+      'অর্থনীতি': '141',
     };
     const optCode = optionalCodeMap[optName] || '134';
     const matchedOptConfig = religionMatchedConfigured.find(
@@ -851,7 +856,27 @@ function MarksheetSheetCardInner({
   const panelHeaderPadY = isCompactTable ? 'py-0.5' : 'py-1';
   const blockGap = isCompactTable ? 'mb-1.5' : 'mb-2.5';
   const signSpaceH = isCompactTable ? 'h-10' : 'h-11';
-  const isClass9or10 = student.grade === '9th' || student.grade === '10th';
+  const isClass9or10 =
+    student.grade === '9th' ||
+    student.grade === '10th' ||
+    /9|10|৯|১০|nine|ten/i.test(`${student.grade || ''} ${student.gradeBn || ''}`);
+  const showMcqCol =
+    isClass9or10 ||
+    Number(data?.totalMcq || 0) > 0 ||
+    Boolean(Array.isArray(data?.subjects) && data.subjects.some((s: any) => Number(s?.mcq || 0) > 0)) ||
+    Boolean(data?.optionalSubject?.hasEnteredMarks && Number(data?.optionalSubject?.mcq || 0) > 0);
+  const showPracCol =
+    isClass9or10 ||
+    Number(data?.totalPrac || 0) > 0 ||
+    Boolean(
+      Array.isArray(data?.subjects) &&
+        data.subjects.some((s: any) => Number(s?.practical || s?.ca || 0) > 0),
+    ) ||
+    Boolean(
+      data?.optionalSubject?.hasEnteredMarks &&
+        Number(data?.optionalSubject?.practical || data?.optionalSubject?.ca || 0) > 0,
+    );
+  const additionalHeaderColSpan = 7 + (showMcqCol ? 1 : 0) + (showPracCol ? 1 : 0);
   const percentageVal =
     data?.totalFull > 0 ? Number(((data.totalObtained / data.totalFull) * 100).toFixed(1)) : 0;
   const hasEnteredAnyMarks = Boolean(
@@ -1209,9 +1234,9 @@ function MarksheetSheetCardInner({
                 <col className="w-[28px]" />
                 <col className="w-auto" />
                 <col className="w-[38px]" />
-                <col className="w-[34px]" />
-                <col className="w-[34px]" />
-                <col className="w-[42px]" />
+                <col className="w-[36px]" />
+                {showMcqCol && <col className="w-[34px]" />}
+                {showPracCol && <col className="w-[42px]" />}
                 <col className="w-[48px]" />
                 <col className="w-[36px]" />
                 <col className="w-[36px]" />
@@ -1224,8 +1249,12 @@ function MarksheetSheetCardInner({
                   <th className="py-1.5 px-1.5 border-r border-slate-950">Subject Name</th>
                   <th className="py-1.5 px-1 text-center border-r border-slate-950">Full</th>
                   <th className="py-1.5 px-1 text-center border-r border-slate-950">CQ</th>
-                  <th className="py-1.5 px-1 text-center border-r border-slate-950">MCQ</th>
-                  <th className="py-1.5 px-1 text-center border-r border-slate-950">Prac/CA</th>
+                  {showMcqCol && (
+                    <th className="py-1.5 px-1 text-center border-r border-slate-950">MCQ</th>
+                  )}
+                  {showPracCol && (
+                    <th className="py-1.5 px-1 text-center border-r border-slate-950">Prac/CA</th>
+                  )}
                   <th className="py-1.5 px-1 text-center border-r border-slate-950">Obtained</th>
                   <th className="py-1.5 px-1 text-center border-r border-slate-950">Grade</th>
                   <th className="py-1.5 px-1 text-center border-r border-slate-950">GP</th>
@@ -1257,12 +1286,16 @@ function MarksheetSheetCardInner({
                     <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
                       {sub.cq || '-'}
                     </td>
-                    <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                      {sub.mcq || '-'}
-                    </td>
-                    <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                      {sub.practical || sub.ca || '-'}
-                    </td>
+                    {showMcqCol && (
+                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
+                        {sub.mcq || '-'}
+                      </td>
+                    )}
+                    {showPracCol && (
+                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
+                        {sub.practical || sub.ca || '-'}
+                      </td>
+                    )}
 
                     {sub.isJointMaster ? (
                       <>
@@ -1376,7 +1409,7 @@ function MarksheetSheetCardInner({
                 {data.optionalSubject && (
                   <>
                     <tr className="bg-slate-200/80 border-t-2 border-b border-slate-950 font-black text-[8.5px]">
-                      <td colSpan={9} className="px-2 py-0.5 text-slate-950 uppercase tracking-wide border-r border-slate-950">
+                      <td colSpan={additionalHeaderColSpan} className="px-2 py-0.5 text-slate-950 uppercase tracking-wide border-r border-slate-950">
                         Additional / 4th Subject :
                       </td>
                       <td className="py-0.5 px-1 text-center font-extrabold text-[7.5px] border-r border-slate-950 text-slate-800 uppercase leading-none">
@@ -1397,12 +1430,16 @@ function MarksheetSheetCardInner({
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
                         {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.cq || '-') : '-'}
                       </td>
-                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                        {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.mcq || '-') : '-'}
-                      </td>
-                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                        {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.practical || data.optionalSubject.ca || '-') : '-'}
-                      </td>
+                      {showMcqCol && (
+                        <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
+                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.mcq || '-') : '-'}
+                        </td>
+                      )}
+                      {showPracCol && (
+                        <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
+                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.practical || data.optionalSubject.ca || '-') : '-'}
+                        </td>
+                      )}
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono font-black`}>
                         {data.optionalSubject.hasEnteredMarks ? data.optionalSubject.totalMarks : '-'}
                       </td>
@@ -1435,12 +1472,16 @@ function MarksheetSheetCardInner({
                   <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono">
                     {data.totalCq || '-'}
                   </td>
-                  <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono">
-                    {data.totalMcq || '-'}
-                  </td>
-                  <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono">
-                    {data.totalPrac || '-'}
-                  </td>
+                  {showMcqCol && (
+                    <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono">
+                      {data.totalMcq || '-'}
+                    </td>
+                  )}
+                  {showPracCol && (
+                    <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono">
+                      {data.totalPrac || '-'}
+                    </td>
+                  )}
                   <td className="py-1.5 px-1 text-center border-r border-slate-950 font-mono font-black text-[11px]">
                     {data.totalObtained}
                   </td>

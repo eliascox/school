@@ -80,14 +80,14 @@ export const gpaToLetterGrade = (gpa: number, hasFailed: boolean): string => {
  */
 export const calculateGradeAndPoint = (totalMarks: number, fullMarks: number = 100): { letterGrade: string; gradePoint: number } => {
   if (fullMarks <= 0) return { letterGrade: 'F', gradePoint: 0.0 };
-  const percentage = (totalMarks / fullMarks) * 100;
+  const percentage = Number(((totalMarks / fullMarks) * 100).toFixed(4));
 
-  if (percentage >= 79.5) return { letterGrade: 'A+', gradePoint: 5.0 };
-  if (percentage >= 69.5) return { letterGrade: 'A', gradePoint: 4.0 };
-  if (percentage >= 59.5) return { letterGrade: 'A-', gradePoint: 3.5 };
-  if (percentage >= 49.5) return { letterGrade: 'B', gradePoint: 3.0 };
-  if (percentage >= 39.5) return { letterGrade: 'C', gradePoint: 2.0 };
-  if (percentage >= 32.5) return { letterGrade: 'D', gradePoint: 1.0 };
+  if (percentage >= 80) return { letterGrade: 'A+', gradePoint: 5.0 };
+  if (percentage >= 70) return { letterGrade: 'A', gradePoint: 4.0 };
+  if (percentage >= 60) return { letterGrade: 'A-', gradePoint: 3.5 };
+  if (percentage >= 50) return { letterGrade: 'B', gradePoint: 3.0 };
+  if (percentage >= 40) return { letterGrade: 'C', gradePoint: 2.0 };
+  if (percentage >= 33) return { letterGrade: 'D', gradePoint: 1.0 };
   return { letterGrade: 'F', gradePoint: 0.0 };
 };
 
@@ -399,6 +399,7 @@ export const resultService = {
 
     const isDefaultOptionalSlot = (s: DynamicClassSubject) =>
       s.category === '৪র্থ বিষয়' ||
+      s.category === 'ঐচ্ছিক' ||
       OPTIONAL_KEYWORDS.some((kw) => (s.name || '').toLowerCase().includes(kw)) ||
       OPTIONAL_CODE_PREFIXES.some((pfx) => (s.code || '').startsWith(pfx)) ||
       OPTIONAL_NCTB_CODES.includes(String(s.code || '').trim());
@@ -409,15 +410,18 @@ export const resultService = {
       const sName = (s.name || '').trim();
       const sCode = (s.code || '').trim();
       const cleanOpt = effectiveOptName.trim();
+      const cleanOptLower = cleanOpt.toLowerCase();
       return (
         sName === cleanOpt ||
         sName.includes(cleanOpt) ||
         cleanOpt.includes(sName) ||
         sCode === cleanOpt ||
-        (cleanOpt === 'উচ্চতর গণিত' && (sCode === '126' || sCode.startsWith('HMT'))) ||
-        (cleanOpt === 'কৃষি শিক্ষা' && (sCode === '134' || sCode.startsWith('AGR'))) ||
-        (cleanOpt === 'জীববিজ্ঞান' && (sCode === '138' || sCode.startsWith('BIO'))) ||
-        (cleanOpt === 'গার্হস্থ্য বিজ্ঞান' && (sCode === '151' || sCode.startsWith('HMS')))
+        (cleanOpt.includes('উচ্চতর গণিত') && (sCode === '126' || sCode.startsWith('HMT'))) ||
+        (cleanOpt.includes('কৃষি') && (sCode === '134' || sCode.startsWith('AGR'))) ||
+        (cleanOpt.includes('জীববিজ্ঞান') && (sCode === '138' || sCode.startsWith('BIO'))) ||
+        (cleanOpt.includes('গার্হস্থ্য') && (sCode === '151' || sCode.startsWith('HMS'))) ||
+        ((cleanOpt.includes('অর্থনীতি') || cleanOptLower.includes('economics')) &&
+          (sCode === '141' || sCode.startsWith('ECO')))
       );
     };
 

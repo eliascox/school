@@ -79,27 +79,38 @@ const getSubjectMarksConfig = (subjectName: string, classSubjectsList: any[] = [
       ? classSubjectsList.find(s => isReligionSubject(`${s.code} ${s.name}`))
       : undefined);
   if (found) {
+    const mcqMax = Number(found.mcq) || 0;
+    const practicalMax = (Number(found.practical) || 0) + (Number(found.ca) || 0);
+    const hasMcq = mcqMax > 0;
+    const hasPractical = practicalMax > 0;
+    const rawWritten =
+      found.cq !== undefined && found.cq !== null
+        ? Number(found.cq) || 0
+        : Math.max(0, (Number(found.fullMarks) || 100) - mcqMax - practicalMax);
+    const hasWritten = rawWritten > 0 || (!hasMcq && !hasPractical);
+    const writtenMax = hasWritten ? (rawWritten > 0 ? rawWritten : Number(found.fullMarks) || 100) : 0;
     return {
-      hasMcq: Boolean(found.mcq && found.mcq > 0),
-      mcqMax: found.mcq || 0,
-      hasPractical: Boolean((found.practical && found.practical > 0) || (found.ca && found.ca > 0)),
-      practicalMax: found.practical || found.ca || 0,
-      writtenMax: found.cq !== undefined ? found.cq : 70
+      hasWritten,
+      writtenMax,
+      hasMcq,
+      mcqMax,
+      hasPractical,
+      practicalMax,
     };
   }
 
   // Fallback defaults if not found in list
-  if (subjectName.includes('বাংলা ১ম')) return { hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
-  if (subjectName.includes('বাংলা ২য়')) return { hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
-  if (subjectName.includes('ইংরেজি ১ম')) return { hasMcq: false, mcqMax: 0, hasPractical: false, practicalMax: 0, writtenMax: 100 };
-  if (subjectName.includes('ইংরেজি ২য়')) return { hasMcq: false, mcqMax: 0, hasPractical: false, practicalMax: 0, writtenMax: 50 };
-  if (subjectName.includes('ডিজিটাল') || subjectName.includes('ICT')) return { hasMcq: false, mcqMax: 0, hasPractical: true, practicalMax: 25, writtenMax: 25 };
+  if (subjectName.includes('বাংলা ১ম')) return { hasWritten: true, hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
+  if (subjectName.includes('বাংলা ২য়')) return { hasWritten: true, hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
+  if (subjectName.includes('ইংরেজি ১ম')) return { hasWritten: true, hasMcq: false, mcqMax: 0, hasPractical: false, practicalMax: 0, writtenMax: 100 };
+  if (subjectName.includes('ইংরেজি ২য়')) return { hasWritten: true, hasMcq: false, mcqMax: 0, hasPractical: false, practicalMax: 0, writtenMax: 50 };
+  if (subjectName.includes('ডিজিটাল') || subjectName.includes('ICT')) return { hasWritten: true, hasMcq: false, mcqMax: 0, hasPractical: true, practicalMax: 25, writtenMax: 25 };
   
   if (subjectName.includes('পদার্থ') || subjectName.includes('রসায়ন') || subjectName.includes('জীববিজ্ঞান') || subjectName.includes('উচ্চতর')) {
-    return { hasMcq: true, mcqMax: 25, hasPractical: true, practicalMax: 25, writtenMax: 50 };
+    return { hasWritten: true, hasMcq: true, mcqMax: 25, hasPractical: true, practicalMax: 25, writtenMax: 50 };
   }
 
-  return { hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
+  return { hasWritten: true, hasMcq: true, mcqMax: 30, hasPractical: false, practicalMax: 0, writtenMax: 70 };
 };
 
 export default function ProfessionalMarkEntryPage() {
@@ -602,7 +613,7 @@ export default function ProfessionalMarkEntryPage() {
         const rawMcq = field === 'mcq' ? value : st.mcq;
         const rawPractical = field === 'practical' ? value : st.practical;
 
-        const written = Math.min(config.writtenMax, Math.max(0, isNaN(rawWritten) ? 0 : rawWritten));
+        const written = config.hasWritten ? Math.min(config.writtenMax, Math.max(0, isNaN(rawWritten) ? 0 : rawWritten)) : 0;
         const mcq = config.hasMcq ? Math.min(config.mcqMax, Math.max(0, isNaN(rawMcq) ? 0 : rawMcq)) : 0;
         const practical = config.hasPractical ? Math.min(config.practicalMax, Math.max(0, isNaN(rawPractical) ? 0 : rawPractical)) : 0;
 
@@ -706,6 +717,9 @@ export default function ProfessionalMarkEntryPage() {
   const gradeNameBn = selectedGrade === '6th' ? '৬ষ্ঠ শ্রেণি' : selectedGrade === '7th' ? '৭ম শ্রেণি' : selectedGrade === '8th' ? '৮ম শ্রেণি' : selectedGrade === '9th' ? '৯ম শ্রেণি' : '১০ম শ্রেণি';
 
   const marksConfig = getSubjectMarksConfig(selectedSubject, configuredSubjectsList);
+  const showMcqCol = isClass9or10 || marksConfig.hasMcq;
+  const showPracticalCol = isClass9or10 || marksConfig.hasPractical;
+  const entryTableColSpan = 4 + (showMcqCol ? 1 : 0) + (showPracticalCol ? 1 : 0);
 
   if (!mounted || !session) {
     return <div className="p-8 text-center text-slate-400 font-bold">মার্ক এন্ট্রি পেজ লোড হচ্ছে...</div>;
@@ -976,20 +990,26 @@ export default function ProfessionalMarkEntryPage() {
               <tr className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-900 dark:text-white font-black uppercase text-[11px] border-b border-slate-200 dark:border-slate-800">
                 <th className="p-3 text-center w-16">রোল</th>
                 <th className="p-3">শিক্ষার্থীর নাম</th>
-                <th className="p-3 w-36 text-center">সিকিউ / লিখিত (CQ max {marksConfig.writtenMax})</th>
                 <th className="p-3 w-36 text-center">
-                  {marksConfig.hasMcq ? `এমসিকিউ (MCQ max ${marksConfig.mcqMax})` : 'এমসিকিউ (বন্ধ)'}
+                  {marksConfig.hasWritten ? `সিকিউ / লিখিত (CQ max ${marksConfig.writtenMax})` : 'সিকিউ (বন্ধ)'}
                 </th>
-                <th className="p-3 w-36 text-center">
-                  {marksConfig.hasPractical ? `ব্যবহারিক (max ${marksConfig.practicalMax})` : 'ব্যবহারিক (বন্ধ)'}
-                </th>
+                {showMcqCol && (
+                  <th className="p-3 w-36 text-center">
+                    {marksConfig.hasMcq ? `এমসিকিউ (MCQ max ${marksConfig.mcqMax})` : 'এমসিকিউ (বন্ধ)'}
+                  </th>
+                )}
+                {showPracticalCol && (
+                  <th className="p-3 w-36 text-center">
+                    {marksConfig.hasPractical ? `ব্যবহারিক (max ${marksConfig.practicalMax})` : 'ব্যবহারিক (বন্ধ)'}
+                  </th>
+                )}
                 <th className="p-3 w-28 text-center">মোট নম্বর</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
               {filteredMarks.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center">
+                  <td colSpan={entryTableColSpan} className="py-14 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center">
                         <UserX className="w-8 h-8 text-indigo-300" />
@@ -1030,51 +1050,60 @@ export default function ProfessionalMarkEntryPage() {
                         type="number"
                         min={0}
                         max={marksConfig.writtenMax}
-                        value={st.written}
+                        disabled={!marksConfig.hasWritten}
+                        value={marksConfig.hasWritten ? st.written : 0}
                         onWheel={(e) => e.currentTarget.blur()}
                         onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
                         onChange={(e) => handleMarkChange(st.id, 'written', Number(e.target.value))}
-                        className="w-24 px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-center font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900 text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      />
-                    </td>
-
-                    {/* MCQ (Disabled if subject settings has no MCQ) */}
-                    <td className="p-3 text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        max={marksConfig.mcqMax}
-                        disabled={!marksConfig.hasMcq}
-                        value={marksConfig.hasMcq ? st.mcq : 0}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                        onChange={(e) => handleMarkChange(st.id, 'mcq', Number(e.target.value))}
-                        className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                          marksConfig.hasMcq
+                        className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                          marksConfig.hasWritten
                             ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
                             : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
                         }`}
                       />
                     </td>
 
-                    {/* Practical / CA (Disabled if subject settings has no Practical) */}
-                    <td className="p-3 text-center">
-                      <input
-                        type="number"
-                        min={0}
-                        max={marksConfig.practicalMax}
-                        disabled={!marksConfig.hasPractical}
-                        value={marksConfig.hasPractical ? st.practical : 0}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                        onChange={(e) => handleMarkChange(st.id, 'practical', Number(e.target.value))}
-                        className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                          marksConfig.hasPractical
-                            ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
-                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
-                        }`}
-                      />
-                    </td>
+                    {/* MCQ (Omitted in Class 6-8 when not present; disabled in 9-10 if subject has no MCQ) */}
+                    {showMcqCol && (
+                      <td className="p-3 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={marksConfig.mcqMax}
+                          disabled={!marksConfig.hasMcq}
+                          value={marksConfig.hasMcq ? st.mcq : 0}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
+                          onChange={(e) => handleMarkChange(st.id, 'mcq', Number(e.target.value))}
+                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                            marksConfig.hasMcq
+                              ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
+                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                          }`}
+                        />
+                      </td>
+                    )}
+
+                    {/* Practical / CA (Omitted in Class 6-8 when not present; disabled in 9-10 if subject has no Practical) */}
+                    {showPracticalCol && (
+                      <td className="p-3 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          max={marksConfig.practicalMax}
+                          disabled={!marksConfig.hasPractical}
+                          value={marksConfig.hasPractical ? st.practical : 0}
+                          onWheel={(e) => e.currentTarget.blur()}
+                          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
+                          onChange={(e) => handleMarkChange(st.id, 'practical', Number(e.target.value))}
+                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
+                            marksConfig.hasPractical
+                              ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
+                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                          }`}
+                        />
+                      </td>
+                    )}
 
                     {/* Total */}
                     <td className="p-3 text-center font-black font-mono text-indigo-700 dark:text-indigo-300 text-sm">
@@ -1188,9 +1217,15 @@ export default function ProfessionalMarkEntryPage() {
                     <tr className="bg-slate-200 dark:bg-slate-800 print:bg-slate-100 text-slate-950 dark:text-white print:text-black font-black uppercase text-[11px] border-b border-slate-950">
                       <th className="p-2.5 text-center border-r border-slate-950 w-14">রোল</th>
                       <th className="p-2.5 border-r border-slate-950">শিক্ষার্থীর নাম</th>
-                      <th className="p-2.5 text-center border-r border-slate-950 w-24">সিকিউ (70)</th>
-                      <th className="p-2.5 text-center border-r border-slate-950 w-24">এমসিকিউ (30)</th>
-                      <th className="p-2.5 text-center border-r border-slate-950 w-24">ব্যবহারিক (25)</th>
+                      {marksConfig.hasWritten && (
+                        <th className="p-2.5 text-center border-r border-slate-950 w-24">সিকিউ ({marksConfig.writtenMax})</th>
+                      )}
+                      {marksConfig.hasMcq && (
+                        <th className="p-2.5 text-center border-r border-slate-950 w-24">এমসিকিউ ({marksConfig.mcqMax})</th>
+                      )}
+                      {marksConfig.hasPractical && (
+                        <th className="p-2.5 text-center border-r border-slate-950 w-24">ব্যবহারিক ({marksConfig.practicalMax})</th>
+                      )}
                       <th className="p-2.5 text-center w-24">মোট নম্বর</th>
                     </tr>
                   </thead>
@@ -1201,9 +1236,15 @@ export default function ProfessionalMarkEntryPage() {
                         <td className="p-2.5 font-bold border-r border-slate-950">
                           {st.name} ({st.religion === 'Muslim' ? 'মুসলিম' : 'হিন্দু'})
                         </td>
-                        <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.written}</td>
-                        <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.mcq}</td>
-                        <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.practical}</td>
+                        {marksConfig.hasWritten && (
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.written}</td>
+                        )}
+                        {marksConfig.hasMcq && (
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.mcq}</td>
+                        )}
+                        {marksConfig.hasPractical && (
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.practical}</td>
+                        )}
                         <td className="p-2.5 text-center font-black font-mono">{st.total}</td>
                       </tr>
                     ))}
