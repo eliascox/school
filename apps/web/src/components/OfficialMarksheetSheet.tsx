@@ -846,6 +846,11 @@ function MarksheetSheetCardInner({
 
   const isCompactTable = (data?.subjects?.length || 0) >= 11;
   const cellPadY = isCompactTable ? 'py-[3px]' : 'py-[4.5px]';
+  // Long subject lists (Class 9-10 groups): tighten lower blocks so signatures always fit inside A4
+  const conductPadY = isCompactTable ? 'py-0.5' : 'py-1';
+  const panelHeaderPadY = isCompactTable ? 'py-0.5' : 'py-1';
+  const blockGap = isCompactTable ? 'mb-1.5' : 'mb-2.5';
+  const signSpaceH = isCompactTable ? 'h-10' : 'h-11';
   const isClass9or10 = student.grade === '9th' || student.grade === '10th';
   const percentageVal =
     data?.totalFull > 0 ? Number(((data.totalObtained / data.totalFull) * 100).toFixed(1)) : 0;
@@ -1085,7 +1090,7 @@ function MarksheetSheetCardInner({
           </div>
 
           {/* 2. TRANSCRIPT TITLE + STUDENT PROFILE + FLOATING GRADING SCALE */}
-          <div className="relative mb-2.5">
+          <div className={`relative ${blockGap}`}>
             {/* Compact Top-Right Grading Scale Table */}
             <div className="absolute right-0 top-0 z-20 w-[122px] border border-slate-900 bg-white overflow-hidden hidden sm:block print:block">
               <div
@@ -1198,7 +1203,7 @@ function MarksheetSheetCardInner({
           </div>
 
           {/* 3. SUBJECT-WISE MARKS TABLE (BOARD-GRADE DUAL GPA LAYOUT) */}
-          <div className="mb-2.5 border border-slate-950 overflow-hidden">
+          <div className={`${blockGap} border border-slate-950 overflow-hidden`}>
             <table className="w-full text-left text-[10.5px] border-collapse font-sans table-fixed">
               <colgroup>
                 <col className="w-[28px]" />
@@ -1329,12 +1334,39 @@ function MarksheetSheetCardInner({
                         className="p-1.5 text-center font-black align-middle border-l border-slate-950 select-none"
                         style={{ backgroundColor: palette.accentSoftBg, color: palette.accentText }}
                       >
-                        <span className="text-base sm:text-lg font-black font-mono block">
-                          {data.hasFailed ? '0.00' : data.finalGPA?.toFixed(2)}
-                        </span>
-                        <span className="text-[8.5px] font-extrabold uppercase tracking-wide block mt-0.5">
-                          {data.overallGrade}
-                        </span>
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          <span className="text-[7px] font-extrabold uppercase tracking-widest opacity-80 leading-none">
+                            GPA
+                          </span>
+                          <span className="text-lg sm:text-xl font-black font-mono leading-none tabular-nums">
+                            {data.hasFailed ? '0.00' : data.finalGPA?.toFixed(2)}
+                          </span>
+                          <span
+                            className="block w-9 my-0.5"
+                            style={{ borderTop: `1px solid ${palette.accentText}`, opacity: 0.35 }}
+                          />
+                          <span className="text-[7px] font-extrabold uppercase tracking-widest opacity-80 leading-none">
+                            Grade
+                          </span>
+                          <span
+                            className={`inline-flex items-center justify-center min-w-[38px] h-[28px] px-1.5 rounded-[3px] text-[17px] font-black leading-none text-white shadow-sm ${
+                              data.overallGrade === 'F'
+                                ? 'bg-rose-700'
+                                : data.overallGrade === 'A+'
+                                  ? 'bg-emerald-700'
+                                  : ''
+                            }`}
+                            style={{
+                              ...(data.overallGrade !== 'F' && data.overallGrade !== 'A+'
+                                ? { backgroundColor: palette.bannerBg }
+                                : {}),
+                              WebkitPrintColorAdjust: 'exact',
+                              printColorAdjust: 'exact',
+                            }}
+                          >
+                            {data.overallGrade}
+                          </span>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -1440,7 +1472,7 @@ function MarksheetSheetCardInner({
             >
               RESULT SUMMARY &amp; MERIT EVALUATION
             </div>
-            <div className="grid grid-cols-5 divide-x divide-slate-400 text-center py-1.5">
+            <div className={`grid grid-cols-5 divide-x divide-slate-400 text-center ${isCompactTable ? 'py-1' : 'py-1.5'}`}>
               <div className="px-1">
                 <span className="text-[8px] text-slate-600 block uppercase font-bold">Total Marks</span>
                 <span className="text-xs font-black font-mono text-slate-950">
@@ -1496,17 +1528,17 @@ function MarksheetSheetCardInner({
           </div>
 
           {/* 5. ATTENDANCE, CO-CURRICULAR CONDUCT & ACADEMIC EVALUATION (BALANCED A4 LOWER SECTION) */}
-          <div className="mt-2.5 grid grid-cols-12 gap-2.5">
+          <div className={`${isCompactTable ? 'mt-1.5' : 'mt-2.5'} grid grid-cols-12 gap-2.5`}>
             {/* Left Panel: Attendance & Promotion Record */}
             <div className="col-span-5 border border-slate-800 bg-white overflow-hidden flex flex-col">
               <div
-                className="text-[8.5px] font-black text-white uppercase tracking-wider px-2 py-1 text-center"
+                className={`text-[8.5px] font-black text-white uppercase tracking-wider px-2 ${panelHeaderPadY} text-center`}
                 style={{ backgroundColor: palette.bannerBg }}
               >
                 ATTENDANCE &amp; PROMOTION RECORD
               </div>
-              <div className="divide-y divide-slate-200 text-[9.5px] flex-1">
-                <div className="flex items-center justify-between px-2.5 py-1.5">
+              <div className="divide-y divide-slate-200 text-[9.5px] flex-1 flex flex-col">
+                <div className="flex-1 flex items-center justify-between px-2.5 py-1">
                   <span className="font-bold text-slate-600">Total Working Days</span>
                   <span className="font-black font-mono text-slate-950 tabular-nums">
                     {attendanceSummary.totalWorkingDays !== null
@@ -1514,7 +1546,7 @@ function MarksheetSheetCardInner({
                       : '________'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-2.5 py-1.5 bg-slate-50/60">
+                <div className="flex-1 flex items-center justify-between px-2.5 py-1 bg-slate-50/60">
                   <span className="font-bold text-slate-600">Days Present</span>
                   <span className="font-black font-mono text-slate-950 tabular-nums">
                     {attendanceSummary.presentDays !== null
@@ -1522,7 +1554,7 @@ function MarksheetSheetCardInner({
                       : '________'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-2.5 py-1.5">
+                <div className="flex-1 flex items-center justify-between px-2.5 py-1">
                   <span className="font-bold text-slate-600">Attendance Rate</span>
                   <span className="font-black font-mono text-slate-950 tabular-nums">
                     {attendanceSummary.attendancePercent !== null
@@ -1530,7 +1562,7 @@ function MarksheetSheetCardInner({
                       : '______ %'}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-2.5 py-1.5 bg-slate-50/60">
+                <div className="flex-1 flex items-center justify-between px-2.5 py-1 bg-slate-50/60">
                   <span className="font-bold text-slate-600">Result Status</span>
                   <span
                     className={`px-1.5 py-0.5 text-[8.5px] font-black uppercase tracking-wide ${
@@ -1544,7 +1576,7 @@ function MarksheetSheetCardInner({
                     {evaluationMeta.statusLabelEn}
                   </span>
                 </div>
-                <div className="px-2.5 py-1.5">
+                <div className="flex-1 flex flex-col justify-center px-2.5 py-1">
                   <span className="block text-[8px] font-extrabold uppercase tracking-wide text-slate-500">
                     Promotion / Next Step
                   </span>
@@ -1561,19 +1593,19 @@ function MarksheetSheetCardInner({
             {/* Right Panel: Conduct, Co-Curricular & Teacher's Remarks */}
             <div className="col-span-7 border border-slate-800 bg-white overflow-hidden flex flex-col">
               <div
-                className="text-[8.5px] font-black text-white uppercase tracking-wider px-2 py-1 text-center"
+                className={`text-[8.5px] font-black text-white uppercase tracking-wider px-2 ${panelHeaderPadY} text-center`}
                 style={{ backgroundColor: palette.bannerBg }}
               >
                 CONDUCT, CO-CURRICULAR &amp; TEACHER&apos;S REMARKS
               </div>
-              <div className="p-2 flex-1 flex flex-col justify-between gap-2">
+              <div className="px-2 pt-1.5 pb-1.5 flex-1 flex flex-col gap-1.5">
                 <table className="w-full border-collapse text-[9px]">
                   <thead>
                     <tr className="bg-slate-100 text-slate-800 border-b border-slate-300 font-extrabold uppercase text-[8px]">
-                      <th className="py-1 px-1.5 text-left">Evaluation Area</th>
-                      <th className="py-1 px-1 text-center w-[54px]">Excellent</th>
-                      <th className="py-1 px-1 text-center w-[44px]">Good</th>
-                      <th className="py-1 px-1 text-center w-[44px]">Fair</th>
+                      <th className={`${conductPadY} px-1.5 text-left`}>Evaluation Area</th>
+                      <th className={`${conductPadY} px-1 text-center w-[54px]`}>Excellent</th>
+                      <th className={`${conductPadY} px-1 text-center w-[44px]`}>Good</th>
+                      <th className={`${conductPadY} px-1 text-center w-[44px]`}>Fair</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-slate-800 font-semibold">
@@ -1584,27 +1616,27 @@ function MarksheetSheetCardInner({
                       'Moral Conduct & Neatness',
                     ].map((area) => (
                       <tr key={area}>
-                        <td className="py-1 px-1.5">{area}</td>
-                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
-                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
-                        <td className="py-1 px-1 text-center font-mono text-slate-500">☐</td>
+                        <td className={`${conductPadY} px-1.5`}>{area}</td>
+                        <td className={`${conductPadY} px-1 text-center font-mono text-slate-500`}>☐</td>
+                        <td className={`${conductPadY} px-1 text-center font-mono text-slate-500`}>☐</td>
+                        <td className={`${conductPadY} px-1 text-center font-mono text-slate-500`}>☐</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
                 {/* Class Teacher's Remarks Box */}
-                <div className="border-t border-slate-300 pt-1.5">
-                  <div className="text-[8px] font-black uppercase tracking-wide text-slate-600 mb-1">
+                <div className="border-t border-slate-300 pt-1">
+                  <div className="text-[8px] font-black uppercase tracking-wide text-slate-600 mb-0.5">
                     Class Teacher&apos;s Remarks :
                   </div>
                   {evaluationMeta.isBlankRemarkLines ? (
-                    <div className="space-y-3 pt-1">
+                    <div className="space-y-2.5 pt-1.5">
                       <div className="border-b border-dashed border-slate-400 w-full" />
                       <div className="border-b border-dashed border-slate-400 w-full" />
                     </div>
                   ) : (
-                    <p className="text-[9.5px] font-semibold italic text-slate-900 leading-snug bg-slate-50/80 border border-slate-200 px-2 py-1.5">
+                    <p className={`text-[9.5px] font-semibold italic text-slate-900 leading-snug bg-slate-50/80 border border-slate-200 px-2 ${isCompactTable ? 'py-0.5' : 'py-1'}`}>
                       &ldquo;{evaluationMeta.teacherRemarkEn}&rdquo;
                     </p>
                   )}
@@ -1648,30 +1680,32 @@ function MarksheetSheetCardInner({
               </div>
             )}
 
-            {/* 3 Official Signatures */}
-            <div className="flex-1 grid grid-cols-3 gap-4 text-center text-[10.5px] font-bold text-slate-950 pt-3">
+            {/* 3 Official Signatures (generous signing space for Class Teacher, Guardian & Headmaster) */}
+            <div className="flex-1 grid grid-cols-3 gap-4 text-center text-[10.5px] font-bold text-slate-950 pt-1">
               <div className="flex flex-col justify-end">
-                <div className="h-7" />
-                <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
-                <p className="mt-1">Class Teacher</p>
+                <div className={signSpaceH} />
+                <div className="w-32 sm:w-36 border-b border-slate-900 mx-auto" />
+                <p className="mt-1 font-black">Class Teacher&apos;s Signature</p>
+                <p className="text-[8.5px] text-slate-600 font-semibold leading-tight">Date: ____________</p>
               </div>
               <div className="flex flex-col justify-end">
-                <div className="h-7" />
-                <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
-                <p className="mt-1">Guardian&apos;s Signature</p>
+                <div className={signSpaceH} />
+                <div className="w-32 sm:w-36 border-b border-slate-900 mx-auto" />
+                <p className="mt-1 font-black">Guardian&apos;s Signature</p>
+                <p className="text-[8.5px] text-slate-600 font-semibold leading-tight">Date: ____________</p>
               </div>
               <div className="flex flex-col justify-end">
-                <div className="h-7 flex items-end justify-center pb-0.5">
+                <div className={`${signSpaceH} flex items-end justify-center pb-0.5`}>
                   {settings?.principalSignature && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={settings.principalSignature}
                       alt="Headmaster Signature"
-                      className="max-h-7 max-w-[110px] object-contain"
+                      className="max-h-10 max-w-[120px] object-contain"
                     />
                   )}
                 </div>
-                <div className="w-28 sm:w-32 border-b border-slate-900 mx-auto" />
+                <div className="w-32 sm:w-36 border-b border-slate-900 mx-auto" />
                 <p className="mt-1 font-black">
                   {getEnglishPrincipalTitleFromSettings(settings, 'Headmaster')}
                 </p>
