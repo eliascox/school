@@ -1,4 +1,7 @@
+import React from 'react';
 import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { TabulationSheetView } from '../src/components/exam/TabulationSheetView';
 import {
   DEFAULT_TABULATION_COLUMNS,
   TABULATION_PAPER_SPECS,
@@ -9,11 +12,14 @@ import {
   computeComponentFailFlags,
   computeTabulationSummary,
   filterTabulationStudents,
+  filterVisibleTabulationSubjects,
   formatTabulationResultCell,
   formatTabulationSubjectName,
   getSubjectHeaderTone,
   getTabulationDocLabels,
+  hasEnteredTabulationMark,
   resolveSubjectSubColumns,
+  type TabulationRow,
 } from '../src/lib/tabulationStudioUtils';
 import type { Student } from '../src/services/studentService';
 
@@ -78,6 +84,14 @@ describe('tabulationStudioUtils — Phase 3 Master Tabulation Sheet Studio', () 
 
   it('enforces strict single-language subject names & labels (zero cross-language mixing)', () => {
     expect(formatTabulationSubjectName('বাংলা ১ম পত্র (Bangla 1st)', 'bn')).toBe('বাংলা ১');
+    expect(formatTabulationSubjectName('English 1st Paper', 'bn', '107')).toBe('ইং ১ম');
+    expect(formatTabulationSubjectName('English 2nd Paper', 'bn', '108')).toBe('ইং ২য়');
+    expect(formatTabulationSubjectName('English 1st Paper', 'bn')).toBe('ইং ১ম');
+    expect(formatTabulationSubjectName('English 2nd Paper', 'bn')).toBe('ইং ২য়');
+    expect(formatTabulationSubjectName('ইংরেজি ১ম পত্র', 'bn')).toBe('ইং ১ম');
+    expect(formatTabulationSubjectName('ইংরেজি ২য় পত্র', 'bn')).toBe('ইং ২য়');
+    expect(formatTabulationSubjectName('English 1st Paper', 'en', '107')).toBe('Eng 1st');
+    expect(formatTabulationSubjectName('English 2nd Paper', 'en', '108')).toBe('Eng 2nd');
     expect(formatTabulationSubjectName('তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', 'bn')).toBe('তথ্যপ্রযুক্তি');
     expect(formatTabulationSubjectName('বাংলা ১ম পত্র', 'en')).toBe('Ban 1st');
     expect(formatTabulationSubjectName('পদার্থবিজ্ঞান', 'en')).toBe('Physics');
@@ -210,5 +224,121 @@ describe('tabulationStudioUtils — Phase 3 Master Tabulation Sheet Studio', () 
     expect(wordHtml).toContain('#fee2e2'); // Red component fail shading
     expect(wordHtml).toContain('#ede9fe'); // Bangla paired lavender header tint
     expect(wordHtml).toContain('FAIL (');
+  });
+
+  it('hides unentered Science optional subjects across UI table, Excel, and Word unless at least one student has marks entered', () => {
+    const scienceSubjects = [
+      { code: '101', name: 'বাংলা ১ম পত্র', fullMarks: 100, cqFull: 70, mcqFull: 30 },
+      { code: '107', name: 'English 1st Paper', fullMarks: 100, cqFull: 100, mcqFull: 0 },
+      { code: '108', name: 'English 2nd Paper', fullMarks: 100, cqFull: 100, mcqFull: 0 },
+      { code: '136', name: 'পদার্থবিজ্ঞান', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25 },
+      { code: '126', name: 'উচ্চতর গণিত (Higher Math)', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25, isOptional: true, category: '৪র্থ বিষয়' },
+      { code: '134', name: 'কৃষি শিক্ষা (Agricultural Science)', fullMarks: 100, cqFull: 50, mcqFull: 25, practicalFull: 25, isOptional: true, category: '৪র্থ বিষয়' },
+    ];
+
+    expect(hasEnteredTabulationMark(undefined)).toBe(false);
+    expect(hasEnteredTabulationMark({ total: 0, cq: 0, mcq: 0, practical: 0, grade: 'F', point: 0, hasMarks: true })).toBe(false);
+    expect(hasEnteredTabulationMark({ total: 45, cq: 25, mcq: 20, grade: 'C', point: 2, hasMarks: true })).toBe(true);
+
+    // Real students where neither 126 nor 134 has any mark > 0 (e.g., 126 has Bulk-Save-All 0/0/0/0 placeholder)
+    const rowsWithoutOptional: TabulationRow[] = [
+      {
+        id: 'sci-1',
+        roll: '01',
+        name: 'আরিফুল ইসলাম',
+        gradeKey: '9th',
+        sectionNorm: 'Science',
+        groupBn: 'বিজ্ঞান',
+        optionalSubject: 'উচ্চতর গণিত',
+        religion: 'Muslim',
+        subjectMarksMap: {
+          '101': { total: 75, cq: 52, mcq: 23, grade: 'A', point: 4, hasMarks: true, isPassed: true },
+          '107': { total: 68, cq: 68, grade: 'A-', point: 3.5, hasMarks: true, isPassed: true },
+          '108': { total: 70, cq: 70, grade: 'A', point: 4, hasMarks: true, isPassed: true },
+          '136': { total: 82, cq: 42, mcq: 20, practical: 20, grade: 'A+', point: 5, hasMarks: true, isPassed: true },
+          '126': { total: 0, cq: 0, mcq: 0, practical: 0, grade: 'F', point: 0, hasMarks: true, isOptional: true },
+        },
+        totalObtained: 295,
+        totalFull: 400,
+        gpaWithout4th: 4.17,
+        bonusGP: 0,
+        finalGPA: 4.17,
+        overallGrade: 'A',
+        hasFailed: false,
+        failedCount: 0,
+        meritPosition: 1,
+      },
+    ];
+
+    const visibleNoOpt = filterVisibleTabulationSubjects(scienceSubjects, DEFAULT_TABULATION_COLUMNS, rowsWithoutOptional);
+    expect(visibleNoOpt.map((s) => s.code)).toEqual(['101', '107', '108', '136']);
+
+    const excelNoOpt = buildTabulationExcelRows({
+      rows: rowsWithoutOptional,
+      subjects: scienceSubjects,
+      lang: 'bn',
+      columns: DEFAULT_TABULATION_COLUMNS,
+    });
+    expect(Object.keys(excelNoOpt[0]).join(' | ')).toContain('ইং ১ম');
+    expect(Object.keys(excelNoOpt[0]).join(' | ')).toContain('ইং ২য়');
+    expect(Object.keys(excelNoOpt[0]).join(' | ')).not.toContain('উ. গণিত');
+    expect(Object.keys(excelNoOpt[0]).join(' | ')).not.toContain('কৃষি');
+
+    const htmlNoOpt = renderToStaticMarkup(
+      React.createElement(TabulationSheetView, {
+        rows: rowsWithoutOptional,
+        subjects: scienceSubjects,
+        summary: computeTabulationSummary(rowsWithoutOptional),
+        settings: null,
+        selectedExam: 'বার্ষিক পরীক্ষা ২০২৬',
+        selectedGrade: '9th',
+        selectedSection: 'Science',
+        selectedGroup: 'বিজ্ঞান',
+        docLang: 'bn',
+        columns: DEFAULT_TABULATION_COLUMNS,
+        zoomPercent: 92,
+        onEnableSamplePreview: () => {},
+      }),
+    );
+    expect(htmlNoOpt).toContain('ইং ১ম');
+    expect(htmlNoOpt).toContain('ইং ২য়');
+    expect(htmlNoOpt).not.toContain('উ. গণিত');
+    expect(htmlNoOpt).not.toContain('কৃষি');
+
+    const wordNoOpt = buildTabulationWordHtml({
+      rows: rowsWithoutOptional,
+      subjects: scienceSubjects,
+      summary: computeTabulationSummary(rowsWithoutOptional),
+      settings: { schoolName: 'বরইতলী উচ্চ বিদ্যালয়' },
+      examTitle: 'বার্ষিক পরীক্ষা ২০২৬',
+      grade: '9th',
+      section: 'Science',
+      groupBn: 'বিজ্ঞান',
+      lang: 'bn',
+      columns: DEFAULT_TABULATION_COLUMNS,
+      paperSize: 'a4',
+    });
+    expect(wordNoOpt).toContain('ইং ১ম');
+    expect(wordNoOpt).toContain('ইং ২য়');
+    expect(wordNoOpt).not.toContain('উ. গণিত');
+    expect(wordNoOpt).not.toContain('কৃষি');
+
+    // Now add entered mark for 126 (Higher Math) while leaving 134 (Agri) unentered -> 126 appears, 134 stays hidden
+    const rowsWithHigherMath: TabulationRow[] = [
+      {
+        ...rowsWithoutOptional[0],
+        subjectMarksMap: {
+          ...rowsWithoutOptional[0].subjectMarksMap,
+          '126': { total: 88, cq: 44, mcq: 22, practical: 22, grade: 'A+', point: 5, hasMarks: true, isOptional: true, isPassed: true },
+        },
+      },
+    ];
+    expect(filterVisibleTabulationSubjects(scienceSubjects, DEFAULT_TABULATION_COLUMNS, rowsWithHigherMath).map((s) => s.code)).toEqual([
+      '101', '107', '108', '136', '126',
+    ]);
+    // Respects explicit showOptionalSubject: false toggle even when marks exist
+    expect(
+      filterVisibleTabulationSubjects(scienceSubjects, { showOptionalSubject: false }, rowsWithHigherMath).map((s) => s.code),
+    ).toEqual(['101', '107', '108', '136']);
   });
 });

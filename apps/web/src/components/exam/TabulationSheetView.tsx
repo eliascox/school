@@ -88,7 +88,7 @@ export function TabulationSheetView({
   const header = getTabulationInstitutionHeader(settings, docLang);
   const labels = getTabulationDocLabels(docLang);
   const formattedExam = formatAdmitExamTitle(selectedExam, docLang);
-  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns);
+  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns, rows);
   const subjectSpecsWithCols = visibleSubjects.map((sub) => ({
     sub,
     subCols: resolveSubjectSubColumns(sub, columns),
@@ -296,7 +296,7 @@ export function TabulationSheetView({
                       className={`${headPadClass} text-center border-r border-slate-500 align-middle leading-tight ${getHeaderToneClasses(tone)}`}
                     >
                       <div className="font-extrabold">
-                        {formatTabulationSubjectName(sub.name, docLang)}
+                        {formatTabulationSubjectName(sub.name, docLang, sub.code)}
                       </div>
                       <div className="text-[8px] opacity-75 font-mono font-bold mt-0.5">
                         {formatTabulationDigits(sub.code, docLang)}
@@ -450,7 +450,7 @@ export function TabulationSheetView({
                             className={`${cellPadClass} text-center font-mono tabular-nums ${borderClass} ${cellColorClass}`}
                             title={
                               isFailCell && mark.failedComponents?.length
-                                ? `${formatTabulationSubjectName(sub.name, docLang)}: ${mark.failedComponents.join(', ')}`
+                                ? `${formatTabulationSubjectName(sub.name, docLang, sub.code)}: ${mark.failedComponents.join(', ')}`
                                 : undefined
                             }
                           >

@@ -245,18 +245,49 @@ export function getSubjectHeaderTone(sub: TabulationSubjectSpec): TabulationHead
   if (code === '101' || code === '102' || name.includes('বাংলা') || name.includes('bangla')) {
     return 'bangla';
   }
-  if (code === '107' || code === '108' || name.includes('ইংরেজি') || name.includes('english')) {
+  if (
+    code === '107' ||
+    code === '108' ||
+    name.includes('ইংরেজি') ||
+    name.includes('ইং ১') ||
+    name.includes('ইং ২') ||
+    name.includes('english')
+  ) {
     return 'english';
   }
   return 'default';
 }
 
+/**
+ * Returns true if the student has at least one non-zero entered mark component.
+ * Distinguishes actual marks from empty/Bulk-Save-All zero placeholders (`0/0/0/0`).
+ */
+export function hasEnteredTabulationMark(mark: TabulationCellMark | undefined): boolean {
+  if (!mark) return false;
+  return (
+    Number(mark.total || 0) > 0 ||
+    Number(mark.cq || 0) > 0 ||
+    Number(mark.mcq || 0) > 0 ||
+    Number(mark.practical || 0) > 0 ||
+    Number(mark.ca || 0) > 0
+  );
+}
+
 export function filterVisibleTabulationSubjects(
   subjects: TabulationSubjectSpec[],
   columns: Pick<TabulationColumnOptions, 'showOptionalSubject'>,
+  rows?: TabulationRow[],
 ): TabulationSubjectSpec[] {
-  if (columns.showOptionalSubject) return subjects;
-  return subjects.filter((s) => !isOptionalSubjectSpec(s));
+  if (!columns.showOptionalSubject) {
+    return subjects.filter((s) => !isOptionalSubjectSpec(s));
+  }
+  if (!rows || rows.length === 0 || rows.every((r) => r.isSample)) {
+    return subjects;
+  }
+  return subjects.filter((sub) => {
+    if (!isOptionalSubjectSpec(sub)) return true;
+    return rows.some((row) => hasEnteredTabulationMark(row.subjectMarksMap[sub.code]));
+  });
 }
 
 /**
@@ -509,20 +540,39 @@ export function formatTabulationDigits(val: string | number, lang: TabulationDoc
 /**
  * Formats subject column headers strictly in the selected single language.
  */
-export function formatTabulationSubjectName(rawName: string, lang: TabulationDocLang): string {
-  if (!rawName) return '';
-  const bnClean = rawName
+export function formatTabulationSubjectName(
+  rawName: string,
+  lang: TabulationDocLang,
+  subjectCode?: string,
+): string {
+  if (!rawName && !subjectCode) return '';
+  const code = String(subjectCode || '').trim();
+  const lower = String(rawName || '').toLowerCase();
+  const bnClean = String(rawName || '')
     .replace(/\s*\([A-Za-z0-9\s.&\-/]+\)/g, '')
     .replace(/[A-Za-z]+/g, '')
     .trim();
 
+  const isBangla1st = code === '101' || bnClean.includes('বাংলা ১') || /\bban(gla)?\s*(1st|1\b|first)/i.test(lower);
+  const isBangla2nd = code === '102' || bnClean.includes('বাংলা ২') || /\bban(gla)?\s*(2nd|2\b|second)/i.test(lower);
+  const isEnglish1st =
+    code === '107' ||
+    bnClean.includes('ইংরেজি ১') ||
+    bnClean.includes('ইং ১') ||
+    /\beng(lish)?\s*(1st|1\b|first)/i.test(lower);
+  const isEnglish2nd =
+    code === '108' ||
+    bnClean.includes('ইংরেজি ২') ||
+    bnClean.includes('ইং ২') ||
+    /\beng(lish)?\s*(2nd|2\b|second)/i.test(lower);
+
   if (lang === 'en') {
-    if (bnClean.includes('বাংলা ১')) return 'Ban 1st';
-    if (bnClean.includes('বাংলা ২')) return 'Ban 2nd';
+    if (isBangla1st) return 'Ban 1st';
+    if (isBangla2nd) return 'Ban 2nd';
     if (bnClean.includes('বাংলা')) return 'Bangla';
-    if (bnClean.includes('ইংরেজি ১')) return 'Eng 1st';
-    if (bnClean.includes('ইংরেজি ২')) return 'Eng 2nd';
-    if (bnClean.includes('ইংরেজি')) return 'English';
+    if (isEnglish1st) return 'Eng 1st';
+    if (isEnglish2nd) return 'Eng 2nd';
+    if (bnClean.includes('ইংরেজি') || lower.includes('english')) return 'English';
     if (bnClean.includes('উচ্চতর গণিত')) return 'H. Math';
     if (bnClean.includes('গণিত')) return 'Math';
     if (bnClean.includes('পদার্থ')) return 'Physics';
@@ -548,10 +598,11 @@ export function formatTabulationSubjectName(rawName: string, lang: TabulationDoc
   }
 
   // Strict Bangla short headers
-  if (bnClean.includes('বাংলা ১')) return 'বাংলা ১';
-  if (bnClean.includes('বাংলা ২')) return 'বাংলা ২';
-  if (bnClean.includes('ইংরেজি ১')) return 'ইংরেজি ১';
-  if (bnClean.includes('ইংরেজি ২')) return 'ইংরেজি ২';
+  if (isBangla1st) return 'বাংলা ১';
+  if (isBangla2nd) return 'বাংলা ২';
+  if (isEnglish1st) return 'ইং ১ম';
+  if (isEnglish2nd) return 'ইং ২য়';
+  if (bnClean.includes('ইংরেজি') || lower.includes('english')) return 'ইংরেজি';
   if (bnClean.includes('ডিজিটাল প্রযুক্তি') || bnClean.includes('তথ্য ও যোগাযোগ')) return 'তথ্যপ্রযুক্তি';
   if (bnClean.includes('বাংলাদেশ ও বিশ্ব')) return 'বাওবি';
   if (bnClean.includes('ইতিহাস')) return 'ইতিহাস';
@@ -722,7 +773,7 @@ export function buildTabulationExcelRows(params: {
 }): Array<Record<string, string | number>> {
   const { rows, subjects, lang, columns } = params;
   const labels = getTabulationDocLabels(lang);
-  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns);
+  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns, rows);
 
   return rows.map((st) => {
     const out: Record<string, string | number> = {
@@ -731,7 +782,7 @@ export function buildTabulationExcelRows(params: {
     };
 
     for (const sub of visibleSubjects) {
-      const shortName = formatTabulationSubjectName(sub.name, lang);
+      const shortName = formatTabulationSubjectName(sub.name, lang, sub.code);
       const colHeader = `${shortName} (${formatTabulationDigits(sub.fullMarks, lang)})`;
       const mark = st.subjectMarksMap[sub.code];
 
@@ -839,7 +890,7 @@ export function buildTabulationWordHtml(params: {
   } = params;
   const header = getTabulationInstitutionHeader(settings, lang);
   const labels = getTabulationDocLabels(lang);
-  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns);
+  const visibleSubjects = filterVisibleTabulationSubjects(subjects, columns, rows);
   const paper = TABULATION_PAPER_SPECS[paperSize];
   const formattedExam = formatAdmitExamTitle(examTitle, lang);
   const is9or10 = grade === '9th' || grade === '10th';
@@ -882,7 +933,7 @@ export function buildTabulationWordHtml(params: {
         ? `<div style="font-size:7pt;font-weight:600;color:#92400e;">(${escapeHtml(labels.optionalTag)})</div>`
         : '';
       return `<th colspan="${subCols.length}" style="background:${toneBg(tone)};border:1px solid #475569;padding:3px 2px;text-align:center;font-size:8pt;">
-        <div>${escapeHtml(formatTabulationSubjectName(sub.name, lang))}</div>
+        <div>${escapeHtml(formatTabulationSubjectName(sub.name, lang, sub.code))}</div>
         <div style="font-size:7pt;font-weight:600;color:#475569;">${escapeHtml(formatTabulationDigits(sub.code, lang))}</div>
         ${optNote}
       </th>`;
