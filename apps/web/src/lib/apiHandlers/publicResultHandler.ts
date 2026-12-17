@@ -12,6 +12,12 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  findStudentForPublicResultAdmin,
+  isSupabaseAdminConfigured,
+  listCohortStudentsAdmin,
+  listExamMarksByGradeAdmin,
+} from '@/lib/supabaseServerAdmin';
 import { runWithInMemoryMarkStorage } from '@/lib/markStorageUtils';
 import { runWithInMemoryCurriculum } from '@/lib/curriculumUtils';
 import { computeUnifiedMeritRanking } from '@/lib/meritRankingUtils';
@@ -218,21 +224,34 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Find ONLY the single matching student
-    const allStudents = await listFirestoreCollectionAdmin('students', {
-      cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
-      staleOnError: true,
-      throwOnQuota: true,
-    });
+    // 2. Find ONLY the single matching student (indexed SQL WHERE grade_key & roll_norm on Supabase)
     const isClass9or10 = targetGrade === '9th' || targetGrade === '10th';
-    const matchedStudent = allStudents.find((st) => {
-      if (normalizeGradeKey(st.grade || st.gradeBn) !== targetGrade) return false;
-      if (normalizeDigits(st.roll) !== targetRoll) return false;
-      if (isClass9or10 && targetGroup !== 'general') {
-        return normalizeGroupKey(st.group) === targetGroup;
-      }
-      return true;
-    });
+    const useIndexedSql = isSupabaseAdminConfigured();
+    let allStudents: Array<Record<string, unknown> & { id: string }> = [];
+    let matchedStudent: (Record<string, unknown> & { id: string }) | undefined;
+
+    if (useIndexedSql) {
+      const sqlMatch = await findStudentForPublicResultAdmin({
+        gradeKey: targetGrade,
+        rollNorm: targetRoll,
+        groupKey: isClass9or10 ? targetGroup : 'general',
+      });
+      if (sqlMatch) matchedStudent = sqlMatch;
+    } else {
+      allStudents = await listFirestoreCollectionAdmin('students', {
+        cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+        staleOnError: true,
+        throwOnQuota: true,
+      });
+      matchedStudent = allStudents.find((st) => {
+        if (normalizeGradeKey(st.grade || st.gradeBn) !== targetGrade) return false;
+        if (normalizeDigits(st.roll) !== targetRoll) return false;
+        if (isClass9or10 && targetGroup !== 'general') {
+          return normalizeGroupKey(st.group) === targetGroup;
+        }
+        return true;
+      });
+    }
 
     if (!matchedStudent) {
       return NextResponse.json(
@@ -246,20 +265,40 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Extract the matched student's marks rows AND prepare in-memory cohort evaluation for merit ranking & withheld gating
-    const [allMarkDocs, curriculumDoc] = await Promise.all([
-      listFirestoreCollectionAdmin('exam_marks', {
-        cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
-        staleOnError: true,
-        throwOnQuota: true,
-      }),
+    const studentId = String(matchedStudent.id || '');
+    const studentSection = String(matchedStudent.section || matchedStudent.branch || '');
+    const studentGroupKey = isClass9or10
+      ? normalizeGroupKey(matchedStudent.group || targetGroup)
+      : 'general';
+    const studentSectionNorm = (studentSection || 'A').trim().toUpperCase();
+
+    // 3. Load ONLY grade-scoped marks & cohort students via indexed SQL (falls back cleanly in mocked tests)
+    const [allMarkDocs, curriculumDoc, sqlCohortStudents] = await Promise.all([
+      useIndexedSql
+        ? listExamMarksByGradeAdmin(targetGrade)
+        : listFirestoreCollectionAdmin('exam_marks', {
+            cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+            staleOnError: true,
+            throwOnQuota: true,
+          }),
       Promise.resolve(
         getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', {
           cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
           staleOnError: true,
         })
       ).catch(() => null),
+      useIndexedSql
+        ? listCohortStudentsAdmin({
+            gradeKey: targetGrade,
+            sectionNorm: studentSectionNorm,
+            groupKey: studentGroupKey,
+            isClass9or10,
+          })
+        : Promise.resolve(null),
     ]);
+    if (sqlCohortStudents) {
+      allStudents = sqlCohortStudents;
+    }
     const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
       ? curriculumDoc!.subjects
       : Array.isArray(curriculumDoc?.items)
@@ -268,12 +307,6 @@ export async function POST(req: NextRequest) {
           ? curriculumDoc!.curriculum
           : null;
 
-    const studentId = String(matchedStudent.id || '');
-    const studentSection = String(matchedStudent.section || matchedStudent.branch || '');
-    const studentGroupKey = isClass9or10
-      ? normalizeGroupKey(matchedStudent.group || targetGroup)
-      : 'general';
-    const studentSectionNorm = (studentSection || 'A').trim().toUpperCase();
     const allRosterIds = new Set(
       allStudents.map((s) => String(s.id || '').trim()).filter(Boolean)
     );

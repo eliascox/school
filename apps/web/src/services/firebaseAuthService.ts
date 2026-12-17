@@ -1,24 +1,18 @@
+import type { User as SupabaseUser } from '@supabase/supabase-js';
 import {
-  EmailAuthProvider,
-  getIdTokenResult,
-  onIdTokenChanged,
-  reauthenticateWithCredential,
-  sendPasswordResetEmail,
-  signInWithCustomToken,
-  signInWithEmailAndPassword,
-  signOut,
-  updatePassword,
-  type Auth,
-  type AuthCredential,
-  type User,
-} from 'firebase/auth';
-import { auth as defaultAuth } from '../lib/firebase';
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+  setSupabaseSessionTokens,
+  signOutSupabaseSession,
+} from '../lib/supabaseClient';
+import { decodeSupabaseSessionCustomToken } from '../lib/supabaseAuthBridge';
 import {
   mapFirebase13AuthError,
   resolveFirebaseIdentity,
   validateFirebaseEmailInput,
   validateNewFirebasePassword,
   type FirebaseAuthIdentity,
+  type MinimalFirebaseUser,
 } from '../lib/firebaseAuthCore';
 
 export interface FirebaseAuthOperationResult {
@@ -28,33 +22,43 @@ export interface FirebaseAuthOperationResult {
   code?: string;
 }
 
+export interface LegacyAuthInstanceLike {
+  currentUser: MinimalFirebaseUser | null;
+  authStateReady?: () => Promise<void>;
+}
+
+export interface LegacyAuthCredentialLike {
+  providerId: string;
+  [key: string]: unknown;
+}
+
 export interface FirebaseAuthDeps {
-  getAuthInstance: () => Auth | null;
+  getAuthInstance: () => LegacyAuthInstanceLike | null;
   onIdTokenChangedFn: (
-    auth: Auth,
-    cb: (user: User | null) => void
+    auth: LegacyAuthInstanceLike,
+    cb: (user: MinimalFirebaseUser | null) => void
   ) => () => void;
   getIdTokenResultFn: (
-    user: User,
+    user: MinimalFirebaseUser,
     forceRefresh?: boolean
   ) => Promise<{ claims: Record<string, unknown> }>;
   signInWithEmailAndPasswordFn: (
-    auth: Auth,
+    auth: LegacyAuthInstanceLike,
     email: string,
     password: string
-  ) => Promise<{ user: User }>;
+  ) => Promise<{ user: MinimalFirebaseUser }>;
   signInWithCustomTokenFn?: (
-    auth: Auth,
+    auth: LegacyAuthInstanceLike,
     customToken: string
-  ) => Promise<{ user: User }>;
-  sendPasswordResetEmailFn: (auth: Auth, email: string) => Promise<void>;
-  emailCredentialFn: (email: string, password: string) => AuthCredential;
+  ) => Promise<{ user: MinimalFirebaseUser }>;
+  sendPasswordResetEmailFn: (auth: LegacyAuthInstanceLike, email: string) => Promise<void>;
+  emailCredentialFn: (email: string, password: string) => LegacyAuthCredentialLike;
   reauthenticateWithCredentialFn: (
-    user: User,
-    credential: AuthCredential
+    user: MinimalFirebaseUser,
+    credential: LegacyAuthCredentialLike
   ) => Promise<unknown>;
-  updatePasswordFn: (user: User, newPassword: string) => Promise<void>;
-  signOutFn: (auth: Auth) => Promise<void>;
+  updatePasswordFn: (user: MinimalFirebaseUser, newPassword: string) => Promise<void>;
+  signOutFn: (auth: LegacyAuthInstanceLike) => Promise<void>;
 }
 
 export interface FirebaseAuthService {
@@ -81,8 +85,365 @@ export interface FirebaseAuthService {
   signOutUser(): Promise<void>;
 }
 
-async function resolveUserIdentity(
-  user: User | null,
+function supabaseUserToIdentity(user: SupabaseUser | null | undefined): FirebaseAuthIdentity | null {
+  if (!user || !user.id) return null;
+  const appMeta =
+    user.app_metadata && typeof user.app_metadata === 'object'
+      ? (user.app_metadata as Record<string, unknown>)
+      : {};
+  const designatedEmail = (process.env.NEXT_PUBLIC_SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const userEmail = user.email ? user.email.trim().toLowerCase() : null;
+  const claims: Record<string, unknown> = { ...appMeta };
+  if (designatedEmail && userEmail === designatedEmail && user.email_confirmed_at) {
+    claims.role = 'super_admin';
+  }
+  return resolveFirebaseIdentity(
+    {
+      uid: user.id,
+      email: userEmail,
+      displayName:
+        typeof user.user_metadata?.name === 'string' ? user.user_metadata.name : null,
+      emailVerified: Boolean(user.email_confirmed_at || user.confirmed_at || claims.role),
+      isAnonymous: Boolean(user.is_anonymous),
+    },
+    claims
+  );
+}
+
+function mapSupabaseAuthErrorBn(err: unknown): string {
+  const msg = String((err as { message?: unknown })?.message || '').toLowerCase();
+  if (msg.includes('invalid login credentials') || msg.includes('invalid credentials')) {
+    return 'ভুল ইমেইল অথবা পাসওয়ার্ড! অনুগ্রহ করে সঠিক তথ্য দিয়ে আবার চেষ্টা করুন।';
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'এই ইমেইলটি এখনো ভেরিফাই করা হয়নি।';
+  }
+  if (msg.includes('rate limit') || msg.includes('too many')) {
+    return 'অতিরিক্ত চেষ্টার কারণে সাময়িকভাবে ব্লক করা হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।';
+  }
+  if (msg.includes('network') || msg.includes('fetch')) {
+    return 'ইন্টারনেট সংযোগ পাওয়া যায়নি। নেটওয়ার্ক চালু করে আবার চেষ্টা করুন।';
+  }
+  if (msg.includes('weak') || msg.includes('at least')) {
+    return 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের শক্তিশালী পাসওয়ার্ড হতে হবে।';
+  }
+  return (err as { message?: string })?.message || 'Supabase Authentication সম্পন্ন করা যায়নি।';
+}
+
+function createSupabaseAuthBackedService(): FirebaseAuthService {
+  const waitUntilReady = async (
+    timeoutMs = 5000
+  ): Promise<FirebaseAuthIdentity | null> => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return null;
+    try {
+      const res = await Promise.race([
+        client.auth.getSession(),
+        new Promise<{ data: { session: null } }>((resolve) =>
+          setTimeout(() => resolve({ data: { session: null } }), timeoutMs)
+        ),
+      ]);
+      return supabaseUserToIdentity(res.data?.session?.user);
+    } catch {
+      return null;
+    }
+  };
+
+  const getCurrentIdentity = async (
+    forceRefresh = false
+  ): Promise<FirebaseAuthIdentity | null> => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return null;
+    try {
+      if (forceRefresh) {
+        const refreshed = await client.auth.refreshSession();
+        if (refreshed.data?.session?.user) {
+          return supabaseUserToIdentity(refreshed.data.session.user);
+        }
+      }
+      const { data } = await client.auth.getSession();
+      return supabaseUserToIdentity(data?.session?.user);
+    } catch {
+      return null;
+    }
+  };
+
+  const subscribeIdentity = (
+    listener: (identity: FirebaseAuthIdentity | null, ready: boolean) => void
+  ): (() => void) => {
+    const client = getSupabaseBrowserClient();
+    if (!client) {
+      listener(null, true);
+      return () => {};
+    }
+
+    let active = true;
+    client.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        listener(supabaseUserToIdentity(data?.session?.user), true);
+      })
+      .catch(() => {
+        if (active) listener(null, true);
+      });
+
+    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      listener(supabaseUserToIdentity(session?.user), true);
+    });
+
+    return () => {
+      active = false;
+      sub?.subscription?.unsubscribe();
+    };
+  };
+
+  const signInWithEmail = async (
+    email: string,
+    password: string,
+    options?: { requireAdmin?: boolean }
+  ): Promise<FirebaseAuthOperationResult> => {
+    const emailCheck = validateFirebaseEmailInput(email);
+    if (!emailCheck.valid) {
+      return {
+        success: false,
+        code: 'auth/invalid-email',
+        message: emailCheck.error || 'সঠিক অ্যাডমিন ইমেইল লিখুন।',
+      };
+    }
+    if (!password) {
+      return {
+        success: false,
+        code: 'auth/missing-password',
+        message: 'অনুগ্রহ করে পাসওয়ার্ড লিখুন।',
+      };
+    }
+    const client = getSupabaseBrowserClient();
+    if (!client || !isSupabaseConfigured()) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Supabase Auth কনফিগার করা নেই।',
+      };
+    }
+
+    try {
+      const { data, error } = await client.auth.signInWithPassword({
+        email: emailCheck.normalizedEmail,
+        password,
+      });
+      if (error || !data?.user) {
+        return {
+          success: false,
+          code: 'auth/invalid-credential',
+          identity: null,
+          message: mapSupabaseAuthErrorBn(error),
+        };
+      }
+      const identity = supabaseUserToIdentity(data.user);
+      if (options?.requireAdmin && !identity?.isAdmin) {
+        await signOutSupabaseSession();
+        return {
+          success: false,
+          code: 'auth/unauthorized-admin',
+          identity: null,
+          message:
+            'এই অ্যাকাউন্টটিতে অ্যাডমিন অনুমতি নেই। অনুগ্রহ করে অনুমোদিত প্রধান শিক্ষক / সুপার অ্যাডমিন অ্যাকাউন্ট দিয়ে লগইন করুন।',
+        };
+      }
+      return {
+        success: true,
+        identity,
+        message: `Supabase ক্লাউডে সফলভাবে সাইন-ইন সম্পন্ন হয়েছে (${identity?.email || emailCheck.normalizedEmail})।`,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        code: 'auth/unknown',
+        identity: null,
+        message: mapSupabaseAuthErrorBn(err),
+      };
+    }
+  };
+
+  const signInWithStaffCustomToken = async (
+    customToken: string
+  ): Promise<FirebaseAuthOperationResult> => {
+    const token = (customToken || '').trim();
+    if (!token) {
+      return {
+        success: false,
+        code: 'auth/invalid-custom-token',
+        message: 'সার্ভার থেকে সঠিক ক্লাউড টোকেন পাওয়া যায়নি।',
+      };
+    }
+
+    const pair = decodeSupabaseSessionCustomToken(token);
+    if (!pair) {
+      return {
+        success: false,
+        code: 'auth/invalid-custom-token',
+        message: 'ক্লাউড সেশন টোকেন ফরম্যাট সঠিক নয়। অনুগ্রহ করে পুনরায় লগইন করুন।',
+      };
+    }
+
+    const session = await setSupabaseSessionTokens(pair);
+    const identity = supabaseUserToIdentity(session?.user);
+    if (!identity || identity.role === 'unauthorized') {
+      await signOutSupabaseSession();
+      return {
+        success: false,
+        code: 'auth/unauthorized-role',
+        identity: null,
+        message: 'এই অ্যাকাউন্টের জন্য অনুমোদিত ক্লাউড রোল পাওয়া যায়নি।',
+      };
+    }
+
+    return {
+      success: true,
+      identity,
+      message: 'Supabase ক্লাউড সেশন সফলভাবে সক্রিয় হয়েছে।',
+    };
+  };
+
+  const sendPasswordReset = async (
+    email: string
+  ): Promise<FirebaseAuthOperationResult> => {
+    const emailCheck = validateFirebaseEmailInput(email);
+    if (!emailCheck.valid) {
+      return {
+        success: false,
+        code: 'auth/invalid-email',
+        message: emailCheck.error || 'সঠিক ইমেইল লিখুন।',
+      };
+    }
+    const client = getSupabaseBrowserClient();
+    if (!client) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Supabase Auth সক্রিয় নয়।',
+      };
+    }
+    try {
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+      const { error } = await client.auth.resetPasswordForEmail(
+        emailCheck.normalizedEmail,
+        redirectTo ? { redirectTo } : undefined
+      );
+      if (error) {
+        return {
+          success: false,
+          code: 'auth/reset-failed',
+          message: mapSupabaseAuthErrorBn(error),
+        };
+      }
+      return {
+        success: true,
+        message: `${emailCheck.normalizedEmail} ঠিকানায় পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইনবক্স বা স্প্যাম ফোল্ডার চেক করুন।`,
+      };
+    } catch (err) {
+      return {
+        success: false,
+        code: 'auth/unknown',
+        message: mapSupabaseAuthErrorBn(err),
+      };
+    }
+  };
+
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string,
+    confirmPassword: string
+  ): Promise<FirebaseAuthOperationResult> => {
+    const validation = validateNewFirebasePassword(
+      currentPassword,
+      newPassword,
+      confirmPassword
+    );
+    if (!validation.valid) {
+      return {
+        success: false,
+        code: 'auth/validation-failed',
+        message: validation.error || 'পাসওয়ার্ড তথ্য সঠিক নয়।',
+      };
+    }
+    const client = getSupabaseBrowserClient();
+    if (!client) {
+      return {
+        success: false,
+        code: 'auth/not-initialized',
+        message: 'Supabase Auth সক্রিয় নয়।',
+      };
+    }
+    try {
+      const { data: sessData } = await client.auth.getSession();
+      const email = sessData?.session?.user?.email;
+      if (!email) {
+        return {
+          success: false,
+          code: 'auth/no-current-user',
+          message: 'পাসওয়ার্ড পরিবর্তন করতে আগে আপনার ক্লাউড অ্যাকাউন্ট দিয়ে লগইন করুন।',
+        };
+      }
+      const reauth = await client.auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (reauth.error) {
+        return {
+          success: false,
+          code: 'auth/wrong-password',
+          message: 'বর্তমান পাসওয়ার্ডটি সঠিক নয়।',
+        };
+      }
+      const { error } = await client.auth.updateUser({ password: newPassword });
+      if (error) {
+        return {
+          success: false,
+          code: 'auth/update-failed',
+          message: mapSupabaseAuthErrorBn(error),
+        };
+      }
+      return {
+        success: true,
+        message:
+          'ক্লাউড পাসওয়ার্ড সফলভাবে আপডেট হয়েছে! এখন থেকে সব ডিভাইসে এই নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।',
+      };
+    } catch (err) {
+      return {
+        success: false,
+        code: 'auth/unknown',
+        message: mapSupabaseAuthErrorBn(err),
+      };
+    }
+  };
+
+  const refreshClaims = async (): Promise<FirebaseAuthIdentity | null> => {
+    return getCurrentIdentity(true);
+  };
+
+  const signOutUser = async (): Promise<void> => {
+    await signOutSupabaseSession();
+  };
+
+  return {
+    waitUntilReady,
+    getCurrentIdentity,
+    subscribeIdentity,
+    signInWithEmail,
+    signInWithStaffCustomToken,
+    sendPasswordReset,
+    changePassword,
+    refreshClaims,
+    signOutUser,
+  };
+}
+
+async function resolveCompatUserIdentity(
+  user: MinimalFirebaseUser | null,
   deps: FirebaseAuthDeps,
   forceRefresh = false
 ): Promise<FirebaseAuthIdentity | null> {
@@ -110,7 +471,7 @@ export function createFirebaseAuthService(
         new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
       ]);
     }
-    return resolveUserIdentity(authInstance.currentUser, deps, false);
+    return resolveCompatUserIdentity(authInstance.currentUser, deps, false);
   };
 
   const getCurrentIdentity = async (
@@ -118,7 +479,7 @@ export function createFirebaseAuthService(
   ): Promise<FirebaseAuthIdentity | null> => {
     const authInstance = deps.getAuthInstance();
     if (!authInstance || !authInstance.currentUser) return null;
-    return resolveUserIdentity(authInstance.currentUser, deps, forceRefresh);
+    return resolveCompatUserIdentity(authInstance.currentUser, deps, forceRefresh);
   };
 
   const subscribeIdentity = (
@@ -140,7 +501,7 @@ export function createFirebaseAuthService(
         return;
       }
 
-      resolveUserIdentity(user, deps, false)
+      resolveCompatUserIdentity(user, deps, false)
         .then((identity) => {
           if (!active || eventSeq !== sequence) return;
           listener(identity, true);
@@ -167,7 +528,7 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/invalid-email',
-        message: emailCheck.error || 'সঠিক Firebase ইমেইল লিখুন।',
+        message: emailCheck.error || 'সঠিক ইমেইল লিখুন।',
       };
     }
 
@@ -175,7 +536,7 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/missing-password',
-        message: 'অনুগ্রহ করে Firebase পাসওয়ার্ড লিখুন।',
+        message: 'অনুগ্রহ করে পাসওয়ার্ড লিখুন।',
       };
     }
 
@@ -184,7 +545,7 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/not-initialized',
-        message: 'Firebase Auth সক্রিয় নয়। কনফিগারেশন যাচাই করুন।',
+        message: 'ক্লাউড Auth সক্রিয় নয়।',
       };
     }
 
@@ -194,7 +555,7 @@ export function createFirebaseAuthService(
         emailCheck.normalizedEmail,
         password
       );
-      const identity = await resolveUserIdentity(cred.user, deps, true);
+      const identity = await resolveCompatUserIdentity(cred.user, deps, true);
       if (options?.requireAdmin && !identity?.isAdmin) {
         await deps.signOutFn(authInstance).catch(() => {});
         return {
@@ -202,13 +563,13 @@ export function createFirebaseAuthService(
           code: 'auth/unauthorized-admin',
           identity: null,
           message:
-            'এই Firebase অ্যাকাউন্টটিতে অ্যাডমিন অনুমতি নেই। অনুগ্রহ করে অনুমোদিত প্রধান শিক্ষক / অ্যাডমিন ইমেইল দিয়ে লগইন করুন।',
+            'এই অ্যাকাউন্টটিতে অ্যাডমিন অনুমতি নেই। অনুগ্রহ করে অনুমোদিত অ্যাডমিন ইমেইল দিয়ে লগইন করুন।',
         };
       }
       return {
         success: true,
         identity,
-        message: `Firebase ক্লাউডে সফলভাবে সাইন-ইন সম্পন্ন হয়েছে (${identity?.email || emailCheck.normalizedEmail})।`,
+        message: `ক্লাউডে সফলভাবে সাইন-ইন সম্পন্ন হয়েছে (${identity?.email || emailCheck.normalizedEmail})।`,
       };
     } catch (error: unknown) {
       const code =
@@ -237,18 +598,17 @@ export function createFirebaseAuthService(
     }
 
     const authInstance = deps.getAuthInstance();
-    if (!authInstance) {
+    if (!authInstance || !deps.signInWithCustomTokenFn) {
       return {
         success: false,
         code: 'auth/not-initialized',
-        message: 'Firebase Auth সক্রিয় নয়।',
+        message: 'ক্লাউড Auth সক্রিয় নয়।',
       };
     }
 
-    const signInCustomFn = deps.signInWithCustomTokenFn ?? signInWithCustomToken;
     try {
-      const cred = await signInCustomFn(authInstance, token);
-      const identity = await resolveUserIdentity(cred.user, deps, true);
+      const cred = await deps.signInWithCustomTokenFn(authInstance, token);
+      const identity = await resolveCompatUserIdentity(cred.user, deps, true);
       if (!identity || identity.role === 'unauthorized') {
         await deps.signOutFn(authInstance).catch(() => {});
         return {
@@ -285,7 +645,7 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/invalid-email',
-        message: emailCheck.error || 'সঠিক Firebase ইমেইল লিখুন।',
+        message: emailCheck.error || 'সঠিক ইমেইল লিখুন।',
       };
     }
 
@@ -294,7 +654,7 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/not-initialized',
-        message: 'Firebase Auth সক্রিয় নয়।',
+        message: 'ক্লাউড Auth সক্রিয় নয়।',
       };
     }
 
@@ -341,18 +701,17 @@ export function createFirebaseAuthService(
       return {
         success: false,
         code: 'auth/no-current-user',
-        message: 'পাসওয়ার্ড পরিবর্তন করতে আগে আপনার Firebase অ্যাডমিন ইমেইল দিয়ে লগইন করুন।',
+        message: 'পাসওয়ার্ড পরিবর্তন করতে আগে লগইন করুন।',
       };
     }
 
     try {
-      const credential = deps.emailCredentialFn(user.email, currentPassword);
-      await deps.reauthenticateWithCredentialFn(user, credential);
+      const cred = deps.emailCredentialFn(user.email, currentPassword);
+      await deps.reauthenticateWithCredentialFn(user, cred);
       await deps.updatePasswordFn(user, newPassword);
       return {
         success: true,
-        message:
-          'Firebase ক্লাউড পাসওয়ার্ড সফলভাবে আপডেট হয়েছে! এখন থেকে সব ডিভাইসে এই নতুন পাসওয়ার্ড দিয়ে লগইন করতে পারবেন।',
+        message: 'পাসওয়ার্ড সফলভাবে আপডেট হয়েছে।',
       };
     } catch (error: unknown) {
       const code =
@@ -373,8 +732,9 @@ export function createFirebaseAuthService(
 
   const signOutUser = async (): Promise<void> => {
     const authInstance = deps.getAuthInstance();
-    if (!authInstance) return;
-    await deps.signOutFn(authInstance);
+    if (authInstance) {
+      await deps.signOutFn(authInstance);
+    }
   };
 
   return {
@@ -390,20 +750,4 @@ export function createFirebaseAuthService(
   };
 }
 
-export const firebaseAuthService: FirebaseAuthService = createFirebaseAuthService({
-  getAuthInstance: () => defaultAuth,
-  onIdTokenChangedFn: (authInstance, cb) => onIdTokenChanged(authInstance, cb),
-  getIdTokenResultFn: (user, forceRefresh) => getIdTokenResult(user, forceRefresh),
-  signInWithEmailAndPasswordFn: (authInstance, email, password) =>
-    signInWithEmailAndPassword(authInstance, email, password),
-  signInWithCustomTokenFn: (authInstance, token) =>
-    signInWithCustomToken(authInstance, token),
-  sendPasswordResetEmailFn: (authInstance, email) =>
-    sendPasswordResetEmail(authInstance, email),
-  emailCredentialFn: (email, password) =>
-    EmailAuthProvider.credential(email, password),
-  reauthenticateWithCredentialFn: (user, credential) =>
-    reauthenticateWithCredential(user, credential),
-  updatePasswordFn: (user, newPassword) => updatePassword(user, newPassword),
-  signOutFn: (authInstance) => signOut(authInstance),
-});
+export const firebaseAuthService: FirebaseAuthService = createSupabaseAuthBackedService();

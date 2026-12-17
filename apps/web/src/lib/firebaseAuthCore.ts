@@ -1,8 +1,10 @@
-import type { FirebaseApp } from 'firebase/app';
-import type { Auth, Persistence, PopupRedirectResolver } from 'firebase/auth';
+export type FirebaseAppLike = unknown;
+export type AuthLike = unknown;
+export type PersistenceLike = unknown;
+export type PopupRedirectResolverLike = unknown;
 
 /**
- * Primary Firebase Console Admin UID synchronized with deployed `firestore.rules` `isAdmin()`.
+ * Primary Cloud Admin UID synchronized with backend RBAC rules.
  */
 export const DESIGNATED_FIREBASE_ADMIN_UID = 'sXHTp7LN7We9PxBaeCPPhcTpoXo1';
 
@@ -45,21 +47,21 @@ export interface PasswordChangeValidationResult {
 export interface InitializeModularAuthDeps {
   isBrowser: boolean;
   initializeAuthFn: (
-    app: FirebaseApp,
+    app: FirebaseAppLike,
     deps: {
-      popupRedirectResolver?: PopupRedirectResolver;
-      persistence?: Persistence | Persistence[];
+      popupRedirectResolver?: PopupRedirectResolverLike;
+      persistence?: PersistenceLike | PersistenceLike[];
     }
-  ) => Auth;
-  getAuthFn: (app: FirebaseApp) => Auth;
-  popupRedirectResolver?: PopupRedirectResolver;
-  persistenceOrder: Persistence[];
+  ) => AuthLike;
+  getAuthFn: (app: FirebaseAppLike) => AuthLike;
+  popupRedirectResolver?: PopupRedirectResolverLike;
+  persistenceOrder: PersistenceLike[];
 }
 
 export function initializeModularAuth(
-  app: FirebaseApp,
+  app: FirebaseAppLike,
   deps: InitializeModularAuthDeps
-): Auth {
+): AuthLike {
   if (!deps.isBrowser) {
     return deps.getAuthFn(app);
   }

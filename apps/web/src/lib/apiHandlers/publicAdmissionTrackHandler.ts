@@ -10,6 +10,10 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  findOnlineApplicationsByQueryAdmin,
+  isSupabaseAdminConfigured,
+} from '@/lib/supabaseServerAdmin';
 
 const BN_TO_EN_DIGITS: Record<string, string> = {
   '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
@@ -90,25 +94,36 @@ export async function POST(req: NextRequest) {
     const qDigits = normalizeMobile(rawQuery);
     const matches: Array<Record<string, unknown>> = [];
 
-    // 1. Direct document lookup if it looks like an App ID
-    if (qLower.startsWith('app-')) {
-      const direct = await getFirestoreDocumentAdmin('online_applications', rawQuery);
-      if (direct) {
-        matches.push(sanitizeApplication({ ...direct, id: rawQuery }));
+    if (isSupabaseAdminConfigured()) {
+      const sqlApps = await findOnlineApplicationsByQueryAdmin({
+        rawQuery,
+        appIdLower: qLower,
+        mobileNorm: qDigits,
+      });
+      for (const app of sqlApps) {
+        matches.push(sanitizeApplication(app));
       }
-    }
+    } else {
+      // 1. Direct document lookup if it looks like an App ID
+      if (qLower.startsWith('app-')) {
+        const direct = await getFirestoreDocumentAdmin('online_applications', rawQuery);
+        if (direct) {
+          matches.push(sanitizeApplication({ ...direct, id: rawQuery }));
+        }
+      }
 
-    // 2. Collection scan for exact App ID (case-insensitive) or exact 11-digit mobile match
-    if (matches.length === 0) {
-      const allApps = await listFirestoreCollectionAdmin('online_applications');
-      for (const app of allApps) {
-        const appIdLower = String(app.appId || app.id || '').trim().toLowerCase();
-        const appMobile = normalizeMobile(app.mobile || app.phone);
-        if (
-          (appIdLower && appIdLower === qLower) ||
-          (qDigits.length === 11 && appMobile === qDigits)
-        ) {
-          matches.push(sanitizeApplication(app));
+      // 2. Collection scan fallback for mocked unit tests
+      if (matches.length === 0) {
+        const allApps = await listFirestoreCollectionAdmin('online_applications');
+        for (const app of allApps) {
+          const appIdLower = String(app.appId || app.id || '').trim().toLowerCase();
+          const appMobile = normalizeMobile(app.mobile || app.phone);
+          if (
+            (appIdLower && appIdLower === qLower) ||
+            (qDigits.length === 11 && appMobile === qDigits)
+          ) {
+            matches.push(sanitizeApplication(app));
+          }
         }
       }
     }

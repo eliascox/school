@@ -7,6 +7,11 @@ import {
   listFirestoreCollectionAdmin,
   patchFirestoreDocumentAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  findTeacherForLoginAdmin,
+  isSupabaseAdminConfigured,
+} from '@/lib/supabaseServerAdmin';
+import { mintSupabaseSessionTokenForIdentity } from '@/lib/supabaseAuthBridge';
 import { checkOtpRequestRateLimit, normalizeBdPhone } from '@/lib/smsGatewayServer';
 import {
   cloudRefreshSetCookieHeader,
@@ -63,21 +68,32 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const teachers = await listFirestoreCollectionAdmin('teachers');
   const inputDigits = normalizeBdPhone(identifier);
   const lowerId = identifier.toLowerCase();
 
-  const found = teachers.find((t) => {
-    const tMobile = normalizeBdPhone(String(t.mobile || ''));
-    const tPhone = normalizeBdPhone(String(t.phone || ''));
-    const tId = String(t.id || '').toLowerCase();
-    const tEmail = String(t.email || '').toLowerCase();
-    return (
-      (inputDigits.length >= 10 && (tMobile === inputDigits || tPhone === inputDigits)) ||
-      (tId && tId === lowerId) ||
-      (tEmail && tEmail === lowerId)
-    );
-  });
+  let found: (Record<string, unknown> & { id: string }) | null | undefined =
+    isSupabaseAdminConfigured()
+      ? await findTeacherForLoginAdmin({
+          rawId: identifier,
+          lowerId,
+          mobileNorm: inputDigits,
+        })
+      : undefined;
+
+  if (found === undefined) {
+    const teachers = await listFirestoreCollectionAdmin('teachers');
+    found = teachers.find((t) => {
+      const tMobile = normalizeBdPhone(String(t.mobile || ''));
+      const tPhone = normalizeBdPhone(String(t.phone || ''));
+      const tId = String(t.id || '').toLowerCase();
+      const tEmail = String(t.email || '').toLowerCase();
+      return (
+        (inputDigits.length >= 10 && (tMobile === inputDigits || tPhone === inputDigits)) ||
+        (tId && tId === lowerId) ||
+        (tEmail && tEmail === lowerId)
+      );
+    });
+  }
 
   if (!found) {
     return NextResponse.json(
@@ -124,11 +140,15 @@ export async function POST(req: NextRequest) {
     }).catch(() => {});
   }
 
-  const customToken = createFirebaseCustomTokenAdmin(`teacher_${found.id}`, {
+  const teacherUid = `teacher_${found.id}`;
+  const teacherClaims = {
     role: 'teacher',
     teacherId: found.id,
     email_verified: true,
-  });
+  };
+  const customToken = isSupabaseAdminConfigured()
+    ? await mintSupabaseSessionTokenForIdentity(teacherUid, teacherClaims)
+    : createFirebaseCustomTokenAdmin(teacherUid, teacherClaims);
   const teacherRefresh = createCloudRefreshCookieValue({
     kind: 'teacher',
     id: String(found.id),

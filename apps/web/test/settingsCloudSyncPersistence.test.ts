@@ -142,17 +142,18 @@ describe('School Settings Permanent Cloud Firestore Sync & Zero-Wipe Guarantees'
 
   it('guards pullAllFromCloud and startLiveWorkspaceSync with shouldApplyCloudSettings + mergeCloudSettingsPreservingLocalPad and surfaces cloud warnings on Save', () => {
     const syncSrc = fs.readFileSync(
-      path.join(SRC_DIR, 'services', 'firebaseSyncService.ts'),
+      path.join(SRC_DIR, 'services', 'supabaseSyncService.ts'),
       'utf8',
     );
     expect(syncSrc).toContain('ALLOWED_SCHOOL_SETTINGS_KEYS');
     expect(syncSrc).toContain('mergeCloudSettingsPreservingLocalPad');
 
-    // pullAllFromCloud must guard settings pull instead of blindly overwriting local edits
-    const pullIdx = syncSrc.indexOf('public async pullAllFromCloud(');
-    const pullSnippet = syncSrc.slice(pullIdx, pullIdx + 1800);
-    expect(pullSnippet).toContain('shouldApplyCloudSettings(');
-    expect(pullSnippet).toContain('mergeCloudSettingsPreservingLocalPad(');
+    // tryPullWorkspaceFromServerBootstrap (invoked by pullAllFromCloud) must guard settings pull instead of blindly overwriting local edits
+    const bootIdx = syncSrc.indexOf('private async tryPullWorkspaceFromServerBootstrap(');
+    const bootSnippet = syncSrc.slice(bootIdx, bootIdx + 2400);
+    expect(bootSnippet).toContain('shouldApplyCloudSettings(');
+    expect(bootSnippet).toContain('mergeCloudSettingsPreservingLocalPad(');
+    expect(syncSrc.slice(syncSrc.indexOf('public async pullAllFromCloud('), syncSrc.indexOf('public async pullAllFromCloud(') + 1200)).toContain('tryPullWorkspaceFromServerBootstrap');
 
     const settingsPageSrc = fs.readFileSync(
       path.join(SRC_DIR, 'app', 'dashboard', 'settings', 'page.tsx'),

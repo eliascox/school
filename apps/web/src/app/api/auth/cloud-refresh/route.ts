@@ -5,6 +5,8 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import { getDocumentAdmin, isSupabaseAdminConfigured } from '@/lib/supabaseServerAdmin';
+import { mintSupabaseSessionTokenForIdentity } from '@/lib/supabaseAuthBridge';
 import {
   cloudRefreshClearCookieHeader,
   cloudRefreshSetCookieHeader,
@@ -61,10 +63,16 @@ export async function POST(req: NextRequest) {
 
   try {
     if (payload.kind === 'staff') {
-      const staffList = await listFirestoreCollectionAdmin('staff_accounts');
-      const acc = staffList.find(
-        (a) => String(a.id || '').trim().toLowerCase() === payload.id.toLowerCase()
-      );
+      let acc: (Record<string, unknown> & { id: string }) | null | undefined;
+      if (isSupabaseAdminConfigured()) {
+        const direct = await getDocumentAdmin('staff_accounts', payload.id);
+        acc = direct ? { ...direct, id: String(direct.id || payload.id) } : null;
+      } else {
+        const staffList = await listFirestoreCollectionAdmin('staff_accounts');
+        acc = staffList.find(
+          (a) => String(a.id || '').trim().toLowerCase() === payload.id.toLowerCase()
+        );
+      }
       const status = String(acc?.status || 'active').toLowerCase();
       if (!acc || acc.active === false || status !== 'active') {
         return fail(403, 'অ্যাকাউন্টটি সক্রিয় নেই।', true);
@@ -72,11 +80,14 @@ export async function POST(req: NextRequest) {
       const role = (['super_admin', 'admin', 'accounts'].includes(String(acc.role))
         ? String(acc.role)
         : 'teacher') as SessionRole;
-      const customToken = createFirebaseCustomTokenAdmin(`staff_${acc.id}`, {
+      const tokenClaims = {
         role,
         accountId: acc.id,
         email_verified: true,
-      });
+      };
+      const customToken = isSupabaseAdminConfigured()
+        ? await mintSupabaseSessionTokenForIdentity(`staff_${acc.id}`, tokenClaims)
+        : createFirebaseCustomTokenAdmin(`staff_${acc.id}`, tokenClaims);
       if (!customToken) return fail(503, 'ক্লাউড টোকেন তৈরি করা যায়নি।');
       const rotated = createCloudRefreshCookieValue({
         kind: 'staff',
@@ -98,19 +109,28 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const teachers = await listFirestoreCollectionAdmin('teachers');
-    const teacher = teachers.find(
-      (t) => String(t.id || '').trim().toLowerCase() === payload.id.toLowerCase()
-    );
+    let teacher: (Record<string, unknown> & { id: string }) | null | undefined;
+    if (isSupabaseAdminConfigured()) {
+      const direct = await getDocumentAdmin('teachers', payload.id);
+      teacher = direct ? { ...direct, id: String(direct.id || payload.id) } : null;
+    } else {
+      const teachers = await listFirestoreCollectionAdmin('teachers');
+      teacher = teachers.find(
+        (t) => String(t.id || '').trim().toLowerCase() === payload.id.toLowerCase()
+      );
+    }
     const tStatus = String(teacher?.status || 'active').toLowerCase();
     if (!teacher || ['inactive', 'disabled', 'suspended'].includes(tStatus)) {
       return fail(403, 'অ্যাকাউন্টটি সক্রিয় নেই।', true);
     }
-    const customToken = createFirebaseCustomTokenAdmin(`teacher_${teacher.id}`, {
+    const tClaims = {
       role: 'teacher',
       teacherId: teacher.id,
       email_verified: true,
-    });
+    };
+    const customToken = isSupabaseAdminConfigured()
+      ? await mintSupabaseSessionTokenForIdentity(`teacher_${teacher.id}`, tClaims)
+      : createFirebaseCustomTokenAdmin(`teacher_${teacher.id}`, tClaims);
     if (!customToken) return fail(503, 'ক্লাউড টোকেন তৈরি করা যায়নি।');
     const rotated = createCloudRefreshCookieValue({
       kind: 'teacher',

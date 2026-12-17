@@ -1,5 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { DESIGNATED_FIREBASE_ADMIN_UID, resolveFirebaseIdentity } from './firebaseAuthCore';
+import { isSupabaseAdminConfigured } from './supabaseServerAdmin';
+import { verifySupabaseBearerToken } from './supabaseAuthBridge';
 
 /** Public Firebase Web API key identifier for project bhsedu-e0906 (matches src/lib/firebase.ts). */
 export const DEFAULT_FIREBASE_WEB_API_KEY = 'AIzaSyAezcd-uTdee0jfTqMVKiwJuTcDvel-zUs';
@@ -43,6 +45,9 @@ export async function verifyFirebaseTokenViaRest(
 ): Promise<VerifiedFirebaseTokenResult> {
   if (!authHeader || typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
     return { valid: false, error: 'Missing Bearer token' };
+  }
+  if (!apiKey && isSupabaseAdminConfigured()) {
+    return verifySupabaseBearerToken(authHeader);
   }
   const idToken = authHeader.slice(7).trim();
   if (!idToken || idToken.length < 20) {

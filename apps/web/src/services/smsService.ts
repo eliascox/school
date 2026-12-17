@@ -1,8 +1,7 @@
 // ─── ENTERPRISE SMS GATEWAY SERVICE ──────────────────────────────────
 import { settingsService } from './settingsService';
-import { db, getActiveFirebaseIdToken, isFirebaseConfigured } from '../lib/firebase';
+import { getActiveFirebaseIdToken, isFirebaseConfigured } from '../lib/firebase';
 import { buildApiUrl, canSendAuthTokenToUrl } from '../lib/apiOrigin';
-import { doc, getDoc, setDoc, serverTimestamp, Firestore } from 'firebase/firestore';
 
 export interface GatewayPreset {
   apiKey: string;
@@ -286,46 +285,7 @@ class SMSService {
     this.saveConfig(normalizedConfig);
     const savedTo: string[] = ['local'];
 
-    // 1. Persist to Admin-Only Cloud Firestore (`sms_gateway/config`)
-    if (isFirebaseConfigured() && db) {
-      try {
-        const safeGateways: Record<string, GatewayPreset> = {};
-        if (normalizedConfig.savedGateways) {
-          for (const [key, preset] of Object.entries(normalizedConfig.savedGateways)) {
-            if (liveProviders.includes(key as SMSProviderType) && preset) {
-              safeGateways[key] = {
-                apiKey: String(preset.apiKey || '').trim(),
-                senderId: String(preset.senderId || '').trim(),
-                balance: Number.isFinite(Number(preset.balance)) ? Math.max(0, Number(preset.balance)) : 0,
-                ...(preset.providerUrl ? { providerUrl: String(preset.providerUrl).trim() } : {}),
-              };
-            }
-          }
-        }
-
-        const firestorePayload: Record<string, unknown> = {
-          provider: normalizedConfig.provider,
-          apiKey: normalizedConfig.apiKey,
-          senderId: normalizedConfig.senderId || '',
-          brandName: normalizedConfig.brandName || '',
-          customApiUrl: normalizedConfig.customApiUrl || '',
-          outboundProxyUrl: normalizedConfig.outboundProxyUrl || '',
-          outboundProxySecret: normalizedConfig.outboundProxySecret || '',
-          adminRecoveryPhone: normalizedConfig.adminRecoveryPhone || '',
-          balance: Number.isFinite(Number(normalizedConfig.balance)) ? Math.max(0, Number(normalizedConfig.balance)) : 0,
-          isMasking: Boolean(normalizedConfig.isMasking),
-          savedGateways: safeGateways,
-          updatedAt: serverTimestamp(),
-        };
-
-        await setDoc(doc(db as Firestore, 'sms_gateway', 'config'), firestorePayload, { merge: true });
-        savedTo.push('firestore');
-      } catch (err) {
-        console.warn('[SMSService] Cloud Firestore sms_gateway save skipped/failed:', err);
-      }
-    }
-
-    // 2. Also sync to Backend Server (`/api/sms-gateway`) when reachable with Admin Bearer token
+    // 1. Sync to Backend Server (`/api/sms-gateway`) & Supabase `sms_gateway/config` with Admin Bearer token
     if (typeof window !== 'undefined') {
       try {
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
@@ -353,7 +313,7 @@ class SMSService {
               }),
             });
             if (res.ok) {
-              savedTo.push('server');
+              savedTo.push('server', 'supabase');
             }
           }
         }
@@ -362,53 +322,43 @@ class SMSService {
       }
     }
 
-    const persistedToCloud = savedTo.includes('firestore') || savedTo.includes('server');
+    const persistedToCloud = savedTo.includes('server') || savedTo.includes('supabase');
     return {
       success: true,
       savedTo,
       message: persistedToCloud
         ? 'SMS গেটওয়ে API স্থায়ীভাবে ক্লাউড ভল্টে সংরক্ষিত হয়েছে! এখন সব ডিভাইস ও রিলোডে এটি অক্ষুণ্ণ থাকবে।'
-        : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে। স্থায়ী ক্লাউড সিঙ্কের জন্য অ্যাডমিন গুগল/ফায়ারবেস সেশন সক্রিয় রাখুন।',
+        : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে। স্থায়ী ক্লাউড সিঙ্কের জন্য অ্যাডমিন সেশন সক্রিয় রাখুন।',
     };
   }
 
-  // 2c. Load Permanent Gateway Config from Admin-Only Cloud Firestore (timeout-bounded)
-  async loadConfigFromCloud(timeoutMs: number = 4000): Promise<{
+  // 2c. Load Permanent Gateway Config from Cloud API (masked status sync)
+  async loadConfigFromCloud(): Promise<{
     loaded: boolean;
-    source: 'firestore' | 'local';
+    source: 'supabase' | 'local';
     config: SMSGatewayConfig;
   }> {
     const localConfig = this.getConfig();
-    if (!isFirebaseConfigured() || !db) {
+    if (!isFirebaseConfigured() || typeof window === 'undefined') {
       return { loaded: false, source: 'local', config: localConfig };
     }
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const snap = await new Promise<Awaited<ReturnType<typeof getDoc>>>((resolve, reject) => {
-        timer = setTimeout(() => reject(new Error('SMS config cloud fetch timed out')), Math.max(500, timeoutMs));
-        getDoc(doc(db as Firestore, 'sms_gateway', 'config')).then(resolve, reject);
-      });
-      if (!snap.exists()) {
-        return { loaded: false, source: 'local', config: localConfig };
+      const serverRes = await this.checkServerGatewayStatus(false);
+      if (serverRes?.success && serverRes.configured && serverRes.config?.provider) {
+        const merged: SMSGatewayConfig = {
+          ...localConfig,
+          provider: serverRes.config.provider as SMSProviderType,
+          senderId: serverRes.config.senderId || localConfig.senderId,
+          brandName: serverRes.config.brandName || localConfig.brandName,
+          outboundProxyUrl: serverRes.config.outboundProxyUrl ?? localConfig.outboundProxyUrl,
+          adminRecoveryPhone: serverRes.config.adminRecoveryPhone ?? localConfig.adminRecoveryPhone,
+        };
+        this.saveConfig(merged);
+        return { loaded: true, source: 'supabase', config: merged };
       }
-      const data = snap.data() as Partial<SMSGatewayConfig>;
-      if (!data.provider || data.provider === 'demo_mode') {
-        return { loaded: false, source: 'local', config: localConfig };
-      }
-      const merged: SMSGatewayConfig = {
-        ...localConfig,
-        ...data,
-        savedGateways: {
-          ...(localConfig.savedGateways || {}),
-          ...(data.savedGateways || {}),
-        },
-      };
-      this.saveConfig(merged);
-      return { loaded: true, source: 'firestore', config: merged };
+      return { loaded: false, source: 'local', config: localConfig };
     } catch {
       return { loaded: false, source: 'local', config: localConfig };
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
     }
   }
 

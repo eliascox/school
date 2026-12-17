@@ -87,6 +87,8 @@ export async function GET(req: NextRequest) {
       alumniArchive,
       sscTestimonials,
       smsGatewayDoc,
+      smsLogs,
+      auditLogs,
     ] = await Promise.all([
       isFinanceRole ? listFirestoreCollectionAdmin('teachers').catch(() => []) : Promise.resolve([]),
       isAdmin || isTeacher ? listFirestoreCollectionAdmin('teacher_leaves').catch(() => []) : Promise.resolve([]),
@@ -105,6 +107,8 @@ export async function GET(req: NextRequest) {
       isAdmin ? listFirestoreCollectionAdmin('alumni_archive').catch(() => []) : Promise.resolve([]),
       isAdmin ? listFirestoreCollectionAdmin('ssc_testimonials').catch(() => []) : Promise.resolve([]),
       isAdmin ? getFirestoreDocumentAdmin('sms_gateway', 'config').catch(() => null) : Promise.resolve(null),
+      isAdmin ? listFirestoreCollectionAdmin('sms_logs').catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('audit_logs').catch(() => []) : Promise.resolve([]),
     ]);
 
     // Strip teacher passwordHash for non-Admin (Accounts Payroll view only needs salary/name/designation)
@@ -117,7 +121,8 @@ export async function GET(req: NextRequest) {
     });
 
     // Scope leaves strictly to the authenticated teacher when role === 'teacher'
-    const teacherIdHint = req.nextUrl.searchParams.get('teacherId') || '';
+    const claimTid = String((verified as { teacherId?: string }).teacherId || '').trim();
+    const teacherIdHint = claimTid || req.nextUrl.searchParams.get('teacherId') || '';
     const teacherLeaves = isAdmin
       ? rawLeaves
       : rawLeaves.filter((lv) => {
@@ -190,6 +195,8 @@ export async function GET(req: NextRequest) {
           libraryLoans,
           alumniArchive,
           sscTestimonials,
+          smsLogs,
+          auditLogs,
         },
       },
       { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }

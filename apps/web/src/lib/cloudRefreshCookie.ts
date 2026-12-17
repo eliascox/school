@@ -24,6 +24,15 @@ export interface CloudRefreshPayload {
 }
 
 function signingKey(): Buffer | null {
+  const explicitSecret = (
+    process.env.CLOUD_REFRESH_COOKIE_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
+  if (explicitSecret.length >= 16) {
+    return createHash('sha256').update(`sms-cloud-refresh-sb:${explicitSecret}`).digest();
+  }
   const sa = parseServiceAccountFromEnv();
   if (!sa) return null;
   return createHash('sha256').update(`sms-cloud-refresh:${sa.privateKey}`).digest();

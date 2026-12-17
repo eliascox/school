@@ -11,6 +11,10 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  findVerificationRecordAdmin,
+  isSupabaseAdminConfigured,
+} from '@/lib/supabaseServerAdmin';
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
@@ -59,7 +63,35 @@ export async function GET(req: NextRequest) {
       codeLower.startsWith('trx-') ||
       codeLower.startsWith('pg-');
 
-    // 1. Check Fee Receipt if receipt-like
+    if (isSupabaseAdminConfigured()) {
+      const found = await findVerificationRecordAdmin({
+        code,
+        codeLower,
+        looksLikeReceipt,
+      });
+      if (found) {
+        return NextResponse.json(
+          {
+            success: true,
+            kind: found.kind,
+            record:
+              found.kind === 'receipt'
+                ? sanitizeVerifiedReceipt(found.record)
+                : sanitizeVerifiedCertificate(found.record),
+          },
+          { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+        );
+      }
+      return NextResponse.json(
+        {
+          success: false,
+          found: false,
+          error: 'No verified record found for this code.',
+        },
+        { status: 404, headers: cors }
+      );
+    }
+    // 1. Check Fee Receipt if receipt-like (legacy/mock fallback)
     if (looksLikeReceipt) {
       const directTx = await getFirestoreDocumentAdmin('fee_payment_transactions', safeDocId);
       if (directTx) {

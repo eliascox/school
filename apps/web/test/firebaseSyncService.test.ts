@@ -48,16 +48,16 @@ describe('firebaseSyncService Unit Tests', () => {
     localStorage.clear();
   });
 
-  it('verifies that Firebase is properly configured with project bhsedu-e0906', () => {
+  it('verifies that Supabase Cloud is properly configured with project jwwtfpshjngmdlhyfbyd', () => {
     expect(isFirebaseConfigured()).toBe(true);
-    expect(firebaseConfig.projectId).toBe('bhsedu-e0906');
-    expect(firebaseConfig.authDomain).toContain('bhsedu-e0906.firebaseapp.com');
+    expect(firebaseConfig.projectId).toBe('jwwtfpshjngmdlhyfbyd');
+    expect(firebaseConfig.authDomain).toContain('jwwtfpshjngmdlhyfbyd.supabase.co');
   });
 
-  it('retrieves live status matching configured project', () => {
+  it('retrieves live status matching configured Supabase project', () => {
     const status = firebaseSyncService.getStatus();
     expect(status.isConfigured).toBe(true);
-    expect(status.projectId).toBe('bhsedu-e0906');
+    expect(status.projectId).toBe('jwwtfpshjngmdlhyfbyd');
   });
 
   it('allows safe local student mutations without throwing network errors', () => {

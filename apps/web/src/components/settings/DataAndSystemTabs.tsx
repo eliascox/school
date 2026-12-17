@@ -31,6 +31,7 @@ import DisasterRecoveryPanel from '@/components/DisasterRecoveryPanel';
 import { SecurityDeleteModal } from '@/components/SecurityDeleteModal';
 import FirebaseCloudSyncPanel from '@/components/dashboard/FirebaseCloudSyncPanel';
 import { backupService, BackupValidationResult } from '@/services/backupService';
+import { getActiveFirebaseIdToken } from '@/lib/firebase';
 import { AppLanguage } from '@/services/languageService';
 import {
   SchoolSettings,
@@ -64,6 +65,16 @@ export function DataSettingsTab({
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [showSecurityDeleteModal, setShowSecurityDeleteModal] = useState(false);
+  const [isMigratingSupabase, setIsMigratingSupabase] = useState(false);
+  const [migrationReport, setMigrationReport] = useState<{
+    sourceLabel: string;
+    totalSourceRecords: number;
+    totalMigratedRecords: number;
+    offloadedAssetsCount: number;
+    verifiedZeroLoss: boolean;
+    sourceCounts: Record<string, number>;
+    migratedCounts: Record<string, number>;
+  } | null>(null);
 
   const refreshBackupStats = useCallback(() => {
     if (typeof window !== 'undefined') {
@@ -175,6 +186,99 @@ export function DataSettingsTab({
     refreshBackupStats();
   };
 
+  const runSupabaseZeroLossMigration = async (payload: Record<string, unknown>, sourceLabel: string) => {
+    setIsMigratingSupabase(true);
+    setMigrationReport(null);
+    try {
+      const token = await getActiveFirebaseIdToken();
+      if (!token) {
+        const msg = 'Supabase মাইগ্রেশন চালাতে উপরে থাকা Supabase ক্লাউড সাইন-ইন বক্স থেকে Super Admin ইমেইল দিয়ে সাইন-ইন করুন।';
+        setBackupAlert({ type: 'error', message: msg });
+        showToast(msg, 'warning');
+        return;
+      }
+
+      const res = await fetch('/api/workspace/migrate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ...payload, sourceLabel }),
+      });
+
+      const json = (await res.json()) as {
+        success?: boolean;
+        error?: string;
+        sourceLabel?: string;
+        totalSourceRecords?: number;
+        totalMigratedRecords?: number;
+        offloadedAssetsCount?: number;
+        verifiedZeroLoss?: boolean;
+        sourceCounts?: Record<string, number>;
+        migratedCounts?: Record<string, number>;
+      };
+
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || `HTTP ${res.status}`);
+      }
+
+      setMigrationReport({
+        sourceLabel: json.sourceLabel || sourceLabel,
+        totalSourceRecords: json.totalSourceRecords || 0,
+        totalMigratedRecords: json.totalMigratedRecords || 0,
+        offloadedAssetsCount: json.offloadedAssetsCount || 0,
+        verifiedZeroLoss: Boolean(json.verifiedZeroLoss),
+        sourceCounts: json.sourceCounts || {},
+        migratedCounts: json.migratedCounts || {},
+      });
+
+      const okMsg = `Supabase জিরো-লস মাইগ্রেশন সম্পন্ন (${json.totalMigratedRecords}/${json.totalSourceRecords} রেকর্ড, Storage মিডিয়া: ${json.offloadedAssetsCount}টি)।`;
+      setBackupAlert({ type: 'success', message: okMsg });
+      showToast(okMsg, 'success');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'মাইগ্রেশন ব্যর্থ হয়েছে।';
+      setBackupAlert({ type: 'error', message: `Supabase মাইগ্রেশন ত্রুটি: ${msg}` });
+      showToast(msg, 'error');
+    } finally {
+      setIsMigratingSupabase(false);
+    }
+  };
+
+  const handleMigrateCurrentBrowserToSupabase = async () => {
+    if (typeof window === 'undefined') return;
+    const fullDump: Record<string, unknown> = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && !key.startsWith('next-') && !key.startsWith('webpack')) {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        try {
+          fullDump[key] = JSON.parse(raw);
+        } catch {
+          fullDump[key] = raw;
+        }
+      }
+    }
+    await runSupabaseZeroLossMigration({ data: fullDump }, 'current_browser_localstorage');
+  };
+
+  const handleMigrateBackupFileToSupabase = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || '{}')) as Record<string, unknown>;
+        await runSupabaseZeroLossMigration(parsed, `file:${file.name}`);
+      } catch {
+        setBackupAlert({ type: 'error', message: 'বৈধ JSON ব্যাকআপ ফাইল পড়া যায়নি।' });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
   return (
     <div className="space-y-5">
       {backupAlert && (
@@ -229,6 +333,84 @@ export function DataSettingsTab({
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </div>
+
+      {/* Zero-Data-Loss Supabase Migration Wizard */}
+      <SettingsCard
+        id="section-supabase-migration"
+        title="Supabase জিরো-লস ডেটা স্থানান্তর উইজার্ড"
+        subtitle="বর্তমান ব্রাউজার বা পুরনো JSON ব্যাকআপ/Firestore এক্সপোর্ট থেকে ১টিও শিক্ষার্থী, স্বাক্ষর বা নম্বর না হারিয়ে সরাসরি Supabase PostgreSQL ও Storage-এ স্থানান্তর করুন"
+        icon={<Sparkles className="w-4.5 h-4.5" />}
+        iconBg="bg-emerald-50 dark:bg-emerald-950/60"
+        iconColor="text-emerald-600 dark:text-emerald-400"
+        badge={
+          <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-full text-[11px] font-black shrink-0">
+            Zero Data Loss
+          </span>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={handleMigrateCurrentBrowserToSupabase}
+            disabled={isMigratingSupabase}
+            className="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+          >
+            <Zap className={`w-4 h-4 ${isMigratingSupabase ? 'animate-spin' : ''}`} />
+            <span>
+              {isMigratingSupabase
+                ? 'Supabase-এ স্থানান্তর হচ্ছে...'
+                : 'বর্তমান ব্রাউজার → Supabase মাইগ্রেশন'}
+            </span>
+          </button>
+
+          <label className="px-4 py-3 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer">
+            <Upload className="w-4 h-4" />
+            <span>ব্যাকআপ .json ফাইল → Supabase আপলোড</span>
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={handleMigrateBackupFileToSupabase}
+              disabled={isMigratingSupabase}
+              className="hidden"
+            />
+          </label>
+        </div>
+
+        {migrationReport && (
+          <div className="mt-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-emerald-200 dark:border-emerald-800 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-black text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {migrationReport.verifiedZeroLoss
+                    ? '১০০% জিরো-লস যাচাই সম্পন্ন (Source == Target)'
+                    : 'মাইগ্রেশন রিপোর্ট'}
+                </span>
+              </div>
+              <span className="font-mono font-bold text-slate-600 dark:text-slate-300">
+                মোট: {migrationReport.totalMigratedRecords}/{migrationReport.totalSourceRecords} • Storage:{' '}
+                {migrationReport.offloadedAssetsCount} ফাইল
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {Object.entries(migrationReport.sourceCounts).map(([tableName, srcCount]) => (
+                <div
+                  key={tableName}
+                  className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+                >
+                  <span className="font-mono text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">
+                    {tableName}
+                  </span>
+                  <span className="font-mono text-[11px] font-black text-emerald-700 dark:text-emerald-400 shrink-0">
+                    {migrationReport.migratedCounts[tableName] ?? 0}/{srcCount}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </SettingsCard>
 
       {/* Complete Database JSON Backup */}
       <SettingsCard

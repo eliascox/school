@@ -1,6 +1,6 @@
 'use client';
 
-import { auth } from '@/lib/firebase';
+import { getActiveSupabaseAccessToken } from '@/lib/supabaseClient';
 import { buildApiUrl } from '@/lib/apiOrigin';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import { settingsService } from './settingsService';
@@ -99,12 +99,7 @@ function writeLocalRecords(records: LocalStaffAccountRecord[]): void {
 }
 
 async function getFirebaseBearerToken(): Promise<string | null> {
-  try {
-    if (!auth?.currentUser) return null;
-    return await auth.currentUser.getIdToken();
-  } catch {
-    return null;
-  }
+  return getActiveSupabaseAccessToken();
 }
 
 function getApiEndpoint(): string {

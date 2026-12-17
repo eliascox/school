@@ -8,6 +8,11 @@ import {
   setFirestoreDocumentAdmin,
   type FirestoreAdminBatchWriteOp,
 } from '@/lib/firebaseServerAdmin';
+import {
+  isSupabaseAdminConfigured,
+  offloadPayloadAssetsToStorageAdmin,
+} from '@/lib/supabaseServerAdmin';
+import { supabaseConfig } from '@/lib/supabaseClient';
 
 const ADMIN_ALL_COLLECTIONS = new Set([
   'settings',
@@ -16,7 +21,10 @@ const ADMIN_ALL_COLLECTIONS = new Set([
   'teachers',
   'classes',
   'notices',
+  'exam_setup',
+  'curriculum_subjects',
   'academic_data',
+  'result_views',
   'workspace_config',
   'exam_marks',
   'attendance_records',
@@ -36,8 +44,16 @@ const ADMIN_ALL_COLLECTIONS = new Set([
   'homework_assignments',
   'library_books',
   'library_loans',
+  'transport_routes',
+  'hostel_allocations',
   'alumni_archive',
   'ssc_testimonials',
+  'sms_gateway',
+  'sms_logs',
+  'audit_logs',
+  'fcm_tokens',
+  'system_health',
+  '_system_health',
 ]);
 
 const ACCOUNTS_WRITABLE_COLLECTIONS = new Set([
@@ -82,6 +98,7 @@ function canRoleMutate(params: {
 
   if (isAccounts) {
     if (ACCOUNTS_WRITABLE_COLLECTIONS.has(collection)) return true;
+    if (collection === 'audit_logs' && action !== 'delete') return true;
     if (collection === 'workspace_config' && (docId === 'finance_config' || docId === 'payroll_profiles') && action !== 'delete') {
       return true;
     }
@@ -94,6 +111,10 @@ function canRoleMutate(params: {
 
   if (isTeacher) {
     if (TEACHER_WRITABLE_COLLECTIONS.has(collection)) return true;
+    if (collection === 'audit_logs' && action !== 'delete') return true;
+    if (collection === 'notices' || collection === 'certificates' || collection === 'routine_substitutions' || collection === 'library_books' || collection === 'library_loans') {
+      return action !== 'delete';
+    }
     if (collection === 'academic_data' && docId === 'omr_store' && action !== 'delete') return true;
     return false;
   }
@@ -171,7 +192,8 @@ export async function POST(req: NextRequest) {
       }
       const opType: 'set' | 'patch' = body.replace ? 'set' : 'patch';
       const nowDate = new Date();
-      const schoolId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'bhsedu-e0906';
+      const schoolId = supabaseConfig.projectId || 'baraitalihs';
+      const offloadMedia = isSupabaseAdminConfigured();
       const batchOps: FirestoreAdminBatchWriteOp[] = [];
 
       for (const item of items) {
@@ -198,12 +220,17 @@ export async function POST(req: NextRequest) {
             { status: 403, headers: cors }
           );
         }
+        let cleanData = (item.data || {}) as Record<string, unknown>;
+        if (offloadMedia) {
+          const offloaded = await offloadPayloadAssetsToStorageAdmin(collection, safeId, cleanData);
+          cleanData = offloaded.payload;
+        }
         batchOps.push({
           type: opType,
           collection,
           docId: safeId,
           fields: {
-            ...(item.data || {}),
+            ...cleanData,
             updatedAt: nowDate,
             schoolId,
           },
@@ -298,10 +325,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: ok }, { status: ok ? 200 : 502, headers: cors });
     }
 
+    let rawData = (body.data || {}) as Record<string, unknown>;
+    if (isSupabaseAdminConfigured()) {
+      const offloaded = await offloadPayloadAssetsToStorageAdmin(collection, docId, rawData);
+      rawData = offloaded.payload;
+    }
     const payload = {
-      ...(body.data || {}),
+      ...rawData,
       updatedAt: new Date(),
-      schoolId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'bhsedu-e0906',
+      schoolId: supabaseConfig.projectId || 'baraitalihs',
     };
     const ok =
       action === 'set' || body.replace

@@ -9,6 +9,10 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  getPublicStudentCountsAdmin,
+  isSupabaseAdminConfigured,
+} from '@/lib/supabaseServerAdmin';
 
 function normalizeGradeBucket(raw: unknown, rawBn?: unknown): '6th' | '7th' | '8th' | '9th' | '10th' | null {
   const combined = `${String(raw ?? '')} ${String(rawBn ?? '')}`.toLowerCase();
@@ -80,11 +84,13 @@ export async function GET(req: NextRequest) {
       staleOnError: true,
       throwOnQuota: true,
     };
-    const [settingsDoc, landingDoc, studentDocs, teacherDocs, noticeDocs, classDocs] =
+    const useSqlCounts = isSupabaseAdminConfigured();
+    const [settingsDoc, landingDoc, sqlCounts, studentDocs, teacherDocs, noticeDocs, classDocs] =
       await Promise.all([
         getFirestoreDocumentAdmin('settings', 'general', readOpts),
         getFirestoreDocumentAdmin('landing_page', 'published', readOpts),
-        listFirestoreCollectionAdmin('students', readOpts),
+        useSqlCounts ? getPublicStudentCountsAdmin() : Promise.resolve(null),
+        useSqlCounts ? Promise.resolve([]) : listFirestoreCollectionAdmin('students', readOpts),
         listFirestoreCollectionAdmin('teachers', readOpts),
         listFirestoreCollectionAdmin('notices', readOpts),
         listFirestoreCollectionAdmin('classes', readOpts),
@@ -95,28 +101,32 @@ export async function GET(req: NextRequest) {
       settingsDoc && typeof settingsDoc === 'object' ? (settingsDoc as Record<string, unknown>) : null
     );
 
-    // 2. Real-time student counts (class-by-class + total) — ZERO student PII exposed!
-    const countsByGrade: Record<'6th' | '7th' | '8th' | '9th' | '10th', number> = {
-      '6th': 0,
-      '7th': 0,
-      '8th': 0,
-      '9th': 0,
-      '10th': 0,
-    };
-    const genderCounts = { boys: 0, girls: 0 };
+    // 2. Real-time student counts (SQL aggregate RPC on Supabase, or in-memory bucket count in tests)
+    const countsByGrade: Record<'6th' | '7th' | '8th' | '9th' | '10th', number> = sqlCounts
+      ? { ...sqlCounts.countsByGrade }
+      : {
+          '6th': 0,
+          '7th': 0,
+          '8th': 0,
+          '9th': 0,
+          '10th': 0,
+        };
+    const genderCounts = sqlCounts ? { ...sqlCounts.genderCounts } : { boys: 0, girls: 0 };
 
-    for (const st of studentDocs) {
-      const bucket = normalizeGradeBucket(st.grade, st.gradeBn);
-      if (bucket) countsByGrade[bucket]++;
-      const g = String(st.gender || '').toLowerCase();
-      if (g.includes('fem') || g.includes('মহিলা') || g.includes('ছাত্রী') || g.includes('মেয়ে') || g.includes('নারী')) {
-        genderCounts.girls++;
-      } else if (g) {
-        genderCounts.boys++;
+    if (!sqlCounts) {
+      for (const st of studentDocs) {
+        const bucket = normalizeGradeBucket(st.grade, st.gradeBn);
+        if (bucket) countsByGrade[bucket]++;
+        const g = String(st.gender || '').toLowerCase();
+        if (g.includes('fem') || g.includes('মহিলা') || g.includes('ছাত্রী') || g.includes('মেয়ে') || g.includes('নারী')) {
+          genderCounts.girls++;
+        } else if (g) {
+          genderCounts.boys++;
+        }
       }
     }
 
-    const totalStudents = studentDocs.length;
+    const totalStudents = sqlCounts ? sqlCounts.totalStudents : studentDocs.length;
     const liveClassStats = GRADE_META.map((m) => ({
       id: m.id,
       className: m.className,
@@ -191,7 +201,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        source: 'firestore-server-live',
+        source: isSupabaseAdminConfigured() ? 'supabase-postgres-live' : 'firestore-server-live',
         fetchedAt: new Date().toISOString(),
         settings: cleanSettings,
         landingConfig: optimizedLanding,

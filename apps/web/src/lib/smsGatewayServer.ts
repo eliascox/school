@@ -378,8 +378,24 @@ export async function detectServerOutboundIp(
 }
 
 export function resolveOtpSigningSecret(gatewayApiKey?: string): string {
-  const explicit = (process.env.OTP_SIGNING_SECRET || process.env.PAYMENT_GATEWAY_SECRET || '').trim();
+  const explicit = (
+    process.env.OTP_SIGNING_SECRET ||
+    process.env.CLOUD_REFRESH_COOKIE_SECRET ||
+    process.env.PAYMENT_GATEWAY_SECRET ||
+    ''
+  ).trim();
   if (explicit.length >= 16) return explicit;
+
+  const sbSecret = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SECRET_KEY ||
+    ''
+  ).trim();
+  if (sbSecret.length >= 16) {
+    return createHash('sha256')
+      .update(`schoolpro-otp-sb-v1:${sbSecret}`, 'utf8')
+      .digest('hex');
+  }
 
   const sa = parseServiceAccountFromEnv();
   if (sa?.privateKey) {

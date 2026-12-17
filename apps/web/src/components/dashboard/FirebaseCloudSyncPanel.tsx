@@ -106,7 +106,7 @@ export default function FirebaseCloudSyncPanel() {
     const cleanEmail = authEmail.trim();
     if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
       const msg =
-        'এটি লোকাল "admin" নয় — অনুগ্রহ করে Firebase Authentication-এ নিবন্ধিত সম্পূর্ণ অ্যাডমিন ইমেইল (যেমন: yourname@gmail.com) লিখুন।';
+        'এটি লোকাল "admin" নয় — অনুগ্রহ করে Supabase Auth-এ নিবন্ধিত সম্পূর্ণ অ্যাডমিন ইমেইল (যেমন: yourname@gmail.com) লিখুন।';
       setAuthFeedback({ success: false, message: msg });
       showToast(msg, 'error');
       return;
@@ -155,7 +155,7 @@ export default function FirebaseCloudSyncPanel() {
     await firebaseSyncService.signOutCloudAdmin();
     setAuthFeedback(null);
     setTestResult(null);
-    showToast('Firebase ক্লাউড অ্যাকাউন্ট থেকে সাইন-আউট করা হয়েছে।', 'info');
+    showToast('Supabase ক্লাউড অ্যাকাউন্ট থেকে সাইন-আউট করা হয়েছে।', 'info');
   };
 
   const handleSubscribePush = async () => {
@@ -192,7 +192,7 @@ export default function FirebaseCloudSyncPanel() {
   const handleUploadAll = async () => {
     if (!(await confirmDialog({
       title: 'ক্লাউডে আপলোড নিশ্চিতকরণ',
-      message: `আপনি কি লোকাল ডিভাইসের সকল ডাটা (${localStudentCount} জন শিক্ষার্থী ও সেটিংস) গুগল ক্লাউড ফায়ারবেসে আপলোড করতে চান?`,
+      message: `আপনি কি লোকাল ডিভাইসের সকল ডাটা (${localStudentCount} জন শিক্ষার্থী ও সেটিংস) Supabase ক্লাউড ডেটাবেজে আপলোড করতে চান?`,
       confirmLabel: 'আপলোড করুন',
     }))) {
       return;
@@ -287,7 +287,7 @@ export default function FirebaseCloudSyncPanel() {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                Google Firebase ক্লাউড ডাটাবেজ
+                Supabase PostgreSQL ক্লাউড ডাটাবেজ
               </h3>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
@@ -295,7 +295,7 @@ export default function FirebaseCloudSyncPanel() {
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              প্রজেক্ট: <strong className="font-mono text-sky-600 dark:text-sky-400">{status.projectId}</strong> • ক্লাউড ফায়ারস্টোর লাইভ সিঙ্ক
+              প্রজেক্ট: <strong className="font-mono text-sky-600 dark:text-sky-400">{status.projectId}</strong> • PostgreSQL + Realtime লাইভ সিঙ্ক
             </p>
           </div>
         </div>
@@ -350,7 +350,7 @@ export default function FirebaseCloudSyncPanel() {
             <p className="text-xs font-bold text-sky-900 dark:text-sky-200">
               {rememberedUser
                 ? `সংরক্ষিত ক্লাউড সেশন পুনরায় যুক্ত হচ্ছে (${rememberedUser.email || rememberedUser.uid})...`
-                : 'Firebase ক্লাউড সেশন যাচাই হচ্ছে...'}
+                : 'Supabase ক্লাউড সেশন যাচাই হচ্ছে...'}
             </p>
           </div>
         ) : (
@@ -361,10 +361,10 @@ export default function FirebaseCloudSyncPanel() {
               </div>
               <div>
                 <h4 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-                  Firebase ক্লাউড সাইন-ইন (পারমিশনের জন্য প্রয়োজনীয়)
+                  Supabase ক্লাউড সাইন-ইন (পারমিশনের জন্য প্রয়োজনীয়)
                 </h4>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  শিক্ষার্থী ও ক্লাউড ডাটা সিঙ্ক করতে আপনার Firebase Authentication-এর অ্যাডমিন Email (লোকাল <code className="font-mono font-bold">admin</code> নয়) ও Password দিয়ে একবার সাইন-ইন করুন।
+                  শিক্ষার্থী ও ক্লাউড ডাটা সিঙ্ক করতে আপনার Supabase Auth-এর অ্যাডমিন Email (লোকাল <code className="font-mono font-bold">admin</code> নয়) ও Password দিয়ে একবার সাইন-ইন করুন।
                 </p>
               </div>
             </div>
@@ -383,7 +383,7 @@ export default function FirebaseCloudSyncPanel() {
                 data-form-type="other"
                 value={authEmail}
                 onChange={(e) => setAuthEmail(e.target.value)}
-                placeholder="Firebase অ্যাডমিন Email (যেমন: school@gmail.com)"
+                placeholder="Supabase অ্যাডমিন Email (যেমন: school@gmail.com)"
                 required
                 className="sm:col-span-5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
@@ -398,7 +398,7 @@ export default function FirebaseCloudSyncPanel() {
                   data-form-type="other"
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="Firebase অ্যাডমিন Password"
+                  placeholder="Supabase অ্যাডমিন Password"
                   required
                   className="w-full px-3.5 py-2.5 pr-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
@@ -510,7 +510,7 @@ export default function FirebaseCloudSyncPanel() {
               <span>লোকাল ডাটা ক্লাউডে আপলোড করুন</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              আপনার কম্পিউটার বা মোবাইলে থাকা শিক্ষার্থী, প্রতিষ্ঠান সেটিংস ও ক্লাস ডাটা এক ক্লিকে গুগল ক্লাউড ফায়ারবেসে পাঠিয়ে দিন। এরপর অন্য যেকোনো ডিভাইস থেকে এটি পাওয়া যাবে।
+              আপনার কম্পিউটার বা মোবাইলে থাকা শিক্ষার্থী, প্রতিষ্ঠান সেটিংস ও ক্লাস ডাটা এক ক্লিকে Supabase PostgreSQL ক্লাউডে পাঠিয়ে দিন। এরপর অন্য যেকোনো ডিভাইস থেকে এটি পাওয়া যাবে।
             </p>
           </div>
 
@@ -558,7 +558,7 @@ export default function FirebaseCloudSyncPanel() {
               <span>ক্লাউড থেকে ডাটা পুনরুদ্ধার / সিঙ্ক করুন</span>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              নতুন ল্যাপটপ, ফোন বা অন্য কোনো ব্রাউজার খুললে গুগল ফায়ারবেস ক্লাউড থেকে সর্বশেষ ডাটা নামিয়ে এনে এই ডিভাইসে তাৎক্ষণিক সক্রিয় করুন।
+              নতুন ল্যাপটপ, ফোন বা অন্য কোনো ব্রাউজার খুললে Supabase PostgreSQL ক্লাউড থেকে সর্বশেষ ডাটা নামিয়ে এনে এই ডিভাইসে তাৎক্ষণিক সক্রিয় করুন।
             </p>
           </div>
 

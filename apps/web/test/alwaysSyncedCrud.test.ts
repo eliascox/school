@@ -102,8 +102,12 @@ describe('Always-Synced Cloud Operations — Offline Retry Queue, 4-Role Session
     const srcRoot = path.join(process.cwd(), 'src');
 
     const firebaseTs = fs.readFileSync(path.join(srcRoot, 'lib', 'firebase.ts'), 'utf8');
-    expect(firebaseTs).toContain('ignoreUndefinedProperties: true');
-    expect(firebaseTs).toContain('authStateReady');
+    expect(firebaseTs).toContain('isSupabaseConfigured');
+    expect(firebaseTs).toContain('getActiveSupabaseAccessToken');
+
+    const supabaseClientTs = fs.readFileSync(path.join(srcRoot, 'lib', 'supabaseClient.ts'), 'utf8');
+    expect(supabaseClientTs).toContain('createClient');
+    expect(supabaseClientTs).toContain('persistSession: isBrowser');
 
     // Verify studentService.updateStudent no longer overwrites cloud with pre-edit all[index]
     const studentSvc = fs.readFileSync(path.join(srcRoot, 'services', 'studentService.ts'), 'utf8');

@@ -1,4 +1,42 @@
 import { createSign } from 'node:crypto';
+import {
+  commitBatchAdmin,
+  deleteDocumentAdmin,
+  findOnlineApplicationsByQueryAdmin,
+  findStaffAccountForLoginAdmin,
+  findStudentForPublicResultAdmin,
+  findTeacherForLoginAdmin,
+  findVerificationRecordAdmin,
+  getDocumentAdmin,
+  getPublicStudentCountsAdmin,
+  incrementResultViewCountersAdmin,
+  invalidateSupabaseReadCache,
+  isSupabaseAdminConfigured,
+  listCohortStudentsAdmin,
+  listCollectionAdmin,
+  listExamMarksByGradeAdmin,
+  offloadPayloadAssetsToStorageAdmin,
+  patchDocumentAdmin,
+  setDocumentAdmin,
+} from './supabaseServerAdmin';
+import {
+  mintSupabaseSessionTokenForIdentity,
+  updateSupabaseAuthPasswordAdmin,
+} from './supabaseAuthBridge';
+
+export {
+  findOnlineApplicationsByQueryAdmin,
+  findStaffAccountForLoginAdmin,
+  findStudentForPublicResultAdmin,
+  findTeacherForLoginAdmin,
+  findVerificationRecordAdmin,
+  getPublicStudentCountsAdmin,
+  incrementResultViewCountersAdmin,
+  isSupabaseAdminConfigured,
+  listCohortStudentsAdmin,
+  listExamMarksByGradeAdmin,
+  offloadPayloadAssetsToStorageAdmin,
+};
 
 export interface FirebaseServiceAccount {
   projectId: string;
@@ -63,7 +101,7 @@ export function parseServiceAccountFromEnv(
 }
 
 export function isServiceAccountConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return parseServiceAccountFromEnv(env) !== null;
+  return isSupabaseAdminConfigured(env) || parseServiceAccountFromEnv(env) !== null;
 }
 
 export async function getGoogleAccessToken(
@@ -250,6 +288,7 @@ function setBoundedCacheEntry<T>(
 }
 
 export function invalidateFirestoreReadCache(collection?: string, docId?: string) {
+  invalidateSupabaseReadCache(collection, docId);
   if (!collection) {
     docReadCache.clear();
     colReadCache.clear();
@@ -273,8 +312,12 @@ export async function getFirestoreDocumentAdmin(
   fetchFnOrOptions: typeof fetch | FirestoreReadOptions = fetch,
   maybeOptions?: FirestoreReadOptions
 ): Promise<Record<string, unknown> | null> {
-  const fetchFn = typeof fetchFnOrOptions === 'function' ? fetchFnOrOptions : fetch;
+  const hasCustomFetch = typeof fetchFnOrOptions === 'function' && fetchFnOrOptions !== fetch;
   const options = typeof fetchFnOrOptions === 'function' ? maybeOptions : fetchFnOrOptions;
+  if (!hasCustomFetch && isSupabaseAdminConfigured()) {
+    return getDocumentAdmin(collection, docId, options);
+  }
+  const fetchFn = typeof fetchFnOrOptions === 'function' ? fetchFnOrOptions : fetch;
   const cacheKey = `${collection}/${docId}`;
   const cacheTtlMs = options?.cacheTtlMs && options.cacheTtlMs > 0 ? options.cacheTtlMs : 0;
   const staleOnError = options?.staleOnError ?? true;
@@ -330,6 +373,7 @@ export async function listFirestoreCollectionAdmin(
   fetchFnOrOptions: typeof fetch | (FirestoreReadOptions & { maxPages?: number }) = fetch,
   maxPagesOrOptions: number | FirestoreReadOptions = 6
 ): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const hasCustomFetch = typeof fetchFnOrOptions === 'function' && fetchFnOrOptions !== fetch;
   const fetchFn = typeof fetchFnOrOptions === 'function' ? fetchFnOrOptions : fetch;
   const options: (FirestoreReadOptions & { maxPages?: number }) | undefined =
     typeof fetchFnOrOptions === 'function'
@@ -341,6 +385,9 @@ export async function listFirestoreCollectionAdmin(
     typeof maxPagesOrOptions === 'number'
       ? maxPagesOrOptions
       : options?.maxPages ?? 6;
+  if (!hasCustomFetch && isSupabaseAdminConfigured()) {
+    return listCollectionAdmin(collection, { ...options, maxPages });
+  }
   const cacheTtlMs = options?.cacheTtlMs && options.cacheTtlMs > 0 ? options.cacheTtlMs : 0;
   const staleOnError = options?.staleOnError ?? true;
   const cached = colReadCache.get(collection);
@@ -413,6 +460,9 @@ export async function setFirestoreDocumentAdmin(
   fields: Record<string, unknown>,
   fetchFn: typeof fetch = fetch
 ): Promise<boolean> {
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    return setDocumentAdmin(collection, docId, fields);
+  }
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) return false;
 
@@ -443,6 +493,9 @@ export async function patchFirestoreDocumentAdmin(
   fields: Record<string, unknown>,
   fetchFn: typeof fetch = fetch
 ): Promise<boolean> {
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    return patchDocumentAdmin(collection, docId, fields);
+  }
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) return false;
 
@@ -476,6 +529,9 @@ export async function deleteFirestoreDocumentAdmin(
   docId: string,
   fetchFn: typeof fetch = fetch
 ): Promise<boolean> {
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    return deleteDocumentAdmin(collection, docId);
+  }
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) return false;
 
@@ -515,6 +571,9 @@ export async function commitFirestoreBatchAdmin(
 ): Promise<{ ok: boolean; committed: number; error?: string }> {
   if (!Array.isArray(ops) || ops.length === 0) {
     return { ok: true, committed: 0 };
+  }
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    return commitBatchAdmin(ops);
   }
 
   const token = await getGoogleAccessToken(undefined, fetchFn);
@@ -601,6 +660,31 @@ export async function incrementFirestoreCountersAdmin(
   serverTimestampFields: string[] = ['updatedAt'],
   fetchFn: typeof fetch = fetch
 ): Promise<{ ok: boolean; error?: string }> {
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    const perExamEntry = Object.entries(counters).find(([k]) => k.startsWith('perExam.'));
+    const examKey = perExamEntry ? perExamEntry[0].slice('perExam.'.length) : 'default_exam';
+    if (docId === 'result_views') {
+      const rpcRes = await incrementResultViewCountersAdmin({
+        examKey,
+        isUniqueVisitor: Number(counters.uniqueVisitors || 0) > 0,
+        isWithheld: Number(counters.withheldViews || 0) > 0,
+      });
+      return { ok: rpcRes.ok, error: rpcRes.error };
+    }
+    const current = (await getDocumentAdmin(collection, docId)) || {};
+    const next: Record<string, unknown> = { ...current };
+    for (const [k, delta] of Object.entries(counters)) {
+      const d = Math.trunc(Number(delta));
+      if (!Number.isFinite(d) || d === 0) continue;
+      next[k] = Number(next[k] || 0) + d;
+    }
+    const nowIso = new Date().toISOString();
+    for (const ts of serverTimestampFields) {
+      if (ts) next[ts] = nowIso;
+    }
+    const ok = await setDocumentAdmin(collection, docId, next);
+    return { ok };
+  }
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) {
     return { ok: false, error: 'Service account access token unavailable.' };
@@ -665,6 +749,9 @@ export async function updateFirebaseAuthPasswordAdmin(
   newPassword: string,
   fetchFn: typeof fetch = fetch
 ): Promise<{ ok: boolean; email?: string; error?: string }> {
+  if (fetchFn === fetch && isSupabaseAdminConfigured()) {
+    return updateSupabaseAuthPasswordAdmin(uid, newPassword);
+  }
   const token = await getGoogleAccessToken(undefined, fetchFn);
   if (!token) {
     return { ok: false, error: 'Firebase Service Account is not configured on server.' };
@@ -697,6 +784,16 @@ export async function updateFirebaseAuthPasswordAdmin(
  * so Super Admin, Admin, Accounts, and Teachers get a verified Cloud Firestore
  * session carrying server-signed custom claims without typing a Firebase Console email.
  */
+export async function issueCloudSessionTokenAdmin(
+  uid: string,
+  claims: Record<string, unknown> = {}
+): Promise<string | null> {
+  if (isSupabaseAdminConfigured()) {
+    return mintSupabaseSessionTokenForIdentity(uid, claims);
+  }
+  return createFirebaseCustomTokenAdmin(uid, claims);
+}
+
 export function createFirebaseCustomTokenAdmin(
   uid: string,
   claims: Record<string, unknown> = {},
