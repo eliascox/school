@@ -144,6 +144,7 @@ function ResultSearchContent() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [resultViewMode, setResultViewMode] = useState<ResultViewMode>('marksheet');
   const [portalViewStats, setPortalViewStats] = useState<ResultViewStatsSummary | null>(null);
+  const [isCloudQuotaExceeded, setIsCloudQuotaExceeded] = useState(false);
 
   const autoSearchedRef = useRef(false);
 
@@ -190,6 +191,7 @@ function ResultSearchContent() {
         );
         const payload = await res.json().catch(() => null);
         if (res.ok && payload?.success) {
+          setIsCloudQuotaExceeded(false);
           if (Array.isArray(payload.exams) && payload.exams.length > 0) {
             try {
               localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
@@ -200,6 +202,9 @@ function ResultSearchContent() {
             setPortalViewStats(normalizeResultViewStats(payload.resultViews));
           }
           return;
+        }
+        if (payload?.quotaExceeded === true || res.status === 429) {
+          setIsCloudQuotaExceeded(true);
         }
         // Only fall back to direct client Firestore reads when server Admin API is unavailable/unconfigured
         // and NOT when Firestore daily quota (429/quotaExceeded) is already exhausted.
@@ -379,6 +384,7 @@ function ResultSearchContent() {
             const errPayload = await res.json().catch(() => null);
             if (res.status === 429 || errPayload?.quotaExceeded === true) {
               cloudQuotaExceeded = true;
+              setIsCloudQuotaExceeded(true);
               if (typeof errPayload?.error === 'string') {
                 cloudErrorBanner = errPayload.error;
               }
@@ -396,15 +402,21 @@ function ResultSearchContent() {
       }
 
       // 0. Strict Publication Gate
+      const quotaBlocked = cloudQuotaExceeded || isCloudQuotaExceeded;
       const isExamPublished = examService.isExamResultPublished(params.exam);
       if (!isExamPublished) {
         setFoundStudent(null);
         setFoundMarksheetData(null);
         setIsSearching(false);
         setErrorMsg(
-          isBn
-            ? 'নির্বাচিত পরীক্ষার ফলাফল এখনো অনলাইনে প্রকাশিত হয়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন অথবা বিদ্যালয় কর্তৃপক্ষের সাথে যোগাযোগ করুন।'
-            : 'The results for this examination have not been published yet. Please check back later or contact school authorities.'
+          quotaBlocked
+            ? isBn
+              ? cloudErrorBanner ||
+                'সার্ভারের দৈনিক Firebase ডাটাবেস কোটা (Firestore Quota) শেষ হয়ে যাওয়ায় পরীক্ষার তথ্য ও ফলাফল ক্লাউড থেকে লোড করা যাচ্ছে না। অ্যাডমিন Firebase Blaze প্ল্যান চালু করলে বা কোটা রিসেট হওয়ার পর পুনরায় ফলাফল দেখা যাবে।'
+              : 'Daily Firebase Firestore read quota has been exceeded, so published exam results cannot be loaded from cloud right now.'
+            : isBn
+              ? 'নির্বাচিত পরীক্ষার ফলাফল এখনো অনলাইনে প্রকাশিত হয়নি। অনুগ্রহ করে পরে আবার চেষ্টা করুন অথবা বিদ্যালয় কর্তৃপক্ষের সাথে যোগাযোগ করুন।'
+              : 'The results for this examination have not been published yet. Please check back later or contact school authorities.'
         );
         return;
       }
@@ -779,6 +791,16 @@ function ResultSearchContent() {
                   <RefreshCw className="w-3 h-3 animate-spin text-[#0B5D3B]" />
                   <span>{isBn ? 'ক্লাউড ডাটা হালনাগাদ হচ্ছে...' : 'Syncing Live Data...'}</span>
                 </>
+              ) : isCloudQuotaExceeded && publishedExamCount === 0 ? (
+                <>
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  <Cloud className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    {isBn
+                      ? 'Firebase দৈনিক কোটা পূর্ণ • ক্লাউড সিঙ্ক অপেক্ষমান'
+                      : 'Firebase Daily Quota Exceeded • Sync Paused'}
+                  </span>
+                </>
               ) : (
                 <>
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -864,7 +886,17 @@ function ResultSearchContent() {
                           : 'bg-amber-50 text-amber-900 dark:bg-amber-950/80 dark:text-amber-300'
                       }`}
                     >
-                      {isPub ? (isBn ? 'প্রকাশিত' : 'Live') : isBn ? 'অপ্রকাশিত' : 'Pending'}
+                      {isPub
+                        ? isBn
+                          ? 'প্রকাশিত'
+                          : 'Live'
+                        : isCloudQuotaExceeded && publishedExamCount === 0
+                          ? isBn
+                            ? 'ক্লাউড অপেক্ষায়'
+                            : 'Cloud Pending'
+                          : isBn
+                            ? 'অপ্রকাশিত'
+                            : 'Pending'}
                     </span>
                   </button>
                 );
@@ -889,9 +921,13 @@ function ResultSearchContent() {
                     <Lock className="w-3.5 h-3.5" />
                   </span>
                   <span>
-                    {isBn
-                      ? 'এই পরীক্ষার ফলাফল এখনো প্রকাশিত হয়নি — বিদ্যালয় কর্তৃপক্ষ প্রকাশ করলে এখান থেকে দেখতে পারবেন।'
-                      : 'Results for this examination are not published yet. Please select a published exam or check back later.'}
+                    {isCloudQuotaExceeded && publishedExamCount === 0
+                      ? isBn
+                        ? 'সার্ভারের দৈনিক Firebase ডাটাবেস কোটা শেষ হয়ে যাওয়ায় পরীক্ষার প্রকাশনা তালিকা ও ফলাফল লোড করা যাচ্ছে না — Blaze প্ল্যান চালু হলে বা কোটা রিসেট হলে স্বয়ংক্রিয়ভাবে প্রকাশিত ফলাফল দেখা যাবে।'
+                        : 'Daily Firebase Firestore quota is exceeded, so published exam results cannot be loaded from cloud right now.'
+                      : isBn
+                        ? 'এই পরীক্ষার ফলাফল এখনো প্রকাশিত হয়নি — বিদ্যালয় কর্তৃপক্ষ প্রকাশ করলে এখান থেকে দেখতে পারবেন।'
+                        : 'Results for this examination are not published yet. Please select a published exam or check back later.'}
                   </span>
                 </div>
                 {currentExamMeta?.date && (
