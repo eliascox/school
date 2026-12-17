@@ -5,6 +5,10 @@
 
 import type { ReligionType } from '@/lib/religionUtils';
 import { toAsciiDigits, toBanglaDigits } from '@/lib/omr/omrTemplates';
+import {
+  computeUnifiedMeritRanking,
+  type UnifiedMeritTier,
+} from '@/lib/meritRankingUtils';
 
 export interface RankStudentBase {
   id: string;
@@ -66,6 +70,8 @@ export interface RankFilterOptions {
   sortMode?: RankSortMode;
   tieBreaker?: RankTieBreakerMode;
   topN?: RankTopNLimit;
+  publishMaxFailCount?: number | null;
+  specialConsideredIds?: string[];
 }
 
 export interface PopulatedScopeSummary {
@@ -417,15 +423,22 @@ export function rankAndFilterClassStudents(
   const sortMode: RankSortMode = options.sortMode || 'merit';
   const tieBreaker: RankTieBreakerMode = options.tieBreaker || 'gpa_first';
   const topN: RankTopNLimit = options.topN ?? 'all';
+  const approvalIds =
+    options.specialConsideredIds && options.specialConsideredIds.length > 0
+      ? options.specialConsideredIds
+      : classStudents.filter((s) => s.isConsidered).map((s) => s.id);
 
-  // 1. Compute true meritPosition among ALL passed students of this class
+  // 1. Compute unified meritPosition across ALL students in this class cohort:
+  // Passed (GPA) -> Allowed Fail Tiers (1 -> 2 -> 3... by Total Marks) -> Special Approval (in approval order)
+  const { meritById, tierById } = computeUnifiedMeritRanking(classStudents, {
+    publishMaxFailCount: options.publishMaxFailCount ?? null,
+    specialConsideredIds: approvalIds,
+    tieBreaker,
+  });
+
   const allPassed = classStudents
     .filter((s) => !s.hasFailed)
     .sort((a, b) => comparePassedClassMerit(a, b, tieBreaker));
-  const meritMap = new Map<string, number>();
-  allPassed.forEach((st, idx) => {
-    meritMap.set(st.id, idx + 1);
-  });
 
   // 2. Apply criteria checkboxes (passed + selected fail buckets + special consideration)
   const criteriaMatched = classStudents.filter((st) => {
@@ -440,18 +453,30 @@ export function rankAndFilterClassStudents(
     return false;
   });
 
-  // 3. Sort criteria-matched students by either Merit Order or Roll Order
+  const tierRankMap: Record<UnifiedMeritTier, number> = {
+    passed: 0,
+    failed_tier: 1,
+    special_approved: 2,
+    withheld: 3,
+  };
+
+  // 3. Sort criteria-matched students by either Unified Merit Order or Roll Order
   const sortedCriteriaMatched = [...criteriaMatched].sort((a, b) => {
     if (sortMode === 'roll') {
       const rollDiff = normalizeRankRollNumber(a.roll) - normalizeRankRollNumber(b.roll);
       if (rollDiff !== 0) return rollDiff;
       return a.name.localeCompare(b.name);
     }
-    if (a.hasFailed !== b.hasFailed) return a.hasFailed ? 1 : -1;
-    if (!a.hasFailed && !b.hasFailed) {
-      return comparePassedClassMerit(a, b, tieBreaker);
+    const ta = tierById.get(a.id) ?? 'withheld';
+    const tb = tierById.get(b.id) ?? 'withheld';
+    if (tierRankMap[ta] !== tierRankMap[tb]) {
+      return tierRankMap[ta] - tierRankMap[tb];
     }
-    if (a.isConsidered !== b.isConsidered) return a.isConsidered ? -1 : 1;
+    const ma = meritById.get(a.id);
+    const mb = meritById.get(b.id);
+    if (ma != null && mb != null && ma !== mb) {
+      return ma - mb;
+    }
     if (a.failedCount !== b.failedCount) return a.failedCount - b.failedCount;
     if (b.totalObtained !== a.totalObtained) return b.totalObtained - a.totalObtained;
     return normalizeRankRollNumber(a.roll) - normalizeRankRollNumber(b.roll);
@@ -459,9 +484,12 @@ export function rankAndFilterClassStudents(
 
   const rankedCriteriaList: EvaluatedRankStudent[] = sortedCriteriaMatched.map((st, idx) => {
     const listOrder = idx + 1;
-    const meritPosition = !st.hasFailed ? (meritMap.get(st.id) ?? null) : null;
+    const meritPosition = meritById.get(st.id) ?? null;
+    const tier = tierById.get(st.id);
     let badge = 'বিশেষ বিবেচনা';
-    if (meritPosition !== null) {
+    if (tier === 'special_approved' && meritPosition !== null) {
+      badge = `${formatBanglaOrdinal(meritPosition)} মেধা (বিশেষ অনুমতি)`;
+    } else if (meritPosition !== null) {
       badge = `${formatBanglaOrdinal(meritPosition)} মেধা`;
     } else if (st.isConsidered) {
       badge = 'বিশেষ বিবেচনা (অনুমোদিত)';

@@ -224,7 +224,7 @@ export function filterTabulationStudents(params: {
       groupBn: (is9or10 ? normGroup : 'সাধারণ') as TabulationGroupBn,
       optionalSubject:
         st.optionalSubject ||
-        (is9or10 && groupBn === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা'),
+        (is9or10 ? (groupBn === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা') : ''),
       religion: getStudentReligion(st),
     });
   });

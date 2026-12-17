@@ -36,8 +36,7 @@ const base6to8Subjects: Omit<SubjectCurriculumItem, 'id' | 'grade'>[] = [
   { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameBn: 'তথ্য ও যোগাযোগ প্রযুক্তি (ICT)', nameEn: 'ICT', group: 'সাধারণ', subjectType: 'general', cq: 25, mcq: '-', practical: 25, ca: 0, fullMarks: 50, passMarks: 17, passRuleMode: 'part', passRules: 'লিখিত ও ব্যবহারিকে পৃথকভাবে পাস', isJointPass: false, category: 'আবশ্যিক' },
   { code: '150', name: 'বাংলাদেশ ও বিশ্বপরিচয়', nameBn: 'বাংলাদেশ ও বিশ্বপরিচয়', nameEn: 'Bangladesh and Global Studies', group: 'সাধারণ', subjectType: 'general', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
   { code: '111', name: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameBn: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Islam & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '112', name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' },
-  { code: '134', name: 'কৃষি শিক্ষা (Agricultural Science)', nameBn: 'কৃষি শিক্ষা (Agricultural Science)', nameEn: 'Agriculture Studies', group: 'সাধারণ', subjectType: 'group', cq: 50, mcq: 25, practical: 25, ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'part', passRules: 'CQ ১৭ + MCQ ৮ + Practical ৮ (প্রতিটি অংশে পৃথক পাস)', isJointPass: false, category: '৪র্থ বিষয়' }
+  { code: '112', name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameBn: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', nameEn: 'Hindu Religion & Moral Education', group: 'সাধারণ', subjectType: 'religion', cq: 100, mcq: '-', practical: '-', ca: 0, fullMarks: 100, passMarks: 33, passRuleMode: 'total', passRules: 'লিখিত ৩৩% নম্বর (৩৩/১০০)', isJointPass: false, category: 'আবশ্যিক' }
 ];
 
 const base9to10Subjects: Omit<SubjectCurriculumItem, 'id' | 'grade'>[] = [
@@ -366,7 +365,6 @@ class CurriculumService {
         }
       }
       return [
-        { code: '134', name: 'কৃষি শিক্ষা (Agricultural Science)', category: '৪র্থ বিষয়' },
         { code: 'NONE', name: 'কোনটিই নয়', category: 'ঐচ্ছিক' }
       ];
     }

@@ -186,7 +186,7 @@ describe('Master Subject Catalog & Class-wise Assignment Engine', () => {
 
     // 2. Default curriculum classes 6-10 should all carry authentic numeric NCTB codes including Islam (111) & Hindu (112)
     const class6 = DEFAULT_CURRICULUM_DATA.filter((i) => i.grade === '6th');
-    expect(class6.map((s) => s.code)).toEqual(['101', '102', '107', '108', '109', '127', '154', '150', '111', '112', '134']);
+    expect(class6.map((s) => s.code)).toEqual(['101', '102', '107', '108', '109', '127', '154', '150', '111', '112']);
     expect(class6.find((s) => s.code === '101')?.combinedWithCode).toBe('102');
     expect(class6.find((s) => s.code === '111')?.name).toBe('ইসলাম ধর্ম ও নৈতিক শিক্ষা');
     expect(class6.find((s) => s.code === '112')?.name).toBe('হিন্দু ধর্ম ও নৈতিক শিক্ষা');
@@ -200,7 +200,7 @@ describe('Master Subject Catalog & Class-wise Assignment Engine', () => {
     expect(class9.filter((s) => s.name.includes('কৃষি শিক্ষা')).every((s) => s.code === '134')).toBe(true);
 
     // 3. Curriculum utils fallbacks & faith-aware resolution
-    expect(DEFAULT_6_TO_8_SUBJECTS(8).map((s) => s.code)).toEqual(['101', '102', '107', '108', '109', '127', '154', '150', '111', '134']);
+    expect(DEFAULT_6_TO_8_SUBJECTS(8).map((s) => s.code)).toEqual(['101', '102', '107', '108', '109', '127', '154', '150', '111']);
     expect(DEFAULT_6_TO_8_SUBJECTS(8, 'Hindu').find((s) => s.code === '112')?.name).toBe('হিন্দু ধর্ম ও নৈতিক শিক্ষা');
     expect(DEFAULT_6_TO_8_SUBJECTS(8, 'Muslim').find((s) => s.code === '111')?.name).toBe('ইসলাম ধর্ম ও নৈতিক শিক্ষা');
     expect(DEFAULT_9_TO_10_SUBJECTS('ব্যবসায় শিক্ষা').find((s) => s.name === 'ব্যবসায় উদ্যোগ')?.code).toBe('143');

@@ -196,7 +196,7 @@ export const getStudentsForClassSectionGroup = (
       fatherName: st.fatherName || (st as { guardian?: string }).guardian || '',
       motherName: st.motherName || '',
       session: st.session || currentYearBn,
-      optionalSubject: st.optionalSubject || (isClass9or10 && targetGroup === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা')
+      optionalSubject: st.optionalSubject || (isClass9or10 ? (targetGroup === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা') : '')
     });
   });
 
@@ -352,13 +352,14 @@ export const generateStudentMarksheetData = (
   const processedSubjects: SubjectMark[] = [];
   let optionalSubjectMarkData: any = null;
 
-  // Identify optional 4th subject for ALL classes
+  // Identify optional 4th subject only when actually present in this grade's active curriculum
   const targetOptionalName = targetStudent.optionalSubject;
   const isOptionalSubjectAssigned = Boolean(targetOptionalName && targetOptionalName !== 'নাই' && targetOptionalName !== 'None');
+  const isTargetClass9or10 = targetGradeNum >= 9;
 
-  // Populate optionalSubjectMarkData for ALL classes (6-10)
+  // Populate optionalSubjectMarkData ONLY when present in active curriculum (never invent Agriculture for 6-8)
   if (isOptionalSubjectAssigned) {
-    const optName = targetOptionalName || 'কৃষি শিক্ষা';
+    const optName = targetOptionalName || (isTargetClass9or10 ? 'কৃষি শিক্ষা' : '');
 
     const optionalCodeMap: Record<string, string> = {
       'উচ্চতর গণিত': '126',
@@ -370,62 +371,64 @@ export const generateStudentMarksheetData = (
     };
     const optCode = optionalCodeMap[optName] || '134';
     const matchedOptConfig = religionMatchedConfigured.find(
-      (s: any) => s.code === optCode || (s.name && s.name.includes(optName)) || isOptionalSub(s)
-    );
-    const optFullMarks = matchedOptConfig?.fullMarks || 100;
-
-    const optRetrieved = getUniversalStudentMark({
-      exam: selectedExam,
-      grade: selectedGrade,
-      branch: selectedBranch,
-      group: targetStudent.group,
-      subjectCodeOrName: matchedOptConfig?.code || optName,
-      studentRoll: targetStudent.roll,
-      studentId: targetStudent.id,
-      studentName: targetStudent.name,
-      religion: studentRel
-    });
-
-    const optTotal = optRetrieved.hasMarks ? optRetrieved.total : 0;
-    const optEval = evaluateSubjectGradeAndPass(
-      {
-        cq: optRetrieved.cq,
-        mcq: optRetrieved.mcq,
-        practical: optRetrieved.practical,
-        ca: optRetrieved.ca,
-        total: optTotal,
-      },
-      matchedOptConfig || {
-        fullMarks: optFullMarks,
-        cq: optFullMarks,
-        mcq: 0,
-        practical: 0,
-        ca: 0,
-      },
-      passMode,
+      (s: any) => s.code === optCode || (s.name && optName && s.name.includes(optName)) || isOptionalSub(s)
     );
 
-    optionalSubjectMarkData = {
-      code: optCode,
-      name: optName,
-      fullMarks: optFullMarks,
-      cq: optRetrieved.cq,
-      mcq: optRetrieved.mcq,
-      practical: optRetrieved.practical || optRetrieved.ca,
-      totalMarks: optTotal,
-      hasEnteredMarks: optRetrieved.hasMarks,
-      isPassed: optRetrieved.hasMarks ? optEval.isPassed : false,
-      failedComponents: optRetrieved.hasMarks ? optEval.failedComponents : [],
-      letterGrade: optRetrieved.hasMarks ? optEval.letterGrade : '-',
-      gradePoint: optRetrieved.hasMarks ? optEval.gradePoint : 0
-    };
+    if (matchedOptConfig) {
+      const optFullMarks = matchedOptConfig.fullMarks || 100;
 
-    totalFull += optFullMarks;
-    if (optRetrieved.hasMarks) {
-      totalObtained += optTotal;
-      totalCq += optRetrieved.cq;
-      totalMcq += optRetrieved.mcq;
-      totalPrac += (optRetrieved.practical || optRetrieved.ca);
+      const optRetrieved = getUniversalStudentMark({
+        exam: selectedExam,
+        grade: selectedGrade,
+        branch: selectedBranch,
+        group: targetStudent.group,
+        subjectCodeOrName: matchedOptConfig.code || optName,
+        studentRoll: targetStudent.roll,
+        studentId: targetStudent.id,
+        studentName: targetStudent.name,
+        religion: studentRel
+      });
+
+      const optTotal = optRetrieved.hasMarks ? optRetrieved.total : 0;
+      const hasValidOptMarks = optRetrieved.hasMarks && (optRetrieved.total > 0 || optRetrieved.cq > 0 || optRetrieved.mcq > 0 || optRetrieved.practical > 0);
+
+      // For Classes 6–8, skip empty optional row completely so Agriculture never inflates marks or shows F
+      if (isTargetClass9or10 || hasValidOptMarks) {
+        const optEval = evaluateSubjectGradeAndPass(
+          {
+            cq: optRetrieved.cq,
+            mcq: optRetrieved.mcq,
+            practical: optRetrieved.practical,
+            ca: optRetrieved.ca,
+            total: optTotal,
+          },
+          matchedOptConfig,
+          passMode,
+        );
+
+        optionalSubjectMarkData = {
+          code: matchedOptConfig.code || optCode,
+          name: optName || matchedOptConfig.name,
+          fullMarks: optFullMarks,
+          cq: optRetrieved.cq,
+          mcq: optRetrieved.mcq,
+          practical: optRetrieved.practical || optRetrieved.ca,
+          totalMarks: optTotal,
+          hasEnteredMarks: optRetrieved.hasMarks,
+          isPassed: optRetrieved.hasMarks ? optEval.isPassed : false,
+          failedComponents: optRetrieved.hasMarks ? optEval.failedComponents : [],
+          letterGrade: optRetrieved.hasMarks ? optEval.letterGrade : '-',
+          gradePoint: optRetrieved.hasMarks ? optEval.gradePoint : 0
+        };
+
+        totalFull += optFullMarks;
+        if (optRetrieved.hasMarks) {
+          totalObtained += optTotal;
+          totalCq += optRetrieved.cq;
+          totalMcq += optRetrieved.mcq;
+          totalPrac += (optRetrieved.practical || optRetrieved.ca);
+        }
+      }
     }
   }
 
@@ -916,7 +919,7 @@ function MarksheetSheetCardInner({
     [student.id, student.roll, student.grade, student.section, studentAttendancePct],
   );
   const meritFormatted =
-    !data?.hasFailed && meritPosition
+    meritPosition && meritPosition > 0
       ? totalClassStudents
         ? `${formatMeritPositionEn(meritPosition)} (of ${totalClassStudents})`
         : formatMeritPositionEn(meritPosition)
@@ -938,7 +941,7 @@ function MarksheetSheetCardInner({
         studentName: student.name,
         gpa: data?.hasFailed ? '0.00' : Number(data?.finalGPA || 0).toFixed(2),
         gradeLetter: data?.overallGrade || 'F',
-        meritPosition: data?.hasFailed ? null : meritPosition,
+        meritPosition: meritPosition ?? null,
       })
     : '';
 
@@ -1566,7 +1569,7 @@ function MarksheetSheetCardInner({
                   >
                     {data.overallGrade}
                   </span>
-                  {!data.hasFailed && meritPosition && (
+                  {meritPosition && meritPosition > 0 && (
                     <span className="text-[10px] font-black text-slate-900">
                       · {formatMeritPositionEn(meritPosition)}
                     </span>

@@ -617,53 +617,52 @@ export const resultService = {
     let bonusGP = 0;
     let optionalSubjectMark: SubjectMarkEntry | undefined;
 
-    if (effectiveOptName) {
+    // Only evaluate an optional 4th subject when it actually exists in this grade's active curriculum
+    if (effectiveOptName && curriculumOptSubject) {
       const optRetrieved = getUniversalStudentMark({
         exam: examId,
         grade,
         branch,
         group: effectiveGroup,
-        subjectCodeOrName: curriculumOptSubject?.code || effectiveOptName,
+        subjectCodeOrName: curriculumOptSubject.code || effectiveOptName,
         studentRoll: student.roll,
         studentId: student.id,
         studentName: student.name,
         religion: studentRel,
       });
 
-      const optFullMarks = curriculumOptSubject?.fullMarks || 100;
-      const optEval = evaluateSubjectGradeAndPass(
-        optRetrieved,
-        curriculumOptSubject || {
+      const hasValidOptMarks = optRetrieved.hasMarks && (optRetrieved.total > 0 || optRetrieved.cq > 0 || optRetrieved.mcq > 0 || optRetrieved.practical > 0);
+      // For Classes 6–8, omit unentered optional subjects completely so Agriculture never shows F
+      if (isClass9or10 || hasValidOptMarks) {
+        const optFullMarks = curriculumOptSubject.fullMarks || 100;
+        const optEval = evaluateSubjectGradeAndPass(
+          optRetrieved,
+          curriculumOptSubject,
+          passMode,
+        );
+        bonusGP = Math.max(0, Number((optEval.gradePoint - 2.00).toFixed(2)));
+
+        optionalSubjectMark = {
+          subjectCode: curriculumOptSubject.code || 'OPT-4TH',
+          subjectName: effectiveOptName,
           fullMarks: optFullMarks,
-          cq: optFullMarks,
-          mcq: 0,
-          practical: 0,
-          ca: 0,
-        },
-        passMode,
-      );
-      bonusGP = Math.max(0, Number((optEval.gradePoint - 2.00).toFixed(2)));
+          cq: optRetrieved.cq,
+          mcq: optRetrieved.mcq,
+          practical: optRetrieved.practical,
+          ca: optRetrieved.ca,
+          totalMarks: optRetrieved.total,
+          letterGrade: optEval.letterGrade,
+          gradePoint: optEval.gradePoint,
+          hasMarks: optRetrieved.hasMarks,
+          isPassed: optEval.isPassed,
+          passModeApplied: optEval.passModeApplied,
+          failedComponents: optEval.failedComponents,
+          isOptional: true,
+        };
 
-      optionalSubjectMark = {
-        subjectCode: curriculumOptSubject?.code || 'OPT-4TH',
-        subjectName: effectiveOptName,
-        fullMarks: optFullMarks,
-        cq: optRetrieved.cq,
-        mcq: optRetrieved.mcq,
-        practical: optRetrieved.practical,
-        ca: optRetrieved.ca,
-        totalMarks: optRetrieved.total,
-        letterGrade: optEval.letterGrade,
-        gradePoint: optEval.gradePoint,
-        hasMarks: optRetrieved.hasMarks,
-        isPassed: optEval.isPassed,
-        passModeApplied: optEval.passModeApplied,
-        failedComponents: optEval.failedComponents,
-        isOptional: true,
-      };
-
-      totalObtained += optRetrieved.total;
-      totalFull += optFullMarks;
+        totalObtained += optRetrieved.total;
+        totalFull += optFullMarks;
+      }
     }
 
     const hasFailed = failedCount > 0;

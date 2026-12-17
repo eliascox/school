@@ -106,14 +106,13 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
     };
 
     const full = rankAndFilterClassStudents(students, defaultCriteria, '');
-    // Order: Passed (tashnim 1st -> rafi 2nd -> mahin 3rd), then Considered (arif 4th), then 1-fail (nafis 5th)
-    expect(full.displayedList.map((s) => s.id)).toEqual(['s2', 's1', 's3', 's5', 's4']);
+    // Order: Passed (tashnim 1st -> rafi 2nd -> mahin 3rd), then 1-fail (nafis 4th), then Special Approval (arif 5th)
+    expect(full.displayedList.map((s) => s.id)).toEqual(['s2', 's1', 's3', 's4', 's5']);
     expect(full.displayedList[0].meritPosition).toBe(1);
     expect(full.displayedList[1].meritPosition).toBe(2);
     expect(full.displayedList[2].meritPosition).toBe(3);
-    // Failed students MUST NOT get a passed merit position
-    expect(full.displayedList[3].meritPosition).toBeNull();
-    expect(full.displayedList[4].meritPosition).toBeNull();
+    expect(full.displayedList[3].meritPosition).toBe(4);
+    expect(full.displayedList[4].meritPosition).toBe(5);
     expect(full.displayedList[3].listOrder).toBe(4);
     expect(full.displayedList[4].listOrder).toBe(5);
     expect(full.summary.passedCount).toBe(3);
@@ -134,11 +133,12 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
     // Notice-board Excel hides failed subjects; Office Copy Excel exposes them
     const noticeRows = buildClassRankExcelRows(full.displayedList, { isClass9or10: true, officeCopyMode: false });
     expect(noticeRows[0]['মেধা স্থান']).toBe('১ম');
-    expect(noticeRows[4]['মেধা স্থান']).toBe('—');
-    expect(noticeRows[4]['অকৃতকার্য বিষয়সমূহ']).toBeUndefined();
+    expect(noticeRows[3]['মেধা স্থান']).toBe('৪র্থ');
+    expect(noticeRows[4]['মেধা স্থান']).toBe('৫ম');
+    expect(noticeRows[3]['অকৃতকার্য বিষয়সমূহ']).toBeUndefined();
 
     const officeRows = buildClassRankExcelRows(full.displayedList, { isClass9or10: true, officeCopyMode: true });
-    expect(officeRows[4]['অকৃতকার্য বিষয়সমূহ']).toBe('গণিত');
+    expect(officeRows[3]['অকৃতকার্য বিষয়সমূহ']).toBe('গণিত');
   });
 
   it('ranks School Champion strictly among 100% passed students across classes and supports Class vs Group-wise Top 3', () => {
@@ -256,7 +256,7 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
       tieBreaker: 'gpa_first',
     });
     expect(rollOrdered.displayedList.map((s) => s.id)).toEqual(['d', 'b', 'c', 'a']);
-    expect(rollOrdered.displayedList[0].meritPosition).toBeNull(); // failed roll 01
+    expect(rollOrdered.displayedList[0].meritPosition).toBe(4); // unified merit continues sequentially for 1-fail roll 01
     expect(rollOrdered.displayedList[1].meritPosition).toBe(2); // b (GPA 4.8)
     expect(rollOrdered.displayedList[2].meritPosition).toBe(3); // c (GPA 4.5)
     expect(rollOrdered.displayedList[3].meritPosition).toBe(1); // a (GPA 5.0)
@@ -278,10 +278,14 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
     expect(top2FailPlusPass.displayedList).toHaveLength(3);
     expect(top2FailPlusPass.displayedList.map((s) => s.id)).toEqual(['a', 'b', 'c']);
 
-    // 4. Fail-only preset returns strictly failed students
+    // 4. Fail-only preset returns strictly failed students (retaining unified rank 4 unless capped by publishMaxFailCount: 0)
     const failOnly = rankAndFilterClassStudents(students, buildCriteriaForPreset('fail_only'), '');
     expect(failOnly.displayedList.map((s) => s.id)).toEqual(['d']);
-    expect(failOnly.displayedList[0].meritPosition).toBeNull();
+    expect(failOnly.displayedList[0].meritPosition).toBe(4);
+    const failOnlyWithheld = rankAndFilterClassStudents(students, buildCriteriaForPreset('fail_only'), '', {
+      publishMaxFailCount: 0,
+    });
+    expect(failOnlyWithheld.displayedList[0].meritPosition).toBeNull();
 
     // 5. Scope summary aggregates grade counts & populated jump chips
     const scopePool = [
@@ -311,7 +315,7 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
       officeCopyMode: true,
       lang: 'en',
     });
-    expect(enRows[0]['Merit Position']).toBe('—');
+    expect(enRows[0]['Merit Position']).toBe('4th');
     expect(enRows[0]['Roll']).toBe('01');
     expect(enRows[0]['Failed Subjects']).toBe('গণিত');
     expect(enRows[3]['Merit Position']).toBe('1st');

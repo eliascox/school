@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+const store: Record<string, string> = {};
+const mockStorage = {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => {
+    store[k] = String(v);
+  },
+  removeItem: (k: string) => {
+    delete store[k];
+  },
+  clear: () => {
+    for (const k of Object.keys(store)) delete store[k];
+  },
+  get length() {
+    return Object.keys(store).length;
+  },
+  key: (i: number) => Object.keys(store)[i] ?? null,
+};
+if (typeof (globalThis as unknown as { localStorage?: Storage }).localStorage === 'undefined') {
+  (globalThis as unknown as { localStorage: Storage }).localStorage = mockStorage as unknown as Storage;
+}
+if (typeof (globalThis as unknown as { window?: unknown }).window === 'undefined') {
+  (globalThis as unknown as { window: unknown }).window = {
+    localStorage: mockStorage,
+    dispatchEvent: () => true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+}
+
+import { computeUnifiedMeritRanking, type UnifiedMeritInput } from '@/lib/meritRankingUtils';
+import { examService } from '@/services/examService';
+import { resultService } from '@/services/resultService';
+import {
+  generateStudentMarksheetData,
+  getStudentsForClassSectionGroup,
+} from '@/components/OfficialMarksheetSheet';
+
+describe('unified Merit Ranking, Online Marksheet Switch & Class 6-8 Agriculture omission', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('ranks Passed (by GPA) -> 1-Fail (by Total Marks) -> 2-Fail (by Total Marks) -> Special Approval (chronological approval order)', () => {
+    const cohort: UnifiedMeritInput[] = [
+      // 2-Fail with higher total vs lower total
+      { id: 'f2-low', roll: '01', hasFailed: true, failedCount: 2, finalGPA: 0, gpaWithout4th: 0, totalObtained: 540, totalFull: 1000 },
+      { id: 'f2-high', roll: '02', hasFailed: true, failedCount: 2, finalGPA: 0, gpaWithout4th: 0, totalObtained: 610, totalFull: 1000 },
+      // 1-Fail with higher total vs lower total
+      { id: 'f1-low', roll: '03', hasFailed: true, failedCount: 1, finalGPA: 0, gpaWithout4th: 0, totalObtained: 640, totalFull: 1000 },
+      { id: 'f1-high', roll: '04', hasFailed: true, failedCount: 1, finalGPA: 0, gpaWithout4th: 0, totalObtained: 710, totalFull: 1000 },
+      // 3-Fail (beyond limit 2): one NOT approved, two approved in order [sp-first, sp-second]
+      { id: 'f3-withheld', roll: '05', hasFailed: true, failedCount: 3, finalGPA: 0, gpaWithout4th: 0, totalObtained: 520, totalFull: 1000 },
+      { id: 'sp-second', roll: '06', hasFailed: true, failedCount: 3, finalGPA: 0, gpaWithout4th: 0, totalObtained: 590, totalFull: 1000 },
+      { id: 'sp-first', roll: '07', hasFailed: true, failedCount: 4, finalGPA: 0, gpaWithout4th: 0, totalObtained: 410, totalFull: 1000 },
+      // Passed
+      { id: 'p-1', roll: '08', hasFailed: false, failedCount: 0, finalGPA: 5.0, gpaWithout4th: 4.8, totalObtained: 910, totalFull: 1000 },
+      { id: 'p-2', roll: '09', hasFailed: false, failedCount: 0, finalGPA: 4.5, gpaWithout4th: 4.4, totalObtained: 820, totalFull: 1000 },
+    ];
+
+    // Special approvals clicked in order: sp-first FIRST (even with 4 fails & 410 marks), then sp-second SECOND
+    const res = computeUnifiedMeritRanking(cohort, {
+      publishMaxFailCount: 2,
+      specialConsideredIds: ['sp-first', 'sp-second'],
+    });
+
+    expect(res.ranked.map((r) => [r.id, r.meritPosition, r.meritTier])).toEqual([
+      ['p-1', 1, 'passed'],
+      ['p-2', 2, 'passed'],
+      ['f1-high', 3, 'failed_tier'],
+      ['f1-low', 4, 'failed_tier'],
+      ['f2-high', 5, 'failed_tier'],
+      ['f2-low', 6, 'failed_tier'],
+      ['sp-first', 7, 'special_approved'],
+      ['sp-second', 8, 'special_approved'],
+      ['f3-withheld', null, 'withheld'],
+    ]);
+  });
+
+  it('defaults showOnlineMarksheet to OFF (false) and preserves Special Approval order in examService', () => {
+    const ex = examService.addExam({
+      title: 'বার্ষিক পরীক্ষা ২০২৬',
+      isActive: true,
+      isPublished: true,
+      publishMaxFailCount: 2,
+    });
+
+    // Default MUST be false (summary only on /result)
+    expect(examService.isOnlineMarksheetEnabled('বার্ষিক পরীক্ষা ২০২৬')).toBe(false);
+
+    examService.setOnlineMarksheetEnabled(ex.id, true);
+    expect(examService.isOnlineMarksheetEnabled('Annual Examination 2026')).toBe(true);
+
+    examService.setOnlineMarksheetEnabled(ex.id, false);
+    expect(examService.isOnlineMarksheetEnabled('বার্ষিক পরীক্ষা ২০২৬')).toBe(false);
+
+    // Special approval preserves exact click order
+    examService.toggleSpecialConsideredStudent('বার্ষিক পরীক্ষা ২০২৬', '9th', 'A', 'বিজ্ঞান', 'STD-12');
+    examService.toggleSpecialConsideredStudent('বার্ষিক পরীক্ষা ২০২৬', '9th', 'Science', 'বিজ্ঞান', 'STD-03');
+    expect(examService.getSpecialConsideredIds('Annual Examination 2026', '9th', 'Science', 'বিজ্ঞান')).toEqual([
+      'STD-12',
+      'STD-03',
+    ]);
+  });
+
+  it('never includes Agricultural Studies or false F in Class 6-8 results and marksheets when absent from curriculum', () => {
+    localStorage.setItem(
+      'sms_students',
+      JSON.stringify([
+        {
+          id: 'STD-8-01',
+          roll: '01',
+          name: 'তানিশা সুলতানা',
+          grade: '8th',
+          section: 'A',
+          group: 'সাধারণ',
+          religion: 'ইসলাম',
+          // Even if imported student row still carried legacy 'কৃষি শিক্ষা'
+          optionalSubject: 'কৃষি শিক্ষা',
+        },
+      ]),
+    );
+
+    const students = getStudentsForClassSectionGroup('8th', 'A', 'সাধারণ');
+    expect(students).toHaveLength(1);
+
+    const sheet = generateStudentMarksheetData(students[0], {
+      selectedExam: 'বার্ষিক পরীক্ষা ২০২৬',
+      selectedGrade: '8th',
+      selectedBranch: 'A',
+    });
+    expect(sheet.optionalSubject).toBeNull();
+    expect(sheet.subjects.some((s) => s.code === '134' || s.name.includes('কৃষি'))).toBe(false);
+    // Standard 6-8 totalFull (9 subjects = 850 or 750 depending on 102/108 50-mark papers = 750, NOT +100 Agri!)
+    expect(sheet.totalFull).toBe(750);
+
+    const evalRes = resultService.calculateStudentResult({
+      examId: 'বার্ষিক পরীক্ষা ২০২৬',
+      student: students[0],
+      grade: '8th',
+      branch: 'A',
+      group: 'সাধারণ',
+    });
+    expect(evalRes?.optionalSubjectMark).toBeUndefined();
+    expect(evalRes?.totalFullMarks).toBe(750);
+  });
+});

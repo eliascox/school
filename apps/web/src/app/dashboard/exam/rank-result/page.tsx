@@ -164,31 +164,33 @@ export default function FreshRankBasedResultPage() {
   }, [selectedGrade, selectedBranch, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
-  const considerationStorageKey = `sms_special_considered_${selectedExam}_${selectedGrade}_${selectedBranch}_${selectedGroup}`;
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const saved = localStorage.getItem(considerationStorageKey);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setSpecialConsideredIds(Array.isArray(parsed) ? parsed : []);
-      } catch {
-        setSpecialConsideredIds([]);
-      }
-    } else {
-      setSpecialConsideredIds([]);
-    }
-  }, [considerationStorageKey]);
+    if (!mounted) return;
+    const loadApproved = () => {
+      setSpecialConsideredIds(
+        examService.getSpecialConsideredIds(
+          selectedExam,
+          selectedGrade,
+          selectedBranch,
+          selectedGroup,
+        ),
+      );
+    };
+    loadApproved();
+    const unsub = examService.subscribe(loadApproved);
+    return () => unsub();
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup]);
 
   const handleToggleSpecialConsideration = (studentId: string) => {
-    const updated = specialConsideredIds.includes(studentId)
-      ? specialConsideredIds.filter((id) => id !== studentId)
-      : [...specialConsideredIds, studentId];
+    const updated = examService.toggleSpecialConsideredStudent(
+      selectedExam,
+      selectedGrade,
+      selectedBranch,
+      selectedGroup,
+      studentId,
+    );
     setSpecialConsideredIds(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(considerationStorageKey, JSON.stringify(updated));
-    }
   };
 
   // Load & cleanly deduplicate all students across classes, sections & 9–10 groups
@@ -218,7 +220,7 @@ export default function FreshRankBasedResultPage() {
           group: groupBn,
           optionalSubject: String(
             st.optionalSubject ||
-              (is9or10 && groupBn === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা'),
+              (is9or10 ? (groupBn === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা') : ''),
           ),
           religion: getStudentReligion(st as { religion?: string; name?: string }),
         });
@@ -344,8 +346,10 @@ export default function FreshRankBasedResultPage() {
         sortMode,
         tieBreaker,
         topN,
+        publishMaxFailCount: examService.getExamPublishMaxFailCount(selectedExam),
+        specialConsideredIds,
       }),
-    [currentClassStudents, criteria, searchQuery, sortMode, tieBreaker, topN],
+    [currentClassStudents, criteria, searchQuery, sortMode, tieBreaker, topN, selectedExam, specialConsideredIds],
   );
 
   const handleSelectGrade = (nextGrade: RankGradeId) => {

@@ -81,8 +81,7 @@ export const DEFAULT_6_TO_8_SUBJECTS = (
     { code: '127', name: 'বিজ্ঞান',                    fullMarks: 100, cq: 100, mcq: 0,  practical: 0,  ca: 0,  passMarks: 33, isJointPass: false, category: 'আবশ্যিক', group: 'সাধারণ' },
     { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি', fullMarks: 50,  cq: 25,  mcq: 0,  practical: 25, ca: 0,  passMarks: 17, passRules: 'লিখিত ও ব্যবহারিকে পৃথক পাস (৩৩%)', isJointPass: false, category: 'আবশ্যিক', group: 'সাধারণ' },
     { code: '150', name: 'বাংলাদেশ ও বিশ্বপরিচয়',   fullMarks: 100, cq: 100, mcq: 0,  practical: 0,  ca: 0,  passMarks: 33, isJointPass: false, category: 'আবশ্যিক', group: 'সাধারণ' },
-    { code: faith.code, name: faith.name,              fullMarks: 100, cq: 100, mcq: 0,  practical: 0,  ca: 0,  passMarks: 33, isJointPass: false, category: 'আবশ্যিক', group: 'সাধারণ' },
-    { code: '134', name: 'কৃষি শিক্ষা',               fullMarks: 100, cq: 50,  mcq: 25, practical: 25, ca: 0,  passMarks: 33, passRules: 'CQ ১৭ + MCQ ৮ + Practical ৮ (পৃথক পাস)', isJointPass: false, category: '৪র্থ বিষয়', group: 'সাধারণ' }
+    { code: faith.code, name: faith.name,              fullMarks: 100, cq: 100, mcq: 0,  practical: 0,  ca: 0,  passMarks: 33, isJointPass: false, category: 'আবশ্যিক', group: 'সাধারণ' }
   ];
 };
 
@@ -141,8 +140,25 @@ export const DEFAULT_9_TO_10_SUBJECTS = (
 let cachedCurriculumRaw: string | null = null;
 let cachedCurriculumHinduFlag: string | null = null;
 let cachedNormalizedCurriculum: any[] | null = null;
+let activeMemoryCurriculum: any[] | null = null;
+
+/**
+ * Temporarily binds a preloaded curriculum subjects array (e.g. from Firestore on the server)
+ * during synchronous NCTB result evaluation.
+ */
+export function runWithInMemoryCurriculum<T>(subjects: any[] | null | undefined, fn: () => T): T {
+  const prev = activeMemoryCurriculum;
+  activeMemoryCurriculum =
+    Array.isArray(subjects) && subjects.length > 0 ? normalizeLegacyNctbSubjectCodes(subjects) : null;
+  try {
+    return fn();
+  } finally {
+    activeMemoryCurriculum = prev;
+  }
+}
 
 function getNormalizedStoredCurriculum(): any[] | null {
+  if (activeMemoryCurriculum !== null) return activeMemoryCurriculum;
   if (typeof window === 'undefined') return null;
   const storedCurriculum = localStorage.getItem('sms_curriculum_subjects');
   if (!storedCurriculum) {
@@ -249,8 +265,8 @@ export function getActiveCurriculumSubjects(
   const gradeNumMap: Record<string, number> = { '6th': 6, '7th': 7, '8th': 8, '9th': 9, '10th': 10 };
   const targetGradeNum = gradeNumMap[gradeKey] || 8;
 
-  // 1. Try reading customized curriculum from localStorage (sms_curriculum_subjects)
-  if (typeof window !== 'undefined') {
+  // 1. Try reading customized curriculum from in-memory override or localStorage (sms_curriculum_subjects)
+  if (activeMemoryCurriculum !== null || typeof window !== 'undefined') {
     try {
       const normalized = getNormalizedStoredCurriculum();
       if (normalized && normalized.length > 0) {

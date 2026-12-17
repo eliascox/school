@@ -3,6 +3,10 @@ import {
   formatPublishRuleLabelBn,
   normalizePublishMaxFailCount,
 } from '@/lib/resultPortalUtils';
+import {
+  normalizeRankGrade,
+  normalizeRankGroupAndSection,
+} from '@/lib/rankResultUtils';
 
 export interface ExamItem {
   id: string;
@@ -16,7 +20,41 @@ export interface ExamItem {
   isPublished?: boolean; // Controls whether public online result lookup is enabled
   /** Max allowed failed compulsory subjects shown publicly; null/undefined = unlimited (all students). */
   publishMaxFailCount?: number | null;
+  /** Whether /result renders the Official A4 Marksheet & Print/PDF (default false = summary only). */
+  showOnlineMarksheet?: boolean;
+  /** Ordered studentIds granted Special Approval per scope (keyed by `${grade}__${sectionOrGroup}`), in chronological approval order. */
+  specialConsideredMap?: Record<string, string[]>;
   publishedAt?: string;
+}
+
+export function buildExamScopeKey(
+  grade: string,
+  branchOrSection?: string,
+  group?: string,
+): string {
+  const g = normalizeRankGrade(grade);
+  const { sectionNorm } = normalizeRankGroupAndSection(g, branchOrSection, group);
+  return `${g}__${sectionNorm}`;
+}
+
+function normalizeSpecialConsideredMap(raw: unknown): Record<string, string[]> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey || !Array.isArray(v)) continue;
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const item of v) {
+      const id = String(item || '').trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    if (ids.length > 0) result[cleanKey] = ids;
+  }
+  return result;
 }
 
 const STORAGE_KEY = 'sms_exam_setup';
@@ -83,6 +121,7 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       (Boolean(item.isDefault) || (Boolean(explicitActiveTitle) && title === explicitActiveTitle));
 
     const maxFailCount = normalizePublishMaxFailCount(item.publishMaxFailCount);
+    const specialMap = normalizeSpecialConsideredMap(item.specialConsideredMap);
 
     normalized.push({
       id: String(item.id || `ex-${idx + 1}`),
@@ -94,6 +133,8 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       ...(isDefault ? { isDefault: true } : {}),
       isPublished: Boolean(item.isPublished),
       ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
+      ...(item.showOnlineMarksheet === true ? { showOnlineMarksheet: true } : {}),
+      ...(Object.keys(specialMap).length > 0 ? { specialConsideredMap: specialMap } : {}),
       ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
     });
   });
@@ -201,6 +242,7 @@ class ExamService {
     isDefault?: boolean;
     isPublished?: boolean;
     publishMaxFailCount?: number | null;
+    showOnlineMarksheet?: boolean;
   }): ExamItem {
     const existingRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     const exams = existingRaw ? this.getExams() : [];
@@ -220,6 +262,7 @@ class ExamService {
       ...(shouldBeDefault ? { isDefault: true } : {}),
       isPublished: Boolean(examData.isPublished),
       ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
+      ...(examData.showOnlineMarksheet === true ? { showOnlineMarksheet: true } : {}),
     };
 
     const nextBase = shouldBeDefault
@@ -323,6 +366,161 @@ class ExamService {
   public getExamPublishMaxFailCount(examTitleOrId: string): number | null {
     const target = this.findExamByTitleOrId(examTitleOrId);
     return normalizePublishMaxFailCount(target?.publishMaxFailCount);
+  }
+
+  /**
+   * Returns whether Official A4 Marksheet preview/download is enabled on public /result (default: false).
+   */
+  public isOnlineMarksheetEnabled(examTitleOrId: string): boolean {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    return Boolean(target?.showOnlineMarksheet);
+  }
+
+  /**
+   * Toggle whether public /result renders the Official A4 Marksheet or only the mobile summary.
+   */
+  public setOnlineMarksheetEnabled(id: string, enabled: boolean): void {
+    const exams = this.getExams();
+    let targetTitle = '';
+    const updated = exams.map((ex) => {
+      if (ex.id === id) {
+        targetTitle = ex.title;
+        const nextItem: ExamItem = { ...ex };
+        if (enabled) {
+          nextItem.showOnlineMarksheet = true;
+        } else {
+          delete nextItem.showOnlineMarksheet;
+        }
+        return nextItem;
+      }
+      return ex;
+    });
+
+    this.saveExams(normalizeRawExamList(updated));
+
+    try {
+      auditTrailService.addLog({
+        action: 'EXAM_ONLINE_MARKSHEET_TOGGLED',
+        category: 'EXAMINATION',
+        details: `"${targetTitle}" পরীক্ষার অনলাইন অফিশিয়াল মার্কশিট ${enabled ? 'চালু (ON)' : 'বন্ধ (OFF — শুধু সামারি)'} করা হয়েছে।`,
+        performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
+        status: 'SUCCESS',
+      });
+    } catch (e) {
+      console.warn('Audit log failed', e);
+    }
+  }
+
+  /**
+   * Returns ordered student IDs granted Special Approval for a given exam & class scope.
+   * Reads synced `ExamItem.specialConsideredMap` first, falling back to legacy localStorage keys.
+   */
+  public getSpecialConsideredIds(
+    examTitleOrId: string,
+    grade: string,
+    branchOrSection?: string,
+    group?: string,
+  ): string[] {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    const scopeKey = buildExamScopeKey(grade, branchOrSection, group);
+    const fromCloudExam = target?.specialConsideredMap?.[scopeKey];
+    if (Array.isArray(fromCloudExam) && fromCloudExam.length > 0) {
+      return [...fromCloudExam];
+    }
+
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return [];
+    const { sectionNorm, groupBn } = normalizeRankGroupAndSection(
+      normalizeRankGrade(grade),
+      branchOrSection,
+      group,
+    );
+    const normG = normalizeRankGrade(grade);
+    const examTitles = Array.from(
+      new Set(
+        [
+          examTitleOrId,
+          target?.title,
+          target ? this.formatExamNameForDisplay(target.title) : '',
+        ].filter(Boolean),
+      ),
+    );
+    for (const exTitle of examTitles) {
+      const legacyKeys = [
+        `sms_special_considered_${exTitle}_${normG}_${sectionNorm}_${groupBn}`,
+        `sms_special_considered_${exTitle}_${normG}_${branchOrSection || sectionNorm}_${group || groupBn}`,
+      ];
+      for (const k of legacyKeys) {
+        try {
+          const raw = localStorage.getItem(k);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map((x) => String(x || '').trim()).filter(Boolean);
+          }
+        } catch {
+          // Ignore malformed legacy entry
+        }
+      }
+    }
+    return [];
+  }
+
+  /**
+   * Toggles a student's Special Approval status while strictly preserving chronological approval order.
+   * Persists to `ExamItem.specialConsideredMap` (auto-syncing to Firestore) and mirrors localStorage.
+   */
+  public toggleSpecialConsideredStudent(
+    examTitleOrId: string,
+    grade: string,
+    branchOrSection: string,
+    group: string,
+    studentId: string,
+  ): string[] {
+    const cleanId = String(studentId || '').trim();
+    if (!cleanId) return [];
+
+    const scopeKey = buildExamScopeKey(grade, branchOrSection, group);
+    const current = this.getSpecialConsideredIds(examTitleOrId, grade, branchOrSection, group);
+    const nextList = current.includes(cleanId)
+      ? current.filter((id) => id !== cleanId)
+      : [...current, cleanId];
+
+    const exams = this.getExams();
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    if (target) {
+      const updated = exams.map((ex) => {
+        if (ex.id !== target.id) return ex;
+        const nextMap = { ...(ex.specialConsideredMap || {}) };
+        if (nextList.length > 0) {
+          nextMap[scopeKey] = nextList;
+        } else {
+          delete nextMap[scopeKey];
+        }
+        const nextExam: ExamItem = { ...ex };
+        if (Object.keys(nextMap).length > 0) {
+          nextExam.specialConsideredMap = nextMap;
+        } else {
+          delete nextExam.specialConsideredMap;
+        }
+        return nextExam;
+      });
+      this.saveExams(normalizeRawExamList(updated));
+    }
+
+    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+      const { sectionNorm, groupBn } = normalizeRankGroupAndSection(
+        normalizeRankGrade(grade),
+        branchOrSection,
+        group,
+      );
+      const normG = normalizeRankGrade(grade);
+      const key = `sms_special_considered_${examTitleOrId}_${normG}_${sectionNorm}_${groupBn}`;
+      try {
+        localStorage.setItem(key, JSON.stringify(nextList));
+      } catch {}
+    }
+
+    return nextList;
   }
 
   /**

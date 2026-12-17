@@ -34,6 +34,7 @@ import {
   UserPlus,
   Layers,
   Clock,
+  Eye,
 } from 'lucide-react';
 import {
   settingsService,
@@ -64,7 +65,14 @@ import {
   pickDefaultExamTitle,
   buildResultShareUrl,
   evaluatePublicResultVisibility,
+  ResultViewStatsSummary,
+  normalizeResultViewStats,
 } from '@/lib/resultPortalUtils';
+import {
+  evaluateClassMarksheetsWithMerit,
+  formatMeritPositionBn,
+  formatMeritPositionEn,
+} from '@/lib/marksheetStudioUtils';
 import { PublicPortalHeader, PublicPortalFooter } from '@/components/public/PublicPortalShell';
 
 type MarksheetComputedData = ReturnType<typeof generateStudentMarksheetData>;
@@ -126,11 +134,16 @@ function ResultSearchContent() {
   const [foundStudent, setFoundStudent] = useState<StudentProfile | null>(null);
   const [foundMarksheetData, setFoundMarksheetData] = useState<MarksheetComputedData | null>(null);
   const [isWithheldResult, setIsWithheldResult] = useState(false);
+  const [resolvedMeritPosition, setResolvedMeritPosition] = useState<number | null>(null);
+  const [resolvedTotalClassStudents, setResolvedTotalClassStudents] = useState<number>(0);
+  const [isSpeciallyApprovedResult, setIsSpeciallyApprovedResult] = useState(false);
+  const [serverShowMarksheet, setServerShowMarksheet] = useState<boolean | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [searchSuccess, setSearchSuccess] = useState<boolean>(false);
   const [pdfHelpToast, setPdfHelpToast] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [resultViewMode, setResultViewMode] = useState<ResultViewMode>('marksheet');
+  const [portalViewStats, setPortalViewStats] = useState<ResultViewStatsSummary | null>(null);
 
   const autoSearchedRef = useRef(false);
 
@@ -182,6 +195,9 @@ function ResultSearchContent() {
               localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
               window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
             } catch {}
+          }
+          if (payload?.success && payload.resultViews) {
+            setPortalViewStats(normalizeResultViewStats(payload.resultViews));
           }
         })
         .catch(() => {}),
@@ -235,8 +251,17 @@ function ResultSearchContent() {
       setErrorMsg('');
       setSearchSuccess(false);
       setIsWithheldResult(false);
+      setResolvedMeritPosition(null);
+      setResolvedTotalClassStudents(0);
+      setIsSpeciallyApprovedResult(false);
+      setServerShowMarksheet(null);
       setHasSearched(true);
       setIsSearching(true);
+
+      let serverMeritPos: number | null | undefined = undefined;
+      let serverTotalClassStudents = 0;
+      let serverSpecApproved = false;
+      let serverMarksheetFlag: boolean | null = null;
 
       const cleanRoll = normalizeRollDigits(params.roll);
       if (!cleanRoll) {
@@ -254,6 +279,9 @@ function ResultSearchContent() {
 
       if (!params.skipCloud) {
         try {
+          const visitorFlagKey = 'sms_result_visitor_counted_v1';
+          const isUniqueVisitor =
+            typeof window !== 'undefined' && !localStorage.getItem(visitorFlagKey);
           const apiUrl = buildApiUrl('/api/public/result', {
             settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
           });
@@ -265,14 +293,57 @@ function ResultSearchContent() {
               grade: params.grade,
               group: params.group,
               roll: cleanRoll,
+              isUniqueVisitor,
             }),
           });
           if (res.ok) {
             const payload = await res.json();
             if (payload?.success && payload.student) {
+              if (isUniqueVisitor) {
+                try {
+                  localStorage.setItem(visitorFlagKey, '1');
+                } catch {}
+              }
+              setPortalViewStats((prev) => ({
+                totalViews: (prev?.totalViews ?? 0) + 1,
+                uniqueVisitors: (prev?.uniqueVisitors ?? 0) + (isUniqueVisitor ? 1 : 0),
+                eligibleViews: (prev?.eligibleViews ?? 0) + (payload.withheld ? 0 : 1),
+                withheldViews: (prev?.withheldViews ?? 0) + (payload.withheld ? 1 : 0),
+                perExam: prev?.perExam ?? {},
+                lastViewedAt: new Date().toISOString(),
+              }));
               if (Array.isArray(payload.exams) && payload.exams.length > 0) {
                 localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
                 window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
+              }
+              if (Array.isArray(payload.curriculumSubjects) && payload.curriculumSubjects.length > 0) {
+                try {
+                  localStorage.setItem('sms_curriculum_subjects', JSON.stringify(payload.curriculumSubjects));
+                } catch {}
+              }
+              if (typeof payload.showOnlineMarksheet === 'boolean') {
+                serverMarksheetFlag = payload.showOnlineMarksheet;
+                setServerShowMarksheet(payload.showOnlineMarksheet);
+              }
+              if (payload.withheld === true) {
+                setFoundStudent(payload.student as StudentProfile);
+                setFoundMarksheetData(null);
+                setIsWithheldResult(true);
+                setSearchSuccess(false);
+                setIsSearching(false);
+                setTimeout(() => {
+                  document.getElementById('result-withheld-section')?.scrollIntoView({ behavior: 'smooth' });
+                }, 150);
+                return;
+              }
+              if (payload.meritPosition !== undefined) {
+                serverMeritPos = typeof payload.meritPosition === 'number' ? payload.meritPosition : null;
+              }
+              if (typeof payload.totalClassStudents === 'number') {
+                serverTotalClassStudents = payload.totalClassStudents;
+              }
+              if (typeof payload.isSpeciallyApproved === 'boolean') {
+                serverSpecApproved = payload.isSpeciallyApproved;
               }
               const existingRaw = localStorage.getItem('sms_students');
               const existingList: Array<{ id?: string }> = existingRaw ? JSON.parse(existingRaw) : [];
@@ -384,11 +455,12 @@ function ResultSearchContent() {
             session: globalMatch.session || String(new Date().getFullYear()),
             optionalSubject:
               globalMatch.optionalSubject ||
-              (class9or10 &&
-              ((globalMatch.group || params.group).includes('বিজ্ঞান') ||
-                (globalMatch.group || params.group).toLowerCase().includes('science'))
-                ? 'Higher Mathematics'
-                : 'Agricultural Studies'),
+              (class9or10
+                ? (globalMatch.group || params.group).includes('বিজ্ঞান') ||
+                  (globalMatch.group || params.group).toLowerCase().includes('science')
+                  ? 'Higher Mathematics'
+                  : 'Agricultural Studies'
+                : ''),
           };
         }
       }
@@ -412,11 +484,18 @@ function ResultSearchContent() {
         selectedBranch: matched.section || 'A',
       });
 
-      // 5. Enforce per-exam fail-count publication threshold (e.g. All Pass / 1 Fail / 2 Fail / Custom N)
+      // 5. Enforce per-exam fail-count publication threshold & special approval + compute unified Merit Position
       const maxAllowedFail = examService.getExamPublishMaxFailCount(params.exam);
+      const specialConsideredIds = examService.getSpecialConsideredIds(
+        params.exam,
+        params.grade,
+        matched.section || 'A',
+        class9or10 ? matched.group : 'সাধারণ',
+      );
+      const isApprovedLocally = specialConsideredIds.includes(matched.id) || serverSpecApproved;
       const visibility = evaluatePublicResultVisibility(marksData.failedCount ?? 0, maxAllowedFail);
 
-      if (visibility.isWithheld) {
+      if (visibility.isWithheld && !isApprovedLocally) {
         // Keep marks & GPA completely private: render only dignified Pending/Withheld status notice
         setFoundStudent(matched);
         setFoundMarksheetData(null);
@@ -429,7 +508,54 @@ function ResultSearchContent() {
         return;
       }
 
+      // Compute class cohort unified Merit Position when local cohort is available, or use server merit
+      let finalMeritPos: number | null = serverMeritPos ?? null;
+      let finalTotalStudents = serverTotalClassStudents || classStudents.length || 1;
+      let finalApproved = isApprovedLocally;
+
+      const cohortPeers = classStudents.filter((st) =>
+        class9or10
+          ? true
+          : String(st.section || 'A').trim().toUpperCase() ===
+            String(matched.section || 'A').trim().toUpperCase(),
+      );
+      if (finalMeritPos === null && cohortPeers.length > 0 && serverMeritPos === undefined) {
+        const evaluatedCohort = evaluateClassMarksheetsWithMerit(
+          cohortPeers,
+          (st) =>
+            generateStudentMarksheetData(st, {
+              selectedExam: params.exam,
+              selectedGrade: params.grade,
+              selectedBranch: st.section || matched.section || 'A',
+            }),
+          {
+            selectedExam: params.exam,
+            selectedGrade: params.grade,
+            selectedBranch: matched.section || 'A',
+            publishMaxFailCount: maxAllowedFail,
+            specialConsideredIds,
+          },
+        );
+        const selfRanked = evaluatedCohort.find((it) => it.student.id === matched.id);
+        if (selfRanked) {
+          finalMeritPos = selfRanked.meritPosition;
+          finalTotalStudents = selfRanked.totalClassStudents;
+          if (selfRanked.meritTier === 'special_approved') {
+            finalApproved = true;
+          }
+        }
+      }
+
+      const resolvedMarksheetAllowed =
+        serverMarksheetFlag !== null
+          ? serverMarksheetFlag
+          : examService.isOnlineMarksheetEnabled(params.exam);
+
       setIsWithheldResult(false);
+      setResolvedMeritPosition(finalMeritPos);
+      setResolvedTotalClassStudents(finalTotalStudents);
+      setIsSpeciallyApprovedResult(finalApproved);
+      setResultViewMode(resolvedMarksheetAllowed ? 'marksheet' : 'breakdown');
       setFoundStudent(matched);
       setFoundMarksheetData(marksData);
       setSearchSuccess(true);
@@ -517,10 +643,14 @@ function ResultSearchContent() {
     setFoundStudent(null);
     setFoundMarksheetData(null);
     setIsWithheldResult(false);
+    setResolvedMeritPosition(null);
+    setResolvedTotalClassStudents(0);
+    setIsSpeciallyApprovedResult(false);
+    setServerShowMarksheet(null);
     setHasSearched(false);
     setErrorMsg('');
     setSearchSuccess(false);
-    setResultViewMode('marksheet');
+    setResultViewMode('breakdown');
   };
 
   if (!mounted) {
@@ -549,6 +679,10 @@ function ResultSearchContent() {
     (ex) => ex.title === selectedExam || examService.formatExamNameForDisplay(ex.title) === selectedExam
   );
   const isCurrentExamPublished = examService.isExamResultPublished(selectedExam);
+  const showOnlineMarksheet =
+    serverShowMarksheet !== null
+      ? serverShowMarksheet
+      : examService.isOnlineMarksheetEnabled(selectedExam);
   const publishedExamCount = activeExams.filter((e) => Boolean(e.isPublished)).length;
 
   // Performance summary metrics
@@ -632,6 +766,24 @@ function ResultSearchContent() {
                 </>
               )}
             </span>
+
+            {portalViewStats && (portalViewStats.uniqueVisitors > 0 || portalViewStats.totalViews > 0) && (
+              <span
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 shadow-2xs"
+                title={
+                  isBn
+                    ? `মোট ${formatPortalNumber(portalViewStats.totalViews, lang)} বার ফলাফল দেখা হয়েছে`
+                    : `${portalViewStats.totalViews} total result lookups`
+                }
+              >
+                <Eye className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <span>
+                  {isBn
+                    ? `${formatPortalNumber(portalViewStats.uniqueVisitors || portalViewStats.totalViews, lang)} জন ফলাফল দেখেছেন`
+                    : `${portalViewStats.uniqueVisitors || portalViewStats.totalViews} People Viewed`}
+                </span>
+              </span>
+            )}
           </div>
 
           <div className="space-y-1.5 max-w-3xl mx-auto">
@@ -1257,6 +1409,19 @@ function ResultSearchContent() {
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                       {examService.formatExamNameForDisplay(selectedExam)}
                     </span>
+                    {resolvedMeritPosition !== null && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+                        <Award className="w-3 h-3" />
+                        {isBn
+                          ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
+                          : `Merit: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`}
+                      </span>
+                    )}
+                    {isSpeciallyApprovedResult && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                        {isBn ? 'বিশেষ অনুমতি প্রাপ্ত' : 'Specially Approved'}
+                      </span>
+                    )}
                   </div>
                   <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                     {foundStudent.name}
@@ -1291,25 +1456,29 @@ function ResultSearchContent() {
                   </div>
                 </div>
 
-                {/* Action Buttons */}
+                {/* Action Buttons (Marksheet A4 Print/PDF hidden when Official Marksheet switch is OFF) */}
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={handleDownloadReportCard}
-                    className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-900/20 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>{isBn ? 'PDF ডাউনলোড' : 'Download PDF'}</span>
-                  </button>
+                  {showOnlineMarksheet && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleDownloadReportCard}
+                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-900/20 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>{isBn ? 'PDF ডাউনলোড' : 'Download PDF'}</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={handlePrintResult}
-                    className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-                  >
-                    <Printer className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
-                    <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
-                  </button>
+                      <button
+                        type="button"
+                        onClick={handlePrintResult}
+                        className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                      >
+                        <Printer className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+                        <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"
@@ -1459,58 +1628,147 @@ function ResultSearchContent() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {isBn
+                  {resolvedMeritPosition !== null
+                    ? isBn
+                      ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
+                      : `Merit Rank: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`
+                    : isBn
                     ? `শিক্ষাবর্ষ: ${formatPortalNumber(foundStudent.session || currentYear, lang)}`
                     : `Session: ${foundStudent.session || currentYear}`}
                 </p>
               </div>
             </div>
 
-            {/* 3. Document View Switcher (Hidden on Print) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 print:hidden">
-              <div className="inline-flex items-center rounded-xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 shadow-2xs self-start">
-                <button
-                  type="button"
-                  onClick={() => setResultViewMode('marksheet')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    resultViewMode === 'marksheet'
-                      ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>{isBn ? 'অফিশিয়াল A4 মার্কশিট' : 'Official A4 Marksheet'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResultViewMode('breakdown')}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    resultViewMode === 'breakdown'
-                      ? 'bg-[#0B5D3B] text-white shadow-xs'
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                  }`}
-                >
-                  <Table2 className="w-3.5 h-3.5" />
-                  <span>{isBn ? 'বিষয়ভিত্তিক সংক্ষিপ্ত তালিকা' : 'Subject-wise Summary'}</span>
-                </button>
+            {/* 3. Document View Switcher (Shown ONLY when Admin turns Online Official Marksheet ON) */}
+            {showOnlineMarksheet && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 print:hidden">
+                <div className="inline-flex items-center rounded-xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 shadow-2xs self-start">
+                  <button
+                    type="button"
+                    onClick={() => setResultViewMode('marksheet')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      resultViewMode === 'marksheet'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    <span>{isBn ? 'অফিশিয়াল A4 মার্কশিট' : 'Official A4 Marksheet'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultViewMode('breakdown')}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      resultViewMode === 'breakdown'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                    <span>{isBn ? 'বিষয়ভিত্তিক সংক্ষিপ্ত তালিকা' : 'Subject-wise Summary'}</span>
+                  </button>
+                </div>
+
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                  {resultViewMode === 'marksheet'
+                    ? isBn
+                      ? 'A4 পোর্ট্রেট প্রিন্ট প্রিভিউ (অফিশিয়াল ইংরেজি ফরম্যাট)'
+                      : 'Official A4 Portrait Institutional Transcript'
+                    : isBn
+                    ? 'মোবাইল-বান্ধব বিষয়ভিত্তিক নম্বর ও গ্রেড বিশ্লেষণ'
+                    : 'Responsive Subject-wise Marks & Grade Breakdown'}
+                </span>
               </div>
+            )}
 
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
-                {resultViewMode === 'marksheet'
-                  ? isBn
-                    ? 'A4 পোর্ট্রেট প্রিন্ট প্রিভিউ (অফিশিয়াল ইংরেজি ফরম্যাট)'
-                    : 'Official A4 Portrait Institutional Transcript'
-                  : isBn
-                  ? 'মোবাইল-বান্ধব বিষয়ভিত্তিক নম্বর ও গ্রেড বিশ্লেষণ'
-                  : 'Responsive Subject-wise Marks & Grade Breakdown'}
-              </span>
-            </div>
+            {/* 4A. Mobile-Friendly Summary View (Default when Official Marksheet is OFF, or Breakdown tab) */}
+            {(!showOnlineMarksheet || resultViewMode === 'breakdown') && (
+              <div className="space-y-3 print:hidden">
+                {/* Mobile Stacked Subject Cards (< 640px — zero horizontal scroll) */}
+                <div className="sm:hidden space-y-2.5">
+                  {subjectsList.map((sub) => (
+                    <div
+                      key={`mob-${sub.code}-${sub.name}`}
+                      className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 shadow-2xs flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            {formatPortalNumber(sub.code, lang)}
+                          </span>
+                          <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            {sub.name}
+                          </h4>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          <span>
+                            {isBn ? 'মোট:' : 'Total:'}{' '}
+                            <strong className="font-mono text-slate-900 dark:text-white">
+                              {formatPortalNumber(sub.totalMarks, lang)}/{formatPortalNumber(sub.fullMarks, lang)}
+                            </strong>
+                          </span>
+                          <span>CQ: {formatPortalNumber(sub.cq, lang)}</span>
+                          {showPortalMcqCol && <span>MCQ: {formatPortalNumber(sub.mcq, lang)}</span>}
+                          {showPortalPracCol && <span>{isBn ? 'ব্যব.' : 'Prac'}: {formatPortalNumber(sub.practical, lang)}</span>}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <span
+                          className={`inline-flex items-center justify-center min-w-[36px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                            sub.letterGrade
+                          )}`}
+                        >
+                          {sub.letterGrade || '—'}
+                        </span>
+                        <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                          GP {formatPortalNumber(sub.gradePoint !== undefined ? sub.gradePoint.toFixed(2) : '0.00', lang)}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {optionalSubMark && (
+                    <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3.5 shadow-2xs flex items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300">
+                            {formatPortalNumber(optionalSubMark.code, lang)}
+                          </span>
+                          <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            {optionalSubMark.name}
+                          </h4>
+                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200">
+                            {isBn ? '৪র্থ বিষয়' : 'Optional'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <span>
+                            {isBn ? 'মোট:' : 'Total:'}{' '}
+                            <strong className="font-mono text-slate-900 dark:text-white">
+                              {formatPortalNumber(optionalSubMark.totalMarks, lang)}/{formatPortalNumber(optionalSubMark.fullMarks, lang)}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0 space-y-0.5">
+                        <span
+                          className={`inline-flex items-center justify-center min-w-[36px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                            optionalSubMark.letterGrade
+                          )}`}
+                        >
+                          {optionalSubMark.letterGrade || '—'}
+                        </span>
+                        <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                          GP {formatPortalNumber(optionalSubMark.gradePoint !== undefined ? optionalSubMark.gradePoint.toFixed(2) : '0.00', lang)}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
-            {/* 4A. Subject-wise Mobile-Friendly Breakdown View (Hidden on Print) */}
-            {resultViewMode === 'breakdown' && (
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs print:hidden">
-                <div className="overflow-x-auto">
+                {/* Tablet & Desktop Summary Table */}
+                <div className="hidden sm:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
                       <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
@@ -1645,37 +1903,42 @@ function ResultSearchContent() {
                       )}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* 4B. Official A4 Academic Transcript Sheet (ALWAYS mounted in DOM for Print/PDF) */}
-            <div
-              className={`${
-                resultViewMode === 'marksheet' ? 'block' : 'hidden print:block'
-              } print:p-0 print:m-0 print:w-full`}
-            >
-              {/* Mobile horizontal scroll hint */}
-              <div className="md:hidden mb-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 text-center print:hidden">
-                {isBn
-                  ? 'পুরো A4 মার্কশিট দেখতে বামে/ডানে স্ক্রল করুন অথবা উপরের "বিষয়ভিত্তিক সংক্ষিপ্ত তালিকা" ট্যাব দেখুন।'
-                  : 'Swipe horizontally to view the full A4 transcript, or switch to "Subject-wise Summary" above.'}
-              </div>
+            {/* 4B. Official A4 Academic Transcript Sheet (Mounted ONLY when Online Marksheet switch is ON) */}
+            {showOnlineMarksheet && (
+              <div
+                className={`${
+                  resultViewMode === 'marksheet' ? 'block' : 'hidden print:block'
+                } print:p-0 print:m-0 print:w-full`}
+              >
+                {/* Mobile horizontal scroll hint */}
+                <div className="md:hidden mb-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 text-center print:hidden">
+                  {isBn
+                    ? 'পুরো A4 মার্কশিট দেখতে বামে/ডানে স্ক্রল করুন অথবা উপরের "বিষয়ভিত্তিক সংক্ষিপ্ত তালিকা" ট্যাব দেখুন।'
+                    : 'Swipe horizontally to view the full A4 transcript, or switch to "Subject-wise Summary" above.'}
+                </div>
 
-              <div className="overflow-x-auto w-full flex justify-start lg:justify-center bg-slate-200/70 dark:bg-slate-900/70 rounded-2xl p-3 sm:p-6 lg:p-8 border border-slate-300/70 dark:border-slate-800 print:bg-transparent print:p-0 print:m-0 print:border-none print:overflow-visible print:w-full print:rounded-none print:block">
-                <div className="min-w-[780px] sm:min-w-[840px] w-full max-w-[850px] bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-900/10 rounded-[2px] print:min-w-0 print:w-full print:max-w-none print:p-0 print:m-0 print:shadow-none print:ring-0 print:rounded-none print:border-none print:block">
-                  <MarksheetSheetCard
-                    student={foundStudent}
-                    settings={settings}
-                    examName={selectedExam}
-                    data={foundMarksheetData}
-                    borderImageUrl={borderImageUrl}
-                    lang="en"
-                    headerLang={isBn ? 'bn' : 'en'}
-                  />
+                <div className="overflow-x-auto w-full flex justify-start lg:justify-center bg-slate-200/70 dark:bg-slate-900/70 rounded-2xl p-3 sm:p-6 lg:p-8 border border-slate-300/70 dark:border-slate-800 print:bg-transparent print:p-0 print:m-0 print:border-none print:overflow-visible print:w-full print:rounded-none print:block">
+                  <div className="min-w-[780px] sm:min-w-[840px] w-full max-w-[850px] bg-white shadow-2xl shadow-slate-900/15 ring-1 ring-slate-900/10 rounded-[2px] print:min-w-0 print:w-full print:max-w-none print:p-0 print:m-0 print:shadow-none print:ring-0 print:rounded-none print:border-none print:block">
+                    <MarksheetSheetCard
+                      student={foundStudent}
+                      settings={settings}
+                      examName={selectedExam}
+                      data={foundMarksheetData}
+                      meritPosition={resolvedMeritPosition}
+                      totalClassStudents={resolvedTotalClassStudents}
+                      borderImageUrl={borderImageUrl}
+                      lang="en"
+                      headerLang={isBn ? 'bn' : 'en'}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </main>

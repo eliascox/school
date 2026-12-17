@@ -105,6 +105,7 @@ export default function AcademicMarksheetPage() {
   const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<string>('সাধারণ');
+  const [examsVersion, setExamsVersion] = useState(0);
   const userPickedExamRef = useRef(false);
 
   // Directory Search, Status Filter, Active Student & Checkbox Selection
@@ -211,6 +212,7 @@ export default function AcademicMarksheetPage() {
           ? prev
           : snap.defaultActiveExam,
       );
+      setExamsVersion((v) => v + 1);
     });
     return () => {
       active = false;
@@ -260,10 +262,18 @@ export default function AcademicMarksheetPage() {
     setSelectedStudentId('');
   };
 
-  // Load class/section/group students & evaluate marksheets + TRUE merit positions
+  // Load class/section/group students & evaluate marksheets + unified Merit Positions
   const evaluatedClassList = useMemo(() => {
     if (!mounted) return [];
+    void examsVersion;
     const students = getStudentsForClassSectionGroup(
+      selectedGrade,
+      normalizedBranch,
+      normalizedGroupBn,
+    );
+    const publishMaxFailCount = examService.getExamPublishMaxFailCount(selectedExam);
+    const specialConsideredIds = examService.getSpecialConsideredIds(
+      selectedExam,
       selectedGrade,
       normalizedBranch,
       normalizedGroupBn,
@@ -280,9 +290,11 @@ export default function AcademicMarksheetPage() {
         selectedExam,
         selectedGrade,
         selectedBranch: normalizedBranch,
+        publishMaxFailCount,
+        specialConsideredIds,
       },
     );
-  }, [mounted, selectedExam, selectedGrade, normalizedBranch, normalizedGroupBn]);
+  }, [mounted, selectedExam, selectedGrade, normalizedBranch, normalizedGroupBn, examsVersion]);
 
   // Directory filtered list (search + pass/fail filter, preserving true meritPosition!)
   const directoryList = useMemo(

@@ -310,7 +310,7 @@ interface IndexedMarkSheet {
 }
 
 interface TurnMarksKeySnapshot {
-  storageRef: Storage;
+  storageRef: Storage | Map<string, string>;
   storageLength: number;
   firstKey: string | null;
   lastKey: string | null;
@@ -365,7 +365,32 @@ function normalizeRollKeyVariants(rawRoll: string): string[] {
   return Array.from(set);
 }
 
+let activeMemoryStorageMap: Map<string, string> | null = null;
+
+/**
+ * Executes a synchronous callback with an in-memory mark storage override
+ * so server-side handlers (e.g. /api/public/result) can reuse the exact NCTB engine without localStorage.
+ */
+export function runWithInMemoryMarkStorage<T>(
+  marksEntries: Record<string, string>,
+  fn: () => T,
+): T {
+  const prev = activeMemoryStorageMap;
+  const prevSnap = activeTurnSnapshot;
+  activeMemoryStorageMap = new Map(Object.entries(marksEntries));
+  activeTurnSnapshot = null;
+  invalidateMarkStorageCache();
+  try {
+    return fn();
+  } finally {
+    activeMemoryStorageMap = prev;
+    activeTurnSnapshot = prevSnap;
+    invalidateMarkStorageCache();
+  }
+}
+
 function supportsStorageEnumeration(): boolean {
+  if (activeMemoryStorageMap !== null) return true;
   return (
     typeof localStorage !== 'undefined' &&
     typeof localStorage.length === 'number' &&
@@ -374,6 +399,25 @@ function supportsStorageEnumeration(): boolean {
 }
 
 function getTurnMarksKeySnapshot(): TurnMarksKeySnapshot | null {
+  if (activeMemoryStorageMap !== null) {
+    const marksKeySet = new Set<string>();
+    const marksKeys: string[] = [];
+    for (const k of activeMemoryStorageMap.keys()) {
+      if (k && k.startsWith('sms_marks_')) {
+        marksKeySet.add(k);
+        marksKeys.push(k);
+      }
+    }
+    return {
+      storageRef: activeMemoryStorageMap,
+      storageLength: activeMemoryStorageMap.size,
+      firstKey: marksKeys[0] ?? null,
+      lastKey: marksKeys[marksKeys.length - 1] ?? null,
+      marksKeySet,
+      marksKeys,
+      subjectKeysCache: new Map<string, string[]>(),
+    };
+  }
   if (!supportsStorageEnumeration()) return null;
 
   const len = localStorage.length;
@@ -447,7 +491,12 @@ function extractRetrievedMark(entry: unknown): RetrievedMark | null {
 }
 
 function getIndexedMarkSheet(key: string): IndexedMarkSheet | null {
-  const raw = localStorage.getItem(key);
+  const raw =
+    activeMemoryStorageMap !== null
+      ? (activeMemoryStorageMap.get(key) ?? null)
+      : typeof localStorage !== 'undefined'
+        ? localStorage.getItem(key)
+        : null;
   if (!raw) return null;
 
   const cached = parsedSheetCache.get(key);
@@ -549,7 +598,9 @@ export function getUniversalStudentMark(params: {
     hasMarks: false
   };
 
-  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return defaultResult;
+  if (activeMemoryStorageMap === null && (typeof window === 'undefined' || typeof localStorage === 'undefined')) {
+    return defaultResult;
+  }
 
   const snapshot = getTurnMarksKeySnapshot();
   if (snapshot && snapshot.marksKeys.length === 0) return defaultResult;

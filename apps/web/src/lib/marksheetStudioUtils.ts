@@ -16,6 +16,10 @@ import {
   getEnglishSchoolName,
   type SchoolSettings,
 } from '@/services/settingsService';
+import {
+  computeUnifiedMeritRanking,
+  type UnifiedMeritTier,
+} from '@/lib/meritRankingUtils';
 
 export type MarksheetBorderPreset =
   | 'classic_double'
@@ -43,8 +47,9 @@ export interface EvaluatedMarksheetItem<TData = unknown> {
   overallGrade: string;
   hasFailed: boolean;
   failedCount: number;
-  /** Official class merit rank among 100% passed students (null if failed) */
+  /** Official unified class merit rank across passed, published fail tiers, and specially approved students */
   meritPosition: number | null;
+  meritTier?: UnifiedMeritTier;
   totalClassStudents: number;
 }
 
@@ -165,9 +170,10 @@ export function evaluateClassMarksheetsWithMerit<TData extends MarksheetSummaryC
     selectedGrade: string;
     selectedBranch: string;
     passMode?: PassEvaluationMode;
+    publishMaxFailCount?: number | null;
+    specialConsideredIds?: string[];
   },
 ): EvaluatedMarksheetItem<TData>[] {
-  void _context;
   const totalClassStudents = students.length;
 
   const rawItems: EvaluatedMarksheetItem<TData>[] = students.map((student) => {
@@ -203,27 +209,30 @@ export function evaluateClassMarksheetsWithMerit<TData extends MarksheetSummaryC
     };
   });
 
-  // Compute TRUE Merit Position strictly among 100% passed students with marks
-  const passedSorted = rawItems
-    .filter((item) => !item.hasFailed && item.totalFull > 0)
-    .sort((a, b) => {
-      if (b.finalGPA !== a.finalGPA) return b.finalGPA - a.finalGPA;
-      if (b.gpaWithout4th !== a.gpaWithout4th) return b.gpaWithout4th - a.gpaWithout4th;
-      if (b.totalObtained !== a.totalObtained) return b.totalObtained - a.totalObtained;
-      return (
-        normalizeMarksheetRollNumber(a.student.roll) -
-        normalizeMarksheetRollNumber(b.student.roll)
-      );
-    });
-
-  const meritMap = new Map<string, number>();
-  passedSorted.forEach((item, idx) => {
-    meritMap.set(item.student.id, idx + 1);
-  });
+  // Compute unified Merit Positions:
+  // Passed (GPA) -> Failed Tiers within limit (Total Marks) -> Special Approval (in approval order)
+  const { meritById, tierById } = computeUnifiedMeritRanking(
+    rawItems.map((it) => ({
+      id: it.student.id,
+      roll: it.student.roll,
+      hasFailed: it.hasFailed,
+      failedCount: it.failedCount,
+      finalGPA: it.finalGPA,
+      gpaWithout4th: it.gpaWithout4th,
+      totalObtained: it.totalObtained,
+      totalFull: it.totalFull,
+      obtainedPercentage: it.obtainedPercentage,
+    })),
+    {
+      publishMaxFailCount: _context?.publishMaxFailCount ?? null,
+      specialConsideredIds: _context?.specialConsideredIds || [],
+    },
+  );
 
   return rawItems.map((item) => ({
     ...item,
-    meritPosition: !item.hasFailed ? (meritMap.get(item.student.id) ?? null) : null,
+    meritPosition: meritById.get(item.student.id) ?? null,
+    meritTier: tierById.get(item.student.id),
   }));
 }
 

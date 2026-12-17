@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   BookOpen, 
   Plus, 
@@ -21,17 +21,24 @@ import {
   Lock,
   Radio,
   Star,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Eye,
+  RefreshCw
 } from 'lucide-react';
 import Link from 'next/link';
 
+import { buildApiUrl } from '@/lib/apiOrigin';
 import { studentService } from '@/services/studentService';
 import { examService, ExamItem } from '@/services/examService';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import {
+  ResultViewStatsSummary,
   formatPublishRuleLabelBn,
   formatWithheldThresholdTextBn,
   normalizePublishMaxFailCount,
+  normalizeResultViewStats,
+  safeExamViewKey,
+  toBanglaDigits,
 } from '@/lib/resultPortalUtils';
 
 const PUBLISH_FAIL_PRESETS: Array<{ label: string; value: number | null }> = [
@@ -44,10 +51,14 @@ const PUBLISH_FAIL_PRESETS: Array<{ label: string; value: number | null }> = [
 function ResultPublishPolicySelector({
   value,
   onChange,
+  showMarksheet = false,
+  onToggleMarksheet,
   compact = false,
 }: {
   value: number | null | undefined;
   onChange: (nextMaxFailCount: number | null) => void;
+  showMarksheet?: boolean;
+  onToggleMarksheet?: (next: boolean) => void;
   compact?: boolean;
 }) {
   const normalized = normalizePublishMaxFailCount(value);
@@ -148,6 +159,39 @@ function ResultPublishPolicySelector({
       <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
         {formatWithheldThresholdTextBn(normalized)}
       </p>
+
+      {onToggleMarksheet && (
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <span className="text-[10px] font-extrabold text-slate-700 dark:text-slate-200 block">
+              অনলাইন অফিশিয়াল মার্কশিট:
+            </span>
+            <span className="text-[9.5px] font-semibold text-slate-500 dark:text-slate-400 block">
+              {showMarksheet
+                ? 'চালু (সামারির সাথে A4 মার্কশিট দেখাবে)'
+                : 'বন্ধ (মোবাইল-ফ্রেন্ডলি শুধু সামারি দেখাবে)'}
+            </span>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showMarksheet}
+            onClick={() => onToggleMarksheet(!showMarksheet)}
+            className={`px-2.5 py-1 rounded-full text-[10px] font-black border transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              showMarksheet
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+            }`}
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                showMarksheet ? 'bg-white' : 'bg-slate-500 dark:bg-slate-400'
+              }`}
+            />
+            <span>{showMarksheet ? 'ON (চালু)' : 'OFF (বন্ধ)'}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -157,6 +201,8 @@ export default function ExamPage() {
   const [totalStudentsCount, setTotalStudentsCount] = useState<number>(0);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [resultViewStats, setResultViewStats] = useState<ResultViewStatsSummary | null>(null);
+  const [isLoadingViewStats, setIsLoadingViewStats] = useState(false);
 
   // Edit Exam Modal State
   const [editExamModal, setEditExamModal] = useState<ExamItem | null>(null);
@@ -167,6 +213,7 @@ export default function ExamPage() {
     isActive: boolean;
     isPublished: boolean;
     publishMaxFailCount: number | null;
+    showOnlineMarksheet: boolean;
   }>({
     title: '',
     date: '',
@@ -174,6 +221,7 @@ export default function ExamPage() {
     isActive: true,
     isPublished: false,
     publishMaxFailCount: null,
+    showOnlineMarksheet: false,
   });
 
   // New Exam Form State
@@ -182,6 +230,7 @@ export default function ExamPage() {
   const [newExamStudents, setNewExamStudents] = useState<number>(0);
   const [newExamPublish, setNewExamPublish] = useState(false);
   const [newExamMaxFail, setNewExamMaxFail] = useState<number | null>(null);
+  const [newExamShowMarksheet, setNewExamShowMarksheet] = useState(false);
 
   // Load real student count & saved exams from examService
   useEffect(() => {
@@ -202,6 +251,27 @@ export default function ExamPage() {
     const unsub = examService.subscribe(loadExams);
     return () => unsub();
   }, []);
+
+  const fetchResultViewStats = useCallback(async () => {
+    setIsLoadingViewStats(true);
+    try {
+      const res = await fetch(buildApiUrl('/api/public/result'), { cache: 'no-store' });
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload?.success && payload.resultViews) {
+          setResultViewStats(normalizeResultViewStats(payload.resultViews));
+        }
+      }
+    } catch {
+      // Non-fatal: keep existing view stats if offline
+    } finally {
+      setIsLoadingViewStats(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchResultViewStats();
+  }, [fetchResultViewStats]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -247,6 +317,16 @@ export default function ExamPage() {
     );
   };
 
+  // Toggle Online Official Marksheet visibility (ON = Marksheet + Summary; OFF = Summary only)
+  const handleToggleOnlineMarksheet = (id: string, nextEnabled: boolean) => {
+    const target = exams.find(e => e.id === id);
+    if (!target) return;
+    examService.setOnlineMarksheetEnabled(id, nextEnabled);
+    showToast(
+      `"${target.title}" অনলাইন অফিশিয়াল মার্কশিট ${nextEnabled ? 'চালু (ON)' : 'বন্ধ (OFF — শুধু সামারি)'} করা হয়েছে!`
+    );
+  };
+
   // Handle Add New Exam Submit
   const handleAddExamSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,6 +340,7 @@ export default function ExamPage() {
       isActive: true,
       isPublished: newExamPublish,
       publishMaxFailCount: newExamMaxFail,
+      showOnlineMarksheet: newExamShowMarksheet,
     });
 
     setIsAddModalOpen(false);
@@ -267,6 +348,7 @@ export default function ExamPage() {
     setNewExamDate('');
     setNewExamPublish(false);
     setNewExamMaxFail(null);
+    setNewExamShowMarksheet(false);
     showToast(
       newExamPublish 
         ? 'নতুন পরীক্ষা তৈরি ও ফলাফল অবিলম্বে পাবলিশ করা হয়েছে!' 
@@ -284,6 +366,7 @@ export default function ExamPage() {
       isActive: ex.isActive,
       isPublished: Boolean(ex.isPublished),
       publishMaxFailCount: normalizePublishMaxFailCount(ex.publishMaxFailCount),
+      showOnlineMarksheet: Boolean(ex.showOnlineMarksheet),
     });
   };
 
@@ -299,6 +382,7 @@ export default function ExamPage() {
       isActive: editExamForm.isActive,
       isPublished: editExamForm.isPublished,
       publishMaxFailCount: editExamForm.publishMaxFailCount,
+      showOnlineMarksheet: editExamForm.showOnlineMarksheet,
       publishedAt: editExamForm.isPublished ? (editExamModal.publishedAt || new Date().toISOString()) : undefined
     });
 
@@ -342,7 +426,7 @@ export default function ExamPage() {
       {/* ═══════════════════════════════════════════ */}
       {/* 📊 SUMMARY OVERVIEW STATS (Headmaster/Admin View) */}
       {/* ═══════════════════════════════════════════ */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 print:hidden">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 print:hidden">
         <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center gap-3">
           <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <BookOpen size={18} />
@@ -381,6 +465,37 @@ export default function ExamPage() {
             <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">ফলাফল অপ্রকাশিত</div>
             <div className="text-lg font-black text-amber-600 dark:text-amber-400">{exams.filter(e => !e.isPublished).length} টি</div>
           </div>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1 p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50/90 to-teal-50/60 dark:from-emerald-950/50 dark:to-teal-950/30 border border-emerald-200 dark:border-emerald-800/80 shadow-xs flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <Eye size={18} />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 truncate">অনলাইনে ফলাফল দেখেছে</div>
+              <div className="text-lg font-black text-emerald-900 dark:text-white leading-tight">
+                {resultViewStats ? `${toBanglaDigits(resultViewStats.uniqueVisitors)} জন` : '০ জন'}
+              </div>
+              <div className="text-[10px] font-bold text-emerald-700/80 dark:text-emerald-400/90 truncate">
+                {resultViewStats
+                  ? `মোট ${toBanglaDigits(resultViewStats.totalViews)} বার অনুসন্ধান`
+                  : isLoadingViewStats
+                    ? 'লোড হচ্ছে...'
+                    : 'সার্ভার সংযোগ প্রযোজ্য'}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={fetchResultViewStats}
+            disabled={isLoadingViewStats}
+            className="p-1.5 rounded-lg bg-white/80 hover:bg-white dark:bg-slate-900/70 dark:hover:bg-slate-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer shrink-0 disabled:opacity-50"
+            title="অনলাইন দর্শক সংখ্যা রিফ্রেশ করুন"
+            aria-label="অনলাইন দর্শক সংখ্যা রিফ্রেশ করুন"
+          >
+            <RefreshCw size={13} className={isLoadingViewStats ? 'animate-spin' : ''} />
+          </button>
         </div>
       </div>
 
@@ -496,6 +611,18 @@ export default function ExamPage() {
                       <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
                         {ex.isPublished ? 'শিক্ষার্থীরা অনলাইনে ফলাফল দেখতে পাচ্ছে' : 'অনলাইনে ফলাফল দেখা বন্ধ রয়েছে'}
                       </p>
+                      {(() => {
+                        const views =
+                          resultViewStats?.perExam?.[safeExamViewKey(ex.id)] ??
+                          resultViewStats?.perExam?.[safeExamViewKey(ex.title)] ??
+                          0;
+                        return views > 0 ? (
+                          <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-black">
+                            <Eye size={10} />
+                            <span>{toBanglaDigits(views)} বার দেখা হয়েছে</span>
+                          </div>
+                        ) : null;
+                      })()}
                     </div>
                   </div>
 
@@ -527,6 +654,8 @@ export default function ExamPage() {
                   compact
                   value={ex.publishMaxFailCount ?? null}
                   onChange={(nextVal) => handleUpdatePublishRule(ex.id, nextVal)}
+                  showMarksheet={Boolean(ex.showOnlineMarksheet)}
+                  onToggleMarksheet={(nextVal) => handleToggleOnlineMarksheet(ex.id, nextVal)}
                 />
               </div>
             </div>
@@ -637,6 +766,8 @@ export default function ExamPage() {
                   compact
                   value={newExamMaxFail}
                   onChange={setNewExamMaxFail}
+                  showMarksheet={newExamShowMarksheet}
+                  onToggleMarksheet={setNewExamShowMarksheet}
                 />
               </div>
 
@@ -755,6 +886,8 @@ export default function ExamPage() {
                   compact
                   value={editExamForm.publishMaxFailCount}
                   onChange={(nextVal) => setEditExamForm({ ...editExamForm, publishMaxFailCount: nextVal })}
+                  showMarksheet={editExamForm.showOnlineMarksheet}
+                  onToggleMarksheet={(nextVal) => setEditExamForm({ ...editExamForm, showOnlineMarksheet: nextVal })}
                 />
               </div>
 

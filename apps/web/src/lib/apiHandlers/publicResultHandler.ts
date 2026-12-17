@@ -8,9 +8,21 @@ import {
 } from '@/lib/publicApiGuard';
 import {
   getFirestoreDocumentAdmin,
+  incrementFirestoreCountersAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import { runWithInMemoryMarkStorage } from '@/lib/markStorageUtils';
+import { runWithInMemoryCurriculum } from '@/lib/curriculumUtils';
+import { computeUnifiedMeritRanking } from '@/lib/meritRankingUtils';
+import {
+  normalizePublishMaxFailCount,
+  normalizeResultViewStats,
+  safeExamViewKey,
+} from '@/lib/resultPortalUtils';
+import { buildExamScopeKey } from '@/services/examService';
+import { resultService } from '@/services/resultService';
+import { getStudentReligion } from '@/lib/religionUtils';
 
 const BN_TO_EN_DIGITS: Record<string, string> = {
   '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
@@ -83,12 +95,17 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const examDoc = await getFirestoreDocumentAdmin('academic_data', 'exam_setup');
+    const [examDoc, viewsDoc] = await Promise.all([
+      getFirestoreDocumentAdmin('academic_data', 'exam_setup'),
+      getFirestoreDocumentAdmin('academic_data', 'result_views').catch(() => null),
+    ]);
     const rawExams = Array.isArray(examDoc?.exams) ? (examDoc!.exams as Array<Record<string, unknown>>) : [];
+    const resultViews = normalizeResultViewStats(viewsDoc);
     return NextResponse.json(
       {
         success: true,
         exams: rawExams,
+        resultViews,
       },
       { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
     );
@@ -130,6 +147,7 @@ export async function POST(req: NextRequest) {
       grade?: string;
       group?: string;
       roll?: string;
+      isUniqueVisitor?: boolean;
     };
     const examTitle = String(body.exam || '').trim();
     const targetGrade = normalizeGradeKey(body.grade);
@@ -191,13 +209,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Extract ONLY the matched student's marks rows (bilingual exam match + strict section/group roll isolation)
-    const allMarkDocs = await listFirestoreCollectionAdmin('exam_marks');
+    // 3. Extract the matched student's marks rows AND prepare in-memory cohort evaluation for merit ranking & withheld gating
+    const [allMarkDocs, curriculumDoc] = await Promise.all([
+      listFirestoreCollectionAdmin('exam_marks'),
+      getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects').catch(() => null),
+    ]);
+    const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
+      ? curriculumDoc!.subjects
+      : Array.isArray(curriculumDoc?.items)
+        ? curriculumDoc!.items
+        : Array.isArray(curriculumDoc?.curriculum)
+          ? curriculumDoc!.curriculum
+          : null;
+
     const studentId = String(matchedStudent.id || '');
     const studentSection = String(matchedStudent.section || matchedStudent.branch || '');
     const studentGroupKey = isClass9or10
       ? normalizeGroupKey(matchedStudent.group || targetGroup)
       : 'general';
+    const studentSectionNorm = (studentSection || 'A').trim().toUpperCase();
     const allRosterIds = new Set(
       allStudents.map((s) => String(s.id || '').trim()).filter(Boolean)
     );
@@ -209,6 +239,7 @@ export async function POST(req: NextRequest) {
     ]);
 
     const markEntries: Record<string, string> = {};
+    const cohortMarksMap: Record<string, string> = {};
     for (const docItem of allMarkDocs) {
       const storageKey = String(docItem.storageKey || '');
       const rawVal = typeof docItem.value === 'string' ? docItem.value : '';
@@ -222,6 +253,8 @@ export async function POST(req: NextRequest) {
       });
       const examMatches = examMatchTokens.some((tok) => keyLower.includes(tok));
       if (!scopeCompatible || !examMatches) continue;
+
+      cohortMarksMap[storageKey] = rawVal;
 
       try {
         const parsed = JSON.parse(rawVal);
@@ -242,14 +275,144 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // 4. Server-verified cohort ranking & publication threshold enforcement
+    const publishMaxFailCount = normalizePublishMaxFailCount(matchedExam?.publishMaxFailCount);
+    const scopeKey = buildExamScopeKey(
+      targetGrade,
+      isClass9or10 ? studentGroupKey : studentSectionNorm,
+      isClass9or10 ? String(matchedStudent.group || targetGroup) : 'সাধারণ',
+    );
+    const specialMap =
+      matchedExam?.specialConsideredMap && typeof matchedExam.specialConsideredMap === 'object'
+        ? (matchedExam.specialConsideredMap as Record<string, unknown>)
+        : {};
+    const specialConsideredIds = Array.isArray(specialMap[scopeKey])
+      ? (specialMap[scopeKey] as unknown[]).map((id) => String(id || '').trim()).filter(Boolean)
+      : [];
+
+    const cohortSeenRoll = new Set<string>();
+    const cohortStudents: Record<string, unknown>[] = [];
+    for (const st of allStudents) {
+      if (normalizeGradeKey(st.grade || st.gradeBn) !== targetGrade) continue;
+      if (isClass9or10) {
+        if (normalizeGroupKey(st.group) !== studentGroupKey) continue;
+      } else {
+        const stSec = String(st.section || st.branch || 'A').trim().toUpperCase();
+        if (stSec !== studentSectionNorm) continue;
+      }
+      const rKey = normalizeDigits(st.roll) || String(st.id || '');
+      if (cohortSeenRoll.has(rKey)) continue;
+      cohortSeenRoll.add(rKey);
+      cohortStudents.push(st);
+    }
+
+    const groupBn =
+      studentGroupKey === 'science'
+        ? 'বিজ্ঞান'
+        : studentGroupKey === 'humanities'
+          ? 'মানবিক'
+          : studentGroupKey === 'business'
+            ? 'ব্যবসায় শিক্ষা'
+            : 'সাধারণ';
+    const canonicalBranch =
+      studentGroupKey === 'science'
+        ? 'Science'
+        : studentGroupKey === 'humanities'
+          ? 'Humanities'
+          : studentGroupKey === 'business'
+            ? 'Commerce'
+            : studentSectionNorm || 'A';
+
+    const resolvedExamKey = String(matchedExam?.title || examTitle).trim();
+    const { meritPosition, meritTier, totalCohort } = runWithInMemoryCurriculum(
+      rawCurriculumList,
+      () =>
+        runWithInMemoryMarkStorage(cohortMarksMap, () => {
+          const evaluatedInputs = cohortStudents.map((st) => {
+            const stId = String(st.id || '');
+            const res = resultService.calculateStudentResult({
+              examId: resolvedExamKey,
+              student: {
+                id: stId,
+                roll: String(st.roll || ''),
+                name: String(st.name || ''),
+                group: isClass9or10 ? groupBn : 'সাধারণ',
+                optionalSubject: String(st.optionalSubject || ''),
+                religion: getStudentReligion(st as { religion?: string; name?: string }),
+              },
+              grade: targetGrade,
+              branch: canonicalBranch,
+              group: isClass9or10 ? groupBn : 'সাধারণ',
+            });
+            return {
+              id: stId,
+              roll: String(st.roll || ''),
+              hasFailed: res ? !res.isPassed : true,
+              failedCount: res?.failedCount ?? 0,
+              finalGPA: res?.gpa ?? 0,
+              gpaWithout4th: res?.gpaWithout4th ?? 0,
+              totalObtained: res?.totalObtainedMarks ?? 0,
+              totalFull: res?.totalFullMarks ?? 0,
+              obtainedPercentage: res?.obtainedPercentage ?? 0,
+            };
+          });
+
+          const ranked = computeUnifiedMeritRanking(evaluatedInputs, {
+            publishMaxFailCount,
+            specialConsideredIds,
+          });
+          return {
+            meritPosition: ranked.meritById.get(studentId) ?? null,
+            meritTier: ranked.tierById.get(studentId) ?? 'withheld',
+            totalCohort: evaluatedInputs.length,
+          };
+        }),
+    );
+
+    const showOnlineMarksheet = Boolean(matchedExam?.showOnlineMarksheet);
+    const examKey = safeExamViewKey(String(matchedExam?.id || examTitle || 'default_exam'));
+    const counterDeltas: Record<string, number> = {
+      totalViews: 1,
+      [`perExam.${examKey}`]: 1,
+      ...(body.isUniqueVisitor === true ? { uniqueVisitors: 1 } : {}),
+      ...(meritTier === 'withheld' ? { withheldViews: 1 } : { eligibleViews: 1 }),
+    };
+    await incrementFirestoreCountersAdmin(
+      'academic_data',
+      'result_views',
+      counterDeltas,
+      ['lastViewedAt', 'updatedAt']
+    ).catch(() => ({ ok: false }));
+
+    if (meritTier === 'withheld') {
+      return NextResponse.json(
+        {
+          success: true,
+          published: true,
+          found: true,
+          withheld: true,
+          showOnlineMarksheet,
+          student: sanitizePublicStudent(matchedStudent),
+          exams,
+        },
+        { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
         published: true,
         found: true,
+        withheld: false,
+        meritPosition,
+        totalClassStudents: totalCohort,
+        isSpeciallyApproved: meritTier === 'special_approved',
+        showOnlineMarksheet,
         student: sanitizePublicStudent(matchedStudent),
         markEntries,
         exams,
+        ...(rawCurriculumList ? { curriculumSubjects: rawCurriculumList } : {}),
       },
       { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
     );

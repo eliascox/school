@@ -127,15 +127,34 @@ describe('marksheetStudioUtils — Auto-Sync Group/Branch, Merit Position, Selec
     const evaluated = evaluateClassMarksheetsWithMerit(
       profiles,
       (st) => fakeMarksById[st.id],
-      { selectedExam: 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬', selectedGrade: '9th', selectedBranch: 'Science' },
+      {
+        selectedExam: 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
+        selectedGrade: '9th',
+        selectedBranch: 'Science',
+        publishMaxFailCount: 0,
+      },
     );
 
-    // Verify TRUE Merit Positions computed strictly among 100% passed students!
+    // Verify TRUE Merit Positions computed strictly among 100% passed students when limit = 0!
     const byId = new Map(evaluated.map((it) => [it.student.id, it]));
     expect(byId.get('st-12')?.meritPosition).toBe(1); // GPA 5.00, w/o 4th 5.00, 1080
     expect(byId.get('st-05')?.meritPosition).toBe(2); // GPA 5.00, w/o 4th 4.90, 1040
     expect(byId.get('st-25')?.meritPosition).toBe(3); // GPA 4.50
-    expect(byId.get('st-01')?.meritPosition).toBeNull(); // Failed -> NEVER receives merit position
+    expect(byId.get('st-01')?.meritPosition).toBeNull(); // Beyond publishMaxFailCount = 0 -> null
+
+    // When failed tiers (up to 1 fail) are also published, st-01 continues sequentially as 4th merit
+    const evaluatedWith1Fail = evaluateClassMarksheetsWithMerit(
+      profiles,
+      (st) => fakeMarksById[st.id],
+      {
+        selectedExam: 'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
+        selectedGrade: '9th',
+        selectedBranch: 'Science',
+        publishMaxFailCount: 1,
+      },
+    );
+    const byIdWithFail = new Map(evaluatedWith1Fail.map((it) => [it.student.id, it]));
+    expect(byIdWithFail.get('st-01')?.meritPosition).toBe(4);
 
     // Directory search by ASCII roll "12" finds Bengali roll "১২" and preserves meritPosition = 1
     const dirSearch = filterMarksheetDirectory(evaluated, { searchQuery: '12', statusFilter: 'all' });
