@@ -90,6 +90,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
       if (!name) return;
       const status = String(t.status || 'active').toLowerCase();
       if (status === 'inactive' || status === 'suspended' || status === 'deleted') return;
+      if (String(t.staffCategory || '').toLowerCase() === 'staff') return;
 
       const id = String(t.id || `TCH-${101 + idx}`).trim();
       if (seenIds.has(id)) return;

@@ -29,6 +29,7 @@ import { studentService, Student } from '../src/services/studentService';
 import {
   buildMonthlyPayrollDrafts,
   computePayrollBreakdown,
+  getEffectiveSalaryProfile,
   getStaffMonthlyApprovedLeaveDays,
   inferStaffCategory,
   saveStaffSalaryProfile,
@@ -79,6 +80,23 @@ describe('Finance, Payroll Engine & Cross-Module Sync Integrity Tests', () => {
       expect(inferStaffCategory('অফিস সহকারী কাম কম্পিউটার অপারেটর')).toBe('staff');
       expect(inferStaffCategory('নৈশপ্রহরী')).toBe('staff');
       expect(inferStaffCategory('হিসাবরক্ষক')).toBe('staff');
+
+      // Explicit staffCategory takes precedence over designation keywords (e.g. custom title)
+      const explicitStaffProfile = getEffectiveSalaryProfile({
+        id: 'STF-777',
+        phone: '',
+        designation: 'কাস্টম অফিস সমন্বয়ক',
+        staffCategory: 'staff',
+      });
+      expect(explicitStaffProfile.staffCategory).toBe('staff');
+
+      const explicitTeacherProfile = getEffectiveSalaryProfile({
+        id: 'TCH-778',
+        phone: '01700112233',
+        designation: 'ল্যাব ইনস্ট্রাক্টর',
+        staffCategory: 'teacher',
+      });
+      expect(explicitTeacherProfile.staffCategory).toBe('teacher');
     });
 
     it('counts approved monthly leave days and builds bulk Pending payroll drafts without duplicates', () => {

@@ -23,6 +23,7 @@ export interface TeacherRecord {
   bloodGroup?: string;
   subjectSpecialty?: string;
   status: 'active' | 'inactive';
+  staffCategory?: 'teacher' | 'staff';
   passwordHash: string; // bcrypt / argon2 hash
   mustChangePassword: boolean; // First login password change flag
   createdAt: string;
@@ -87,6 +88,12 @@ class TeacherRBACService {
           designation: t.designation || 'সহকারী শিক্ষক',
           dob: t.dob || '1990-01-01',
           status: t.status === 'inactive' ? 'inactive' : 'active',
+          staffCategory:
+            t.staffCategory === 'staff'
+              ? 'staff'
+              : t.staffCategory === 'teacher'
+                ? 'teacher'
+                : undefined,
           passwordHash: t.passwordHash || t.password || '',
           mustChangePassword: t.mustChangePassword !== undefined ? t.mustChangePassword : true,
           createdAt: t.createdAt || new Date().toISOString(),
@@ -109,23 +116,40 @@ class TeacherRBACService {
     
     const teachers = this.getTeachers();
 
-    // Check Unique Phone (Username) Constraint
-    const existing = teachers.find(t => t.phone === data.phone.trim());
-    if (existing) {
-      return { success: false, message: `ফোন নম্বর/ইউজারনেম '${data.phone}' ইতিমধ্যে রেজিস্টার করা আছে!` };
+    const isStaffMember = data.staffCategory === 'staff';
+    const trimmedPhone = (data.phone || '').trim();
+
+    // Check Unique Phone (Username) Constraint whenever phone is provided
+    if (trimmedPhone) {
+      const existing = teachers.find(t => (t.phone || '').trim() === trimmedPhone);
+      if (existing) {
+        return { success: false, message: `ফোন নম্বর/ইউজারনেম '${data.phone}' ইতিমধ্যে রেজিস্টার করা আছে!` };
+      }
+    } else if (!isStaffMember) {
+      return { success: false, message: 'অনুগ্রহ করে শিক্ষকের মোবাইল নম্বর প্রদান করুন!' };
     }
 
-    const rawPassword = data.passwordHash?.trim();
-    if (!rawPassword || rawPassword.length < 6) {
+    const rawPassword = data.passwordHash?.trim() || '';
+    if (!isStaffMember && (!rawPassword || rawPassword.length < 6)) {
       return { success: false, message: 'অনুগ্রহ করে কমপক্ষে ৬ অক্ষরের প্রাথমিক পাসওয়ার্ড প্রদান করুন!' };
     }
-    const secureHash = rawPassword.startsWith('pbkdf2:') ? rawPassword : await hashPassword(rawPassword);
+    if (rawPassword && rawPassword.length < 6) {
+      return { success: false, message: 'পাসওয়ার্ড দিলে কমপক্ষে ৬ অক্ষরের হতে হবে!' };
+    }
+    const secureHash = rawPassword
+      ? rawPassword.startsWith('pbkdf2:')
+        ? rawPassword
+        : await hashPassword(rawPassword)
+      : '';
 
+    const idPrefix = isStaffMember ? 'STF' : 'TCH';
     const newTeacher: TeacherRecord = {
       ...data,
+      phone: trimmedPhone,
+      staffCategory: isStaffMember ? 'staff' : 'teacher',
       passwordHash: secureHash,
-      id: `TCH-${Math.floor(1000 + Math.random() * 9000)}`,
-      mustChangePassword: true, // MANDATORY CHANGE ON FIRST LOGIN
+      id: `${idPrefix}-${Math.floor(1000 + Math.random() * 9000)}`,
+      mustChangePassword: Boolean(secureHash),
       createdAt: new Date().toISOString()
     };
 
@@ -149,6 +173,7 @@ class TeacherRBACService {
       passwordHash: t.passwordHash,
       dob: t.dob,
       status: t.status,
+      staffCategory: t.staffCategory,
       mustChangePassword: t.mustChangePassword
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
@@ -159,7 +184,11 @@ class TeacherRBACService {
         .catch(() => {});
     }
 
-    return { success: true, message: 'শিক্ষক সফলভাবে যুক্ত করা হয়েছে!', teacher: newTeacher };
+    return {
+      success: true,
+      message: isStaffMember ? 'কর্মচারী সফলভাবে যুক্ত করা হয়েছে!' : 'শিক্ষক সফলভাবে যুক্ত করা হয়েছে!',
+      teacher: newTeacher,
+    };
   }
 
   async resetPassword(teacherId: string, newRawPassword: string): Promise<{ success: boolean; message: string }> {
@@ -188,6 +217,7 @@ class TeacherRBACService {
       passwordHash: t.passwordHash,
       dob: t.dob,
       status: t.status,
+      staffCategory: t.staffCategory,
       mustChangePassword: t.mustChangePassword
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
@@ -206,10 +236,11 @@ class TeacherRBACService {
     const idx = teachers.findIndex(t => t.id === id);
     if (idx === -1) return { success: false, message: 'শিক্ষক খুঁজে পাওয়া যায়নি!' };
 
-    if (data.phone && data.phone.trim() !== teachers[idx].phone) {
-      const existing = teachers.find(t => t.phone === data.phone?.trim() && t.id !== id);
+    const nextPhone = data.phone !== undefined ? data.phone.trim() : teachers[idx].phone;
+    if (nextPhone && nextPhone !== (teachers[idx].phone || '').trim()) {
+      const existing = teachers.find(t => (t.phone || '').trim() === nextPhone && t.id !== id);
       if (existing) {
-        return { success: false, message: `ফোন নম্বর '${data.phone}' দিয়ে ইতিমধ্যে একজন শিক্ষক যুক্ত আছেন!` };
+        return { success: false, message: `ফোন নম্বর '${data.phone}' দিয়ে ইতিমধ্যে একজন সদস্য যুক্ত আছেন!` };
       }
     }
 
@@ -222,7 +253,7 @@ class TeacherRBACService {
     const updatedTeacher: TeacherRecord = {
       ...teachers[idx],
       ...data,
-      phone: data.phone ? data.phone.trim() : teachers[idx].phone,
+      phone: nextPhone,
       passwordHash: nextPasswordHash
     };
 
@@ -245,6 +276,7 @@ class TeacherRBACService {
       passwordHash: t.passwordHash,
       dob: t.dob,
       status: t.status,
+      staffCategory: t.staffCategory,
       mustChangePassword: t.mustChangePassword
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));

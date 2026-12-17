@@ -944,7 +944,8 @@ export function buildPublicTeacherDirectory(
     const name = String(t.name || '').trim();
     if (!name) continue;
     const status = String(t.status || 'active').toLowerCase();
-    if (status === 'inactive') continue;
+    if (status === 'inactive' || status === 'suspended' || status === 'deleted') continue;
+    if (String(t.staffCategory || '').toLowerCase() === 'staff') continue;
     const id = String(t.id || `TCH-${101 + i}`).trim();
     if (seen.has(id)) continue;
     seen.add(id);

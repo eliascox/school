@@ -48,6 +48,7 @@ import {
   filterTeacherDirectory,
   formatClassShortLabelBn,
   getDynamicConfiguredSubjects,
+  getEffectiveStaffCategory,
   sortTeachersExecutive,
   TeacherDirectoryFilter,
   TeacherTab,
@@ -114,6 +115,7 @@ const INITIAL_ADD_FORM: AddTeacherPayload = {
   subjectSpecialty: '',
   photoUrl: '',
   signatureUrl: '',
+  staffCategory: 'teacher',
 };
 
 function TeacherManagementContent() {
@@ -244,6 +246,11 @@ function TeacherManagementContent() {
 
   const sortedTeachers = useMemo(() => sortTeachersExecutive(teachers), [teachers]);
 
+  const teachingStaffOnly = useMemo(
+    () => sortedTeachers.filter((t) => getEffectiveStaffCategory(t) !== 'staff'),
+    [sortedTeachers]
+  );
+
   const directoryCounts = useMemo(
     () => computeTeacherDirectoryCounts(sortedTeachers, classTeachers),
     [sortedTeachers, classTeachers]
@@ -318,6 +325,15 @@ function TeacherManagementContent() {
   );
 
   // ─── HANDLERS
+  const openAddModalForCategory = (cat: 'teacher' | 'staff') => {
+    setAddForm({
+      ...INITIAL_ADD_FORM,
+      staffCategory: cat,
+      designation: cat === 'staff' ? 'অফিস সহকারী' : 'সহকারী শিক্ষক',
+    });
+    setShowAddTeacherModal(true);
+  };
+
   const openEditModalFor = (t: TeacherRecord) => {
     setEditTeacherData({
       id: t.id,
@@ -326,6 +342,7 @@ function TeacherManagementContent() {
       designation: t.designation,
       dob: t.dob,
       status: t.status || 'active',
+      staffCategory: getEffectiveStaffCategory(t),
       qualification: t.qualification || '',
       indexNo: t.indexNo || '',
       joiningDate: t.joiningDate || '',
@@ -395,16 +412,18 @@ function TeacherManagementContent() {
       return {
         ক্রমিক: index + 1,
         আইডি: t.id,
-        'শিক্ষকের নাম': t.name,
+        ধরন: getEffectiveStaffCategory(t) === 'staff' ? 'কর্মচারী (স্টাফ)' : 'শিক্ষক',
+        'নাম': t.name,
         পদবী: t.designation,
         'ইনডেক্স / এমপিও': t.indexNo || '',
         'শিক্ষাগত যোগ্যতা': t.qualification || '',
-        'মূল বিষয়': t.subjectSpecialty || '',
+        'মূল বিষয় / বিভাগ': t.subjectSpecialty || '',
         'মোবাইল (লগইন আইডি)': t.phone,
         ইমেইল: t.email || '',
         'যোগদানের তারিখ': t.joiningDate || '',
         'জন্ম তারিখ': t.dob || '',
         'রক্তের গ্রুপ': t.bloodGroup || '',
+        'নমুনা স্বাক্ষর': t.signatureUrl ? 'সংযুক্ত' : 'নেই',
         'শ্রেণি শিক্ষক': tCTs.map((c) => formatClassShortLabelBn(c.classId)).join(', '),
         'বরাদ্দকৃত বিষয়সমূহ': tSubs
           .map((sa) => `${formatClassShortLabelBn(sa.classId)} (${sa.subjectId})`)
@@ -475,19 +494,31 @@ function TeacherManagementContent() {
 
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addForm.name.trim() || !addForm.phone.trim()) {
-      return showAlert('error', 'নাম এবং ফোন নম্বর প্রদান করুন!');
+    const isStaffMember = addForm.staffCategory === 'staff';
+    if (!addForm.name.trim()) {
+      return showAlert('error', 'অনুগ্রহ করে নাম প্রদান করুন!');
     }
-    if (addForm.initialPassword.trim().length < 6) {
+    if (!isStaffMember && !addForm.phone.trim()) {
+      return showAlert('error', 'শিক্ষকের জন্য মোবাইল নম্বর প্রদান করুন!');
+    }
+    if (!addForm.designation.trim()) {
+      return showAlert('error', 'অনুগ্রহ করে পদবী লিখুন বা নির্বাচন করুন!');
+    }
+    const trimmedPwd = addForm.initialPassword.trim();
+    if (!isStaffMember && trimmedPwd.length < 6) {
       return showAlert('error', 'কমপক্ষে ৬ অক্ষরের প্রাথমিক পাসওয়ার্ড লিখুন!');
+    }
+    if (trimmedPwd.length > 0 && trimmedPwd.length < 6) {
+      return showAlert('error', 'পাসওয়ার্ড দিলে কমপক্ষে ৬ অক্ষরের হতে হবে!');
     }
     const res = await teacherRBACService.createTeacher({
       name: addForm.name.trim(),
       phone: addForm.phone.trim(),
-      designation: addForm.designation.trim() || 'সহকারী শিক্ষক',
+      designation: addForm.designation.trim(),
       dob: addForm.dob,
       status: 'active',
-      passwordHash: addForm.initialPassword.trim(),
+      staffCategory: isStaffMember ? 'staff' : 'teacher',
+      passwordHash: trimmedPwd,
       qualification: addForm.qualification.trim() || undefined,
       indexNo: addForm.indexNo.trim() || undefined,
       joiningDate: addForm.joiningDate || undefined,
@@ -527,8 +558,14 @@ function TeacherManagementContent() {
 
   const handleEditTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTeacherData || !editTeacherData.name.trim() || !editTeacherData.phone.trim()) {
-      return showAlert('error', 'নাম এবং ফোন নম্বর প্রদান করুন!');
+    if (!editTeacherData || !editTeacherData.name.trim()) {
+      return showAlert('error', 'অনুগ্রহ করে নাম প্রদান করুন!');
+    }
+    if (editTeacherData.staffCategory !== 'staff' && !editTeacherData.phone.trim()) {
+      return showAlert('error', 'শিক্ষকের জন্য ফোন নম্বর প্রদান করুন!');
+    }
+    if (!editTeacherData.designation.trim()) {
+      return showAlert('error', 'অনুগ্রহ করে পদবী লিখুন!');
     }
     if (editTeacherData.password && editTeacherData.password.trim().length > 0 && editTeacherData.password.trim().length < 6) {
       return showAlert('error', 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!');
@@ -536,10 +573,11 @@ function TeacherManagementContent() {
     const res = await teacherRBACService.updateTeacher(editTeacherData.id, {
       name: editTeacherData.name.trim(),
       phone: editTeacherData.phone.trim(),
-      designation: editTeacherData.designation.trim() || 'সহকারী শিক্ষক',
+      designation: editTeacherData.designation.trim(),
       dob: editTeacherData.dob,
       password: editTeacherData.password?.trim() || undefined,
       status: editTeacherData.status,
+      staffCategory: editTeacherData.staffCategory === 'staff' ? 'staff' : 'teacher',
       qualification: editTeacherData.qualification?.trim() || undefined,
       indexNo: editTeacherData.indexNo?.trim() || undefined,
       joiningDate: editTeacherData.joiningDate || undefined,
@@ -812,7 +850,9 @@ function TeacherManagementContent() {
                     <div className="space-y-1">
                       {(
                         [
-                          { id: 'all', label: 'সকল শিক্ষক', count: directoryCounts.all },
+                          { id: 'all', label: 'সকল সদস্য (শিক্ষক ও কর্মচারী)', count: directoryCounts.all },
+                          { id: 'teachers_only', label: 'শুধুমাত্র শিক্ষকমণ্ডলী', count: directoryCounts.teachersOnly },
+                          { id: 'staff_only', label: 'কর্মচারী / অফিস স্টাফ', count: directoryCounts.staffOnly },
                           { id: 'active', label: 'সক্রিয়', count: directoryCounts.active },
                           { id: 'inactive', label: 'নিষ্ক্রিয়', count: directoryCounts.inactive },
                           { id: 'class_teacher', label: 'শ্রেণি শিক্ষক', count: directoryCounts.classTeacher },
@@ -933,7 +973,17 @@ function TeacherManagementContent() {
 
             <button
               type="button"
-              onClick={() => setShowAddTeacherModal(true)}
+              onClick={() => openAddModalForCategory('staff')}
+              className="h-9 px-3 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-xl font-bold text-xs transition flex items-center gap-1.5 cursor-pointer active:scale-[0.98] shrink-0 whitespace-nowrap"
+              title="কর্মচারী বা অফিস স্টাফ এন্ট্রি করুন"
+            >
+              <UserPlus size={14} />
+              <span>+ কর্মচারী</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openAddModalForCategory('teacher')}
               className="h-9 px-3.5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer active:scale-[0.98] shrink-0 whitespace-nowrap"
             >
               <UserPlus size={14} />
@@ -1016,18 +1066,27 @@ function TeacherManagementContent() {
                   <Users size={26} className="text-slate-400" />
                 </div>
                 <h4 className="font-extrabold text-slate-800 dark:text-slate-200 text-sm">
-                  কোনো শিক্ষক নিবন্ধিত নেই
+                  কোনো শিক্ষক বা কর্মচারী নিবন্ধিত নেই
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium max-w-xs mx-auto">
-                  &ldquo;+ নতুন শিক্ষক&rdquo; বাটনে ক্লিক করে শিক্ষকের নাম, পদবী, মোবাইল নম্বর ও প্রাথমিক পাসওয়ার্ড যুক্ত করুন।
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-medium max-w-sm mx-auto">
+                  &ldquo;+ নতুন শিক্ষক&rdquo; অথবা &ldquo;+ কর্মচারী&rdquo; বাটনে ক্লিক করে নাম, পদবী, স্বাক্ষর ও প্রয়োজনীয় তথ্য যুক্ত করুন।
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setShowAddTeacherModal(true)}
-                  className="px-4 py-2.5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5"
-                >
-                  <UserPlus size={14} /> নতুন শিক্ষক যোগ করুন
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openAddModalForCategory('teacher')}
+                    className="px-4 py-2.5 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-xl text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5"
+                  >
+                    <UserPlus size={14} /> নতুন শিক্ষক যোগ করুন
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAddModalForCategory('staff')}
+                    className="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5"
+                  >
+                    <UserPlus size={14} /> নতুন কর্মচারী যোগ করুন
+                  </button>
+                </div>
               </div>
             ) : filteredTeachers.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-12 text-center space-y-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -1051,6 +1110,42 @@ function TeacherManagementContent() {
               </div>
             ) : (
               <>
+                {/* Quick Segment Strip (All / Teachers / Staff) */}
+                <div className="flex flex-wrap items-center gap-1.5 print:hidden">
+                  {(
+                    [
+                      { id: 'all', label: 'সকল', count: directoryCounts.all },
+                      { id: 'teachers_only', label: 'শিক্ষকমণ্ডলী', count: directoryCounts.teachersOnly },
+                      { id: 'staff_only', label: 'কর্মচারী (স্টাফ)', count: directoryCounts.staffOnly },
+                    ] as Array<{ id: TeacherDirectoryFilter; label: string; count: number }>
+                  ).map((seg) => {
+                    const active = directoryFilter === seg.id;
+                    return (
+                      <button
+                        key={seg.id}
+                        type="button"
+                        onClick={() => setDirectoryFilter(seg.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-[#0B5D3B]/60'
+                        }`}
+                      >
+                        <span>{seg.label}</span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-extrabold ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {toBanglaDigits(seg.count)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
                 {/* Desktop & Print Executive Table */}
                 <div className="hidden md:block print:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden print:rounded-none print:border-slate-300 print:shadow-none">
                   <div className="overflow-x-auto">
@@ -1137,6 +1232,11 @@ function TeacherManagementContent() {
                                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100 block">
                                   {t.designation}
                                 </span>
+                                {getEffectiveStaffCategory(t) === 'staff' && (
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-bold">
+                                    কর্মচারী / স্টাফ
+                                  </span>
+                                )}
                                 {t.subjectSpecialty && (
                                   <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium block mt-0.5">
                                     {t.subjectSpecialty}
@@ -1203,25 +1303,31 @@ function TeacherManagementContent() {
 
                               {/* 4. Username (Phone) + Account & Login Status */}
                               <td className="px-4 py-3 align-top">
-                                <div className="inline-flex items-center gap-1.5">
-                                  <span className="font-mono font-bold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 text-xs">
-                                    <Phone size={11} className="text-slate-400 shrink-0 print:hidden" />
-                                    {t.phone}
+                                {t.phone ? (
+                                  <div className="inline-flex items-center gap-1.5">
+                                    <span className="font-mono font-bold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5 text-xs">
+                                      <Phone size={11} className="text-slate-400 shrink-0 print:hidden" />
+                                      {t.phone}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyPhone(t)}
+                                      className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition cursor-pointer print:hidden"
+                                      title="নম্বর কপি করুন"
+                                      aria-label={`${t.name} ফোন নম্বর কপি করুন`}
+                                    >
+                                      {copiedPhoneId === t.id ? (
+                                        <Check size={11} className="text-[#0B5D3B]" />
+                                      ) : (
+                                        <Copy size={11} />
+                                      )}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] font-medium text-slate-400">
+                                    মোবাইল দেওয়া হয়নি
                                   </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleCopyPhone(t)}
-                                    className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded transition cursor-pointer print:hidden"
-                                    title="নম্বর কপি করুন"
-                                    aria-label={`${t.name} ফোন নম্বর কপি করুন`}
-                                  >
-                                    {copiedPhoneId === t.id ? (
-                                      <Check size={11} className="text-[#0B5D3B]" />
-                                    ) : (
-                                      <Copy size={11} />
-                                    )}
-                                  </button>
-                                </div>
+                                )}
 
                                 <div className="flex flex-wrap items-center gap-1 mt-1">
                                   <button
@@ -1242,7 +1348,11 @@ function TeacherManagementContent() {
                                     {t.status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
                                   </button>
 
-                                  {t.mustChangePassword ? (
+                                  {!t.passwordHash ? (
+                                    <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-bold text-[10px] rounded-md">
+                                      লগইন নেই
+                                    </span>
+                                  ) : t.mustChangePassword ? (
                                     <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
                                       পাসওয়ার্ড বাকি
                                     </span>
@@ -1402,28 +1512,43 @@ function TeacherManagementContent() {
                           )}
 
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-mono font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
-                              <Phone size={11} className="text-slate-400" /> {t.phone}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyPhone(t)}
-                              className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer"
-                              title="নম্বর কপি করুন"
-                            >
-                              {copiedPhoneId === t.id ? (
-                                <Check size={11} className="text-[#0B5D3B]" />
-                              ) : (
-                                <Copy size={11} />
-                              )}
-                            </button>
-                            {t.mustChangePassword ? (
+                            {t.phone ? (
+                              <>
+                                <span className="font-mono font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1">
+                                  <Phone size={11} className="text-slate-400" /> {t.phone}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyPhone(t)}
+                                  className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded cursor-pointer"
+                                  title="নম্বর কপি করুন"
+                                >
+                                  {copiedPhoneId === t.id ? (
+                                    <Check size={11} className="text-[#0B5D3B]" />
+                                  ) : (
+                                    <Copy size={11} />
+                                  )}
+                                </button>
+                              </>
+                            ) : (
+                              <span className="text-[11px] font-medium text-slate-400">মোবাইল নেই</span>
+                            )}
+                            {!t.passwordHash ? (
+                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] rounded-md">
+                                লগইন নেই
+                              </span>
+                            ) : t.mustChangePassword ? (
                               <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
                                 পাসওয়ার্ড বাকি
                               </span>
                             ) : (
                               <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] rounded-md">
                                 ভেরিফায়েড
+                              </span>
+                            )}
+                            {getEffectiveStaffCategory(t) === 'staff' && (
+                              <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
+                                কর্মচারী
                               </span>
                             )}
                             {weeklyPeriods > 0 && (
@@ -1528,7 +1653,7 @@ function TeacherManagementContent() {
 
         {activeTab === 'assignments' && (
           <TeacherAssignmentsTab
-            teachers={sortedTeachers}
+            teachers={teachingStaffOnly}
             subjectAssignments={subjectAssignments}
             assignTeacherId={assignTeacherId}
             setAssignTeacherId={setAssignTeacherId}
@@ -1550,7 +1675,7 @@ function TeacherManagementContent() {
 
         {activeTab === 'class_teachers' && (
           <ClassTeacherTab
-            teachers={sortedTeachers}
+            teachers={teachingStaffOnly}
             classTeachers={classTeachers}
             ctClassId={ctClassId}
             setCtClassId={setCtClassId}

@@ -154,14 +154,17 @@ export function saveStaffSalaryProfile(profile: StaffSalaryProfile): Record<stri
 
 /** Returns default salary profile merged with saved profile for a teacher/staff member. */
 export function getEffectiveSalaryProfile(
-  teacher: Pick<TeacherRecord, 'id' | 'designation' | 'phone'>,
+  teacher: Pick<TeacherRecord, 'id' | 'designation' | 'phone' | 'staffCategory'>,
   profilesMap?: Record<string, StaffSalaryProfile>
 ): StaffSalaryProfile {
   const map = profilesMap || getStaffSalaryProfiles();
   if (map[teacher.id]) return map[teacher.id];
   return {
     teacherId: teacher.id,
-    staffCategory: inferStaffCategory(teacher.designation),
+    staffCategory:
+      teacher.staffCategory === 'staff' || teacher.staffCategory === 'teacher'
+        ? teacher.staffCategory
+        : inferStaffCategory(teacher.designation),
     baseSalary: 0,
     houseRent: 0,
     medicalAllowance: 0,

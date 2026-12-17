@@ -111,13 +111,15 @@ export async function GET(req: NextRequest) {
       count: countsByGrade[m.key],
     }));
 
-    // 3. Real-time PII-free public teachers directory (active teachers only)
-    const publicTeachers = teacherDocs
-      .filter((t) => {
-        const name = String(t.name || '').trim();
-        const status = String(t.status || 'active').toLowerCase();
-        return name.length > 0 && status !== 'inactive' && status !== 'suspended' && status !== 'deleted';
-      })
+    // 3. Real-time PII-free public teachers directory (active teaching staff only)
+    const activeMembers = teacherDocs.filter((t) => {
+      const name = String(t.name || '').trim();
+      const status = String(t.status || 'active').toLowerCase();
+      return name.length > 0 && status !== 'inactive' && status !== 'suspended' && status !== 'deleted';
+    });
+    const activeMembersCount = activeMembers.length;
+    const publicTeachers = activeMembers
+      .filter((t) => String(t.staffCategory || '').toLowerCase() !== 'staff')
       .map((t, idx) => toPublicTeacherProfile(t, idx));
 
     // 4. Live notices sorted pinned-first, newest-first
@@ -154,7 +156,9 @@ export async function GET(req: NextRequest) {
         prevStats.classStats = liveClassStats;
         prevStats.statsSource = 'live';
       }
-      if (publicTeachers.length > 0) {
+      if (activeMembersCount > 0) {
+        prevStats.totalTeachersOverride = activeMembersCount;
+      } else if (publicTeachers.length > 0) {
         prevStats.totalTeachersOverride = publicTeachers.length;
       }
       enrichedLanding.stats = prevStats;
@@ -179,7 +183,7 @@ export async function GET(req: NextRequest) {
         settings: cleanSettings,
         landingConfig: optimizedLanding,
         teachers: publicTeachers,
-        totalTeachers: publicTeachers.length,
+        totalTeachers: activeMembersCount > 0 ? activeMembersCount : publicTeachers.length,
         totalStudents,
         classStats: liveClassStats,
         genderCounts,

@@ -694,6 +694,11 @@ class FirebaseSyncService {
     const students = studentService.getAllStudents();
     const teachers = teacherAuthService.getAllTeachers();
     const publicTeachers = buildPublicTeacherDirectory(teachers);
+    const activeMembersCount = teachers.filter((t) => {
+      const name = String(t.name || '').trim();
+      const status = String(t.status || 'active').toLowerCase();
+      return name.length > 0 && status !== 'inactive' && status !== 'suspended' && status !== 'deleted';
+    }).length;
 
     const nextStats = { ...mergedWithSettings.stats };
     if (students.length > 0) {
@@ -702,7 +707,9 @@ class FirebaseSyncService {
       nextStats.totalStudentsOverride = liveStats.totalStudents;
       nextStats.statsSource = 'live';
     }
-    if (publicTeachers.length > 0) {
+    if (activeMembersCount > 0) {
+      nextStats.totalTeachersOverride = activeMembersCount;
+    } else if (publicTeachers.length > 0) {
       nextStats.totalTeachersOverride = publicTeachers.length;
     }
 
@@ -3882,7 +3889,7 @@ class FirebaseSyncService {
       const allowed = new Set([
         'id', 'name', 'designation', 'subject', 'qualification',
         'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo', 'signatureUrl',
-        'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash', 'uid',
+        'status', 'staffCategory', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash', 'uid',
         'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
         'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
       ]);

@@ -1,4 +1,32 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+const store: Record<string, string> = {};
+const mockStorage = {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => {
+    store[k] = String(v);
+  },
+  removeItem: (k: string) => {
+    delete store[k];
+  },
+  clear: () => {
+    for (const k of Object.keys(store)) delete store[k];
+  },
+  get length() {
+    return Object.keys(store).length;
+  },
+  key: (i: number) => Object.keys(store)[i] ?? null,
+};
+if (typeof (globalThis as any).localStorage === 'undefined') {
+  (globalThis as any).localStorage = mockStorage;
+}
+if (typeof (globalThis as any).window === 'undefined') {
+  (globalThis as any).window = {
+    localStorage: mockStorage,
+    dispatchEvent: () => true,
+  };
+}
+
 import {
   computeTeacherDirectoryCounts,
   filterTeacherDirectory,
@@ -6,15 +34,18 @@ import {
   formatClassShortLabelBn,
   generateSecureTeacherPassword,
   getDesignationSeniorityRank,
+  getEffectiveStaffCategory,
   sortTeachersExecutive,
   toAsciiDigits,
   toBanglaDigits,
 } from '@/components/teacher/teacherUtils';
-import type {
-  ClassTeacherAssignment,
-  SubjectAssignment,
-  TeacherRecord,
+import {
+  teacherRBACService,
+  type ClassTeacherAssignment,
+  type SubjectAssignment,
+  type TeacherRecord,
 } from '@/services/teacherRBACService';
+import { teacherAuthService } from '@/services/teacherAuthService';
 
 const SAMPLE_TEACHERS: TeacherRecord[] = [
   {
@@ -116,6 +147,8 @@ describe('teacherDirectoryUtils', () => {
       inactive: 1,
       classTeacher: 1,
       mustChangePassword: 1,
+      teachersOnly: 3,
+      staffOnly: 0,
     });
   });
 
@@ -251,5 +284,110 @@ describe('teacherDirectoryUtils', () => {
     expect(pwd).toHaveLength(8);
     expect(pwd).toMatch(/^[A-Za-z0-9]+$/);
     expect(pwd).not.toMatch(/[0O1lI]/);
+  });
+});
+
+describe('staffCategory & custom designation entry workflows', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('infers staffCategory correctly, segments directory filters, and counts teachers vs support staff', () => {
+    const mixedRecords: TeacherRecord[] = [
+      ...SAMPLE_TEACHERS,
+      {
+        id: 'STF-101',
+        name: 'আব্দুল মালেক',
+        phone: '',
+        designation: 'কাস্টম অফিস সমন্বয়ক',
+        staffCategory: 'staff',
+        dob: '1989-03-10',
+        status: 'active',
+        passwordHash: '',
+        mustChangePassword: false,
+        createdAt: '2026-01-04T00:00:00.000Z',
+      },
+      {
+        id: 'STF-102',
+        name: 'নজরুল ইসলাম',
+        phone: '01755000005',
+        designation: 'অফিস সহায়ক (এমএলএসএস)',
+        dob: '1982-05-15',
+        status: 'active',
+        passwordHash: '',
+        mustChangePassword: true,
+        createdAt: '2026-01-05T00:00:00.000Z',
+      },
+    ];
+
+    expect(getEffectiveStaffCategory(mixedRecords[0])).toBe('teacher');
+    expect(getEffectiveStaffCategory(mixedRecords[3])).toBe('staff');
+    expect(getEffectiveStaffCategory(mixedRecords[4])).toBe('staff');
+
+    const counts = computeTeacherDirectoryCounts(mixedRecords, SAMPLE_CLASS_TEACHERS);
+    expect(counts.all).toBe(5);
+    expect(counts.teachersOnly).toBe(3);
+    expect(counts.staffOnly).toBe(2);
+    // Staff record with empty passwordHash should not be flagged as mustChangePassword
+    expect(counts.mustChangePassword).toBe(1);
+
+    expect(
+      filterTeacherDirectory(mixedRecords, SAMPLE_ASSIGNMENTS, SAMPLE_CLASS_TEACHERS, {
+        filter: 'teachers_only',
+      }).map((t) => t.id)
+    ).toEqual(['TCH-001', 'TCH-002', 'TCH-003']);
+
+    expect(
+      filterTeacherDirectory(mixedRecords, SAMPLE_ASSIGNMENTS, SAMPLE_CLASS_TEACHERS, {
+        filter: 'staff_only',
+      }).map((t) => t.id)
+    ).toEqual(['STF-101', 'STF-102']);
+  });
+
+  it('creates support staff with custom typed designation and optional phone/password, and blocks empty-password portal login', async () => {
+    const staffRes = await teacherRBACService.createTeacher({
+      name: 'রফিকুল আলম',
+      phone: '',
+      designation: 'আইটি ও ল্যাব অপারেটর',
+      dob: '1990-01-01',
+      status: 'active',
+      staffCategory: 'staff',
+      passwordHash: '',
+    });
+
+    expect(staffRes.success).toBe(true);
+    const createdStaff = staffRes.teacher!;
+    expect(createdStaff.id).toMatch(/^STF-/);
+    expect(createdStaff.staffCategory).toBe('staff');
+    expect(createdStaff.designation).toBe('আইটি ও ল্যাব অপারেটর');
+    expect(createdStaff.phone).toBe('');
+    expect(createdStaff.passwordHash).toBe('');
+    expect(createdStaff.mustChangePassword).toBe(false);
+
+    const allInAuth = teacherAuthService.getAllTeachers();
+    const mapped = allInAuth.find((t) => t.id === createdStaff.id);
+    expect(mapped?.staffCategory).toBe('staff');
+    expect(mapped?.designation).toBe('আইটি ও ল্যাব অপারেটর');
+
+    const loginAttempt = await teacherAuthService.unifiedLogin(createdStaff.id, 'anypass123');
+    expect(loginAttempt.success).toBe(false);
+    expect(loginAttempt.message).toContain('কর্মচারীর');
+
+    const teacherRes = await teacherRBACService.createTeacher({
+      name: 'তানজিনা আক্তার',
+      phone: '01799887766',
+      designation: 'খণ্ডকালীন আইসিটি শিক্ষক',
+      dob: '1993-02-14',
+      status: 'active',
+      staffCategory: 'teacher',
+      passwordHash: 'Password1',
+    });
+
+    expect(teacherRes.success).toBe(true);
+    const createdTeacher = teacherRes.teacher!;
+    expect(createdTeacher.id).toMatch(/^TCH-/);
+    expect(createdTeacher.staffCategory).toBe('teacher');
+    expect(createdTeacher.designation).toBe('খণ্ডকালীন আইসিটি শিক্ষক');
+    expect(createdTeacher.passwordHash).toBeTruthy();
   });
 });

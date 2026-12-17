@@ -88,6 +88,7 @@ rules_version = '2';
 //     - photoUrl, photo: media/path string (optional, <= 500000)
 //     - signatureUrl: media/path string (optional, <= 200000)
 //     - status: 'active' | 'inactive' (optional), mustChangePassword: bool (optional)
+//     - staffCategory: 'teacher' | 'staff' (optional)
 //     - passwordHash: string (optional, <= 256) [plaintext 'password' & 'role' disallowed]
 //     - uid, schoolId: string (optional, <= 128), updatedAt: timestamp (optional), createdAt: timestamp (optional, immutable)
 //
@@ -561,13 +562,13 @@ service cloud.firestore {
       let allowed = [
         'id', 'name', 'designation', 'subject', 'qualification',
         'mobile', 'phone', 'email', 'dob', 'photoUrl', 'photo', 'signatureUrl',
-        'status', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash',
+        'status', 'staffCategory', 'isClassTeacherOf', 'mustChangePassword', 'passwordHash',
         'indexNo', 'joiningDate', 'bloodGroup', 'subjectSpecialty',
         'department', 'address', 'nid', 'salary', 'basicSalary', 'mpoStatus',
         'uid', 'updatedAt', 'createdAt', 'schoolId'
       ];
       return data.keys().hasOnly(allowed) &&
-             data.keys().size() <= 30 &&
+             data.keys().size() <= 31 &&
              data.keys().hasAll(['id', 'name']) &&
              isStr(data.id, 1, 64) &&
              isStr(data.name, 1, 120) &&
@@ -582,6 +583,7 @@ service cloud.firestore {
              (!('photo' in data) || isValidMediaOrPath(data.photo, 500000)) &&
              (!('signatureUrl' in data) || isValidMediaOrPath(data.signatureUrl, 200000)) &&
              (!('status' in data) || data.status in ['active', 'inactive']) &&
+             (!('staffCategory' in data) || data.staffCategory in ['teacher', 'staff']) &&
              isOptStr(data, 'isClassTeacherOf', 0, 100) &&
              isOptBool(data, 'mustChangePassword') &&
              isOptStr(data, 'passwordHash', 0, 256) &&

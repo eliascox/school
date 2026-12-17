@@ -16,6 +16,8 @@ export type TeacherTab =
 
 export type TeacherDirectoryFilter =
   | 'all'
+  | 'teachers_only'
+  | 'staff_only'
   | 'active'
   | 'inactive'
   | 'class_teacher'
@@ -29,6 +31,8 @@ export interface DynamicConfiguredSubject {
 
 export interface TeacherDirectoryCounts {
   all: number;
+  teachersOnly: number;
+  staffOnly: number;
   active: number;
   inactive: number;
   classTeacher: number;
@@ -50,9 +54,62 @@ export const TEACHER_DESIGNATION_PRESETS: string[] = [
   'সহকারী শিক্ষক (আইসিটি)',
   'সহকারী শিক্ষক (শারীরিক শিক্ষা)',
   'সহকারী শিক্ষক (কৃষি শিক্ষা)',
-  'সহকারী গ্রন্থাগারিক',
-  'অফিস সহকারী কাম কম্পিউটার অপারেটর',
+  'সহকারী শিক্ষক (ধর্ম ও নৈতিক শিক্ষা)',
 ];
+
+export const STAFF_DESIGNATION_PRESETS: string[] = [
+  'হিসাবরক্ষক',
+  'অফিস সহকারী কাম কম্পিউটার অপারেটর',
+  'অফিস সহকারী',
+  'সহকারী গ্রন্থাগারিক',
+  'ল্যাব সহকারী',
+  'অফিস সহায়ক (পিয়ন)',
+  'দপ্তরি',
+  'নৈশপ্রহরী',
+  'আয়া',
+  'মালি',
+  'পরিচ্ছন্নতাকর্মী',
+];
+
+const OFFICE_STAFF_DESIGNATION_KEYWORDS = [
+  'অফিস',
+  'সহকারী কাম',
+  'ক্লার্ক',
+  'পিয়ন',
+  'পিয়ন',
+  'সহায়ক',
+  'সহায়ক',
+  'দপ্তরি',
+  'নৈশপ্রহরী',
+  'প্রহরী',
+  'গার্ড',
+  'আয়া',
+  'আয়া',
+  'মালি',
+  'পরিচ্ছন্নতা',
+  'হিসাবরক্ষক',
+  'কম্পিউটার অপারেটর',
+  'ল্যাব সহকারী',
+  'গ্রন্থাগারিক',
+  'staff',
+  'clerk',
+  'office',
+  'peon',
+  'guard',
+  'accountant',
+  'librarian',
+  'cleaner',
+];
+
+export function getEffectiveStaffCategory(
+  t: Pick<TeacherRecord, 'staffCategory' | 'designation'>
+): 'teacher' | 'staff' {
+  if (t.staffCategory === 'staff' || t.staffCategory === 'teacher') {
+    return t.staffCategory;
+  }
+  const lower = String(t.designation ?? '').toLowerCase();
+  return OFFICE_STAFF_DESIGNATION_KEYWORDS.some((kw) => lower.includes(kw)) ? 'staff' : 'teacher';
+}
 
 export const BLOOD_GROUP_OPTIONS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -128,13 +185,19 @@ export function getDesignationSeniorityRank(designation?: string): number {
   if (d.includes('সিনিয়র') || d.includes('সিনিয়র') || d.includes('জ্যেষ্ঠ') || d.includes('senior')) {
     return 3;
   }
-  if (d.includes('সহকারী শিক্ষক') || d.includes('assistant teacher') || d.includes('শিক্ষক')) {
+  if (d.includes('সহকারী শিক্ষক') || d.includes('assistant teacher') || d.includes('শিক্ষক') || d.includes('প্রভাষক') || d.includes('lecturer')) {
     return 4;
   }
   if (d.includes('গ্রন্থাগারিক') || d.includes('librarian')) {
     return 5;
   }
-  return 6;
+  if (d.includes('হিসাবরক্ষক') || d.includes('অফিস সহকারী') || d.includes('অপারেটর') || d.includes('ল্যাব')) {
+    return 6;
+  }
+  if (d.includes('দপ্তরি') || d.includes('পিয়ন') || d.includes('সহায়ক') || d.includes('নৈশপ্রহরী') || d.includes('আয়া') || d.includes('মালি')) {
+    return 7;
+  }
+  return 8;
 }
 
 /**
@@ -197,20 +260,26 @@ export function computeTeacherDirectoryCounts(
   classTeachers: ClassTeacherAssignment[]
 ): TeacherDirectoryCounts {
   const ctTeacherIds = new Set(classTeachers.map((ct) => ct.teacherId));
+  let teachersOnly = 0;
+  let staffOnly = 0;
   let active = 0;
   let inactive = 0;
   let classTeacher = 0;
   let mustChangePassword = 0;
 
   for (const t of teachers) {
+    if (getEffectiveStaffCategory(t) === 'staff') staffOnly++;
+    else teachersOnly++;
     if (t.status === 'active') active++;
     else inactive++;
     if (ctTeacherIds.has(t.id)) classTeacher++;
-    if (t.mustChangePassword) mustChangePassword++;
+    if (t.mustChangePassword && t.passwordHash) mustChangePassword++;
   }
 
   return {
     all: teachers.length,
+    teachersOnly,
+    staffOnly,
     active,
     inactive,
     classTeacher,
@@ -249,10 +318,12 @@ export function filterTeacherDirectory(
   }
 
   return teachers.filter((t) => {
+    if (filter === 'teachers_only' && getEffectiveStaffCategory(t) !== 'teacher') return false;
+    if (filter === 'staff_only' && getEffectiveStaffCategory(t) !== 'staff') return false;
     if (filter === 'active' && t.status !== 'active') return false;
     if (filter === 'inactive' && t.status === 'active') return false;
     if (filter === 'class_teacher' && !ctMap.has(t.id)) return false;
-    if (filter === 'must_change_password' && !t.mustChangePassword) return false;
+    if (filter === 'must_change_password' && (!t.mustChangePassword || !t.passwordHash)) return false;
     if (designationFilter && designationFilter !== 'all' && t.designation !== designationFilter) {
       return false;
     }

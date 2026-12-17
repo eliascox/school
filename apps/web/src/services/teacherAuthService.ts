@@ -31,6 +31,7 @@ export interface TeacherAccount {
   subjectSpecialty?: string;
   joiningDate?: string;
   status?: 'active' | 'inactive' | string;
+  staffCategory?: 'teacher' | 'staff';
 }
 
 export interface UserSession {
@@ -297,6 +298,12 @@ export const teacherAuthService = {
       subjectSpecialty: t.subjectSpecialty || undefined,
       joiningDate: t.joiningDate || undefined,
       status: t.status === 'inactive' ? 'inactive' : 'active',
+      staffCategory:
+        t.staffCategory === 'staff'
+          ? 'staff'
+          : t.staffCategory === 'teacher'
+            ? 'teacher'
+            : undefined,
     }));
   },
 
@@ -570,7 +577,10 @@ export const teacherAuthService = {
       if (!storedTeacherPass) {
         return {
           success: false,
-          message: 'এই শিক্ষকের একাউন্টে এখনো পাসওয়ার্ড সেট করা হয়নি। প্রধান শিক্ষকের মাধ্যমে পাসওয়ার্ড সেট করুন অথবা ওটিপি রিসেট ব্যবহার করুন।'
+          message:
+            found.staffCategory === 'staff'
+              ? 'এই কর্মচারীর অ্যাকাউন্টে পোর্টাল লগইন অ্যাক্সেস চালু নেই।'
+              : 'এই শিক্ষকের একাউন্টে এখনো পাসওয়ার্ড সেট করা হয়নি। প্রধান শিক্ষকের মাধ্যমে পাসওয়ার্ড সেট করুন অথবা ওটিপি রিসেট ব্যবহার করুন।'
         };
       }
       const verification = await verifyPassword(cleanPass, storedTeacherPass);

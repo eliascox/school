@@ -35,10 +35,12 @@ import { compressImage } from '@/lib/imageUtils';
 import { TeacherSignatureField } from './TeacherSignatureField';
 import {
   BLOOD_GROUP_OPTIONS,
+  STAFF_DESIGNATION_PRESETS,
   TEACHER_DESIGNATION_PRESETS,
   formatClassSectionLabelBn,
   formatClassShortLabelBn,
   generateSecureTeacherPassword,
+  getEffectiveStaffCategory,
   toBanglaDigits,
 } from './teacherUtils';
 
@@ -56,6 +58,7 @@ export interface AddTeacherPayload {
   subjectSpecialty: string;
   photoUrl: string;
   signatureUrl?: string;
+  staffCategory?: 'teacher' | 'staff';
 }
 
 export interface EditTeacherPayload {
@@ -66,6 +69,7 @@ export interface EditTeacherPayload {
   dob: string;
   password?: string;
   status: 'active' | 'inactive';
+  staffCategory?: 'teacher' | 'staff';
   qualification?: string;
   indexNo?: string;
   joiningDate?: string;
@@ -163,7 +167,84 @@ function AvatarUploader({
   );
 }
 
-// ─── ADD TEACHER MODAL ────────────────────────────────────────────────
+function DesignationInputField({
+  value,
+  onChange,
+  staffCategory,
+}: {
+  value: string;
+  onChange: (nextVal: string) => void;
+  staffCategory: 'teacher' | 'staff';
+}) {
+  const [showAllPresets, setShowAllPresets] = useState(false);
+  const presets = staffCategory === 'staff' ? STAFF_DESIGNATION_PRESETS : TEACHER_DESIGNATION_PRESETS;
+  const visiblePresets = showAllPresets ? presets : presets.slice(0, 6);
+
+  return (
+    <div className="sm:col-span-2">
+      <div className="flex items-center justify-between gap-2 mb-1">
+        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+          পদবী (সরাসরি টাইপ করুন অথবা নিচ থেকে বেছে নিন) *
+        </label>
+        {presets.length > 6 && (
+          <button
+            type="button"
+            onClick={() => setShowAllPresets((prev) => !prev)}
+            className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+          >
+            {showAllPresets ? 'কম দেখান' : `সব পদবী (${toBanglaDigits(presets.length)})`}
+          </button>
+        )}
+      </div>
+      <div className="relative">
+        <input
+          type="text"
+          required
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={
+            staffCategory === 'staff'
+              ? 'যেকোনো পদবী টাইপ করুন (যেমন: অফিস সহকারী, হিসাবরক্ষক, দপ্তরি, নৈশপ্রহরী)'
+              : 'যেকোনো পদবী টাইপ করুন (যেমন: সিনিয়র শিক্ষক (গণিত), প্রভাষক, প্রধান শিক্ষক)'
+          }
+          className={`${INPUT_CLASS} pr-8`}
+        />
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            aria-label="পদবী মুছে নতুন করে লিখুন"
+            title="মুছে নিজের মতো লিখুন"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+          >
+            <X size={13} />
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1.5 mt-2">
+        {visiblePresets.map((preset) => {
+          const isSelected = value.trim() === preset;
+          return (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => onChange(preset)}
+              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                isSelected
+                  ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
+                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B] hover:text-[#0B5D3B] dark:hover:text-emerald-300'
+              }`}
+            >
+              {preset}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ─── ADD TEACHER / STAFF MODAL ────────────────────────────────────────
 interface AddTeacherModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -184,6 +265,26 @@ export function AddTeacherModal({
   useEscapeToClose(isOpen, onClose);
 
   if (!isOpen) return null;
+
+  const isStaff = form.staffCategory === 'staff';
+  const handleSelectCategory = (cat: 'teacher' | 'staff') => {
+    setForm((prev) => {
+      const currentDes = (prev.designation || '').trim();
+      const shouldSwapDefaultDes =
+        !currentDes ||
+        (cat === 'staff' && currentDes === 'সহকারী শিক্ষক') ||
+        (cat === 'teacher' && currentDes === 'অফিস সহকারী');
+      return {
+        ...prev,
+        staffCategory: cat,
+        designation: shouldSwapDefaultDes
+          ? cat === 'staff'
+            ? 'অফিস সহকারী'
+            : 'সহকারী শিক্ষক'
+          : prev.designation,
+      };
+    });
+  };
 
   const handleGeneratePwd = () => {
     const generated = generateSecureTeacherPassword(8);
@@ -218,10 +319,12 @@ export function AddTeacherModal({
             </div>
             <div>
               <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
-                নতুন শিক্ষক / স্টাফ নিবন্ধন
+                {isStaff ? 'নতুন কর্মচারী / অফিস স্টাফ নিবন্ধন' : 'নতুন শিক্ষক নিবন্ধন'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                ব্যক্তিগত তথ্য, পদবী ও পোর্টাল লগইন ক্রেডেনশিয়াল নির্ধারণ করুন
+                {isStaff
+                  ? 'কর্মচারীর তথ্য ও পদবী নির্ধারণ করুন (পোর্টাল লগইন ঐচ্ছিক)'
+                  : 'ব্যক্তিগত তথ্য, পদবী ও পোর্টাল লগইন ক্রেডেনশিয়াল নির্ধারণ করুন'}
               </p>
             </div>
           </div>
@@ -236,6 +339,32 @@ export function AddTeacherModal({
         </div>
 
         <form onSubmit={onSubmit} className="overflow-y-auto p-5 space-y-4">
+          {/* Category Switcher: Teacher vs Employee/Staff */}
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => handleSelectCategory('teacher')}
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                !isStaff
+                  ? 'bg-[#0B5D3B] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              👨‍🏫 শিক্ষক (Teacher)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectCategory('staff')}
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                isStaff
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              🗂️ কর্মচারী / স্টাফ (Employee)
+            </button>
+          </div>
+
           <AvatarUploader
             name={form.name}
             photoUrl={form.photoUrl}
@@ -250,46 +379,38 @@ export function AddTeacherModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={LABEL_CLASS}>শিক্ষকের পূর্ণ নাম *</label>
+              <label className={LABEL_CLASS}>
+                {isStaff ? 'কর্মচারীর পূর্ণ নাম *' : 'শিক্ষকের পূর্ণ নাম *'}
+              </label>
               <input
                 type="text"
                 required
                 value={form.name}
                 onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                placeholder="যেমন: মোঃ আব্দুর রহিম"
+                placeholder={isStaff ? 'যেমন: মোঃ কামাল উদ্দিন' : 'যেমন: মোঃ আব্দুর রহিম'}
                 className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>মোবাইল নম্বর (লগইন আইডি) *</label>
+              <label className={LABEL_CLASS}>
+                {isStaff ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
+              </label>
               <input
                 type="text"
-                required
+                required={!isStaff}
                 value={form.phone}
                 onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
-                placeholder="যেমন: 01711000000"
+                placeholder={isStaff ? 'যেমন: 01711000000 (না থাকলে খালি রাখুন)' : 'যেমন: 01711000000'}
                 className={`${INPUT_CLASS} font-mono`}
               />
             </div>
 
-            <div>
-              <label className={LABEL_CLASS}>পদবী *</label>
-              <input
-                type="text"
-                required
-                list="teacher-designation-presets-add"
-                value={form.designation}
-                onChange={(e) => setForm((prev) => ({ ...prev, designation: e.target.value }))}
-                placeholder="সহকারী শিক্ষক"
-                className={INPUT_CLASS}
-              />
-              <datalist id="teacher-designation-presets-add">
-                {TEACHER_DESIGNATION_PRESETS.map((preset) => (
-                  <option key={preset} value={preset} />
-                ))}
-              </datalist>
-            </div>
+            <DesignationInputField
+              value={form.designation}
+              onChange={(designation) => setForm((prev) => ({ ...prev, designation }))}
+              staffCategory={isStaff ? 'staff' : 'teacher'}
+            />
 
             <div>
               <label className={LABEL_CLASS}>শিক্ষাগত যোগ্যতা</label>
@@ -297,13 +418,13 @@ export function AddTeacherModal({
                 type="text"
                 value={form.qualification}
                 onChange={(e) => setForm((prev) => ({ ...prev, qualification: e.target.value }))}
-                placeholder="যেমন: এম.এসসি (গণিত), বি.এড"
+                placeholder={isStaff ? 'যেমন: এইচএসসি / স্নাতক / অষ্টম শ্রেণি' : 'যেমন: এম.এসসি (গণিত), বি.এড'}
                 className={INPUT_CLASS}
               />
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>ইনডেক্স / এমপিও নম্বর</label>
+              <label className={LABEL_CLASS}>ইনডেক্স / এমপিও / স্টাফ আইডি</label>
               <input
                 type="text"
                 value={form.indexNo}
@@ -313,13 +434,15 @@ export function AddTeacherModal({
               />
             </div>
 
-            <div>
-              <label className={LABEL_CLASS}>মূল বিষয় / দক্ষতা</label>
+            <div className="sm:col-span-2">
+              <label className={LABEL_CLASS}>
+                {isStaff ? 'কাজের বিভাগ / দায়িত্বের ক্ষেত্র (ঐচ্ছিক)' : 'মূল বিষয় / দক্ষতা'}
+              </label>
               <input
                 type="text"
                 value={form.subjectSpecialty}
                 onChange={(e) => setForm((prev) => ({ ...prev, subjectSpecialty: e.target.value }))}
-                placeholder="যেমন: গণিত ও পদার্থবিজ্ঞান"
+                placeholder={isStaff ? 'যেমন: অফিস প্রশাসন / হিসাব শাখা / লাইব্রেরি / নিরাপত্তা' : 'যেমন: গণিত ও পদার্থবিজ্ঞান'}
                 className={INPUT_CLASS}
               />
             </div>
@@ -375,7 +498,7 @@ export function AddTeacherModal({
           <div className="p-3.5 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
             <div className="flex items-center justify-between gap-2">
               <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
-                প্রাথমিক লগইন পাসওয়ার্ড *
+                {isStaff ? 'পোর্টাল লগইন পাসওয়ার্ড (কর্মচারীর জন্য ঐচ্ছিক)' : 'প্রাথমিক লগইন পাসওয়ার্ড *'}
               </label>
               <div className="flex items-center gap-1.5">
                 <button
@@ -400,11 +523,15 @@ export function AddTeacherModal({
             <div className="relative">
               <input
                 type={showPwd ? 'text' : 'password'}
-                required
-                minLength={6}
+                required={!isStaff}
+                minLength={!isStaff || form.initialPassword.trim().length > 0 ? 6 : undefined}
                 value={form.initialPassword}
                 onChange={(e) => setForm((prev) => ({ ...prev, initialPassword: e.target.value }))}
-                placeholder="কমপক্ষে ৬ অক্ষরের অস্থায়ী পাসওয়ার্ড লিখুন"
+                placeholder={
+                  isStaff
+                    ? 'পোর্টাল লগইনের প্রয়োজন না থাকলে খালি রাখুন'
+                    : 'কমপক্ষে ৬ অক্ষরের অস্থায়ী পাসওয়ার্ড লিখুন'
+                }
                 className={`${INPUT_CLASS} font-mono pr-10 bg-white dark:bg-slate-900`}
               />
               <button
@@ -417,7 +544,9 @@ export function AddTeacherModal({
               </button>
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              নিরাপত্তার স্বার্থে প্রথমবার লগইনের সময় শিক্ষককে নিজস্ব নতুন পাসওয়ার্ড সেট করতে হবে।
+              {isStaff
+                ? 'খালি রাখলে এই কর্মচারী শুধু ড্যাশবোর্ড ও বেতন-ভাতা তালিকায় থাকবেন (লগইন অ্যাক্সেস ছাড়া)।'
+                : 'নিরাপত্তার স্বার্থে প্রথমবার লগইনের সময় শিক্ষককে নিজস্ব নতুন পাসওয়ার্ড সেট করতে হবে।'}
             </p>
           </div>
 
@@ -433,7 +562,7 @@ export function AddTeacherModal({
               type="submit"
               className="px-5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition active:scale-[0.98]"
             >
-              শিক্ষক সংরক্ষণ করুন
+              {isStaff ? 'কর্মচারী সংরক্ষণ করুন' : 'শিক্ষক সংরক্ষণ করুন'}
             </button>
           </div>
         </form>
@@ -648,6 +777,31 @@ export function EditTeacherModal({
         </div>
 
         <form onSubmit={onSubmit} className="overflow-y-auto p-5 space-y-4">
+          <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setData({ ...data, staffCategory: 'teacher' })}
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                data.staffCategory !== 'staff'
+                  ? 'bg-[#0B5D3B] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              👨‍🏫 শিক্ষক (Teacher)
+            </button>
+            <button
+              type="button"
+              onClick={() => setData({ ...data, staffCategory: 'staff' })}
+              className={`py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                data.staffCategory === 'staff'
+                  ? 'bg-amber-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              🗂️ কর্মচারী / স্টাফ (Employee)
+            </button>
+          </div>
+
           <AvatarUploader
             name={data.name}
             photoUrl={data.photoUrl}
@@ -662,7 +816,9 @@ export function EditTeacherModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={LABEL_CLASS}>শিক্ষকের পূর্ণ নাম *</label>
+              <label className={LABEL_CLASS}>
+                {data.staffCategory === 'staff' ? 'কর্মচারীর পূর্ণ নাম *' : 'শিক্ষকের পূর্ণ নাম *'}
+              </label>
               <input
                 type="text"
                 required
@@ -673,32 +829,23 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>মোবাইল নম্বর (লগইন আইডি) *</label>
+              <label className={LABEL_CLASS}>
+                {data.staffCategory === 'staff' ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
+              </label>
               <input
                 type="text"
-                required
+                required={data.staffCategory !== 'staff'}
                 value={data.phone}
                 onChange={(e) => setData({ ...data, phone: e.target.value })}
                 className={`${INPUT_CLASS} font-mono`}
               />
             </div>
 
-            <div>
-              <label className={LABEL_CLASS}>পদবী *</label>
-              <input
-                type="text"
-                required
-                list="teacher-designation-presets-edit"
-                value={data.designation}
-                onChange={(e) => setData({ ...data, designation: e.target.value })}
-                className={INPUT_CLASS}
-              />
-              <datalist id="teacher-designation-presets-edit">
-                {TEACHER_DESIGNATION_PRESETS.map((preset) => (
-                  <option key={preset} value={preset} />
-                ))}
-              </datalist>
-            </div>
+            <DesignationInputField
+              value={data.designation}
+              onChange={(designation) => setData({ ...data, designation })}
+              staffCategory={data.staffCategory === 'staff' ? 'staff' : 'teacher'}
+            />
 
             <div>
               <label className={LABEL_CLASS}>অ্যাকাউন্ট স্ট্যাটাস</label>
@@ -751,12 +898,14 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>মূল বিষয় / দক্ষতা</label>
+              <label className={LABEL_CLASS}>
+                {data.staffCategory === 'staff' ? 'কাজের বিভাগ / শাখা' : 'মূল বিষয় / দক্ষতা'}
+              </label>
               <input
                 type="text"
                 value={data.subjectSpecialty || ''}
                 onChange={(e) => setData({ ...data, subjectSpecialty: e.target.value })}
-                placeholder="যেমন: ইংরেজি"
+                placeholder={data.staffCategory === 'staff' ? 'যেমন: অফিস প্রশাসন' : 'যেমন: ইংরেজি'}
                 className={INPUT_CLASS}
               />
             </div>
@@ -934,6 +1083,15 @@ export function ViewTeacherModal({
                   {teacher.name}
                 </h4>
                 <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                    getEffectiveStaffCategory(teacher) === 'staff'
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+                      : 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+                  }`}
+                >
+                  {getEffectiveStaffCategory(teacher) === 'staff' ? 'কর্মচারী / স্টাফ' : 'শিক্ষক'}
+                </span>
+                <span
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
                     teacher.status === 'active'
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
@@ -1000,7 +1158,11 @@ export function ViewTeacherModal({
               </span>
               <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5">
                 <ShieldCheck size={12} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                {teacher.mustChangePassword ? 'প্রথম লগইনে পাসওয়ার্ড পরিবর্তন বাকি' : 'পাসওয়ার্ড ভেরিফায়েড'}
+                {!teacher.passwordHash
+                  ? 'পোর্টাল লগইন অ্যাক্সেস নেই (স্টাফ)'
+                  : teacher.mustChangePassword
+                    ? 'প্রথম লগইনে পাসওয়ার্ড পরিবর্তন বাকি'
+                    : 'পাসওয়ার্ড ভেরিফায়েড'}
               </strong>
             </div>
 
