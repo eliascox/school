@@ -836,3 +836,112 @@ export function createFirebaseCustomTokenAdmin(
     return null;
   }
 }
+
+const FIRESTORE_MIGRATION_COLLECTIONS = [
+  'settings',
+  'landing_page',
+  'classes',
+  'notices',
+  'academic_data',
+  'workspace_config',
+  'staff_accounts',
+  'teachers',
+  'students',
+  'exam_marks',
+  'attendance_records',
+  'certificates',
+  'ssc_testimonials',
+  'online_applications',
+  'fee_invoices',
+  'fee_ledgers',
+  'payroll_records',
+  'expense_records',
+  'ledger_records',
+  'stipend_students',
+  'fee_payment_transactions',
+  'teacher_leaves',
+  'class_routines',
+  'routine_substitutions',
+  'exam_seat_plans',
+  'homework_assignments',
+  'library_books',
+  'library_loans',
+  'transport_routes',
+  'hostel_allocations',
+  'alumni_archive',
+  'sms_gateway',
+  'sms_logs',
+  'result_views',
+] as const;
+
+export async function exportFirestoreCollectionsFromFirebaseRestAdmin(
+  fetchFn: typeof fetch = fetch
+): Promise<{
+  ok: boolean;
+  quotaExceeded?: boolean;
+  missingServiceAccount?: boolean;
+  collections: Record<string, Array<Record<string, unknown> & { id: string }>>;
+  error?: string;
+}> {
+  const token = await getGoogleAccessToken(undefined, fetchFn);
+  if (!token) {
+    return {
+      ok: false,
+      missingServiceAccount: true,
+      collections: {},
+      error: 'সার্ভারে FIREBASE_SERVICE_ACCOUNT_JSON পাওয়া যায়নি।',
+    };
+  }
+
+  const collections: Record<string, Array<Record<string, unknown> & { id: string }>> = {};
+
+  for (const col of FIRESTORE_MIGRATION_COLLECTIONS) {
+    const docs: Array<Record<string, unknown> & { id: string }> = [];
+    let pageToken: string | undefined;
+
+    for (let page = 0; page < 20; page++) {
+      const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(col)}?pageSize=300`;
+      const url = pageToken ? `${baseUrl}&pageToken=${encodeURIComponent(pageToken)}` : baseUrl;
+
+      const res = await fetchFn(url, {
+        headers: { Authorization: `Bearer ${token.accessToken}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12000),
+      });
+
+      if (res.status === 429) {
+        return {
+          ok: false,
+          quotaExceeded: true,
+          collections,
+          error:
+            'Firebase Firestore-এর আজকের ফ্রি রিড কোটা (50,000/day) এখনো শেষ হয়ে আছে। বাংলাদেশ সময় দুপুর ২টার দিকে কোটা রিসেট হওয়া মাত্রই আবার এই বাটনে ক্লিক করলে সব ডেটা চলে আসবে।',
+        };
+      }
+
+      if (!res.ok) break;
+
+      const body = (await res.json()) as {
+        documents?: Array<{ name?: string; fields?: Record<string, unknown> }>;
+        nextPageToken?: string;
+      };
+      const items = body.documents || [];
+      for (const d of items) {
+        const id = d.name ? d.name.split('/').pop() || '' : '';
+        if (!id) continue;
+        docs.push({
+          ...decodeFirestoreFields(d.fields),
+          id,
+        });
+      }
+      if (!body.nextPageToken || items.length === 0) break;
+      pageToken = body.nextPageToken;
+    }
+
+    if (docs.length > 0) {
+      collections[col] = docs;
+    }
+  }
+
+  return { ok: true, collections };
+}

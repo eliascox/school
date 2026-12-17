@@ -6,10 +6,16 @@ const mockIsSupabaseConfigured = vi.fn(() => true);
 const mockCommitBatchAdmin = vi.fn();
 const mockOffloadPayload = vi.fn();
 const mockSetDocumentAdmin = vi.fn();
+const mockExportFirestoreRest = vi.fn();
 
 vi.mock('@/lib/webApiSecurity', () => ({
   buildCorsHeaders: () => ({ 'Access-Control-Allow-Origin': '*' }),
   verifyFirebaseTokenViaRest: (...args: unknown[]) => mockVerifyToken(...args),
+}));
+
+vi.mock('@/lib/firebaseServerAdmin', () => ({
+  exportFirestoreCollectionsFromFirebaseRestAdmin: (...args: unknown[]) =>
+    mockExportFirestoreRest(...args),
 }));
 
 vi.mock('@/lib/supabaseServerAdmin', () => ({
@@ -271,5 +277,66 @@ describe('Phase 6: Zero-Data-Loss Backup & Supabase Migration Engine', () => {
     expect(String(settingsWrite?.fields.schoolLogo)).toContain('school-assets');
     const teacherWrite = committedOps.find((o) => o.collection === 'teachers');
     expect(String(teacherWrite?.fields.signature)).toContain('school-assets');
+  });
+
+  it('supports Super Admin 1-click Firestore server sync mode and handles 429 quota cleanly', async () => {
+    const { POST } = await import('../src/app/api/workspace/[action]/route');
+    const ctx = { params: Promise.resolve({ action: 'migrate' }) };
+
+    mockVerifyToken.mockResolvedValue({
+      valid: true,
+      uid: 'super-admin-uid',
+      role: 'super_admin',
+      isAdmin: true,
+      isSuperAdmin: true,
+      isStaff: true,
+    });
+
+    mockExportFirestoreRest.mockResolvedValueOnce({
+      ok: false,
+      quotaExceeded: true,
+      collections: {},
+      error: 'Firestore daily quota exceeded',
+    });
+
+    const quotaRes = await POST(
+      new NextRequest('https://baraitalihs.vercel.app/api/workspace/migrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer super.tok' },
+        body: JSON.stringify({ source: 'firestore_server_sync' }),
+      }),
+      ctx
+    );
+    expect(quotaRes.status).toBe(429);
+
+    mockExportFirestoreRest.mockResolvedValueOnce({
+      ok: true,
+      collections: {
+        students: [
+          { id: 'STU-901', name: 'Amina', roll: '1', className: 'Class Six (6th)' },
+        ],
+        academic_data: [{ id: 'exam_setup', exams: [{ id: 'EX-1', name: 'Annual 2026' }] }],
+      },
+    });
+
+    const okRes = await POST(
+      new NextRequest('https://baraitalihs.vercel.app/api/workspace/migrate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer super.tok' },
+        body: JSON.stringify({ source: 'firestore_server_sync' }),
+      }),
+      ctx
+    );
+    expect(okRes.status).toBe(200);
+    const json = (await okRes.json()) as {
+      success: boolean;
+      sourceLabel: string;
+      sourceCounts: Record<string, number>;
+      verifiedZeroLoss: boolean;
+    };
+    expect(json.success).toBe(true);
+    expect(json.sourceLabel).toBe('firestore_server_sync');
+    expect(json.sourceCounts.students).toBe(1);
+    expect(json.verifiedZeroLoss).toBe(true);
   });
 });

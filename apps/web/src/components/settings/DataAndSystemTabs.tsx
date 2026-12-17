@@ -348,7 +348,26 @@ export function DataSettingsTab({
           </span>
         }
       >
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              runSupabaseZeroLossMigration(
+                { source: 'firestore_server_sync' },
+                'firestore_server_sync'
+              )
+            }
+            disabled={isMigratingSupabase}
+            className="px-4 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${isMigratingSupabase ? 'animate-spin' : ''}`} />
+            <span>
+              {isMigratingSupabase
+                ? 'Firestore থেকে আনা হচ্ছে...'
+                : 'Firestore → Supabase সরাসরি ইমপোর্ট'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleMigrateCurrentBrowserToSupabase}

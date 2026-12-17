@@ -7,6 +7,7 @@ import {
   setDocumentAdmin,
   type SupabaseAdminBatchWriteOp,
 } from '@/lib/supabaseServerAdmin';
+import { exportFirestoreCollectionsFromFirebaseRestAdmin } from '@/lib/firebaseServerAdmin';
 import { isSafeDocId } from '@/lib/apiHandlers/workspaceMutateHandler';
 
 export interface MigrationSetOp {
@@ -160,17 +161,23 @@ export function buildMigrationBatchFromBackupPayload(rawPayload: unknown): Migra
     for (const [collectionName, entries] of Object.entries(collections)) {
       const col = String(collectionName || '').trim();
       if (!col) continue;
+      const resolveCountKey = (c: string, id: string) =>
+        c === 'academic_data' && id === 'exam_setup'
+          ? 'exam_setup'
+          : c === 'academic_data' && id === 'curriculum'
+            ? 'curriculum_subjects'
+            : c;
       if (Array.isArray(entries)) {
         entries.forEach((rawItem, idx) => {
           if (!rawItem || typeof rawItem !== 'object') return;
           const rec = rawItem as Record<string, unknown>;
           const docId = deterministicDocId(col, rec, idx);
-          addOp(col, docId, rec, col);
+          addOp(col, docId, rec, resolveCountKey(col, docId));
         });
       } else if (entries && typeof entries === 'object') {
         for (const [docId, docVal] of Object.entries(entries as Record<string, unknown>)) {
           if (docVal && typeof docVal === 'object' && !Array.isArray(docVal)) {
-            addOp(col, docId, docVal as Record<string, unknown>, col);
+            addOp(col, docId, docVal as Record<string, unknown>, resolveCountKey(col, docId));
           }
         }
       }
@@ -372,8 +379,37 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Record<string, unknown>;
-    const sourceLabel = String(body.sourceLabel || 'json_backup_wizard').trim();
-    const plan = buildMigrationBatchFromBackupPayload(body);
+    const sourceMode = String(body.source || '').trim();
+    let sourceLabel = String(body.sourceLabel || 'json_backup_wizard').trim();
+    let migrationInput: unknown = body;
+
+    if (sourceMode === 'firestore_server_sync') {
+      sourceLabel = 'firestore_server_sync';
+      const exported = await exportFirestoreCollectionsFromFirebaseRestAdmin();
+      if (!exported.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            quotaExceeded: Boolean(exported.quotaExceeded),
+            missingServiceAccount: Boolean(exported.missingServiceAccount),
+            error: exported.error || 'Cloud Firestore থেকে ডেটা আনা যায়নি।',
+          },
+          { status: exported.quotaExceeded ? 429 : 503, headers: cors }
+        );
+      }
+      if (Object.keys(exported.collections).length === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Cloud Firestore-এ মাইগ্রেট করার মতো কোনো ডকুমেন্ট পাওয়া যায়নি।',
+          },
+          { status: 404, headers: cors }
+        );
+      }
+      migrationInput = { collections: exported.collections };
+    }
+
+    const plan = buildMigrationBatchFromBackupPayload(migrationInput);
 
     if (plan.ops.length === 0) {
       return NextResponse.json(
