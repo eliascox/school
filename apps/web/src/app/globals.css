@@ -444,6 +444,21 @@ main[id="main-content"]:focus {
   to { transform: scaleX(1); }
 }
 
+@keyframes teacherCardEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(26px, 14px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-teacher-enter {
+  animation: teacherCardEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-hero-text-1 {
   animation: heroSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.04s both;
 }
@@ -558,6 +573,7 @@ main[id="main-content"]:focus {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee,
+  .animate-teacher-enter,
   .animate-float-slow,
   .animate-hero-text-1,
   .animate-hero-text-2,

@@ -1,12 +1,16 @@
 'use client';
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   GraduationCap,
   BookOpen,
   Mail,
   Award,
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
   X,
   Users,
   Phone,
@@ -37,11 +41,36 @@ interface TeacherProfile {
 }
 
 const EMPTY_TEACHERS: TeacherAccount[] = [];
+const AUTO_ADVANCE_MS = 3400;
+const SLIDE_DURATION_MS = 680;
+
+function toBnDigits(val: number | string): string {
+  const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+  return String(val).replace(/\d/g, (d) => bn[Number(d)] || d);
+}
+
+function resolveVisibleColumns(width: number): 1 | 2 | 4 {
+  if (width >= 1024) return 4;
+  if (width >= 640) return 2;
+  return 1;
+}
 
 export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: PublicTeachersSectionProps) {
   const [selectedTeacher, setSelectedTeacher] = useState<TeacherProfile | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Sequential continuous 1-by-1 carousel state
+  const [startIndex, setStartIndex] = useState(0);
+  const [visibleCols, setVisibleCols] = useState<1 | 2 | 4>(4);
+  const [trackOffsetPct, setTrackOffsetPct] = useState(0);
+  const [trackAnimated, setTrackAnimated] = useState(false);
+  const [slideMode, setSlideMode] = useState<'idle' | 'next' | 'prev'>('idle');
+  const [isPaused, setIsPaused] = useState(false);
+  const [hoverOrFocused, setHoverOrFocused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [hasRotatedOnce, setHasRotatedOnce] = useState(false);
+  const slideTimerRef = useRef<number | null>(null);
 
   const closeTeacherModal = useCallback(() => setSelectedTeacher(null), []);
   const closeAllModal = useCallback(() => setShowAllModal(false), []);
@@ -53,30 +82,185 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
 
   const allProfiles = useMemo<TeacherProfile[]>(() => {
     if (teachers.length === 0) return [];
-    return teachers.map((t, idx) => {
+    const seenIds = new Set<string>();
+    const list: TeacherProfile[] = [];
+
+    teachers.forEach((t, idx) => {
+      const name = String(t.name || '').trim();
+      if (!name) return;
+      const status = String(t.status || 'active').toLowerCase();
+      if (status === 'inactive' || status === 'suspended' || status === 'deleted') return;
+
+      const id = String(t.id || `TCH-${101 + idx}`).trim();
+      if (seenIds.has(id)) return;
+      seenIds.add(id);
+
       const cleanDigits = (t.mobile || t.phone || '').replace(/\D/g, '');
       const validWhatsapp =
         cleanDigits.length >= 10
           ? `https://wa.me/${cleanDigits.startsWith('88') ? cleanDigits : `88${cleanDigits}`}`
           : undefined;
-      return {
-        id: t.id || `TCH-${101 + idx}`,
-        name: t.name,
+      const subjectLabel =
+        t.subjectSpecialty ||
+        (t.subject && t.subject !== 'সাধারণ' ? t.subject : '') ||
+        t.subject ||
+        'সাধারণ বিভাগ';
+      const photoSrc = String(t.photoUrl || t.photo || '').trim();
+
+      list.push({
+        id,
+        name,
         designation: t.designation || 'সহকারী শিক্ষক',
-        subject: t.subject || 'সাধারণ বিভাগ',
+        subject: subjectLabel,
         qualification: t.qualification || 'স্নাতক / স্নাতকোত্তর; বি.এড',
         experience: 'অভিজ্ঞ শিক্ষক',
-        joiningDate: 'নিয়মিত কর্মরত',
+        joiningDate: t.joiningDate || 'নিয়মিত কর্মরত',
         email: t.email || '',
         phone: t.mobile || t.phone,
         bio: 'শিক্ষার্থীদের সুনাগরিক, দক্ষ ও নৈতিক মূল্যবোধসম্পন্ন মানুষ হিসেবে গড়ে তোলাই আমাদের অঙ্গীকার।',
-        photo: (t as TeacherAccount & { photo?: string }).photo || '',
+        photo: photoSrc,
         whatsapp: validWhatsapp,
-      };
+      });
     });
+
+    return list;
   }, [teachers]);
 
-  const featuredTeachers = allProfiles.slice(0, 4);
+  // Responsive visible slot count (1 mobile, 2 sm, 4 lg) + prefers-reduced-motion tracking
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncLayout = () => setVisibleCols(resolveVisibleColumns(window.innerWidth));
+    syncLayout();
+    window.addEventListener('resize', syncLayout, { passive: true });
+
+    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => setReducedMotion(Boolean(mq?.matches));
+    syncMotion();
+    mq?.addEventListener?.('change', syncMotion);
+
+    return () => {
+      window.removeEventListener('resize', syncLayout);
+      mq?.removeEventListener?.('change', syncMotion);
+    };
+  }, []);
+
+  // Keep startIndex valid when the teachers array shrinks
+  const safeStartIndex = allProfiles.length > 0 ? startIndex % allProfiles.length : 0;
+  const canRotate = allProfiles.length > visibleCols;
+  const stepPct = 100 / visibleCols;
+
+  const clearPendingSlide = useCallback(() => {
+    if (slideTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(slideTimerRef.current);
+      slideTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearPendingSlide(), [clearPendingSlide]);
+
+  const stepNext = useCallback(() => {
+    const total = allProfiles.length;
+    if (total <= 1 || slideMode !== 'idle') return;
+    if (!canRotate) return;
+
+    if (reducedMotion) {
+      setStartIndex((prev) => (prev + 1) % total);
+      return;
+    }
+
+    clearPendingSlide();
+    setHasRotatedOnce(true);
+    setSlideMode('next');
+    setTrackAnimated(true);
+    setTrackOffsetPct(-stepPct);
+
+    slideTimerRef.current = window.setTimeout(() => {
+      setTrackAnimated(false);
+      setTrackOffsetPct(0);
+      setStartIndex((prev) => (prev + 1) % total);
+      setSlideMode('idle');
+      slideTimerRef.current = null;
+    }, SLIDE_DURATION_MS + 30);
+  }, [allProfiles.length, canRotate, clearPendingSlide, reducedMotion, slideMode, stepPct]);
+
+  const stepPrev = useCallback(() => {
+    const total = allProfiles.length;
+    if (total <= 1 || slideMode !== 'idle') return;
+    if (!canRotate) return;
+
+    if (reducedMotion) {
+      setStartIndex((prev) => (prev - 1 + total) % total);
+      return;
+    }
+
+    clearPendingSlide();
+    setHasRotatedOnce(true);
+    // Prepend previous teacher at slot 0 shifted left by 1 card, then glide smoothly back to 0
+    setSlideMode('prev');
+    setTrackAnimated(false);
+    setTrackOffsetPct(-stepPct);
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setTrackAnimated(true);
+        setTrackOffsetPct(0);
+      });
+    });
+
+    slideTimerRef.current = window.setTimeout(() => {
+      setTrackAnimated(false);
+      setTrackOffsetPct(0);
+      setStartIndex((prev) => (prev - 1 + total) % total);
+      setSlideMode('idle');
+      slideTimerRef.current = null;
+    }, SLIDE_DURATION_MS + 30);
+  }, [allProfiles.length, canRotate, clearPendingSlide, reducedMotion, slideMode, stepPct]);
+
+  const jumpToTeacher = useCallback(
+    (targetIdx: number) => {
+      clearPendingSlide();
+      setTrackAnimated(false);
+      setTrackOffsetPct(0);
+      setSlideMode('idle');
+      setStartIndex(targetIdx);
+    },
+    [clearPendingSlide]
+  );
+
+  // Continuous auto-advance so teachers arrive seamlessly one after another
+  useEffect(() => {
+    if (!canRotate || isPaused || hoverOrFocused || reducedMotion || selectedTeacher || showAllModal) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      stepNext();
+    }, AUTO_ADVANCE_MS);
+
+    return () => window.clearInterval(timer);
+  }, [canRotate, hoverOrFocused, isPaused, reducedMotion, selectedTeacher, showAllModal, stepNext]);
+
+  // Build visible strip:
+  // - When rotating (`canRotate`), render `visibleCols + 1` sequential wrapped cards so 1-by-1 slides have zero gap.
+  // - Otherwise render all profiles in a centered grid with staggered one-after-another entrance.
+  const stripTeachers = useMemo(() => {
+    const total = allProfiles.length;
+    if (total === 0) return [];
+    if (!canRotate) return [];
+
+    const baseOffset = slideMode === 'prev' ? -1 : 0;
+    const count = visibleCols + 1;
+    const seenKeys = new Set<string>();
+    const items: Array<{ teacher: TeacherProfile; slotKey: string }> = [];
+    for (let k = 0; k < count; k++) {
+      const idx = (safeStartIndex + baseOffset + k + total) % total;
+      const teacher = allProfiles[idx];
+      const slotKey = seenKeys.has(teacher.id) ? `${teacher.id}_dup_${k}` : teacher.id;
+      seenKeys.add(teacher.id);
+      items.push({ teacher, slotKey });
+    }
+    return items;
+  }, [allProfiles, canRotate, safeStartIndex, slideMode, visibleCols]);
 
   const q = searchQuery.trim().toLowerCase();
   const filteredDirectory = !q
@@ -87,6 +271,78 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
           t.designation.toLowerCase().includes(q) ||
           t.subject.toLowerCase().includes(q)
       );
+
+  const staticGridClass =
+    allProfiles.length === 1
+      ? 'grid-cols-1 max-w-sm mx-auto'
+      : allProfiles.length === 2
+        ? 'grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto'
+        : allProfiles.length === 3
+          ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-w-5xl mx-auto'
+          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4';
+
+  const renderTeacherCard = (teacher: TeacherProfile, entranceIdx?: number) => (
+    <div
+      style={
+        typeof entranceIdx === 'number'
+          ? { animationDelay: `${Math.min(entranceIdx, 6) * 140}ms` }
+          : undefined
+      }
+      className={`h-full group bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between ${
+        typeof entranceIdx === 'number' ? 'animate-teacher-enter' : ''
+      }`}
+    >
+      <div>
+        <div className="relative aspect-[4/3.6] overflow-hidden bg-slate-100 dark:bg-slate-800">
+          <InitialsAvatar
+            src={teacher.photo}
+            name={teacher.name}
+            className="w-full h-full"
+            textClassName="text-5xl"
+            imgClassName="transition-transform duration-500 group-hover:scale-105 object-top"
+          />
+
+          <div className="absolute top-3 right-3 z-10 max-w-[78%]">
+            <span className="inline-block truncate max-w-full px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 dark:bg-slate-900/95 text-[#0B5D3B] dark:text-emerald-300 backdrop-blur-md shadow-xs border border-emerald-100 dark:border-emerald-900/60">
+              {teacher.subject}
+            </span>
+          </div>
+        </div>
+
+        <div className="p-5 text-center">
+          <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug group-hover:text-[#0B5D3B] dark:group-hover:text-emerald-400 transition-colors">
+            {teacher.name}
+          </h3>
+
+          <p className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 inline-block px-3 py-1 rounded-full mt-2 border border-emerald-100 dark:border-emerald-800/80">
+            {teacher.designation}
+          </p>
+
+          <div className="mt-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+            <div className="flex items-center justify-center gap-1.5">
+              <BookOpen className="w-3.5 h-3.5 text-[#F4B400] shrink-0" />
+              <span className="truncate">{teacher.subject}</span>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <Award className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+              <span className="truncate">{teacher.qualification}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="px-5 pb-5 pt-0">
+        <button
+          type="button"
+          onClick={() => setSelectedTeacher(teacher)}
+          className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 hover:bg-[#0B5D3B] hover:text-white hover:border-[#0B5D3B] transition-all cursor-pointer"
+        >
+          <span>বিস্তারিত প্রোফাইল</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <section
@@ -140,78 +396,124 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
           </div>
         ) : (
         <>
-        {/* 4-Column Executive Teacher Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
-          {featuredTeachers.map((teacher) => (
+          {canRotate ? (
+            /* Continuous 1-by-1 Sequential Teacher Showcase Carousel */
             <div
-              key={teacher.id}
-              className="group bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+              className="relative"
+              onMouseEnter={() => setHoverOrFocused(true)}
+              onMouseLeave={() => setHoverOrFocused(false)}
+              onFocus={() => setHoverOrFocused(true)}
+              onBlur={() => setHoverOrFocused(false)}
+              aria-roledescription="carousel"
+              aria-label="সম্মানিত শিক্ষকমণ্ডলীর ধারাবাহিক প্রদর্শনী"
             >
-              <div>
-                <div className="relative aspect-[4/3.6] overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <InitialsAvatar
-                    src={teacher.photo}
-                    name={teacher.name}
-                    className="w-full h-full"
-                    textClassName="text-5xl"
-                    imgClassName="transition-transform duration-500 group-hover:scale-105 object-top"
-                  />
-
-                  <div className="absolute top-3 right-3 z-10 max-w-[78%]">
-                    <span className="inline-block truncate max-w-full px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/95 dark:bg-slate-900/95 text-[#0B5D3B] dark:text-emerald-300 backdrop-blur-md shadow-xs border border-emerald-100 dark:border-emerald-900/60">
-                      {teacher.subject}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-5 text-center">
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug group-hover:text-[#0B5D3B] dark:group-hover:text-emerald-400 transition-colors">
-                    {teacher.name}
-                  </h3>
-
-                  <p className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 inline-block px-3 py-1 rounded-full mt-2 border border-emerald-100 dark:border-emerald-800/80">
-                    {teacher.designation}
-                  </p>
-
-                  <div className="mt-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
-                    <div className="flex items-center justify-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-[#F4B400] shrink-0" />
-                      <span className="truncate">{teacher.subject}</span>
+              <div className="-mx-2.5 sm:-mx-3 overflow-hidden py-2">
+                <div
+                  className="flex w-full will-change-transform"
+                  style={{
+                    transform: `translate3d(${trackOffsetPct}%, 0, 0)`,
+                    transition: trackAnimated
+                      ? `transform ${SLIDE_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`
+                      : 'none',
+                  }}
+                >
+                  {stripTeachers.map(({ teacher, slotKey }, idx) => (
+                    <div
+                      key={slotKey}
+                      className="shrink-0 w-full sm:w-1/2 lg:w-1/4 px-2.5 sm:px-3"
+                    >
+                      {renderTeacherCard(
+                        teacher,
+                        !hasRotatedOnce && idx < visibleCols ? idx : undefined
+                      )}
                     </div>
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                      <Award className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                      <span className="truncate">{teacher.qualification}</span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
               </div>
 
-              <div className="px-5 pb-5 pt-0">
+              {/* Carousel Navigation & Auto-Slide Status Strip */}
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setSelectedTeacher(teacher)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/70 hover:bg-[#0B5D3B] hover:text-white hover:border-[#0B5D3B] transition-all cursor-pointer"
+                  onClick={stepPrev}
+                  aria-label="পূর্ববর্তী শিক্ষক"
+                  className="w-9 h-9 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B] text-slate-700 dark:text-slate-200 hover:text-[#0B5D3B] flex items-center justify-center shadow-xs transition cursor-pointer"
                 >
-                  <span>বিস্তারিত প্রোফাইল</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setIsPaused((p) => !p)}
+                    aria-label={isPaused ? 'স্বয়ংক্রিয় স্লাইড চালু করুন' : 'স্বয়ংক্রিয় স্লাইড থামান'}
+                    className="p-0.5 text-[#0B5D3B] dark:text-emerald-400 hover:opacity-80 cursor-pointer"
+                    title={isPaused ? 'চালু করুন' : 'বিরতি দিন'}
+                  >
+                    {isPaused || hoverOrFocused ? (
+                      <Play className="w-3.5 h-3.5" />
+                    ) : (
+                      <Pause className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
+                  <div className="flex items-center gap-1 px-1">
+                    {allProfiles.slice(0, 12).map((t, idx) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => jumpToTeacher(idx)}
+                        aria-label={`${t.name} দেখুন`}
+                        className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                          safeStartIndex === idx
+                            ? 'w-5 bg-[#0B5D3B] dark:bg-emerald-400'
+                            : 'w-1.5 bg-slate-300 dark:bg-slate-700 hover:bg-emerald-400'
+                        }`}
+                      />
+                    ))}
+                    {allProfiles.length > 12 && (
+                      <span className="text-[10px] font-bold text-slate-400 pl-0.5">
+                        +{toBnDigits(allProfiles.length - 12)}
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums border-l border-slate-200 dark:border-slate-700 pl-2">
+                    {toBnDigits(safeStartIndex + 1)} / {toBnDigits(allProfiles.length)}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={stepNext}
+                  aria-label="পরবর্তী শিক্ষক"
+                  className="w-9 h-9 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B] text-slate-700 dark:text-slate-200 hover:text-[#0B5D3B] flex items-center justify-center shadow-xs transition cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
-          ))}
-        </div>
+          ) : (
+            /* Centered Responsive Grid (when total <= visible slots) with one-after-another entrance */
+            <div className={`grid gap-5 sm:gap-6 ${staticGridClass}`}>
+              {allProfiles.map((teacher, idx) => (
+                <div key={teacher.id}>{renderTeacherCard(teacher, idx)}</div>
+              ))}
+            </div>
+          )}
 
-        {/* All Teachers Directory Trigger */}
-        <div className="mt-10 text-center">
-          <button
-            type="button"
-            onClick={() => setShowAllModal(true)}
-            className="inline-flex items-center gap-2.5 px-7 py-3 rounded-full bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer"
-          >
-            <Users className="w-4 h-4 text-[#F4B400]" />
-            <span>সকল শিক্ষকবৃন্দ ({allProfiles.length} জন)</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
+          {/* All Teachers Directory Trigger */}
+          <div className="mt-9 text-center">
+            <button
+              type="button"
+              onClick={() => setShowAllModal(true)}
+              className="inline-flex items-center gap-2.5 px-7 py-3 rounded-full bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-[#F4B400]" />
+              <span>সকল শিক্ষকবৃন্দ ({toBnDigits(allProfiles.length)} জন)</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
         </>
         )}
       </div>

@@ -965,11 +965,14 @@ export function buildPublicTeacherDirectory(
       }
     }
 
+    const resolvedSubject = String(
+      t.subjectSpecialty || (t.subject && t.subject !== 'সাধারণ' ? t.subject : '') || t.subject || 'সাধারণ বিভাগ'
+    ).trim();
     const item: PublicTeacherDirectoryItem = {
       id,
       name,
       designation: String(t.designation || 'সহকারী শিক্ষক').trim(),
-      subject: String(t.subject || 'সাধারণ বিভাগ').trim(),
+      subject: resolvedSubject || 'সাধারণ বিভাগ',
       qualification: String(t.qualification || '').trim(),
       ...(safePhoto ? { photo: safePhoto } : {}),
       ...(t.isClassTeacherOf ? { isClassTeacherOf: String(t.isClassTeacherOf).trim() } : {}),

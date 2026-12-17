@@ -89,7 +89,25 @@ export default function PublicSchoolHomePage() {
       setNotices(allNotices);
 
       const allTeachers = teacherAuthService.getAllTeachers();
-      setTeachers(allTeachers);
+      if (allTeachers.length > 0) {
+        setTeachers(allTeachers);
+      } else if (Array.isArray(currentConfig.academic?.publicTeachers) && currentConfig.academic.publicTeachers.length > 0) {
+        setTeachers(
+          currentConfig.academic.publicTeachers.map((t, idx) => ({
+            id: t.id || `TCH-${101 + idx}`,
+            name: t.name,
+            designation: t.designation || 'সহকারী শিক্ষক',
+            subject: t.subject || 'সাধারণ বিভাগ',
+            qualification: t.qualification || '',
+            mobile: '',
+            email: '',
+            ...(t.photo ? { photo: t.photo } : {}),
+            ...(t.isClassTeacherOf ? { isClassTeacherOf: t.isClassTeacherOf } : {}),
+          }))
+        );
+      } else {
+        setTeachers([]);
+      }
 
       const allStudents = studentService.getAllStudents();
       setStudents(allStudents);

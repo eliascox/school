@@ -26,6 +26,11 @@ export interface TeacherAccount {
   password?: string; // Legacy plaintext field (automatically migrated to passwordHash)
   passwordHash?: string;
   isClassTeacherOf?: string; // e.g. "8th - A"
+  photo?: string;
+  photoUrl?: string;
+  subjectSpecialty?: string;
+  joiningDate?: string;
+  status?: 'active' | 'inactive' | string;
 }
 
 export interface UserSession {
@@ -281,12 +286,17 @@ export const teacherAuthService = {
       id: t.id,
       name: t.name,
       designation: t.designation || 'সহকারী শিক্ষক',
-      subject: t.subject || 'সাধারণ',
+      subject: t.subjectSpecialty || (t.subject && t.subject !== 'সাধারণ' ? t.subject : '') || t.subject || 'সাধারণ',
       qualification: t.qualification || 'B.A / B.Sc',
       mobile: t.phone || t.mobile || '',
       phone: t.phone || t.mobile || '',
       email: t.email || `${(t.id || 'teacher').toLowerCase()}@school.edu.bd`,
-      passwordHash: t.passwordHash || t.password || ''
+      passwordHash: t.passwordHash || t.password || '',
+      photo: t.photo || t.photoUrl || undefined,
+      photoUrl: t.photoUrl || t.photo || undefined,
+      subjectSpecialty: t.subjectSpecialty || undefined,
+      joiningDate: t.joiningDate || undefined,
+      status: t.status === 'inactive' ? 'inactive' : 'active',
     }));
   },
 
