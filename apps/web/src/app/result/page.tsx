@@ -33,6 +33,7 @@ import {
   FileBadge2,
   UserPlus,
   Layers,
+  Clock,
 } from 'lucide-react';
 import {
   settingsService,
@@ -62,6 +63,7 @@ import {
   formatPortalGroupName,
   pickDefaultExamTitle,
   buildResultShareUrl,
+  evaluatePublicResultVisibility,
 } from '@/lib/resultPortalUtils';
 import { PublicPortalHeader, PublicPortalFooter } from '@/components/public/PublicPortalShell';
 
@@ -123,6 +125,7 @@ function ResultSearchContent() {
   const [isSearching, setIsSearching] = useState(false);
   const [foundStudent, setFoundStudent] = useState<StudentProfile | null>(null);
   const [foundMarksheetData, setFoundMarksheetData] = useState<MarksheetComputedData | null>(null);
+  const [isWithheldResult, setIsWithheldResult] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [searchSuccess, setSearchSuccess] = useState<boolean>(false);
   const [pdfHelpToast, setPdfHelpToast] = useState(false);
@@ -231,6 +234,7 @@ function ResultSearchContent() {
     async (params: { exam: string; grade: string; group: string; roll: string; skipCloud?: boolean }) => {
       setErrorMsg('');
       setSearchSuccess(false);
+      setIsWithheldResult(false);
       setHasSearched(true);
       setIsSearching(true);
 
@@ -243,6 +247,7 @@ function ResultSearchContent() {
         );
         setFoundStudent(null);
         setFoundMarksheetData(null);
+        setIsWithheldResult(false);
         setIsSearching(false);
         return;
       }
@@ -267,6 +272,7 @@ function ResultSearchContent() {
             if (payload?.success && payload.student) {
               if (Array.isArray(payload.exams) && payload.exams.length > 0) {
                 localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
+                window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
               }
               const existingRaw = localStorage.getItem('sms_students');
               const existingList: Array<{ id?: string }> = existingRaw ? JSON.parse(existingRaw) : [];
@@ -406,6 +412,24 @@ function ResultSearchContent() {
         selectedBranch: matched.section || 'A',
       });
 
+      // 5. Enforce per-exam fail-count publication threshold (e.g. All Pass / 1 Fail / 2 Fail / Custom N)
+      const maxAllowedFail = examService.getExamPublishMaxFailCount(params.exam);
+      const visibility = evaluatePublicResultVisibility(marksData.failedCount ?? 0, maxAllowedFail);
+
+      if (visibility.isWithheld) {
+        // Keep marks & GPA completely private: render only dignified Pending/Withheld status notice
+        setFoundStudent(matched);
+        setFoundMarksheetData(null);
+        setIsWithheldResult(true);
+        setSearchSuccess(false);
+        setIsSearching(false);
+        setTimeout(() => {
+          document.getElementById('result-withheld-section')?.scrollIntoView({ behavior: 'smooth' });
+        }, 150);
+        return;
+      }
+
+      setIsWithheldResult(false);
       setFoundStudent(matched);
       setFoundMarksheetData(marksData);
       setSearchSuccess(true);
@@ -492,6 +516,7 @@ function ResultSearchContent() {
     setRollInput('');
     setFoundStudent(null);
     setFoundMarksheetData(null);
+    setIsWithheldResult(false);
     setHasSearched(false);
     setErrorMsg('');
     setSearchSuccess(false);
@@ -1124,6 +1149,81 @@ function ResultSearchContent() {
               </div>
             </div>
           </section>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════ */}
+        {/* ⏳ WITHHELD / PENDING RESULT NOTICE (Beyond Publish Threshold) */}
+        {/* ═════════════════════════════════════════════════════════════ */}
+        {foundStudent && isWithheldResult && isCurrentExamPublished && (
+          <div
+            id="result-withheld-section"
+            className="max-w-2xl mx-auto p-6 sm:p-8 rounded-2xl bg-white dark:bg-slate-900 border border-amber-300/90 dark:border-amber-800/70 text-center space-y-5 shadow-md"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 flex items-center justify-center mx-auto text-amber-600 dark:text-amber-400">
+              <Clock className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                <Clock className="w-3.5 h-3.5" />
+                <span>{isBn ? 'ফলাফল অপেক্ষামান' : 'RESULT PENDING'}</span>
+              </div>
+
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                {foundStudent.name}
+              </h3>
+
+              <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span>
+                  {isBn ? 'রোল:' : 'Roll:'}{' '}
+                  <strong className="font-mono text-slate-900 dark:text-white">
+                    {formatPortalNumber(foundStudent.roll, lang)}
+                  </strong>
+                </span>
+                <span className="text-slate-300 dark:text-slate-700">•</span>
+                <span>{formatPortalClassName(foundStudent.grade, lang)}</span>
+                <span className="text-slate-300 dark:text-slate-700">•</span>
+                <span>
+                  {isBn ? `শাখা: ${foundStudent.section || 'A'}` : `Section ${foundStudent.section || 'A'}`}
+                </span>
+                {isClass9or10 && (
+                  <>
+                    <span className="text-slate-300 dark:text-slate-700">•</span>
+                    <span>{formatPortalGroupName(foundStudent.group, lang)}</span>
+                  </>
+                )}
+              </div>
+
+              <div className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                {examService.formatExamNameForDisplay(selectedExam)}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs sm:text-sm font-semibold text-amber-950 dark:text-amber-200 leading-relaxed">
+              {isBn
+                ? 'আপনার ফলাফল বর্তমানে অপেক্ষামান (Pending) রয়েছে। বিস্তারিত তথ্যের জন্য অনুগ্রহ করে শ্রেণিশিক্ষক বা বিদ্যালয় অফিসে যোগাযোগ করুন।'
+                : 'Your result is currently marked as Pending. Please contact your class teacher or the school office for further details.'}
+            </div>
+
+            {settings?.phone && (
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex items-center justify-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                <span>
+                  {isBn ? 'বিদ্যালয় অফিস:' : 'School Office:'} {formatPortalNumber(settings.phone, lang)}
+                </span>
+              </p>
+            )}
+
+            <div>
+              <button
+                type="button"
+                onClick={handleResetSearch}
+                className="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition cursor-pointer"
+              >
+                {isBn ? 'অন্য রোল খুঁজুন' : 'Search Another Roll'}
+              </button>
+            </div>
+          </div>
         )}
 
         {/* ═════════════════════════════════════════════════════════════ */}

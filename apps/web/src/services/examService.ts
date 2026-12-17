@@ -1,4 +1,8 @@
 import { auditTrailService } from './auditTrailService';
+import {
+  formatPublishRuleLabelBn,
+  normalizePublishMaxFailCount,
+} from '@/lib/resultPortalUtils';
 
 export interface ExamItem {
   id: string;
@@ -10,6 +14,8 @@ export interface ExamItem {
   /** Marks the primary active exam selected by default across all exam & result modules. */
   isDefault?: boolean;
   isPublished?: boolean; // Controls whether public online result lookup is enabled
+  /** Max allowed failed compulsory subjects shown publicly; null/undefined = unlimited (all students). */
+  publishMaxFailCount?: number | null;
   publishedAt?: string;
 }
 
@@ -76,6 +82,8 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       isActive &&
       (Boolean(item.isDefault) || (Boolean(explicitActiveTitle) && title === explicitActiveTitle));
 
+    const maxFailCount = normalizePublishMaxFailCount(item.publishMaxFailCount);
+
     normalized.push({
       id: String(item.id || `ex-${idx + 1}`),
       title,
@@ -85,6 +93,7 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       isActive,
       ...(isDefault ? { isDefault: true } : {}),
       isPublished: Boolean(item.isPublished),
+      ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
       ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
     });
   });
@@ -191,6 +200,7 @@ class ExamService {
     isActive?: boolean;
     isDefault?: boolean;
     isPublished?: boolean;
+    publishMaxFailCount?: number | null;
   }): ExamItem {
     const existingRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     const exams = existingRaw ? this.getExams() : [];
@@ -198,6 +208,7 @@ class ExamService {
     const shouldBeDefault =
       isActive &&
       (examData.isDefault === true || !exams.some((ex) => ex.isActive && ex.isDefault));
+    const maxFailCount = normalizePublishMaxFailCount(examData.publishMaxFailCount);
 
     const newExam: ExamItem = {
       id: `ex-${Date.now()}`,
@@ -208,6 +219,7 @@ class ExamService {
       isActive,
       ...(shouldBeDefault ? { isDefault: true } : {}),
       isPublished: Boolean(examData.isPublished),
+      ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
     };
 
     const nextBase = shouldBeDefault
@@ -282,16 +294,12 @@ class ExamService {
     return newState;
   }
 
-  /**
-   * Check if results for a given exam are published.
-   * Exam can be identified by ID or title (Bengali/English).
-   */
-  public isExamResultPublished(examTitleOrId: string): boolean {
-    if (!examTitleOrId) return false;
+  private findExamByTitleOrId(examTitleOrId: string): ExamItem | undefined {
+    if (!examTitleOrId) return undefined;
     const clean = examTitleOrId.trim().toLowerCase();
     const formatted = this.formatExamNameForDisplay(examTitleOrId).trim().toLowerCase();
     const exams = this.getExams();
-    const target = exams.find(
+    return exams.find(
       (e) =>
         e.id.toLowerCase() === clean ||
         e.title.toLowerCase() === clean ||
@@ -299,7 +307,22 @@ class ExamService {
         this.formatExamNameForDisplay(e.title).toLowerCase() === formatted ||
         e.title.toLowerCase() === formatted,
     );
-    return Boolean(target?.isPublished);
+  }
+
+  /**
+   * Check if results for a given exam are published.
+   * Exam can be identified by ID or title (Bengali/English).
+   */
+  public isExamResultPublished(examTitleOrId: string): boolean {
+    return Boolean(this.findExamByTitleOrId(examTitleOrId)?.isPublished);
+  }
+
+  /**
+   * Returns the maximum allowed failed subjects for public result viewing (null = unlimited).
+   */
+  public getExamPublishMaxFailCount(examTitleOrId: string): number | null {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    return normalizePublishMaxFailCount(target?.publishMaxFailCount);
   }
 
   /**
@@ -340,30 +363,76 @@ class ExamService {
   }
 
   /**
-   * Explicitly set publication status for an exam
+   * Explicitly set publication status and optional fail-subject threshold for an exam
    */
-  public setResultPublished(id: string, isPublished: boolean): void {
+  public setResultPublished(
+    id: string,
+    isPublished: boolean,
+    publishMaxFailCount?: number | null
+  ): void {
     const exams = this.getExams();
     let targetTitle = '';
+    const hasMaxFailArg = publishMaxFailCount !== undefined;
+    const normalizedMaxFail = hasMaxFailArg
+      ? normalizePublishMaxFailCount(publishMaxFailCount)
+      : undefined;
+
     const updated = exams.map((ex) => {
       if (ex.id === id) {
         targetTitle = ex.title;
         return {
           ...ex,
           isPublished,
+          ...(hasMaxFailArg ? { publishMaxFailCount: normalizedMaxFail } : {}),
           publishedAt: isPublished ? ex.publishedAt || new Date().toISOString() : undefined,
         };
       }
       return ex;
     });
 
-    this.saveExams(updated);
+    this.saveExams(normalizeRawExamList(updated));
 
     try {
       auditTrailService.addLog({
         action: isPublished ? 'EXAM_RESULT_PUBLISHED' : 'EXAM_RESULT_UNPUBLISHED',
         category: 'EXAMINATION',
-        details: `"${targetTitle}" পরীক্ষার ফলাফল ${isPublished ? 'অনলাইনে পাবলিশ' : 'অপ্রকাশিত'} সেট করা হয়েছে।`,
+        details: `"${targetTitle}" পরীক্ষার ফলাফল ${isPublished ? 'অনলাইনে পাবলিশ' : 'অপ্রকাশিত'} সেট করা হয়েছে${hasMaxFailArg ? ` (${formatPublishRuleLabelBn(normalizedMaxFail)})` : ''}।`,
+        performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
+        status: 'SUCCESS',
+      });
+    } catch (e) {
+      console.warn('Audit log failed', e);
+    }
+  }
+
+  /**
+   * Update only the max allowed fail-count threshold for an exam's online result visibility.
+   */
+  public setResultPublishMaxFailCount(id: string, publishMaxFailCount: number | null): void {
+    const exams = this.getExams();
+    let targetTitle = '';
+    const normalizedMaxFail = normalizePublishMaxFailCount(publishMaxFailCount);
+    const updated = exams.map((ex) => {
+      if (ex.id === id) {
+        targetTitle = ex.title;
+        const nextItem: ExamItem = { ...ex };
+        if (normalizedMaxFail === null) {
+          delete nextItem.publishMaxFailCount;
+        } else {
+          nextItem.publishMaxFailCount = normalizedMaxFail;
+        }
+        return nextItem;
+      }
+      return ex;
+    });
+
+    this.saveExams(normalizeRawExamList(updated));
+
+    try {
+      auditTrailService.addLog({
+        action: 'EXAM_RESULT_PUBLISH_RULE_UPDATED',
+        category: 'EXAMINATION',
+        details: `"${targetTitle}" পরীক্ষার অনলাইন প্রকাশের শর্ত পরিবর্তন করা হয়েছে: ${formatPublishRuleLabelBn(normalizedMaxFail)}।`,
         performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
         status: 'SUCCESS',
       });

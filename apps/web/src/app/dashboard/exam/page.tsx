@@ -20,13 +20,137 @@ import {
   Globe,
   Lock,
   Radio,
-  Star
+  Star,
+  SlidersHorizontal
 } from 'lucide-react';
 import Link from 'next/link';
 
 import { studentService } from '@/services/studentService';
 import { examService, ExamItem } from '@/services/examService';
 import { confirmDialog } from '@/components/ui/ToastProvider';
+import {
+  formatPublishRuleLabelBn,
+  formatWithheldThresholdTextBn,
+  normalizePublishMaxFailCount,
+} from '@/lib/resultPortalUtils';
+
+const PUBLISH_FAIL_PRESETS: Array<{ label: string; value: number | null }> = [
+  { label: 'সকল পাস', value: 0 },
+  { label: '+ ১ ফেল', value: 1 },
+  { label: '+ ২ ফেল', value: 2 },
+  { label: 'সবাই', value: null },
+];
+
+function ResultPublishPolicySelector({
+  value,
+  onChange,
+  compact = false,
+}: {
+  value: number | null | undefined;
+  onChange: (nextMaxFailCount: number | null) => void;
+  compact?: boolean;
+}) {
+  const normalized = normalizePublishMaxFailCount(value);
+  const isPreset = normalized === null || normalized === 0 || normalized === 1 || normalized === 2;
+  const [customOpen, setCustomOpen] = useState(!isPreset);
+  const [customInput, setCustomInput] = useState(
+    !isPreset && normalized !== null ? String(normalized) : ''
+  );
+
+  useEffect(() => {
+    const isStd = normalized === null || normalized === 0 || normalized === 1 || normalized === 2;
+    setCustomOpen(!isStd);
+    if (!isStd && normalized !== null) {
+      setCustomInput(String(normalized));
+    }
+  }, [normalized]);
+
+  const handleApplyCustom = () => {
+    const parsed = normalizePublishMaxFailCount(customInput);
+    if (parsed === null) return;
+    onChange(parsed);
+  };
+
+  return (
+    <div className={`${compact ? 'pt-2.5 mt-2.5 border-t border-slate-200/70 dark:border-slate-800/80' : 'p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800'} space-y-2`}>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <span className="text-[10px] font-extrabold text-slate-600 dark:text-slate-300 flex items-center gap-1">
+          <SlidersHorizontal size={11} className="text-indigo-600 dark:text-indigo-400" />
+          প্রকাশের শর্ত (অপশনাল ফিল্টার):
+        </span>
+        <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 px-2 py-0.5 rounded-full border border-indigo-200/80 dark:border-indigo-800/70">
+          {formatPublishRuleLabelBn(normalized)}
+        </span>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {PUBLISH_FAIL_PRESETS.map((preset) => {
+          const active = !customOpen && normalized === preset.value;
+          return (
+            <button
+              key={String(preset.value)}
+              type="button"
+              onClick={() => {
+                setCustomOpen(false);
+                onChange(preset.value);
+              }}
+              className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+                active
+                  ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                  : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
+
+        <button
+          type="button"
+          onClick={() => setCustomOpen((prev) => !prev)}
+          className={`px-2 py-1 rounded-lg text-[10px] font-extrabold border transition cursor-pointer ${
+            customOpen || !isPreset
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+          }`}
+        >
+          অন্যান্য (সংখ্যা)
+        </button>
+
+        {customOpen && (
+          <div className="inline-flex items-center gap-1 ml-0.5">
+            <input
+              type="text"
+              inputMode="numeric"
+              value={customInput}
+              onChange={(e) => setCustomInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleApplyCustom();
+                }
+              }}
+              placeholder="যেমন: ৩"
+              aria-label="সর্বোচ্চ ফেল বিষয় সংখ্যা"
+              className="w-16 px-2 py-1 text-[11px] font-bold font-mono rounded-lg bg-slate-50 dark:bg-slate-950 border border-indigo-300 dark:border-indigo-700 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
+            <button
+              type="button"
+              onClick={handleApplyCustom}
+              className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black cursor-pointer"
+            >
+              সেট
+            </button>
+          </div>
+        )}
+      </div>
+
+      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+        {formatWithheldThresholdTextBn(normalized)}
+      </p>
+    </div>
+  );
+}
 
 export default function ExamPage() {
   const [exams, setExams] = useState<ExamItem[]>([]);
@@ -36,12 +160,20 @@ export default function ExamPage() {
 
   // Edit Exam Modal State
   const [editExamModal, setEditExamModal] = useState<ExamItem | null>(null);
-  const [editExamForm, setEditExamForm] = useState({
+  const [editExamForm, setEditExamForm] = useState<{
+    title: string;
+    date: string;
+    status: string;
+    isActive: boolean;
+    isPublished: boolean;
+    publishMaxFailCount: number | null;
+  }>({
     title: '',
     date: '',
     status: 'আসন্ন (Upcoming)',
     isActive: true,
-    isPublished: false
+    isPublished: false,
+    publishMaxFailCount: null,
   });
 
   // New Exam Form State
@@ -49,6 +181,7 @@ export default function ExamPage() {
   const [newExamDate, setNewExamDate] = useState('');
   const [newExamStudents, setNewExamStudents] = useState<number>(0);
   const [newExamPublish, setNewExamPublish] = useState(false);
+  const [newExamMaxFail, setNewExamMaxFail] = useState<number | null>(null);
 
   // Load real student count & saved exams from examService
   useEffect(() => {
@@ -96,10 +229,21 @@ export default function ExamPage() {
     const target = exams.find(e => e.id === id);
     if (!target) return;
     const nextState = examService.toggleResultPublished(id);
+    const ruleText = formatPublishRuleLabelBn(target.publishMaxFailCount);
     showToast(
       nextState
-        ? `"${target.title}" পরীক্ষার ফলাফল সফলভাবে পাবলিশ করা হয়েছে! শিক্ষার্থীরা এখন অনলাইনে দেখতে পাবে।`
+        ? `"${target.title}" পরীক্ষার ফলাফল পাবলিশ করা হয়েছে (${ruleText})!`
         : `"${target.title}" পরীক্ষার ফলাফল অপ্রকাশিত করা হয়েছে! শিক্ষার্থীরা এখন আর দেখতে পাবে না।`
+    );
+  };
+
+  // Update Publish Max-Fail Rule (সকল পাস / ১ ফেল / ২ ফেল / কাস্টম সংখ্যা)
+  const handleUpdatePublishRule = (id: string, maxFailCount: number | null) => {
+    const target = exams.find(e => e.id === id);
+    if (!target) return;
+    examService.setResultPublishMaxFailCount(id, maxFailCount);
+    showToast(
+      `"${target.title}" প্রকাশের শর্ত সেট হয়েছে: ${formatPublishRuleLabelBn(maxFailCount)} (${formatWithheldThresholdTextBn(maxFailCount)})`
     );
   };
 
@@ -114,13 +258,15 @@ export default function ExamPage() {
       status: 'নতুন (New)',
       totalStudents: Number(newExamStudents),
       isActive: true,
-      isPublished: newExamPublish
+      isPublished: newExamPublish,
+      publishMaxFailCount: newExamMaxFail,
     });
 
     setIsAddModalOpen(false);
     setNewExamTitle('');
     setNewExamDate('');
     setNewExamPublish(false);
+    setNewExamMaxFail(null);
     showToast(
       newExamPublish 
         ? 'নতুন পরীক্ষা তৈরি ও ফলাফল অবিলম্বে পাবলিশ করা হয়েছে!' 
@@ -136,7 +282,8 @@ export default function ExamPage() {
       date: ex.date,
       status: ex.status,
       isActive: ex.isActive,
-      isPublished: Boolean(ex.isPublished)
+      isPublished: Boolean(ex.isPublished),
+      publishMaxFailCount: normalizePublishMaxFailCount(ex.publishMaxFailCount),
     });
   };
 
@@ -151,6 +298,7 @@ export default function ExamPage() {
       status: editExamForm.status,
       isActive: editExamForm.isActive,
       isPublished: editExamForm.isPublished,
+      publishMaxFailCount: editExamForm.publishMaxFailCount,
       publishedAt: editExamForm.isPublished ? (editExamModal.publishedAt || new Date().toISOString()) : undefined
     });
 
@@ -319,59 +467,67 @@ export default function ExamPage() {
                 </p>
               </div>
 
-              {/* 📢 DEDICATED RESULT PUBLICATION CONTROL (ফলাফল পাবলিশ বাটন) */}
-              <div className={`p-3 rounded-2xl border transition-all flex items-center justify-between gap-2.5 ${
+              {/* 📢 DEDICATED RESULT PUBLICATION CONTROL (ফলাফল পাবলিশ বাটন + ফেল সীমা নিয়ম) */}
+              <div className={`p-3 rounded-2xl border transition-all ${
                 ex.isPublished 
                   ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800' 
                   : 'bg-slate-50 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800'
               }`}>
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                    ex.isPublished 
-                      ? 'bg-emerald-600 text-white shadow-xs' 
-                      : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                  }`}>
-                    {ex.isPublished ? <Globe size={16} /> : <Lock size={16} />}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-black text-slate-800 dark:text-slate-200">অনলাইন ফলাফল:</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                        ex.isPublished
-                          ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                          : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
-                      }`}>
-                        {ex.isPublished ? '● প্রকাশিত (Live)' : '🔒 অপ্রকাশিত'}
-                      </span>
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                      ex.isPublished 
+                        ? 'bg-emerald-600 text-white shadow-xs' 
+                        : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                    }`}>
+                      {ex.isPublished ? <Globe size={16} /> : <Lock size={16} />}
                     </div>
-                    <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
-                      {ex.isPublished ? 'শিক্ষার্থীরা অনলাইনে ফলাফল দেখতে পাচ্ছে' : 'অনলাইনে ফলাফল দেখা বন্ধ রয়েছে'}
-                    </p>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[11px] font-black text-slate-800 dark:text-slate-200">অনলাইন ফলাফল:</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                          ex.isPublished
+                            ? 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
+                            : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700'
+                        }`}>
+                          {ex.isPublished ? '● প্রকাশিত (Live)' : '🔒 অপ্রকাশিত'}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 font-medium truncate mt-0.5">
+                        {ex.isPublished ? 'শিক্ষার্থীরা অনলাইনে ফলাফল দেখতে পাচ্ছে' : 'অনলাইনে ফলাফল দেখা বন্ধ রয়েছে'}
+                      </p>
+                    </div>
                   </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePublish(ex.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs active:scale-95 ${
+                      ex.isPublished
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }`}
+                    title={ex.isPublished ? 'ক্লিক করে ফলাফল অপ্রকাশিত করুন' : 'ক্লিক করে ফলাফল অনলাইনে পাবলিশ করুন'}
+                  >
+                    {ex.isPublished ? (
+                      <>
+                        <CheckCircle2 size={13} />
+                        <span>ফলাফল প্রকাশিত</span>
+                      </>
+                    ) : (
+                      <>
+                        <Radio size={13} />
+                        <span>ফলাফল পাবলিশ</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleTogglePublish(ex.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs active:scale-95 ${
-                    ex.isPublished
-                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                  }`}
-                  title={ex.isPublished ? 'ক্লিক করে ফলাফল অপ্রকাশিত করুন' : 'ক্লিক করে ফলাফল অনলাইনে পাবলিশ করুন'}
-                >
-                  {ex.isPublished ? (
-                    <>
-                      <CheckCircle2 size={13} />
-                      <span>ফলাফল প্রকাশিত</span>
-                    </>
-                  ) : (
-                    <>
-                      <Radio size={13} />
-                      <span>ফলাফল পাবলিশ</span>
-                    </>
-                  )}
-                </button>
+                <ResultPublishPolicySelector
+                  compact
+                  value={ex.publishMaxFailCount ?? null}
+                  onChange={(nextVal) => handleUpdatePublishRule(ex.id, nextVal)}
+                />
               </div>
             </div>
 
@@ -464,17 +620,24 @@ export default function ExamPage() {
               </div>
 
               {/* Publication Option */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center gap-2.5">
-                <input
-                  type="checkbox"
-                  id="newExamPublish"
-                  checked={newExamPublish}
-                  onChange={(e) => setNewExamPublish(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="newExamPublish"
+                    checked={newExamPublish}
+                    onChange={(e) => setNewExamPublish(e.target.checked)}
+                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <label htmlFor="newExamPublish" className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                    📢 ফলাফল সাথে সাথে পাবলিশ করুন (অনলাইনে উন্মুক্ত)
+                  </label>
+                </div>
+                <ResultPublishPolicySelector
+                  compact
+                  value={newExamMaxFail}
+                  onChange={setNewExamMaxFail}
                 />
-                <label htmlFor="newExamPublish" className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-                  📢 ফলাফল সাথে সাথে পাবলিশ করুন (অনলাইনে উন্মুক্ত)
-                </label>
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
@@ -571,21 +734,28 @@ export default function ExamPage() {
               </div>
 
               {/* Publication Option */}
-              <div className={`p-3 rounded-xl border flex items-center gap-2.5 transition-all ${
+              <div className={`p-3 rounded-xl border space-y-2.5 transition-all ${
                 editExamForm.isPublished 
                   ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800' 
                   : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800'
               }`}>
-                <input
-                  type="checkbox"
-                  id="editIsPublished"
-                  checked={editExamForm.isPublished}
-                  onChange={(e) => setEditExamForm({ ...editExamForm, isPublished: e.target.checked })}
-                  className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                <div className="flex items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="editIsPublished"
+                    checked={editExamForm.isPublished}
+                    onChange={(e) => setEditExamForm({ ...editExamForm, isPublished: e.target.checked })}
+                    className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <label htmlFor="editIsPublished" className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer flex items-center gap-1.5">
+                    <span>📢 ফলাফল পাবলিশ করুন (শিক্ষার্থীরা অনলাইনে রেজাল্ট দেখতে পাবে)</span>
+                  </label>
+                </div>
+                <ResultPublishPolicySelector
+                  compact
+                  value={editExamForm.publishMaxFailCount}
+                  onChange={(nextVal) => setEditExamForm({ ...editExamForm, publishMaxFailCount: nextVal })}
                 />
-                <label htmlFor="editIsPublished" className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer flex items-center gap-1.5">
-                  <span>📢 ফলাফল পাবলিশ করুন (শিক্ষার্থীরা অনলাইনে রেজাল্ট দেখতে পাবে)</span>
-                </label>
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">

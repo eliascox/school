@@ -344,6 +344,7 @@ export const generateStudentMarksheetData = (
   let mainGradePoints = 0;
   let mainUnitsCount = 0;
   let hasFailed = false;
+  let failedCount = 0;
 
   const processedCodes = new Set<string>();
   const processedNames = new Set<string>();
@@ -469,7 +470,10 @@ export const generateStudentMarksheetData = (
         passMode,
       );
 
-      if (!jointEval.isPassed) hasFailed = true;
+      if (!jointEval.isPassed) {
+        hasFailed = true;
+        failedCount++;
+      }
 
       totalObtained += jointCombinedTotal;
       totalFull += jointCombinedFull;
@@ -525,7 +529,10 @@ export const generateStudentMarksheetData = (
         },
         passMode,
       );
-      if (!evalRes.isPassed) hasFailed = true;
+      if (!evalRes.isPassed) {
+        hasFailed = true;
+        failedCount++;
+      }
 
       totalObtained += sub.totalMarks;
       totalFull += sub.fullMarks;
@@ -572,7 +579,8 @@ export const generateStudentMarksheetData = (
     bonusGP,
     finalGPA,
     overallGrade,
-    hasFailed
+    hasFailed,
+    failedCount
   };
 };
 

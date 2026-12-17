@@ -219,3 +219,51 @@ export function buildResultShareUrl(
   const cleanOrigin = origin.replace(/\/+$/, '');
   return `${cleanOrigin}/result/?${qs.toString()}`;
 }
+
+export function normalizePublishMaxFailCount(raw: unknown): number | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const normalized =
+    typeof raw === 'string' ? normalizeRollDigits(raw) : raw;
+  const parsed = typeof normalized === 'number' ? normalized : Number(normalized);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.floor(parsed);
+}
+
+export interface PublicResultVisibility {
+  isWithheld: boolean;
+  maxAllowedFailCount: number | null;
+  failedSubjectCount: number;
+}
+
+/**
+ * Evaluates whether a student's published online result should be displayed in full
+ * or held as "অপেক্ষামান" (Pending/Withheld) based on the exam's fail-count threshold.
+ */
+export function evaluatePublicResultVisibility(
+  failedSubjectCount: number,
+  maxAllowedFailCount: number | null | undefined
+): PublicResultVisibility {
+  const limit = normalizePublishMaxFailCount(maxAllowedFailCount);
+  const safeFails = Math.max(0, Math.floor(Number(failedSubjectCount) || 0));
+  if (limit === null) {
+    return { isWithheld: false, maxAllowedFailCount: null, failedSubjectCount: safeFails };
+  }
+  return {
+    isWithheld: safeFails > limit,
+    maxAllowedFailCount: limit,
+    failedSubjectCount: safeFails,
+  };
+}
+
+export function formatPublishRuleLabelBn(maxFail: number | null | undefined): string {
+  const limit = normalizePublishMaxFailCount(maxFail);
+  if (limit === null) return 'সকল শিক্ষার্থী (কোনো সীমা নেই)';
+  if (limit === 0) return 'শুধুমাত্র সকল বিষয়ে পাস';
+  return `পাস + সর্বোচ্চ ${toBanglaDigits(limit)} বিষয়ে ফেল`;
+}
+
+export function formatWithheldThresholdTextBn(maxFail: number | null | undefined): string {
+  const limit = normalizePublishMaxFailCount(maxFail);
+  if (limit === null) return 'সব শিক্ষার্থীর পূর্ণাঙ্গ ফলাফল উন্মুক্ত';
+  return `${toBanglaDigits(limit + 1)}+ বিষয়ে ফেলকৃত ফলাফল অনলাইনে "অপেক্ষামান" দেখাবে`;
+}
