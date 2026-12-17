@@ -16,10 +16,12 @@ import {
 const mockGetDocAdmin = vi.fn();
 const mockListColAdmin = vi.fn();
 const mockIsSaConfigured = vi.fn(() => true);
+const mockIncrementCountersAdmin = vi.fn(async (..._args: unknown[]) => ({ ok: true }));
 
 vi.mock('../src/lib/firebaseServerAdmin', () => ({
   getFirestoreDocumentAdmin: (...args: unknown[]) => mockGetDocAdmin(...args),
   listFirestoreCollectionAdmin: (...args: unknown[]) => mockListColAdmin(...args),
+  incrementFirestoreCountersAdmin: (...args: unknown[]) => mockIncrementCountersAdmin(...args),
   isServiceAccountConfigured: () => mockIsSaConfigured(),
 }));
 

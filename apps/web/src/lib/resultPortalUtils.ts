@@ -267,3 +267,78 @@ export function formatWithheldThresholdTextBn(maxFail: number | null | undefined
   if (limit === null) return 'সব শিক্ষার্থীর পূর্ণাঙ্গ ফলাফল উন্মুক্ত';
   return `${toBanglaDigits(limit + 1)}+ বিষয়ে ফেলকৃত ফলাফল অনলাইনে "অপেক্ষামান" দেখাবে`;
 }
+
+export interface ResultViewStatsSummary {
+  totalViews: number;
+  uniqueVisitors: number;
+  eligibleViews: number;
+  withheldViews: number;
+  perExam: Record<string, number>;
+  lastViewedAt: string | null;
+}
+
+export const EMPTY_RESULT_VIEW_STATS: ResultViewStatsSummary = {
+  totalViews: 0,
+  uniqueVisitors: 0,
+  eligibleViews: 0,
+  withheldViews: 0,
+  perExam: {},
+  lastViewedAt: null,
+};
+
+/**
+ * Produces a Firestore-safe map key ([a-zA-Z0-9_-]) for tracking per-exam
+ * result lookup counts via `perExam.<key>` field transforms.
+ */
+export function safeExamViewKey(examIdOrTitle: string): string {
+  const raw = String(examIdOrTitle || '').trim();
+  if (!raw) return 'default_exam';
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+  if (cleaned) return cleaned.slice(0, 80);
+  // Deterministic hex fallback when exam title contains only non-ASCII characters (e.g., Bangla)
+  let hash = 0;
+  for (let i = 0; i < raw.length; i++) {
+    hash = (hash * 31 + raw.charCodeAt(i)) >>> 0;
+  }
+  return `exam_${hash.toString(16)}`;
+}
+
+function toNonNegInt(raw: unknown): number {
+  const n = typeof raw === 'number' ? raw : Number(raw);
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.floor(n);
+}
+
+/**
+ * Normalizes a decoded `academic_data/result_views` document into safe non-negative integers.
+ */
+export function normalizeResultViewStats(raw: unknown): ResultViewStatsSummary {
+  if (!raw || typeof raw !== 'object') {
+    return { ...EMPTY_RESULT_VIEW_STATS, perExam: {} };
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawPerExam = obj.perExam && typeof obj.perExam === 'object'
+    ? (obj.perExam as Record<string, unknown>)
+    : {};
+  const perExam: Record<string, number> = {};
+  for (const [k, v] of Object.entries(rawPerExam)) {
+    if (!k) continue;
+    perExam[k] = toNonNegInt(v);
+  }
+  const rawLastViewedAt = obj.lastViewedAt ?? obj.updatedAt;
+  const lastViewedAt = typeof rawLastViewedAt === 'string' && rawLastViewedAt.trim()
+    ? rawLastViewedAt
+    : null;
+  const totalViews = toNonNegInt(obj.totalViews);
+  const rawUnique = toNonNegInt(obj.uniqueVisitors);
+  const uniqueVisitors = totalViews > 0 ? Math.min(Math.max(rawUnique, 0), totalViews) : rawUnique;
+
+  return {
+    totalViews,
+    uniqueVisitors,
+    eligibleViews: toNonNegInt(obj.eligibleViews),
+    withheldViews: toNonNegInt(obj.withheldViews),
+    perExam,
+    lastViewedAt,
+  };
+}

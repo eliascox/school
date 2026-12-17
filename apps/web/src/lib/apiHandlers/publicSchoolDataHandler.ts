@@ -47,6 +47,14 @@ function toPublicTeacherProfile(t: Record<string, unknown>, idx: number): Record
   };
 }
 
+const SCHOOL_DATA_CACHE_TTL_MS = 5 * 60_000;
+
+function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { status?: unknown; code?: unknown; name?: unknown };
+  return e.status === 429 || e.code === 'FIRESTORE_QUOTA_EXCEEDED' || e.name === 'FirestoreQuotaError';
+}
+
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
 }
@@ -67,14 +75,19 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const readOpts = {
+      cacheTtlMs: SCHOOL_DATA_CACHE_TTL_MS,
+      staleOnError: true,
+      throwOnQuota: true,
+    };
     const [settingsDoc, landingDoc, studentDocs, teacherDocs, noticeDocs, classDocs] =
       await Promise.all([
-        getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
-        getFirestoreDocumentAdmin('landing_page', 'published').catch(() => null),
-        listFirestoreCollectionAdmin('students').catch(() => []),
-        listFirestoreCollectionAdmin('teachers').catch(() => []),
-        listFirestoreCollectionAdmin('notices').catch(() => []),
-        listFirestoreCollectionAdmin('classes').catch(() => []),
+        getFirestoreDocumentAdmin('settings', 'general', readOpts),
+        getFirestoreDocumentAdmin('landing_page', 'published', readOpts),
+        listFirestoreCollectionAdmin('students', readOpts),
+        listFirestoreCollectionAdmin('teachers', readOpts),
+        listFirestoreCollectionAdmin('notices', readOpts),
+        listFirestoreCollectionAdmin('classes', readOpts),
       ]);
 
     // 1. Clean settings (strict public allowlist: strips uploadedPadTemplateUrl, principalSignature, customBorderPng, apiBackendUrl)
@@ -194,11 +207,21 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           ...cors,
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120',
+          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
         },
       }
     );
-  } catch {
+  } catch (err) {
+    if (isQuotaError(err)) {
+      return NextResponse.json(
+        {
+          success: false,
+          quotaExceeded: true,
+          error: 'Daily Firebase Firestore read quota exceeded.',
+        },
+        { status: 503, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      );
+    }
     return NextResponse.json(
       { success: false, error: 'Failed to load live school overview from server.' },
       { status: 500, headers: cors }

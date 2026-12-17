@@ -181,27 +181,37 @@ function ResultSearchContent() {
 
     loadExams(true);
     setIsSyncingCloud(true);
-    Promise.allSettled([
-      firebaseSyncService.fetchPublicResultDataFromCloud(),
-      fetch(
-        buildApiUrl('/api/public/result', {
-          settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
-        })
-      )
-        .then((r) => (r.ok ? r.json() : null))
-        .then((payload) => {
-          if (payload?.success && Array.isArray(payload.exams) && payload.exams.length > 0) {
+    (async () => {
+      try {
+        const res = await fetch(
+          buildApiUrl('/api/public/result/', {
+            settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+          })
+        );
+        const payload = await res.json().catch(() => null);
+        if (res.ok && payload?.success) {
+          if (Array.isArray(payload.exams) && payload.exams.length > 0) {
             try {
               localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
               window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
             } catch {}
           }
-          if (payload?.success && payload.resultViews) {
+          if (payload.resultViews) {
             setPortalViewStats(normalizeResultViewStats(payload.resultViews));
           }
-        })
-        .catch(() => {}),
-    ])
+          return;
+        }
+        // Only fall back to direct client Firestore reads when server Admin API is unavailable/unconfigured
+        // and NOT when Firestore daily quota (429/quotaExceeded) is already exhausted.
+        if (payload?.quotaExceeded !== true && res.status !== 429 && (res.status === 404 || payload?.serviceAccountConfigured === false)) {
+          await firebaseSyncService.fetchPublicResultDataFromCloud();
+        }
+      } catch {
+        try {
+          await firebaseSyncService.fetchPublicResultDataFromCloud();
+        } catch {}
+      }
+    })()
       .then(() => {
         loadExams(Boolean(initialUrlExam));
         const freshSettings = settingsService.getSettings();
@@ -262,6 +272,8 @@ function ResultSearchContent() {
       let serverTotalClassStudents = 0;
       let serverSpecApproved = false;
       let serverMarksheetFlag: boolean | null = null;
+      let cloudQuotaExceeded = false;
+      let cloudErrorBanner = '';
 
       const cleanRoll = normalizeRollDigits(params.roll);
       if (!cleanRoll) {
@@ -282,7 +294,7 @@ function ResultSearchContent() {
           const visitorFlagKey = 'sms_result_visitor_counted_v1';
           const isUniqueVisitor =
             typeof window !== 'undefined' && !localStorage.getItem(visitorFlagKey);
-          const apiUrl = buildApiUrl('/api/public/result', {
+          const apiUrl = buildApiUrl('/api/public/result/', {
             settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
           });
           const res = await fetch(apiUrl, {
@@ -363,8 +375,16 @@ function ResultSearchContent() {
                 }
               }
             }
-          } else if (res.status !== 403 && res.status !== 404) {
-            await firebaseSyncService.fetchPublicResultDataFromCloud();
+          } else {
+            const errPayload = await res.json().catch(() => null);
+            if (res.status === 429 || errPayload?.quotaExceeded === true) {
+              cloudQuotaExceeded = true;
+              if (typeof errPayload?.error === 'string') {
+                cloudErrorBanner = errPayload.error;
+              }
+            } else if (res.status !== 403 && res.status !== 404) {
+              await firebaseSyncService.fetchPublicResultDataFromCloud();
+            }
           }
         } catch {
           try {
@@ -469,9 +489,14 @@ function ResultSearchContent() {
         setFoundStudent(null);
         setFoundMarksheetData(null);
         setErrorMsg(
-          isBn
-            ? 'নির্বাচিত পরীক্ষা, শ্রেণি ও রোল নম্বরের সাথে কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। অনুগ্রহ করে তথ্যগুলো যাচাই করুন।'
-            : 'No student record found for the selected examination, class, and roll number. Please verify your details.'
+          cloudQuotaExceeded
+            ? isBn
+              ? cloudErrorBanner ||
+                'সার্ভারের দৈনিক Firebase ডাটাবেস কোটা শেষ হয়ে যাওয়ায় ক্লাউড থেকে ফলাফল লোড করা যাচ্ছে না। অনুগ্রহ করে অ্যাডমিন প্যানেল থেকে Firebase Blaze প্ল্যানে আপগ্রেড করুন অথবা কোটা রিসেট হওয়ার পর পুনরায় চেষ্টা করুন।'
+              : 'Daily Firebase Firestore read quota has been exceeded. Please ask the school administrator to upgrade the Firebase plan or try again after quota reset.'
+            : isBn
+              ? 'নির্বাচিত পরীক্ষা, শ্রেণি ও রোল নম্বরের সাথে কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি। অনুগ্রহ করে তথ্যগুলো যাচাই করুন।'
+              : 'No student record found for the selected examination, class, and roll number. Please verify your details.'
         );
         setIsSearching(false);
         return;

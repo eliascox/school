@@ -212,62 +212,199 @@ function decodeFirestoreFields(
   return out;
 }
 
+export interface FirestoreReadOptions {
+  cacheTtlMs?: number;
+  staleOnError?: boolean;
+  throwOnQuota?: boolean;
+}
+
+export class FirestoreQuotaError extends Error {
+  status = 429;
+  code = 'FIRESTORE_QUOTA_EXCEEDED';
+
+  constructor(message = 'Firebase Firestore daily quota exceeded (429 RESOURCE_EXHAUSTED).') {
+    super(message);
+    this.name = 'FirestoreQuotaError';
+  }
+}
+
+interface FirestoreReadCacheEntry<T> {
+  data: T;
+  cachedAtMs: number;
+}
+
+const MAX_READ_CACHE_ENTRIES = 128;
+const docReadCache = new Map<string, FirestoreReadCacheEntry<Record<string, unknown> | null>>();
+const colReadCache = new Map<string, FirestoreReadCacheEntry<Array<Record<string, unknown> & { id: string }>>>();
+
+function setBoundedCacheEntry<T>(
+  cache: Map<string, FirestoreReadCacheEntry<T>>,
+  key: string,
+  data: T
+) {
+  if (cache.size >= MAX_READ_CACHE_ENTRIES && !cache.has(key)) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, { data, cachedAtMs: Date.now() });
+}
+
+export function invalidateFirestoreReadCache(collection?: string, docId?: string) {
+  if (!collection) {
+    docReadCache.clear();
+    colReadCache.clear();
+    return;
+  }
+  colReadCache.delete(collection);
+  if (docId) {
+    docReadCache.delete(`${collection}/${docId}`);
+  } else {
+    for (const key of docReadCache.keys()) {
+      if (key.startsWith(`${collection}/`)) {
+        docReadCache.delete(key);
+      }
+    }
+  }
+}
+
 export async function getFirestoreDocumentAdmin(
   collection: string,
   docId: string,
-  fetchFn: typeof fetch = fetch
+  fetchFnOrOptions: typeof fetch | FirestoreReadOptions = fetch,
+  maybeOptions?: FirestoreReadOptions
 ): Promise<Record<string, unknown> | null> {
+  const fetchFn = typeof fetchFnOrOptions === 'function' ? fetchFnOrOptions : fetch;
+  const options = typeof fetchFnOrOptions === 'function' ? maybeOptions : fetchFnOrOptions;
+  const cacheKey = `${collection}/${docId}`;
+  const cacheTtlMs = options?.cacheTtlMs && options.cacheTtlMs > 0 ? options.cacheTtlMs : 0;
+  const staleOnError = options?.staleOnError ?? true;
+  const cached = docReadCache.get(cacheKey);
+
+  if (cacheTtlMs > 0 && cached && Date.now() - cached.cachedAtMs < cacheTtlMs) {
+    return cached.data;
+  }
+
   const token = await getGoogleAccessToken(undefined, fetchFn);
-  if (!token) return null;
+  if (!token) {
+    if (staleOnError && cached) return cached.data;
+    return null;
+  }
 
   const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`;
-  const res = await fetchFn(url, {
-    headers: { Authorization: `Bearer ${token.accessToken}` },
-    cache: 'no-store',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (res.status === 404 || !res.ok) return null;
-  const data = (await res.json()) as { fields?: Record<string, unknown> };
-  return decodeFirestoreFields(data.fields);
+  try {
+    const res = await fetchFn(url, {
+      headers: { Authorization: `Bearer ${token.accessToken}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (res.status === 429) {
+      if (staleOnError && cached) return cached.data;
+      if (options?.throwOnQuota) {
+        throw new FirestoreQuotaError(`Firestore quota exceeded reading ${cacheKey}`);
+      }
+      return null;
+    }
+    if (res.status === 404) {
+      if (cacheTtlMs > 0) setBoundedCacheEntry(docReadCache, cacheKey, null);
+      return null;
+    }
+    if (!res.ok) {
+      if (staleOnError && cached) return cached.data;
+      return null;
+    }
+    const data = (await res.json()) as { fields?: Record<string, unknown> };
+    const decoded = decodeFirestoreFields(data.fields);
+    if (cacheTtlMs > 0 || cached) {
+      setBoundedCacheEntry(docReadCache, cacheKey, decoded);
+    }
+    return decoded;
+  } catch (err) {
+    if (err instanceof FirestoreQuotaError) throw err;
+    if (staleOnError && cached) return cached.data;
+    return null;
+  }
 }
 
 export async function listFirestoreCollectionAdmin(
   collection: string,
-  fetchFn: typeof fetch = fetch,
-  maxPages: number = 6
+  fetchFnOrOptions: typeof fetch | (FirestoreReadOptions & { maxPages?: number }) = fetch,
+  maxPagesOrOptions: number | FirestoreReadOptions = 6
 ): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const fetchFn = typeof fetchFnOrOptions === 'function' ? fetchFnOrOptions : fetch;
+  const options: (FirestoreReadOptions & { maxPages?: number }) | undefined =
+    typeof fetchFnOrOptions === 'function'
+      ? typeof maxPagesOrOptions === 'object'
+        ? maxPagesOrOptions
+        : undefined
+      : fetchFnOrOptions;
+  const maxPages =
+    typeof maxPagesOrOptions === 'number'
+      ? maxPagesOrOptions
+      : options?.maxPages ?? 6;
+  const cacheTtlMs = options?.cacheTtlMs && options.cacheTtlMs > 0 ? options.cacheTtlMs : 0;
+  const staleOnError = options?.staleOnError ?? true;
+  const cached = colReadCache.get(collection);
+
+  if (cacheTtlMs > 0 && cached && Date.now() - cached.cachedAtMs < cacheTtlMs) {
+    return cached.data;
+  }
+
   const token = await getGoogleAccessToken(undefined, fetchFn);
-  if (!token) return [];
+  if (!token) {
+    if (staleOnError && cached) return cached.data;
+    return [];
+  }
 
   const allDocs: Array<Record<string, unknown> & { id: string }> = [];
   let pageToken: string | undefined;
+  let fetchComplete = true;
 
-  for (let page = 0; page < Math.max(1, maxPages); page++) {
-    const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}?pageSize=500`;
-    const url = pageToken ? `${baseUrl}&pageToken=${encodeURIComponent(pageToken)}` : baseUrl;
-    const res = await fetchFn(url, {
-      headers: { Authorization: `Bearer ${token.accessToken}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!res.ok) break;
-    const data = (await res.json()) as {
-      documents?: Array<{ name?: string; fields?: Record<string, unknown> }>;
-      nextPageToken?: string;
-    };
-    const docs = data.documents || [];
-    for (const d of docs) {
-      const id = d.name ? d.name.split('/').pop() || '' : '';
-      allDocs.push({
-        ...decodeFirestoreFields(d.fields),
-        id,
+  try {
+    for (let page = 0; page < Math.max(1, maxPages); page++) {
+      const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}?pageSize=500`;
+      const url = pageToken ? `${baseUrl}&pageToken=${encodeURIComponent(pageToken)}` : baseUrl;
+      const res = await fetchFn(url, {
+        headers: { Authorization: `Bearer ${token.accessToken}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
       });
+      if (res.status === 429) {
+        if (staleOnError && cached) return cached.data;
+        if (options?.throwOnQuota) {
+          throw new FirestoreQuotaError(`Firestore quota exceeded listing ${collection}`);
+        }
+        return allDocs;
+      }
+      if (!res.ok) {
+        if (staleOnError && cached) return cached.data;
+        fetchComplete = false;
+        break;
+      }
+      const data = (await res.json()) as {
+        documents?: Array<{ name?: string; fields?: Record<string, unknown> }>;
+        nextPageToken?: string;
+      };
+      const docs = data.documents || [];
+      for (const d of docs) {
+        const id = d.name ? d.name.split('/').pop() || '' : '';
+        allDocs.push({
+          ...decodeFirestoreFields(d.fields),
+          id,
+        });
+      }
+      if (!data.nextPageToken || docs.length === 0) break;
+      pageToken = data.nextPageToken;
     }
-    if (!data.nextPageToken || docs.length === 0) break;
-    pageToken = data.nextPageToken;
-  }
 
-  return allDocs;
+    if (fetchComplete && (cacheTtlMs > 0 || cached)) {
+      setBoundedCacheEntry(colReadCache, collection, allDocs);
+    }
+    return allDocs;
+  } catch (err) {
+    if (err instanceof FirestoreQuotaError) throw err;
+    if (staleOnError && cached) return cached.data;
+    return allDocs;
+  }
 }
 
 export async function setFirestoreDocumentAdmin(
@@ -296,6 +433,7 @@ export async function setFirestoreDocumentAdmin(
     body: JSON.stringify({ fields: encodedFields }),
     signal: AbortSignal.timeout(8000),
   });
+  if (res.ok) invalidateFirestoreReadCache(collection, docId);
   return res.ok;
 }
 
@@ -329,6 +467,7 @@ export async function patchFirestoreDocumentAdmin(
     body: JSON.stringify({ fields: encodedFields }),
     signal: AbortSignal.timeout(8000),
   });
+  if (res.ok) invalidateFirestoreReadCache(collection, docId);
   return res.ok;
 }
 
@@ -346,7 +485,11 @@ export async function deleteFirestoreDocumentAdmin(
     headers: { Authorization: `Bearer ${token.accessToken}` },
     signal: AbortSignal.timeout(8000),
   });
-  return res.ok || res.status === 404;
+  if (res.ok || res.status === 404) {
+    invalidateFirestoreReadCache(collection, docId);
+    return true;
+  }
+  return false;
 }
 
 export type FirestoreAdminBatchWriteOp =
@@ -445,6 +588,76 @@ export async function commitFirestoreBatchAdmin(
   }
 
   return { ok: true, committed };
+}
+
+/**
+ * Atomically increments integer counter fields on a Firestore document using the
+ * REST v1 `documents:commit` fieldTransform API (creates the document if missing).
+ */
+export async function incrementFirestoreCountersAdmin(
+  collection: string,
+  docId: string,
+  counters: Record<string, number>,
+  serverTimestampFields: string[] = ['updatedAt'],
+  fetchFn: typeof fetch = fetch
+): Promise<{ ok: boolean; error?: string }> {
+  const token = await getGoogleAccessToken(undefined, fetchFn);
+  if (!token) {
+    return { ok: false, error: 'Service account access token unavailable.' };
+  }
+
+  const fieldTransforms: Array<Record<string, unknown>> = [];
+  for (const [fieldPath, delta] of Object.entries(counters)) {
+    const cleanDelta = Math.trunc(Number(delta));
+    if (!fieldPath || !Number.isFinite(cleanDelta) || cleanDelta === 0) continue;
+    fieldTransforms.push({
+      fieldPath,
+      increment: { integerValue: String(cleanDelta) },
+    });
+  }
+  for (const tsField of serverTimestampFields) {
+    if (!tsField) continue;
+    fieldTransforms.push({
+      fieldPath: tsField,
+      setToServerValue: 'REQUEST_TIME',
+    });
+  }
+
+  if (fieldTransforms.length === 0) {
+    return { ok: true };
+  }
+
+  const commitUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(token.projectId)}/databases/(default)/documents:commit`;
+  const docName = `projects/${token.projectId}/databases/(default)/documents/${collection}/${docId}`;
+
+  const res = await fetchFn(commitUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token.accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      writes: [
+        {
+          transform: {
+            document: docName,
+            fieldTransforms,
+          },
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    return {
+      ok: false,
+      error: errBody ? errBody.slice(0, 300) : `Firestore counter increment failed (${res.status})`,
+    };
+  }
+
+  return { ok: true };
 }
 
 export async function updateFirebaseAuthPasswordAdmin(

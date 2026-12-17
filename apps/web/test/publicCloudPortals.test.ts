@@ -4,10 +4,12 @@ import { NextRequest } from 'next/server';
 const mockGetDocAdmin = vi.fn();
 const mockListColAdmin = vi.fn();
 const mockIsSaConfigured = vi.fn(() => true);
+const mockIncrementCountersAdmin = vi.fn(async (..._args: any[]) => ({ ok: true }));
 
 vi.mock('../src/lib/firebaseServerAdmin', () => ({
   getFirestoreDocumentAdmin: (...args: any[]) => mockGetDocAdmin(...args),
   listFirestoreCollectionAdmin: (...args: any[]) => mockListColAdmin(...args),
+  incrementFirestoreCountersAdmin: (...args: any[]) => mockIncrementCountersAdmin(...args),
   isServiceAccountConfigured: () => mockIsSaConfigured(),
 }));
 
@@ -84,6 +86,34 @@ describe('Public Cloud Portals API (/api/public/result, /api/public/admission-tr
     const marksArr = JSON.parse(body.markEntries['sms_marks_বার্ষিক পরীক্ষা ২০২৬_8th_A_সাধারণ_বাংলা']);
     expect(marksArr).toHaveLength(1);
     expect(marksArr[0].id).toBe('ST-1');
+  });
+
+  it('GET and POST /api/public/result return 503 quotaExceeded instead of 403 Unpublished when Firestore hits 429', async () => {
+    const { GET, POST } = await import('../src/app/api/public/[endpoint]/route');
+    const ctx = { params: Promise.resolve({ endpoint: 'result' }) };
+    const quotaErr = Object.assign(new Error('Firestore quota exceeded'), {
+      status: 429,
+      code: 'FIRESTORE_QUOTA_EXCEEDED',
+    });
+
+    mockGetDocAdmin.mockRejectedValueOnce(quotaErr);
+    const getReq = new NextRequest('https://baraitalihs.vercel.app/api/public/result/');
+    const getRes = await GET(getReq, ctx);
+    expect(getRes.status).toBe(503);
+    const getBody = await getRes.json();
+    expect(getBody.quotaExceeded).toBe(true);
+
+    mockGetDocAdmin.mockRejectedValueOnce(quotaErr);
+    const postReq = new NextRequest('https://baraitalihs.vercel.app/api/public/result/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.99' },
+      body: JSON.stringify({ exam: 'Annual Examination 2026', grade: '8th', roll: '1' }),
+    });
+    const postRes = await POST(postReq, ctx);
+    expect(postRes.status).toBe(503);
+    const postBody = await postRes.json();
+    expect(postBody.quotaExceeded).toBe(true);
+    expect(postBody.error).toContain('কোটা');
   });
 
   it('POST /api/public/admission-track finds application by App ID or 11-digit mobile and strips NID', async () => {

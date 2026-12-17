@@ -1,4 +1,5 @@
-import { beforeEach, describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import crypto from 'crypto';
 
 const store: Record<string, string> = {};
 const mockStorage = {
@@ -41,7 +42,10 @@ import {
   evaluatePublicResultVisibility,
   formatPublishRuleLabelBn,
   formatWithheldThresholdTextBn,
+  safeExamViewKey,
+  normalizeResultViewStats,
 } from '@/lib/resultPortalUtils';
+import { incrementFirestoreCountersAdmin } from '@/lib/firebaseServerAdmin';
 import { examService } from '@/services/examService';
 
 describe('resultPortalUtils', () => {
@@ -164,6 +168,112 @@ describe('resultPortalUtils', () => {
       // Change back to Unlimited (null)
       examService.setResultPublishMaxFailCount(created.id, null);
       expect(examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬')).toBeNull();
+    });
+  });
+
+  describe('online result view counter helpers & atomic Firestore increment', () => {
+    it('builds safe Firestore map keys for ASCII and Bangla-only exam identifiers', () => {
+      expect(safeExamViewKey('exam_annual_2026')).toBe('exam_annual_2026');
+      expect(safeExamViewKey('Annual.Exam/2026 [Live]')).toBe('Annual_Exam_2026_Live');
+      expect(safeExamViewKey('বার্ষিক পরীক্ষা ২০২৬')).toMatch(/^exam_[0-9a-f]+$/);
+      expect(safeExamViewKey('')).toBe('default_exam');
+    });
+
+    it('normalizes raw result_views document safely with non-negative counts', () => {
+      expect(normalizeResultViewStats(null)).toEqual({
+        totalViews: 0,
+        uniqueVisitors: 0,
+        eligibleViews: 0,
+        withheldViews: 0,
+        perExam: {},
+        lastViewedAt: null,
+      });
+
+      expect(
+        normalizeResultViewStats({
+          totalViews: 145,
+          uniqueVisitors: 92,
+          eligibleViews: '120',
+          withheldViews: 25,
+          perExam: { annual_2026: 145, broken: -5 },
+          lastViewedAt: '2026-12-17T10:00:00Z',
+        })
+      ).toEqual({
+        totalViews: 145,
+        uniqueVisitors: 92,
+        eligibleViews: 120,
+        withheldViews: 25,
+        perExam: { annual_2026: 145, broken: 0 },
+        lastViewedAt: '2026-12-17T10:00:00Z',
+      });
+    });
+
+    it('sends atomic Firestore documents:commit fieldTransforms in incrementFirestoreCountersAdmin', async () => {
+      const { privateKey } = crypto.generateKeyPairSync('rsa', {
+        modulusLength: 2048,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' },
+      });
+
+      const prevSa = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      process.env.FIREBASE_SERVICE_ACCOUNT_JSON = JSON.stringify({
+        project_id: 'demo-school-project',
+        client_email: 'sa@demo-school-project.iam.gserviceaccount.com',
+        private_key: privateKey,
+      });
+
+      const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+      const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('oauth2.googleapis.com/token')) {
+          return new Response(
+            JSON.stringify({ access_token: 'mock-access-token', expires_in: 3600 }),
+            { status: 200 }
+          );
+        }
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        calls.push({ url, body });
+        return new Response(JSON.stringify({ writeResults: [{}] }), { status: 200 });
+      });
+
+      try {
+        const result = await incrementFirestoreCountersAdmin(
+          'academic_data',
+          'result_views',
+          { totalViews: 1, uniqueVisitors: 1, 'perExam.exam_1': 1 },
+          ['lastViewedAt', 'updatedAt'],
+          mockFetch as unknown as typeof fetch
+        );
+
+        expect(result.ok).toBe(true);
+        const commitCall = calls.find((c) => c.url.includes(':commit'));
+        expect(commitCall).toBeDefined();
+        expect(commitCall?.url).toContain('demo-school-project');
+        const writes = commitCall?.body.writes as Array<Record<string, unknown>>;
+        expect(writes).toHaveLength(1);
+        const transform = writes[0].transform as {
+          document: string;
+          fieldTransforms: Array<Record<string, unknown>>;
+        };
+        expect(transform.document).toBe(
+          'projects/demo-school-project/databases/(default)/documents/academic_data/result_views'
+        );
+        expect(transform.fieldTransforms).toEqual(
+          expect.arrayContaining([
+            { fieldPath: 'totalViews', increment: { integerValue: '1' } },
+            { fieldPath: 'uniqueVisitors', increment: { integerValue: '1' } },
+            { fieldPath: 'perExam.exam_1', increment: { integerValue: '1' } },
+            { fieldPath: 'lastViewedAt', setToServerValue: 'REQUEST_TIME' },
+            { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
+          ])
+        );
+      } finally {
+        if (prevSa === undefined) {
+          delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+        } else {
+          process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
+        }
+      }
     });
   });
 });

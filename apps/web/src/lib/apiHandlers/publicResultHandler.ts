@@ -81,6 +81,15 @@ function sanitizePublicStudent(st: Record<string, unknown>): Record<string, unkn
   };
 }
 
+function isFirestoreQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { status?: unknown; code?: unknown; name?: unknown };
+  return e.status === 429 || e.code === 'FIRESTORE_QUOTA_EXCEEDED' || e.name === 'FirestoreQuotaError';
+}
+
+const EXAM_SETUP_CACHE_TTL_MS = 30_000;
+const COHORT_DATA_CACHE_TTL_MS = 5 * 60_000;
+
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
 }
@@ -96,8 +105,17 @@ export async function GET(req: NextRequest) {
 
   try {
     const [examDoc, viewsDoc] = await Promise.all([
-      getFirestoreDocumentAdmin('academic_data', 'exam_setup'),
-      getFirestoreDocumentAdmin('academic_data', 'result_views').catch(() => null),
+      getFirestoreDocumentAdmin('academic_data', 'exam_setup', {
+        cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
+        staleOnError: true,
+        throwOnQuota: true,
+      }),
+      Promise.resolve(
+        getFirestoreDocumentAdmin('academic_data', 'result_views', {
+          cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
+          staleOnError: true,
+        })
+      ).catch(() => null),
     ]);
     const rawExams = Array.isArray(examDoc?.exams) ? (examDoc!.exams as Array<Record<string, unknown>>) : [];
     const resultViews = normalizeResultViewStats(viewsDoc);
@@ -107,9 +125,20 @@ export async function GET(req: NextRequest) {
         exams: rawExams,
         resultViews,
       },
-      { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      { status: 200, headers: { ...cors, 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } }
     );
-  } catch {
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) {
+      return NextResponse.json(
+        {
+          success: false,
+          quotaExceeded: true,
+          exams: [],
+          error: 'সার্ভারের দৈনিক Firebase ডাটাবেস কোটা (Firestore Quota) শেষ হয়ে গেছে।',
+        },
+        { status: 503, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      );
+    }
     return NextResponse.json(
       { success: false, error: 'Failed to load published exams' },
       { status: 500, headers: cors }
@@ -162,7 +191,11 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Strict publication gate (supports bilingual Bangla <-> English exam titles)
-    const examDoc = await getFirestoreDocumentAdmin('academic_data', 'exam_setup');
+    const examDoc = await getFirestoreDocumentAdmin('academic_data', 'exam_setup', {
+      cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
+      staleOnError: true,
+      throwOnQuota: true,
+    });
     const exams = Array.isArray(examDoc?.exams) ? (examDoc!.exams as Array<Record<string, unknown>>) : [];
     const queryExamTokenSet = new Set(expandBilingualExamTokens([examTitle]));
     const matchedExam = exams.find((e) => {
@@ -186,7 +219,11 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Find ONLY the single matching student
-    const allStudents = await listFirestoreCollectionAdmin('students');
+    const allStudents = await listFirestoreCollectionAdmin('students', {
+      cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+      staleOnError: true,
+      throwOnQuota: true,
+    });
     const isClass9or10 = targetGrade === '9th' || targetGrade === '10th';
     const matchedStudent = allStudents.find((st) => {
       if (normalizeGradeKey(st.grade || st.gradeBn) !== targetGrade) return false;
@@ -211,8 +248,17 @@ export async function POST(req: NextRequest) {
 
     // 3. Extract the matched student's marks rows AND prepare in-memory cohort evaluation for merit ranking & withheld gating
     const [allMarkDocs, curriculumDoc] = await Promise.all([
-      listFirestoreCollectionAdmin('exam_marks'),
-      getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects').catch(() => null),
+      listFirestoreCollectionAdmin('exam_marks', {
+        cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+        staleOnError: true,
+        throwOnQuota: true,
+      }),
+      Promise.resolve(
+        getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', {
+          cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+          staleOnError: true,
+        })
+      ).catch(() => null),
     ]);
     const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
       ? curriculumDoc!.subjects
@@ -377,11 +423,13 @@ export async function POST(req: NextRequest) {
       ...(body.isUniqueVisitor === true ? { uniqueVisitors: 1 } : {}),
       ...(meritTier === 'withheld' ? { withheldViews: 1 } : { eligibleViews: 1 }),
     };
-    await incrementFirestoreCountersAdmin(
-      'academic_data',
-      'result_views',
-      counterDeltas,
-      ['lastViewedAt', 'updatedAt']
+    await Promise.resolve(
+      incrementFirestoreCountersAdmin(
+        'academic_data',
+        'result_views',
+        counterDeltas,
+        ['lastViewedAt', 'updatedAt']
+      )
     ).catch(() => ({ ok: false }));
 
     if (meritTier === 'withheld') {
@@ -416,7 +464,18 @@ export async function POST(req: NextRequest) {
       },
       { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
     );
-  } catch {
+  } catch (err) {
+    if (isFirestoreQuotaError(err)) {
+      return NextResponse.json(
+        {
+          success: false,
+          quotaExceeded: true,
+          error:
+            'সার্ভারের দৈনিক Firebase ডাটাবেস কোটা (Firestore Quota) শেষ হয়ে গেছে। অনুগ্রহ করে অ্যাডমিন প্যানেল থেকে Firebase প্ল্যান আপগ্রেড করুন অথবা কোটা রিসেট হওয়ার পর পুনরায় চেষ্টা করুন।',
+        },
+        { status: 503, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      );
+    }
     return NextResponse.json(
       { success: false, error: 'Failed to look up result' },
       { status: 500, headers: cors }
