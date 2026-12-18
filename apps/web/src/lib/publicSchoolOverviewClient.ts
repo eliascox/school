@@ -3,6 +3,7 @@ import type { SchoolSettings } from '@/services/settingsService';
 import type { LandingPageConfig } from '@/services/landingPageService';
 import type { TeacherAccount } from '@/services/teacherAuthService';
 import type { Notice } from '@/services/noticeService';
+import type { AutoSyncedBestStudent } from '@/lib/bestStudentsUtils';
 
 export interface PublicSchoolOverviewData {
   settings?: SchoolSettings;
@@ -10,6 +11,7 @@ export interface PublicSchoolOverviewData {
   teachers?: TeacherAccount[];
   totalStudents?: number;
   notices?: Notice[];
+  bestStudents?: AutoSyncedBestStudent[];
 }
 
 /**
@@ -40,6 +42,7 @@ export async function fetchPublicSchoolOverviewClient(
         totalStudents?: number;
         notices?: Notice[];
         classes?: unknown[];
+        bestStudents?: AutoSyncedBestStudent[];
       };
       if (payload?.success) {
         if (Array.isArray(payload.classes) && payload.classes.length > 0) {
@@ -55,6 +58,7 @@ export async function fetchPublicSchoolOverviewClient(
             ? { totalStudents: payload.totalStudents }
             : {}),
           ...(Array.isArray(payload.notices) ? { notices: payload.notices } : {}),
+          ...(Array.isArray(payload.bestStudents) ? { bestStudents: payload.bestStudents } : {}),
         };
       }
     }

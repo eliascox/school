@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Trophy,
   Upload,
@@ -25,6 +25,9 @@ import {
   DEFAULT_GALLERY_CONFIG,
 } from '@/services/landingPageService';
 import { Student } from '@/services/studentService';
+import { examService } from '@/services/examService';
+import { computeBestStudentsFromRecords } from '@/lib/bestStudentsUtils';
+import { toBanglaDigits } from '@/lib/resultPortalUtils';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import { BaseLandingTabProps, ShowToastFn } from './landingAdminShared';
 
@@ -45,6 +48,22 @@ export function LandingAchieversTab({
 }: LandingAchieversTabProps) {
   const [importSearch, setImportSearch] = useState<string>('');
   const [importClassFilter, setImportClassFilter] = useState<string>('all');
+
+  const computedAchieverById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeBestStudentsFromRecords>[number]>();
+    if (!showImportModal || !liveStudents || liveStudents.length === 0 || typeof window === 'undefined') {
+      return map;
+    }
+    const computed = computeBestStudentsFromRecords({
+      students: liveStudents as unknown as Array<Record<string, unknown>>,
+      exams: examService.getExams() as unknown as Array<Record<string, unknown>>,
+      perClassLimit: 20,
+    });
+    for (const item of computed) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [liveStudents, showImportModal]);
 
   return (
     <div className="space-y-6">
@@ -469,6 +488,12 @@ export function LandingAchieversTab({
                   const alreadyAdded = config.achievers.students.some(
                     (a) => a.name === st.name || a.id === `ach-${st.id}`
                   );
+                  const matchedResult = computedAchieverById.get(st.id);
+                  const displayGpa = matchedResult
+                    ? toBanglaDigits(matchedResult.gpaValue.toFixed(2))
+                    : st.gpa
+                      ? toBanglaDigits(st.gpa)
+                      : '';
                   return (
                     <div
                       key={st.id}
@@ -493,8 +518,9 @@ export function LandingAchieversTab({
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            {st.gradeBn || `${st.grade} শ্রেণি`} • {st.section || 'শাখা ক'} • {st.session || '২০২৬'} •
-                            GPA: {st.gpa || '৫.০০'}
+                            {st.gradeBn || `${st.grade} শ্রেণি`} • {st.section || 'শাখা ক'} • {st.session || '২০২৬'}
+                            {displayGpa ? ` • GPA: ${displayGpa}` : ''}
+                            {matchedResult ? ` • মেধাক্রম #${toBanglaDigits(matchedResult.meritPosition)}` : ''}
                           </p>
                         </div>
                       </div>
@@ -506,13 +532,14 @@ export function LandingAchieversTab({
                           const newAchiever: AchieverStudent = {
                             id: `ach-${st.id}-${Date.now()}`,
                             name: st.name,
-                            class: st.gradeBn || `${st.grade} শ্রেণি`,
-                            roll: st.roll,
-                            year: st.session || '২০২৬',
-                            gpa: st.gpa || '৫.০০',
+                            class: matchedResult?.class || st.gradeBn || `${st.grade} শ্রেণি`,
+                            roll: toBanglaDigits(st.roll),
+                            year: toBanglaDigits(st.session || '২০২৬'),
+                            gpa: displayGpa,
                             photo: st.photo || '',
                             awardBadge:
-                              st.gpa === '5.00' ? '🏆 গোল্ডেন জিপিএ-৫' : `⭐ মেধা স্থান #${st.roll}`,
+                              matchedResult?.achievement ||
+                              (st.gpa === '5.00' ? '🏆 গোল্ডেন জিপিএ-৫' : 'কৃতী শিক্ষার্থী'),
                             visible: true,
                           };
                           handleUpdateConfig({

@@ -1,9 +1,15 @@
 'use client';
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Trophy, Star, ArrowRight, X } from 'lucide-react';
 import { AchieversConfig } from '@/services/landingPageService';
 import { Student } from '@/services/studentService';
+import { examService } from '@/services/examService';
+import {
+  computeBestStudentsFromRecords,
+  type AutoSyncedBestStudent,
+} from '@/lib/bestStudentsUtils';
+import { toBanglaDigits } from '@/lib/resultPortalUtils';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import InitialsAvatar from './InitialsAvatar';
 
@@ -17,17 +23,23 @@ interface BestStudent {
   badgeType: 'trophy' | 'star';
   achievement: string;
   gpa: string;
+  gradeLetter?: string;
+  totalObtained?: number;
+  totalFull?: number;
+  examTitle?: string;
   quote: string;
 }
 
 interface PublicBestStudentsSectionProps {
   achieversConfig?: AchieversConfig | null;
   students?: Student[];
+  serverBestStudents?: AutoSyncedBestStudent[];
 }
 
 export default function PublicBestStudentsSection({
   achieversConfig,
   students,
+  serverBestStudents,
 }: PublicBestStudentsSectionProps = {}) {
   const [selectedStudent, setSelectedStudent] = useState<BestStudent | null>(null);
   const [showAllModal, setShowAllModal] = useState(false);
@@ -40,44 +52,49 @@ export default function PublicBestStudentsSection({
   );
   const allModalRef = useAccessibleModal<HTMLDivElement>(showAllModal, closeAllModal);
 
+  const localComputedBest = useMemo<BestStudent[]>(() => {
+    if (serverBestStudents && serverBestStudents.length > 0) return [];
+    if (!students || students.length === 0 || typeof window === 'undefined') return [];
+    const exams = examService.getExams() as unknown as Array<Record<string, unknown>>;
+    return computeBestStudentsFromRecords({
+      students: students as unknown as Array<Record<string, unknown>>,
+      exams,
+      perClassLimit: 3,
+    });
+  }, [serverBestStudents, students]);
+
   if (achieversConfig && achieversConfig.enabled === false) {
     return null;
   }
 
-  const autoSyncedStudents: BestStudent[] =
-    students && students.length > 0
-      ? [...students]
-          .filter((s) => parseFloat(s.gpa || '0') >= 4.5 || s.roll === '1' || s.roll === '01')
-          .slice(0, 8)
-          .map((st, i) => ({
-            id: st.id,
-            name: st.name,
-            class: st.gradeBn || `${st.grade} শ্রেণি`,
-            roll: st.roll,
-            year: st.session || '২০২৬',
-            photo: st.photo || '',
-            badgeType: (i % 2 === 0 ? 'trophy' : 'star') as 'trophy' | 'star',
-            achievement: st.gpa === '5.00' ? 'গোল্ডেন জিপিএ ৫.০০' : `মেধাবী স্থান #${st.roll}`,
-            gpa: st.gpa ? `জিপিএ ${st.gpa}` : 'জিপিএ ৫.০০',
-            quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
-          }))
-      : [];
-
   const configuredAchievers = achieversConfig?.students?.filter((s) => s.visible !== false);
+  const autoSyncedStudents: BestStudent[] =
+    serverBestStudents && serverBestStudents.length > 0
+      ? serverBestStudents
+      : localComputedBest;
+
   const bestStudents: BestStudent[] =
     configuredAchievers && configuredAchievers.length > 0
-      ? configuredAchievers.map((st, i) => ({
-          id: st.id,
-          name: st.name,
-          class: st.class,
-          roll: st.roll,
-          year: st.year,
-          photo: st.photo || '',
-          badgeType: (i % 2 === 0 ? 'trophy' : 'star') as 'trophy' | 'star',
-          achievement: st.awardBadge || 'কৃতী শিক্ষার্থী',
-          gpa: st.gpa ? (st.gpa.startsWith('জিপিএ') ? st.gpa : `জিপিএ ${st.gpa}`) : 'জিপিএ ৫.০০',
-          quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
-        }))
+      ? configuredAchievers.map((st, i) => {
+          const cleanGpa = String(st.gpa || '').trim();
+          const formattedGpa = cleanGpa
+            ? cleanGpa.startsWith('জিপিএ')
+              ? toBanglaDigits(cleanGpa)
+              : `জিপিএ ${toBanglaDigits(cleanGpa)}`
+            : 'কৃতী শিক্ষার্থী';
+          return {
+            id: st.id,
+            name: st.name,
+            class: st.class,
+            roll: toBanglaDigits(st.roll || '০১'),
+            year: toBanglaDigits(st.year || '২০২৬'),
+            photo: st.photo || '',
+            badgeType: (i % 2 === 0 ? 'trophy' : 'star') as 'trophy' | 'star',
+            achievement: st.awardBadge || 'কৃতী শিক্ষার্থী',
+            gpa: formattedGpa,
+            quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
+          };
+        })
       : autoSyncedStudents;
 
   const sectionTitle = achieversConfig?.title || 'সেরা ছাত্র/ছাত্রী';
@@ -171,7 +188,14 @@ export default function PublicBestStudentsSection({
                   </div>
                   <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">
                     <span className="text-slate-600 dark:text-slate-400">ফলাফল:</span>
-                    <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400">{student.gpa}</span>
+                    <span className="inline-flex items-center gap-1.5 font-extrabold text-[#0B5D3B] dark:text-emerald-400">
+                      <span>{student.gpa}</span>
+                      {student.gradeLetter && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800 text-[10px] font-black text-[#0B5D3B] dark:text-emerald-300">
+                          {student.gradeLetter}
+                        </span>
+                      )}
+                    </span>
                   </div>
                 </div>
 
@@ -260,8 +284,27 @@ export default function PublicBestStudentsSection({
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/60">
                 <span className="text-slate-500">ফলাফল:</span>
-                <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400">{selectedStudent.gpa}</span>
+                <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-400">
+                  {selectedStudent.gpa}
+                  {selectedStudent.gradeLetter ? ` (${selectedStudent.gradeLetter})` : ''}
+                </span>
               </div>
+              {selectedStudent.totalObtained !== undefined && selectedStudent.totalFull !== undefined && selectedStudent.totalFull > 0 && (
+                <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/60">
+                  <span className="text-slate-500">মোট প্রাপ্ত নম্বর:</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    {toBanglaDigits(selectedStudent.totalObtained)} / {toBanglaDigits(selectedStudent.totalFull)}
+                  </span>
+                </div>
+              )}
+              {selectedStudent.examTitle && (
+                <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/60 gap-3">
+                  <span className="text-slate-500 shrink-0">পরীক্ষা:</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">
+                    {selectedStudent.examTitle}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between py-1 gap-3">
                 <span className="text-slate-500 shrink-0">বিশেষ অর্জন:</span>
                 <span className="font-semibold text-amber-700 dark:text-amber-300 text-right">

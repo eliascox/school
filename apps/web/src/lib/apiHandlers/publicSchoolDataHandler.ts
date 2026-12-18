@@ -12,7 +12,13 @@ import {
 import {
   getPublicStudentCountsAdmin,
   isSupabaseAdminConfigured,
+  listCollectionAdmin,
 } from '@/lib/supabaseServerAdmin';
+import {
+  computeBestStudentsFromRecords,
+  pickPublishedExamForBestStudents,
+  type AutoSyncedBestStudent,
+} from '@/lib/bestStudentsUtils';
 
 function normalizeGradeBucket(raw: unknown, rawBn?: unknown): '6th' | '7th' | '8th' | '9th' | '10th' | null {
   const combined = `${String(raw ?? '')} ${String(rawBn ?? '')}`.toLowerCase();
@@ -52,6 +58,13 @@ function toPublicTeacherProfile(t: Record<string, unknown>, idx: number): Record
 }
 
 const SCHOOL_DATA_CACHE_TTL_MS = 5 * 60_000;
+const BEST_STUDENTS_CACHE_TTL_MS = 60_000;
+
+let cachedBestStudentsEntry: {
+  examKey: string;
+  cachedAtMs: number;
+  items: AutoSyncedBestStudent[];
+} | null = null;
 
 function isQuotaError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
@@ -85,7 +98,7 @@ export async function GET(req: NextRequest) {
       throwOnQuota: true,
     };
     const useSqlCounts = isSupabaseAdminConfigured();
-    const [settingsDoc, landingDoc, sqlCounts, studentDocs, teacherDocs, noticeDocs, classDocs] =
+    const [settingsDoc, landingDoc, sqlCounts, studentDocs, teacherDocs, noticeDocs, classDocs, examDoc] =
       await Promise.all([
         getFirestoreDocumentAdmin('settings', 'general', readOpts),
         getFirestoreDocumentAdmin('landing_page', 'published', readOpts),
@@ -94,6 +107,9 @@ export async function GET(req: NextRequest) {
         listFirestoreCollectionAdmin('teachers', readOpts),
         listFirestoreCollectionAdmin('notices', readOpts),
         listFirestoreCollectionAdmin('classes', readOpts),
+        Promise.resolve(
+          getFirestoreDocumentAdmin('academic_data', 'exam_setup', readOpts)
+        ).catch(() => null),
       ]);
 
     // 1. Clean settings (strict public allowlist: strips uploadedPadTemplateUrl, principalSignature, customBorderPng, apiBackendUrl)
@@ -198,6 +214,66 @@ export async function GET(req: NextRequest) {
 
     const optimizedLanding = deduplicatePublicLandingAssets(enrichedLanding, cleanSettings);
 
+    // 7. Auto-sync real Top Achievers (Best Students) from active/published exam results
+    const rawExams = Array.isArray(examDoc?.exams)
+      ? (examDoc!.exams as Array<Record<string, unknown>>)
+      : [];
+    const publishedExam = pickPublishedExamForBestStudents(rawExams);
+    let bestStudents: AutoSyncedBestStudent[] = [];
+
+    if (publishedExam) {
+      const publishedExamCacheKey = `${String(publishedExam.id || '')}::${String(publishedExam.title || publishedExam.name || '')}`;
+      if (
+        process.env.NODE_ENV !== 'test' &&
+        cachedBestStudentsEntry &&
+        cachedBestStudentsEntry.examKey === publishedExamCacheKey &&
+        Date.now() - cachedBestStudentsEntry.cachedAtMs < BEST_STUDENTS_CACHE_TTL_MS
+      ) {
+        bestStudents = cachedBestStudentsEntry.items;
+      } else {
+        const [curriculumDoc, bestStudentsList, bestMarkDocs] = await Promise.all([
+          Promise.resolve(
+            getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', readOpts)
+          ).catch(() => null),
+          useSqlCounts ? listCollectionAdmin('students', readOpts) : Promise.resolve(studentDocs),
+          useSqlCounts
+            ? listCollectionAdmin('exam_marks', readOpts)
+            : listFirestoreCollectionAdmin('exam_marks', readOpts),
+        ]);
+
+        const markEntriesMap: Record<string, string> = {};
+        for (const docItem of bestMarkDocs || []) {
+          const storageKey = String(docItem?.storageKey || '');
+          const rawVal = typeof docItem?.value === 'string' ? docItem.value : '';
+          if (storageKey.startsWith('sms_marks_') && rawVal) {
+            markEntriesMap[storageKey] = rawVal;
+          }
+        }
+
+        const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
+          ? (curriculumDoc!.subjects as unknown[])
+          : Array.isArray(curriculumDoc?.items)
+            ? (curriculumDoc!.items as unknown[])
+            : Array.isArray(curriculumDoc?.curriculum)
+              ? (curriculumDoc!.curriculum as unknown[])
+              : null;
+
+        bestStudents = computeBestStudentsFromRecords({
+          students: bestStudentsList || [],
+          exams: rawExams,
+          markEntries: markEntriesMap,
+          curriculumSubjects: rawCurriculumList,
+          perClassLimit: 3,
+        });
+
+        cachedBestStudentsEntry = {
+          examKey: publishedExamCacheKey,
+          cachedAtMs: Date.now(),
+          items: bestStudents,
+        };
+      }
+    }
+
     return NextResponse.json(
       {
         success: true,
@@ -212,6 +288,7 @@ export async function GET(req: NextRequest) {
         genderCounts,
         notices: sortedNotices,
         classes: enrichedClasses,
+        bestStudents,
       },
       {
         status: 200,

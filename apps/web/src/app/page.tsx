@@ -16,6 +16,7 @@ import {
   fetchPublicSchoolOverviewClient,
   type PublicSchoolOverviewData,
 } from '@/lib/publicSchoolOverviewClient';
+import type { AutoSyncedBestStudent } from '@/lib/bestStudentsUtils';
 import { resolvePublicNotices } from '@/lib/publicLandingUtils';
 
 // Above-the-fold & immediate viewport components (eager for zero CLS & instant LCP)
@@ -71,6 +72,7 @@ export default function PublicSchoolHomePage() {
   const [teachers, setTeachers] = useState<TeacherAccount[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [totalStudents, setTotalStudents] = useState<number>(0);
+  const [serverBestStudents, setServerBestStudents] = useState<AutoSyncedBestStudent[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -112,6 +114,16 @@ export default function PublicSchoolHomePage() {
       const allStudents = studentService.getAllStudents();
       setStudents(allStudents);
       setTotalStudents(allStudents.length);
+
+      try {
+        if (typeof window !== 'undefined') {
+          const cachedBest = localStorage.getItem('sms_public_best_students');
+          if (cachedBest) {
+            const parsed = JSON.parse(cachedBest);
+            if (Array.isArray(parsed)) setServerBestStudents(parsed);
+          }
+        }
+      } catch {}
     };
 
     loadData();
@@ -160,6 +172,15 @@ export default function PublicSchoolHomePage() {
         if (cloudData.totalStudents > 0 || studentService.getAllStudents().length === 0) {
           setTotalStudents(cloudData.totalStudents);
         }
+      }
+
+      if (Array.isArray(cloudData.bestStudents)) {
+        setServerBestStudents(cloudData.bestStudents);
+        try {
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('sms_public_best_students', JSON.stringify(cloudData.bestStudents));
+          }
+        } catch {}
       }
     };
 
@@ -266,6 +287,7 @@ export default function PublicSchoolHomePage() {
             key="achievers"
             achieversConfig={landingConfig.achievers}
             students={students}
+            serverBestStudents={serverBestStudents}
           />
         );
       case 'facilities':
