@@ -1471,8 +1471,8 @@ function ResultSearchContent() {
                       {examService.formatExamNameForDisplay(selectedExam)}
                     </span>
                     {resolvedMeritPosition !== null && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
-                        <Award className="w-3 h-3" />
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-black bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 shadow-2xs">
+                        <Award className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         {isBn
                           ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
                           : `Merit: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`}
@@ -1597,8 +1597,8 @@ function ResultSearchContent() {
               )}
             </div>
 
-            {/* 2. Four Crisp Executive KPI Metric Cards (Hidden on Print) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 print:hidden">
+            {/* 2. Five Crisp Executive KPI Metric Cards including Prominent Merit Position (Hidden on Print) */}
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4 print:hidden">
               {/* KPI 1: Total Marks */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
@@ -1689,13 +1689,46 @@ function ResultSearchContent() {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                  {resolvedMeritPosition !== null
-                    ? isBn
-                      ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
-                      : `Merit Rank: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`
-                    : isBn
+                  {isBn
                     ? `শিক্ষাবর্ষ: ${formatPortalNumber(foundStudent.session || currentYear, lang)}`
                     : `Session: ${foundStudent.session || currentYear}`}
+                </p>
+              </div>
+
+              {/* KPI 5: Prominent Merit Position Card (visible even when Official Marksheet is OFF) */}
+              <div className="col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/60 dark:from-indigo-950/40 dark:via-slate-900 dark:to-amber-950/20 border border-indigo-200/90 dark:border-indigo-800/80 rounded-2xl p-4 sm:p-5 shadow-xs space-y-1.5">
+                <div className="flex items-center justify-between text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                  <span>{isBn ? 'মেধাক্রম (Merit)' : 'Merit Position'}</span>
+                  <Award className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl sm:text-4xl font-black text-indigo-700 dark:text-indigo-300 tracking-tight">
+                    {resolvedMeritPosition !== null
+                      ? isBn
+                        ? formatMeritPositionBn(resolvedMeritPosition)
+                        : formatMeritPositionEn(resolvedMeritPosition)
+                      : '—'}
+                  </span>
+                  {resolvedMeritPosition !== null && resolvedTotalClassStudents > 0 && (
+                    <span className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
+                      {isBn
+                        ? `/ ${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে`
+                        : `of ${resolvedTotalClassStudents}`}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80 font-semibold">
+                  {resolvedMeritPosition !== null
+                    ? isSpeciallyApprovedResult
+                      ? isBn
+                        ? 'বিশেষ বিবেচনায় অনুমোদিত'
+                        : 'Specially Approved'
+                      : isBn
+                        ? 'শ্রেণি ও বিভাগ ভিত্তিক মেধাস্থান'
+                        : 'Cohort Merit Rank'
+                    : isBn
+                      ? 'মেধাক্রম নির্ধারিত নয়'
+                      : 'Rank not assigned'}
                 </p>
               </div>
             </div>
