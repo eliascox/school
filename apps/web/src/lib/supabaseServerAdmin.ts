@@ -1034,7 +1034,8 @@ export async function listCohortStudentsAdmin(params: {
   groupKey: string;
   isClass9or10: boolean;
 }): Promise<Array<Record<string, unknown> & { id: string }>> {
-  const cacheKey = `students:cohort:${params.gradeKey}:${params.isClass9or10 ? params.groupKey : params.sectionNorm}`;
+  const isGroupScoped = params.isClass9or10 && Boolean(params.groupKey) && params.groupKey !== 'general';
+  const cacheKey = `students:cohort:${params.gradeKey}:${isGroupScoped ? params.groupKey : params.sectionNorm || 'all'}`;
   const cached = colCache.get(cacheKey);
   if (cached && Date.now() - cached.cachedAtMs < 60_000) {
     return cached.data;
@@ -1044,7 +1045,7 @@ export async function listCohortStudentsAdmin(params: {
   if (!client) return cached ? cached.data : [];
 
   let query = client.from('students').select('*').eq('grade_key', params.gradeKey);
-  if (params.isClass9or10) {
+  if (isGroupScoped) {
     query = query.eq('group_key', params.groupKey);
   } else if (params.sectionNorm) {
     query = query.eq('section_norm', params.sectionNorm);

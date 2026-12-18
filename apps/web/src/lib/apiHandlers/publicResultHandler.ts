@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders } from '@/lib/webApiSecurity';
 import {
   enforcePublicRateLimit,
@@ -95,6 +95,33 @@ function isFirestoreQuotaError(err: unknown): boolean {
 
 const EXAM_SETUP_CACHE_TTL_MS = 30_000;
 const COHORT_DATA_CACHE_TTL_MS = 5 * 60_000;
+const MERIT_CACHE_TTL_MS = 30_000;
+
+interface CachedCohortMerit {
+  cachedAtMs: number;
+  ranked: ReturnType<typeof computeUnifiedMeritRanking>;
+  totalCohort: number;
+}
+
+const cohortMeritCache = new Map<string, CachedCohortMerit>();
+
+function getCachedCohortMerit(key: string): CachedCohortMerit | null {
+  const entry = cohortMeritCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.cachedAtMs > MERIT_CACHE_TTL_MS) {
+    cohortMeritCache.delete(key);
+    return null;
+  }
+  return entry;
+}
+
+function setCachedCohortMerit(key: string, entry: CachedCohortMerit): void {
+  if (cohortMeritCache.size >= 40) {
+    const oldest = cohortMeritCache.keys().next().value;
+    if (oldest) cohortMeritCache.delete(oldest);
+  }
+  cohortMeritCache.set(key, entry);
+}
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
@@ -196,12 +223,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Strict publication gate (supports bilingual Bangla <-> English exam titles)
-    const examDoc = await getFirestoreDocumentAdmin('academic_data', 'exam_setup', {
-      cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
-      staleOnError: true,
-      throwOnQuota: true,
-    });
+    const isClass9or10 = targetGrade === '9th' || targetGrade === '10th';
+    const useIndexedSql = isSupabaseAdminConfigured();
+
+    // Parallelize DB reads in 1 round-trip when Supabase SQL is active (cuts ~2s off cold/warm searches)
+    const [examDoc, preloadedGradeStudents, preloadedMarkDocs, preloadedCurriculumDoc] = useIndexedSql
+      ? await Promise.all([
+          getFirestoreDocumentAdmin('academic_data', 'exam_setup', {
+            cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
+            staleOnError: true,
+            throwOnQuota: true,
+          }),
+          listCohortStudentsAdmin({
+            gradeKey: targetGrade,
+            sectionNorm: '',
+            groupKey: isClass9or10 ? targetGroup : 'general',
+            isClass9or10,
+          }),
+          listExamMarksByGradeAdmin(targetGrade),
+          Promise.resolve(
+            getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', {
+              cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+              staleOnError: true,
+            })
+          ).catch(() => null),
+        ])
+      : [
+          await getFirestoreDocumentAdmin('academic_data', 'exam_setup', {
+            cacheTtlMs: EXAM_SETUP_CACHE_TTL_MS,
+            staleOnError: true,
+            throwOnQuota: true,
+          }),
+          null,
+          null,
+          null,
+        ];
+
     const exams = Array.isArray(examDoc?.exams) ? (examDoc!.exams as Array<Record<string, unknown>>) : [];
     const queryExamTokenSet = new Set(expandBilingualExamTokens([examTitle]));
     const matchedExam = exams.find((e) => {
@@ -224,13 +281,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Find ONLY the single matching student (indexed SQL WHERE grade_key & roll_norm on Supabase)
-    const isClass9or10 = targetGrade === '9th' || targetGrade === '10th';
-    const useIndexedSql = isSupabaseAdminConfigured();
-    let allStudents: Array<Record<string, unknown> & { id: string }> = [];
+    // 2. Match ONLY the single requested student from the grade cohort (or fallback when unindexed)
+    let allStudents: Array<Record<string, unknown> & { id: string }> = preloadedGradeStudents || [];
     let matchedStudent: (Record<string, unknown> & { id: string }) | undefined;
 
-    if (useIndexedSql) {
+    if (useIndexedSql && allStudents.length > 0) {
+      matchedStudent = allStudents.find((st) => {
+        if (normalizeDigits(st.roll) !== targetRoll) return false;
+        if (isClass9or10 && targetGroup !== 'general') {
+          return normalizeGroupKey(st.group) === targetGroup;
+        }
+        return true;
+      });
+    } else if (useIndexedSql) {
       const sqlMatch = await findStudentForPublicResultAdmin({
         gradeKey: targetGrade,
         rollNorm: targetRoll,
@@ -272,32 +335,30 @@ export async function POST(req: NextRequest) {
       : 'general';
     const studentSectionNorm = (studentSection || 'A').trim().toUpperCase();
 
-    // 3. Load ONLY grade-scoped marks & cohort students via indexed SQL (falls back cleanly in mocked tests)
-    const [allMarkDocs, curriculumDoc, sqlCohortStudents] = await Promise.all([
-      useIndexedSql
-        ? listExamMarksByGradeAdmin(targetGrade)
-        : listFirestoreCollectionAdmin('exam_marks', {
+    // 3. Reuse already-loaded grade marks & curriculum in SQL mode (falls back cleanly in mocked tests)
+    const [allMarkDocs, curriculumDoc, sqlCohortStudents] = useIndexedSql
+      ? [preloadedMarkDocs || [], preloadedCurriculumDoc, preloadedGradeStudents]
+      : await Promise.all([
+          listFirestoreCollectionAdmin('exam_marks', {
             cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
             staleOnError: true,
             throwOnQuota: true,
           }),
-      Promise.resolve(
-        getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', {
-          cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
-          staleOnError: true,
-        })
-      ).catch(() => null),
-      useIndexedSql
-        ? listCohortStudentsAdmin({
-            gradeKey: targetGrade,
-            sectionNorm: studentSectionNorm,
-            groupKey: studentGroupKey,
-            isClass9or10,
-          })
-        : Promise.resolve(null),
-    ]);
-    if (sqlCohortStudents) {
+          Promise.resolve(
+            getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', {
+              cacheTtlMs: COHORT_DATA_CACHE_TTL_MS,
+              staleOnError: true,
+            })
+          ).catch(() => null),
+          Promise.resolve(null),
+        ]);
+    if (sqlCohortStudents && sqlCohortStudents.length > 0) {
       allStudents = sqlCohortStudents;
+    } else if (
+      matchedStudent &&
+      !allStudents.some((s) => String(s.id || '') === studentId)
+    ) {
+      allStudents = [matchedStudent];
     }
     const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
       ? curriculumDoc!.subjects
@@ -403,50 +464,74 @@ export async function POST(req: NextRequest) {
             : studentSectionNorm || 'A';
 
     const resolvedExamKey = String(matchedExam?.title || examTitle).trim();
-    const { meritPosition, meritTier, totalCohort } = runWithInMemoryCurriculum(
-      rawCurriculumList,
-      () =>
-        runWithInMemoryMarkStorage(cohortMarksMap, () => {
-          const evaluatedInputs = cohortStudents.map((st) => {
-            const stId = String(st.id || '');
-            const res = resultService.calculateStudentResult({
-              examId: resolvedExamKey,
-              student: {
+    const meritCacheKey = useIndexedSql
+      ? `${String(matchedExam?.id || resolvedExamKey)}::${targetGrade}::${studentSectionNorm}::${studentGroupKey}::${publishMaxFailCount ?? 'all'}::${specialConsideredIds.join(',')}`
+      : '';
+    const cachedMerit = meritCacheKey ? getCachedCohortMerit(meritCacheKey) : null;
+
+    let meritPosition: number | null = null;
+    let meritTier: string = 'withheld';
+    let totalCohort = cohortStudents.length;
+
+    if (cachedMerit) {
+      meritPosition = cachedMerit.ranked.meritById.get(studentId) ?? null;
+      meritTier = cachedMerit.ranked.tierById.get(studentId) ?? 'withheld';
+      totalCohort = cachedMerit.totalCohort;
+    } else {
+      const computed = runWithInMemoryCurriculum(
+        rawCurriculumList,
+        () =>
+          runWithInMemoryMarkStorage(cohortMarksMap, () => {
+            const evaluatedInputs = cohortStudents.map((st) => {
+              const stId = String(st.id || '');
+              const res = resultService.calculateStudentResult({
+                examId: resolvedExamKey,
+                student: {
+                  id: stId,
+                  roll: String(st.roll || ''),
+                  name: String(st.name || ''),
+                  group: isClass9or10 ? groupBn : 'সাধারণ',
+                  optionalSubject: String(st.optionalSubject || ''),
+                  religion: getStudentReligion(st as { religion?: string; name?: string }),
+                },
+                grade: targetGrade,
+                branch: canonicalBranch,
+                group: isClass9or10 ? groupBn : 'সাধারণ',
+              });
+              return {
                 id: stId,
                 roll: String(st.roll || ''),
-                name: String(st.name || ''),
-                group: isClass9or10 ? groupBn : 'সাধারণ',
-                optionalSubject: String(st.optionalSubject || ''),
-                religion: getStudentReligion(st as { religion?: string; name?: string }),
-              },
-              grade: targetGrade,
-              branch: canonicalBranch,
-              group: isClass9or10 ? groupBn : 'সাধারণ',
+                hasFailed: res ? !res.isPassed : true,
+                failedCount: res?.failedCount ?? 0,
+                finalGPA: res?.gpa ?? 0,
+                gpaWithout4th: res?.gpaWithout4th ?? 0,
+                totalObtained: res?.totalObtainedMarks ?? 0,
+                totalFull: res?.totalFullMarks ?? 0,
+                obtainedPercentage: res?.obtainedPercentage ?? 0,
+              };
+            });
+
+            const ranked = computeUnifiedMeritRanking(evaluatedInputs, {
+              publishMaxFailCount,
+              specialConsideredIds,
             });
             return {
-              id: stId,
-              roll: String(st.roll || ''),
-              hasFailed: res ? !res.isPassed : true,
-              failedCount: res?.failedCount ?? 0,
-              finalGPA: res?.gpa ?? 0,
-              gpaWithout4th: res?.gpaWithout4th ?? 0,
-              totalObtained: res?.totalObtainedMarks ?? 0,
-              totalFull: res?.totalFullMarks ?? 0,
-              obtainedPercentage: res?.obtainedPercentage ?? 0,
+              ranked,
+              totalCohort: evaluatedInputs.length,
             };
-          });
-
-          const ranked = computeUnifiedMeritRanking(evaluatedInputs, {
-            publishMaxFailCount,
-            specialConsideredIds,
-          });
-          return {
-            meritPosition: ranked.meritById.get(studentId) ?? null,
-            meritTier: ranked.tierById.get(studentId) ?? 'withheld',
-            totalCohort: evaluatedInputs.length,
-          };
-        }),
-    );
+          }),
+      );
+      if (meritCacheKey) {
+        setCachedCohortMerit(meritCacheKey, {
+          cachedAtMs: Date.now(),
+          ranked: computed.ranked,
+          totalCohort: computed.totalCohort,
+        });
+      }
+      meritPosition = computed.ranked.meritById.get(studentId) ?? null;
+      meritTier = computed.ranked.tierById.get(studentId) ?? 'withheld';
+      totalCohort = computed.totalCohort;
+    }
 
     const showOnlineMarksheet = Boolean(matchedExam?.showOnlineMarksheet);
     const examKey = safeExamViewKey(String(matchedExam?.id || examTitle || 'default_exam'));
@@ -456,14 +541,21 @@ export async function POST(req: NextRequest) {
       ...(body.isUniqueVisitor === true ? { uniqueVisitors: 1 } : {}),
       ...(meritTier === 'withheld' ? { withheldViews: 1 } : { eligibleViews: 1 }),
     };
-    await Promise.resolve(
-      incrementFirestoreCountersAdmin(
-        'academic_data',
-        'result_views',
-        counterDeltas,
-        ['lastViewedAt', 'updatedAt']
-      )
-    ).catch(() => ({ ok: false }));
+    const persistViewCounters = () =>
+      Promise.resolve(
+        incrementFirestoreCountersAdmin(
+          'academic_data',
+          'result_views',
+          counterDeltas,
+          ['lastViewedAt', 'updatedAt']
+        )
+      ).catch(() => ({ ok: false }));
+
+    try {
+      after(persistViewCounters);
+    } catch {
+      await persistViewCounters();
+    }
 
     if (meritTier === 'withheld') {
       return NextResponse.json(
