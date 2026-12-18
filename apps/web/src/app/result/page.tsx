@@ -1447,11 +1447,11 @@ function ResultSearchContent() {
             id="result-dashboard-section"
             className="space-y-6 pt-1 print:space-y-0 print:pt-0 print:p-0 print:m-0 print:block print:w-full"
           >
-            {/* 1. Executive Result Command Toolbar (Hidden on Print) */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm print:hidden">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                {/* Student Summary Title */}
-                <div className="space-y-1.5 min-w-0">
+            {/* 1. Executive Result Command Card — 50/50 Split with Dedicated Merit Rank Box (Hidden on Print) */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm print:hidden">
+              <div className="grid grid-cols-1 md:grid-cols-2 items-stretch">
+                {/* Left Half: Student Identity & Actions */}
+                <div className="p-5 sm:p-6 flex flex-col justify-center space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wide border ${
@@ -1470,14 +1470,6 @@ function ResultSearchContent() {
                     <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                       {examService.formatExamNameForDisplay(selectedExam)}
                     </span>
-                    {resolvedMeritPosition !== null && (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs sm:text-sm font-black bg-indigo-50 text-indigo-800 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 shadow-2xs">
-                        <Award className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        {isBn
-                          ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
-                          : `Merit: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`}
-                      </span>
-                    )}
                     {isSpeciallyApprovedResult && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
                         {isBn ? 'বিশেষ অনুমতি প্রাপ্ত' : 'Specially Approved'}
@@ -1515,102 +1507,68 @@ function ResultSearchContent() {
                       </>
                     )}
                   </div>
+
+                  {showOnlineMarksheet && (
+                    <div className="pt-2.5 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDownloadReportCard}
+                        className="px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>{isBn ? 'PDF ডাউনলোড' : 'Download PDF'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePrintResult}
+                        className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                        <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* Prominent Executive Merit Plaque on Top-Right */}
-                {resolvedMeritPosition !== null && (
-                  <div className="shrink-0 flex items-center gap-3.5 px-5 py-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-amber-50/80 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25 border border-indigo-200/90 dark:border-indigo-800/80 shadow-xs sm:min-w-[220px]">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
-                      <Award className="w-6.5 h-6.5" />
+                {/* Right Half: Dedicated Executive Merit Rank Box */}
+                <div className="border-t md:border-t-0 md:border-l border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/70 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25 p-5 sm:p-6 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                      <Award className="w-7 h-7" />
                     </div>
-                    <div>
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-black tracking-wide text-indigo-800 dark:text-indigo-200 block">
                         {isBn ? 'মেধাক্রম' : 'Merit Position'}
                       </span>
-                      <div className="flex items-baseline gap-1.5 leading-none mt-1">
-                        <strong className="text-3xl sm:text-4xl font-black text-indigo-950 dark:text-white tracking-tight">
-                          {isBn
-                            ? formatMeritPositionBn(resolvedMeritPosition)
-                            : formatMeritPositionEn(resolvedMeritPosition)}
-                        </strong>
-                        {resolvedTotalClassStudents > 0 && (
-                          <span className="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">
-                            {isBn
-                              ? `(${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)`
-                              : `of ${resolvedTotalClassStudents}`}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[10.5px] font-semibold text-indigo-700/80 dark:text-indigo-300/80 block mt-1">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-0.5">
                         {isSpeciallyApprovedResult
                           ? isBn
                             ? 'বিশেষ বিবেচনায় অনুমোদিত'
                             : 'Specially Approved'
                           : isBn
-                            ? 'শ্রেণি ও বিভাগ ভিত্তিক মেধাস্থান'
+                            ? 'শ্রেণি ও বিভাগ ভিত্তিক অবস্থান'
                             : 'Cohort Merit Rank'}
                       </span>
                     </div>
                   </div>
-                )}
-              </div>
 
-              {/* Action Buttons Bar (Marksheet A4 Print/PDF hidden when Official Marksheet switch is OFF) */}
-              <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center gap-2">
-                  {showOnlineMarksheet && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleDownloadReportCard}
-                        className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white text-xs font-bold shadow-md shadow-emerald-900/20 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-                      >
-                        <Download className="w-4 h-4" />
-                        <span>{isBn ? 'PDF ডাউনলোড' : 'Download PDF'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handlePrintResult}
-                        className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 active:scale-[0.98] cursor-pointer"
-                      >
-                        <Printer className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
-                        <span>{isBn ? 'প্রিন্ট (A4)' : 'Print A4'}</span>
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={handleCopyShareLink}
-                    className="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                    title={isBn ? 'সরাসরি ফলাফলের লিঙ্ক কপি করুন' : 'Copy direct result link'}
-                  >
-                    {copiedLink ? (
-                      <>
-                        <Check className="w-4 h-4 text-emerald-600" />
-                        <span className="text-emerald-700 dark:text-emerald-400">
-                          {isBn ? 'কপি হয়েছে' : 'Copied'}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4 text-slate-500" />
-                        <span className="hidden sm:inline">{isBn ? 'লিঙ্ক কপি' : 'Copy Link'}</span>
-                      </>
+                  <div className="text-right shrink-0">
+                    <div className="text-4xl sm:text-5xl font-black text-indigo-950 dark:text-white tracking-tight leading-none">
+                      {resolvedMeritPosition !== null
+                        ? isBn
+                          ? formatMeritPositionBn(resolvedMeritPosition)
+                          : formatMeritPositionEn(resolvedMeritPosition)
+                        : '—'}
+                    </div>
+                    {resolvedMeritPosition !== null && resolvedTotalClassStudents > 0 && (
+                      <div className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 text-xs font-extrabold">
+                        {isBn
+                          ? `মোট ${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে`
+                          : `of ${resolvedTotalClassStudents}`}
+                      </div>
                     )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      document.getElementById('search-section')?.scrollIntoView({ behavior: 'smooth' });
-                    }}
-                    className="px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold border border-slate-200 dark:border-slate-800 transition flex items-center justify-center gap-1.5 cursor-pointer"
-                    title={isBn ? 'অন্য রোল খুঁজুন' : 'Search another roll'}
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">{isBn ? 'নতুন খোঁজ' : 'New Search'}</span>
-                  </button>
+                  </div>
+                </div>
               </div>
 
               {/* PDF Tip Banner */}
