@@ -41,8 +41,8 @@ interface TeacherProfile {
 }
 
 const EMPTY_TEACHERS: TeacherAccount[] = [];
-const AUTO_ADVANCE_MS = 3400;
-const SLIDE_DURATION_MS = 680;
+const AUTO_ADVANCE_MS = 1400;
+const SLIDE_DURATION_MS = 380;
 
 function toBnDigits(val: number | string): string {
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -181,7 +181,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
       setStartIndex((prev) => (prev + 1) % total);
       setSlideMode('idle');
       slideTimerRef.current = null;
-    }, SLIDE_DURATION_MS + 30);
+    }, SLIDE_DURATION_MS + 15);
   }, [allProfiles.length, canRotate, clearPendingSlide, reducedMotion, slideMode, stepPct]);
 
   const stepPrev = useCallback(() => {
@@ -214,7 +214,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
       setStartIndex((prev) => (prev - 1 + total) % total);
       setSlideMode('idle');
       slideTimerRef.current = null;
-    }, SLIDE_DURATION_MS + 30);
+    }, SLIDE_DURATION_MS + 15);
   }, [allProfiles.length, canRotate, clearPendingSlide, reducedMotion, slideMode, stepPct]);
 
   const jumpToTeacher = useCallback(
@@ -286,7 +286,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
     <div
       style={
         typeof entranceIdx === 'number'
-          ? { animationDelay: `${Math.min(entranceIdx, 6) * 140}ms` }
+          ? { animationDelay: `${Math.min(entranceIdx, 6) * 80}ms` }
           : undefined
       }
       className={`h-full group bg-white dark:bg-slate-900 rounded-3xl overflow-hidden border border-slate-200/90 dark:border-slate-800 hover:border-emerald-400/70 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between ${
@@ -401,14 +401,16 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
             /* Continuous 1-by-1 Sequential Teacher Showcase Carousel */
             <div
               className="relative"
-              onMouseEnter={() => setHoverOrFocused(true)}
-              onMouseLeave={() => setHoverOrFocused(false)}
-              onFocus={() => setHoverOrFocused(true)}
-              onBlur={() => setHoverOrFocused(false)}
               aria-roledescription="carousel"
               aria-label="সম্মানিত শিক্ষকমণ্ডলীর ধারাবাহিক প্রদর্শনী"
             >
-              <div className="-mx-2.5 sm:-mx-3 overflow-hidden py-2">
+              <div
+                className="-mx-2.5 sm:-mx-3 overflow-hidden py-2"
+                onMouseEnter={() => setHoverOrFocused(true)}
+                onMouseLeave={() => setHoverOrFocused(false)}
+                onFocus={() => setHoverOrFocused(true)}
+                onBlur={() => setHoverOrFocused(false)}
+              >
                 <div
                   className="flex w-full will-change-transform"
                   style={{
@@ -465,7 +467,7 @@ export default function PublicTeachersSection({ teachers = EMPTY_TEACHERS }: Pub
                         type="button"
                         onClick={() => jumpToTeacher(idx)}
                         aria-label={`${t.name} দেখুন`}
-                        className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                        className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
                           safeStartIndex === idx
                             ? 'w-5 bg-[#0B5D3B] dark:bg-emerald-400'
                             : 'w-1.5 bg-slate-300 dark:bg-slate-700 hover:bg-emerald-400'
