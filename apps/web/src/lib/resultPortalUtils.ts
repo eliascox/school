@@ -342,3 +342,84 @@ export function normalizeResultViewStats(raw: unknown): ResultViewStatsSummary {
     lastViewedAt,
   };
 }
+
+export interface OnlineRankBadgeMeta {
+  title: string;
+  subtitle: string;
+  isConsideration: boolean;
+}
+
+/**
+ * Resolves the online result rank label and subtitle based on pass/fail status
+ * and failed subject count:
+ * - Passed: মেধাক্রম / Merit Position
+ * - 1 subject fail: ১ম বিবেচনা / 1st Consideration
+ * - 2 subjects fail: ২য় বিবেচনা / 2nd Consideration
+ * - 3+ subjects fail (or failed with special approval): বিশেষ বিবেচনা / Special Consideration
+ */
+export function resolveOnlineRankBadgeMeta(params: {
+  isPassed: boolean;
+  failedCount: number;
+  isSpeciallyApproved?: boolean;
+  lang: PortalLang;
+}): OnlineRankBadgeMeta {
+  const { isPassed, failedCount, isSpeciallyApproved = false, lang } = params;
+  const isBn = lang === 'bn';
+
+  if (isPassed) {
+    return {
+      title: isBn ? 'মেধাক্রম' : 'Merit Position',
+      subtitle: isSpeciallyApproved
+        ? isBn
+          ? 'বিশেষ বিবেচনায় অনুমোদিত'
+          : 'Specially Approved'
+        : isBn
+          ? 'শ্রেণি ও বিভাগ ভিত্তিক অবস্থান'
+          : 'Cohort Merit Rank',
+      isConsideration: false,
+    };
+  }
+
+  const safeFailCount = Math.max(0, Math.floor(Number(failedCount) || 0));
+
+  if (safeFailCount === 1) {
+    return {
+      title: isBn ? '১ম বিবেচনা' : '1st Consideration',
+      subtitle: isSpeciallyApproved
+        ? isBn
+          ? '১ বিষয়ে অকৃতকার্য — বিশেষ অনুমোদিত'
+          : '1 Subject Fail — Specially Approved'
+        : isBn
+          ? '১ বিষয়ে অকৃতকার্য — বিশেষ বিবেচনা'
+          : '1 Subject Fail — Consideration',
+      isConsideration: true,
+    };
+  }
+
+  if (safeFailCount === 2) {
+    return {
+      title: isBn ? '২য় বিবেচনা' : '2nd Consideration',
+      subtitle: isSpeciallyApproved
+        ? isBn
+          ? '২ বিষয়ে অকৃতকার্য — বিশেষ অনুমোদিত'
+          : '2 Subjects Fail — Specially Approved'
+        : isBn
+          ? '২ বিষয়ে অকৃতকার্য — বিশেষ বিবেচনা'
+          : '2 Subjects Fail — Consideration',
+      isConsideration: true,
+    };
+  }
+
+  return {
+    title: isBn ? 'বিশেষ বিবেচনা' : 'Special Consideration',
+    subtitle:
+      safeFailCount >= 3
+        ? isBn
+          ? `${toBanglaDigits(safeFailCount)} বিষয়ে অকৃতকার্য — বিশেষ অনুমোদিত`
+          : `${safeFailCount} Subjects Fail — Special Consideration`
+        : isBn
+          ? 'বিশেষ বিবেচনায় অনুমোদিত'
+          : 'Special Consideration',
+    isConsideration: true,
+  };
+}

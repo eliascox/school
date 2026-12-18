@@ -44,6 +44,7 @@ import {
   formatWithheldThresholdTextBn,
   safeExamViewKey,
   normalizeResultViewStats,
+  resolveOnlineRankBadgeMeta,
 } from '@/lib/resultPortalUtils';
 import { incrementFirestoreCountersAdmin } from '@/lib/firebaseServerAdmin';
 import { examService } from '@/services/examService';
@@ -274,6 +275,75 @@ describe('resultPortalUtils', () => {
           process.env.FIREBASE_SERVICE_ACCOUNT_JSON = prevSa;
         }
       }
+    });
+  });
+
+  describe('resolveOnlineRankBadgeMeta', () => {
+    it('returns মেধাক্রম when student passed and tiered বিবেচনা labels when failed', () => {
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: true, failedCount: 0, lang: 'bn' })
+      ).toEqual({
+        title: 'মেধাক্রম',
+        subtitle: 'শ্রেণি ও বিভাগ ভিত্তিক অবস্থান',
+        isConsideration: false,
+      });
+
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 1, lang: 'bn' })
+      ).toEqual({
+        title: '১ম বিবেচনা',
+        subtitle: '১ বিষয়ে অকৃতকার্য — বিশেষ বিবেচনা',
+        isConsideration: true,
+      });
+
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 2, lang: 'bn' })
+      ).toEqual({
+        title: '২য় বিবেচনা',
+        subtitle: '২ বিষয়ে অকৃতকার্য — বিশেষ বিবেচনা',
+        isConsideration: true,
+      });
+
+      expect(
+        resolveOnlineRankBadgeMeta({
+          isPassed: false,
+          failedCount: 3,
+          isSpeciallyApproved: true,
+          lang: 'bn',
+        })
+      ).toEqual({
+        title: 'বিশেষ বিবেচনা',
+        subtitle: '৩ বিষয়ে অকৃতকার্য — বিশেষ অনুমোদিত',
+        isConsideration: true,
+      });
+
+      expect(
+        resolveOnlineRankBadgeMeta({
+          isPassed: false,
+          failedCount: 5,
+          isSpeciallyApproved: true,
+          lang: 'bn',
+        }).title
+      ).toBe('বিশেষ বিবেচনা');
+
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 0, lang: 'bn' }).title
+      ).toBe('বিশেষ বিবেচনা');
+    });
+
+    it('supports English labels for passed and consideration states', () => {
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: true, failedCount: 0, lang: 'en' }).title
+      ).toBe('Merit Position');
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 1, lang: 'en' }).title
+      ).toBe('1st Consideration');
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 2, lang: 'en' }).title
+      ).toBe('2nd Consideration');
+      expect(
+        resolveOnlineRankBadgeMeta({ isPassed: false, failedCount: 3, lang: 'en' }).title
+      ).toBe('Special Consideration');
     });
   });
 });

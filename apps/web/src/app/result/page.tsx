@@ -67,6 +67,7 @@ import {
   evaluatePublicResultVisibility,
   ResultViewStatsSummary,
   normalizeResultViewStats,
+  resolveOnlineRankBadgeMeta,
 } from '@/lib/resultPortalUtils';
 import {
   evaluateClassMarksheetsWithMerit,
@@ -742,6 +743,13 @@ function ResultSearchContent() {
     : isBn
     ? 'অকৃতকার্য'
     : 'FAILED';
+  const failedSubjectCount = foundMarksheetData?.failedCount ?? 0;
+  const onlineRankMeta = resolveOnlineRankBadgeMeta({
+    isPassed,
+    failedCount: failedSubjectCount,
+    isSpeciallyApproved: isSpeciallyApprovedResult,
+    lang,
+  });
 
   const subjectsList: SubjectMark[] = foundMarksheetData?.subjects || [];
   const optionalSubMark: SubjectMark | null = foundMarksheetData?.optionalSubject || null;
@@ -1530,30 +1538,48 @@ function ResultSearchContent() {
                   )}
                 </div>
 
-                {/* Right Half: Dedicated Executive Merit Rank Box */}
-                <div className="border-t md:border-t-0 md:border-l border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/70 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25 p-5 sm:p-6 flex items-center justify-between gap-4">
+                {/* Right Half: Dedicated Executive Merit / Consideration Rank Box */}
+                <div
+                  className={`border-t md:border-t-0 md:border-l p-5 sm:p-6 flex items-center justify-between gap-4 ${
+                    onlineRankMeta.isConsideration
+                      ? 'border-amber-200/80 dark:border-amber-800/60 bg-gradient-to-br from-amber-50/90 via-white to-rose-50/70 dark:from-amber-950/40 dark:via-slate-900 dark:to-rose-950/25'
+                      : 'border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/70 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25'
+                  }`}
+                >
                   <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <div
+                      className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br text-white flex items-center justify-center shadow-sm shrink-0 ${
+                        onlineRankMeta.isConsideration
+                          ? 'from-amber-500 to-rose-500'
+                          : 'from-amber-400 to-amber-600'
+                      }`}
+                    >
                       <Award className="w-7 h-7" />
                     </div>
                     <div className="min-w-0">
-                      <span className="text-xs sm:text-sm font-black tracking-wide text-indigo-800 dark:text-indigo-200 block">
-                        {isBn ? 'মেধাক্রম' : 'Merit Position'}
+                      <span
+                        className={`text-xs sm:text-sm font-black tracking-wide block ${
+                          onlineRankMeta.isConsideration
+                            ? 'text-amber-800 dark:text-amber-200'
+                            : 'text-indigo-800 dark:text-indigo-200'
+                        }`}
+                      >
+                        {onlineRankMeta.title}
                       </span>
                       <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-0.5">
-                        {isSpeciallyApprovedResult
-                          ? isBn
-                            ? 'বিশেষ বিবেচনায় অনুমোদিত'
-                            : 'Specially Approved'
-                          : isBn
-                            ? 'শ্রেণি ও বিভাগ ভিত্তিক অবস্থান'
-                            : 'Cohort Merit Rank'}
+                        {onlineRankMeta.subtitle}
                       </span>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <div className="text-4xl sm:text-5xl font-black text-indigo-950 dark:text-white tracking-tight leading-none">
+                    <div
+                      className={`text-4xl sm:text-5xl font-black tracking-tight leading-none ${
+                        onlineRankMeta.isConsideration
+                          ? 'text-amber-950 dark:text-amber-100'
+                          : 'text-indigo-950 dark:text-white'
+                      }`}
+                    >
                       {resolvedMeritPosition !== null
                         ? isBn
                           ? formatMeritPositionBn(resolvedMeritPosition)
@@ -1561,7 +1587,13 @@ function ResultSearchContent() {
                         : '—'}
                     </div>
                     {resolvedMeritPosition !== null && resolvedTotalClassStudents > 0 && (
-                      <div className="mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 text-xs font-extrabold">
+                      <div
+                        className={`mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                          onlineRankMeta.isConsideration
+                            ? 'bg-amber-100/85 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
+                            : 'bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200'
+                        }`}
+                      >
                         {isBn
                           ? `মোট ${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে`
                           : `of ${resolvedTotalClassStudents}`}
@@ -1686,8 +1718,8 @@ function ResultSearchContent() {
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
                   {resolvedMeritPosition !== null
                     ? isBn
-                      ? `মেধাক্রম: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
-                      : `Merit Rank: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`
+                      ? `${onlineRankMeta.title}: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
+                      : `${onlineRankMeta.title}: ${formatMeritPositionEn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (of ${resolvedTotalClassStudents})` : ''}`
                     : isBn
                     ? `শিক্ষাবর্ষ: ${formatPortalNumber(foundStudent.session || currentYear, lang)}`
                     : `Session: ${foundStudent.session || currentYear}`}
