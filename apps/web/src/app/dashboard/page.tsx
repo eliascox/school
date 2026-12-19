@@ -23,12 +23,8 @@ import {
   Bell,
   Pin,
   RefreshCw,
-  Award,
-  Smartphone,
   Printer,
   LayoutDashboard,
-  TrendingUp,
-  BookOpen,
 } from 'lucide-react';
 import { studentService, Student } from '@/services/studentService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
@@ -778,7 +774,7 @@ function UnifiedDashboardContent() {
       </div>
 
       {/* ═════════════════════════════════════════════════════════════════ */}
-      {/* 0. EXECUTIVE INSTITUTIONAL COMMAND BANNER & ACCESSIBLE VIEW TABS  */}
+      {/* 0. STREAMLINED EXECUTIVE HEADER & VIEW TABS                       */}
       {/* ═════════════════════════════════════════════════════════════════ */}
       <section
         aria-label={currentLang === 'en' ? 'Institutional Command Bar' : 'প্রাতিষ্ঠানিক কমান্ড ও ভিউ কন্ট্রোল'}
@@ -786,57 +782,33 @@ function UnifiedDashboardContent() {
       >
         <div className="h-1 w-full bg-gradient-to-r from-[#0B5D3B] via-emerald-600 to-[#F4B400]" />
 
-        <div className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            {/* Institutional Identity & Live Operational Context */}
-            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0 shadow-2xs">
-                <School size={21} />
+        <div className="p-4 sm:px-5 sm:py-4 space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Institutional Identity */}
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <School size={20} />
               </div>
-              <div className="min-w-0 space-y-1">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight truncate">
                     {schoolName}
                   </h2>
                   {eiin && (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-black font-mono tabular-nums">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-extrabold tabular-nums">
                       EIIN: {eiin}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Calendar size={13} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
-                    <span>{todayFormatted}</span>
-                  </span>
-                  <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                  <span className="inline-flex items-center gap-1 font-bold">
-                    <Award size={12} className="text-amber-500 shrink-0" />
-                    {currentLang === 'en' ? 'Stipend' : 'উপবৃত্তি'}:{' '}
-                    <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                      {grandTotalStipend}
-                    </strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-bold">
-                    <BookOpen size={12} className="text-sky-600 dark:text-sky-400 shrink-0" />
-                    {currentLang === 'en' ? 'Library' : 'লাইব্রেরি'}:{' '}
-                    <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                      {activeLoansCount}
-                    </strong>
-                  </span>
-                  <span className="inline-flex items-center gap-1 font-bold">
-                    <GraduationCap size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    {currentLang === 'en' ? 'Alumni' : 'অ্যালুমনাই'}:{' '}
-                    <strong className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                      {alumniCount}
-                    </strong>
-                  </span>
-                </div>
+                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 mt-0.5">
+                  <Calendar size={12} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                  <span>{todayFormatted}</span>
+                </p>
               </div>
             </div>
 
-            {/* Primary CTA + Secondary Utility Controls */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Primary Actions */}
+            <div className="flex items-center gap-2 shrink-0">
               <Link
                 href="/dashboard/admission"
                 className="min-h-[44px] px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs transition active:scale-[0.99]"
@@ -855,21 +827,11 @@ function UnifiedDashboardContent() {
                 <RefreshCw size={14} className={syncing ? 'animate-spin text-[#0B5D3B]' : 'text-[#0B5D3B] dark:text-emerald-400'} />
                 <span>{currentLang === 'en' ? 'Sync' : 'সিঙ্ক'}</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
-                title="প্রিন্ট রিপোর্ট"
-              >
-                <Printer size={14} className="text-slate-500 dark:text-slate-400" />
-                <span>{currentLang === 'en' ? 'Print' : 'প্রিন্ট'}</span>
-              </button>
             </div>
           </div>
 
-          {/* Accessible View Mode Switcher */}
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          {/* Clean View Mode Switcher */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
             <div
               role="tablist"
               aria-label={currentLang === 'en' ? 'Dashboard View Modes' : 'ড্যাশবোর্ড ভিউ মোড'}
@@ -879,20 +841,20 @@ function UnifiedDashboardContent() {
                 [
                   {
                     id: 'overview',
-                    labelBn: 'ওভারভিউ ও চার্ট',
-                    labelEn: 'Overview & Charts',
+                    labelBn: 'সারসংক্ষেপ',
+                    labelEn: 'Overview',
                     icon: LayoutDashboard,
                   },
                   {
                     id: 'analytics',
-                    labelBn: 'অ্যানালিটিক্স ও হিটম্যাপ',
-                    labelEn: 'Analytics & Heatmap',
+                    labelBn: 'অ্যানালিটিক্স',
+                    labelEn: 'Analytics',
                     icon: BarChart3,
                   },
                   {
                     id: 'exports',
-                    labelBn: 'BANBEIS / EMIS এক্সপোর্ট',
-                    labelEn: 'Board Exports (.xlsx)',
+                    labelBn: 'রিপোর্ট ও এক্সপোর্ট',
+                    labelEn: 'Exports',
                     icon: FileSpreadsheet,
                   },
                 ] as const
@@ -906,7 +868,7 @@ function UnifiedDashboardContent() {
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => switchTab(tab.id)}
-                    className={`min-h-[44px] sm:min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[38px] px-4 py-1.5 rounded-lg text-xs font-black inline-flex items-center gap-1.5 transition cursor-pointer ${
                       isActive
                         ? 'bg-[#0B5D3B] text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -918,13 +880,6 @@ function UnifiedDashboardContent() {
                 );
               })}
             </div>
-
-            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 hidden md:inline-flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              {currentLang === 'en'
-                ? 'Real-time Institutional Overview'
-                : 'রিয়েল-টাইম প্রাতিষ্ঠানিক সারসংক্ষেপ'}
-            </span>
           </div>
         </div>
       </section>
@@ -1015,16 +970,15 @@ function UnifiedDashboardContent() {
                 <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
                   <span>
                     {currentLang === 'en' ? 'Boys' : 'ছাত্র'}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums">
+                    <strong className="text-slate-800 dark:text-slate-200 tabular-nums">
                       {grandTotalMale}
-                    </strong>{' '}
-                    • {currentLang === 'en' ? 'Girls' : 'ছাত্রী'}:{' '}
-                    <strong className="text-slate-800 dark:text-slate-200 font-mono tabular-nums">
-                      {grandTotalFemale}
                     </strong>
                   </span>
-                  <span className="text-[#0B5D3B] dark:text-emerald-400 inline-flex items-center gap-0.5 font-mono tabular-nums">
-                    {currentLang === 'en' ? 'Stipend' : 'উপবৃত্তি'} {grandTotalStipend}
+                  <span>
+                    {currentLang === 'en' ? 'Girls' : 'ছাত্রী'}:{' '}
+                    <strong className="text-slate-800 dark:text-slate-200 tabular-nums">
+                      {grandTotalFemale}
+                    </strong>
                   </span>
                 </div>
               </div>
@@ -1426,42 +1380,6 @@ function UnifiedDashboardContent() {
                     ))}
                   </div>
                 )}
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2.5">
-                  <Link
-                    href="/dashboard/stipend"
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800 transition flex items-center gap-2.5"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                      <Award size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 block truncate">
-                        {currentLang === 'en' ? 'Stipend' : 'উপবৃত্তি'}
-                      </span>
-                      <span className="text-xs font-black text-slate-900 dark:text-white font-mono tabular-nums">
-                        {grandTotalStipend} {currentLang === 'en' ? '' : 'জন'}
-                      </span>
-                    </div>
-                  </Link>
-
-                  <Link
-                    href="/mobile-app"
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/70 dark:border-slate-800 transition flex items-center gap-2.5"
-                  >
-                    <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
-                      <Smartphone size={15} />
-                    </div>
-                    <div className="min-w-0">
-                      <span className="text-[10px] font-bold text-slate-500 block truncate">
-                        {currentLang === 'en' ? 'Mobile App' : 'মোবাইল অ্যাপ'}
-                      </span>
-                      <span className="text-xs font-black text-[#0B5D3B] dark:text-emerald-400 truncate block">
-                        {currentLang === 'en' ? 'Open Portal →' : 'পোর্টাল খুলুন →'}
-                      </span>
-                    </div>
-                  </Link>
-                </div>
               </div>
             </div>
           </section>
@@ -1663,8 +1581,15 @@ function UnifiedDashboardContent() {
               </div>
             )}
           </section>
+        </>
+      )}
 
-          {/* 5. SUBJECT PERFORMANCE CHART & PASS/FAIL HEATMAP */}
+      {/* ═════════════════════════════════════════════════════════════════ */}
+      {/* TAB 2: DEEP ANALYTICS, INTERACTIVE CHARTS & HEATMAP               */}
+      {/* ═════════════════════════════════════════════════════════════════ */}
+      {activeTab === 'analytics' && (
+        <div className="space-y-6">
+          {/* Subject-wise Pass/Fail Bar Chart & Heatmap */}
           <SubjectPerformanceHeatmap
             rows={subjectHeatmap}
             exams={exams}
@@ -1675,56 +1600,7 @@ function UnifiedDashboardContent() {
             lang={currentLang}
           />
 
-          {/* 6. ONE-CLICK GOVERNMENT & BOARD EXCEL EXPORT STRIP */}
-          <ExecutiveExportBar
-            totalStudents={grandTotalStudents}
-            totalGirls={grandTotalFemale}
-            totalStipend={grandTotalStipend}
-            activeLoansCount={activeLoansCount}
-            alumniCount={alumniCount}
-            onDownloadBANBEIS={handleDownloadBANBEIS}
-            onDownloadEMIS={handleDownloadEMIS}
-            onDownloadStipend={handleDownloadStipend}
-            onPrintReport={() => window.print()}
-            variant="compact"
-            lang={currentLang}
-          />
-        </>
-      )}
-
-      {/* ═════════════════════════════════════════════════════════════════ */}
-      {/* TAB 2: DEEP ANALYTICS, INTERACTIVE CHARTS & HEATMAP               */}
-      {/* ═════════════════════════════════════════════════════════════════ */}
-      {activeTab === 'analytics' && (
-        <div className="space-y-6">
-          {/* 5-Card School Analytics Snapshot */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-            {[
-              { label: currentLang === 'en' ? 'Active Students' : 'মোট সক্রিয় শিক্ষার্থী', val: `${grandTotalStudents} জন`, icon: Users, tone: 'text-indigo-600' },
-              { label: currentLang === 'en' ? 'Boys / Girls' : 'ছাত্র / ছাত্রী', val: `${grandTotalMale} / ${grandTotalFemale}`, icon: Users, tone: 'text-rose-500' },
-              { label: currentLang === 'en' ? 'Stipend' : 'উপবৃত্তি সুবিধাভোগী', val: `${grandTotalStipend} জন`, icon: Award, tone: 'text-amber-500' },
-              { label: currentLang === 'en' ? 'Library Loans' : 'চলমান লাইব্রেরি ইস্যু', val: `${activeLoansCount}টি`, icon: BookOpen, tone: 'text-sky-500' },
-              { label: currentLang === 'en' ? 'Alumni' : 'অ্যালুমনাই আর্কাইভ', val: `${alumniCount} জন`, icon: GraduationCap, tone: 'text-emerald-500' },
-            ].map((kpi) => {
-              const Icon = kpi.icon;
-              return (
-                <div
-                  key={kpi.label}
-                  className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-2xs"
-                >
-                  <div className="flex items-center justify-between text-slate-400 mb-1">
-                    <span className="text-[11px] font-bold truncate">{kpi.label}</span>
-                    <Icon className={`w-3.5 h-3.5 shrink-0 ${kpi.tone}`} />
-                  </div>
-                  <p className="text-base font-black font-mono text-slate-900 dark:text-white">
-                    {kpi.val}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 2-Column Primary Interactive Charts: Monthly Attendance SVG + Class Enrollment SVG */}
+          {/* 2-Column Primary Interactive Charts: Monthly Attendance SVG + Demographics Donut */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-6">
               <MonthlyAttendanceChart data={monthlyClassAttendance} lang={currentLang} />
@@ -1757,17 +1633,6 @@ function UnifiedDashboardContent() {
               commerceTotal: g.commerceTotal,
               total: g.total,
             }))}
-            lang={currentLang}
-          />
-
-          {/* Subject-wise Pass/Fail Bar Chart & Heatmap */}
-          <SubjectPerformanceHeatmap
-            rows={subjectHeatmap}
-            exams={exams}
-            selectedExam={selectedExam}
-            onChangeExam={setSelectedExam}
-            selectedGrade={selectedGrade}
-            onChangeGrade={setSelectedGrade}
             lang={currentLang}
           />
         </div>
