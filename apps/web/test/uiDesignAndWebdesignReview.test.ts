@@ -55,19 +55,28 @@ describe('Enterprise UI-Design & Webdesign-Review Standards (Landing Page & Dash
     expect(layout).toContain('#0B5D3B');
   });
 
-  it('delivers an Executive Institutional Command Banner, accessible tablist, tabular numerals, and cohesive 60-30-10 brand hierarchy in /dashboard', () => {
+  it('delivers a clean Executive Overview without BANBEIS/button clutter, moves Analytics to sidebar, and keeps 60-30-10 brand hierarchy', () => {
     const dashboard = fs.readFileSync(path.join(SRC_DIR, 'app', 'dashboard', 'page.tsx'), 'utf8');
-    expect(dashboard).toContain('role="tablist"');
-    expect(dashboard).toContain('aria-selected=');
-    expect(dashboard).toContain('/dashboard/admission');
-    expect(dashboard).toContain('নতুন ভর্তি');
+    expect(dashboard).toContain('/dashboard/analytics');
     expect(dashboard).toContain('tabular-nums');
     expect(dashboard).toContain('#0B5D3B');
     expect(dashboard).toContain('min-h-[44px]');
+    expect(dashboard).not.toContain('ExecutiveExportBar');
+    expect(dashboard).not.toContain('BANBEIS');
+    expect(dashboard).not.toContain('role="tablist"');
 
-    // Print-only header has the only h1 in dashboard/page.tsx (hidden on screen)
+    // Only one h1 in dashboard/page.tsx (the institutional title)
     const h1Matches = dashboard.match(/<h1\b/g) || [];
     expect(h1Matches.length).toBeLessThanOrEqual(1);
+
+    const analyticsPage = fs.readFileSync(
+      path.join(SRC_DIR, 'app', 'dashboard', 'analytics', 'page.tsx'),
+      'utf8'
+    );
+    expect(analyticsPage).toContain('SubjectPerformanceHeatmap');
+    expect(analyticsPage).toContain('MonthlyAttendanceChart');
+    expect(analyticsPage).toContain('DemographicsDonutChart');
+    expect(analyticsPage).toContain('ClassEnrollmentChart');
 
     const quickActions = fs.readFileSync(
       path.join(SRC_DIR, 'components', 'dashboard', 'QuickActionHub.tsx'),

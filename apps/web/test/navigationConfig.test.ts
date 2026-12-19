@@ -15,7 +15,6 @@ import { canAccessDashboardRoute, normalizePath } from '@/lib/routeAccess';
 
 const REDIRECT_ONLY_ROUTES = new Set([
   '/dashboard/academic',
-  '/dashboard/analytics',
   '/dashboard/hr',
   '/dashboard/students/print',
 ]);

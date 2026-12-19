@@ -110,7 +110,7 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
         icon: 'dashboard',
         iconColor: 'text-indigo-600 dark:text-indigo-400',
         keywords:
-          'dashboard home overview command center analytics heatmap banbeis emis excel export report charts ড্যাশবোর্ড হোম মূল পাতা অ্যানালিটিক্স হিটম্যাপ এক্সপোর্ট চার্ট',
+          'dashboard home overview command center summary ড্যাশবোর্ড হোম মূল পাতা সারসংক্ষেপ',
       },
       {
         id: 'attendance',
@@ -121,6 +121,16 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
         iconColor: 'text-amber-600 dark:text-amber-400',
         liveDot: true,
         keywords: 'attendance qr biometric zkteco roll call present absent হাজিরা উপস্থিতি অনুপস্থিতি',
+      },
+      {
+        id: 'analytics',
+        title: 'Analytics & Heatmap',
+        titleBn: 'অ্যানালিটিক্স ও হিটম্যাপ',
+        href: '/dashboard/analytics',
+        icon: 'analytics',
+        iconColor: 'text-emerald-600 dark:text-emerald-400',
+        keywords:
+          'analytics heatmap pass fail charts demographics enrollment attendance অ্যানালিটিক্স হিটম্যাপ বিশ্লেষণ চার্ট পরিসংখ্যান',
       },
     ],
   },
