@@ -98,6 +98,22 @@ function getGradeBadgeStyle(grade: string | undefined): string {
   }
 }
 
+function getGradeAccentBorder(grade: string | undefined): string {
+  switch (grade) {
+    case 'A+':
+    case 'A':
+      return 'border-l-[#0B5D3B] dark:border-l-emerald-500';
+    case 'A-':
+    case 'B':
+      return 'border-l-indigo-500 dark:border-l-indigo-400';
+    case 'C':
+    case 'D':
+      return 'border-l-amber-500 dark:border-l-amber-400';
+    default:
+      return 'border-l-rose-500 dark:border-l-rose-500';
+  }
+}
+
 function ResultSearchContent() {
   const searchParams = useSearchParams();
   const initialUrlExam = searchParams.get('exam');
@@ -1455,17 +1471,24 @@ function ResultSearchContent() {
             id="result-dashboard-section"
             className="space-y-6 pt-1 print:space-y-0 print:pt-0 print:p-0 print:m-0 print:block print:w-full"
           >
-            {/* 1. Executive Result Command Card — 50/50 Split with Dedicated Merit Rank Box (Hidden on Print) */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm print:hidden">
-              <div className="grid grid-cols-1 md:grid-cols-2 items-stretch">
-                {/* Left Half: Student Identity & Actions */}
-                <div className="p-5 sm:p-6 flex flex-col justify-center space-y-2 min-w-0">
+            {/* 1. Executive Result Command Card — Balanced Split with Dedicated Merit/Consideration Rank Box (Hidden on Print) */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md shadow-slate-900/5 print:hidden">
+              <div
+                className={`h-1.5 w-full ${
+                  onlineRankMeta.isConsideration
+                    ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500'
+                    : 'bg-gradient-to-r from-[#0B5D3B] via-emerald-500 to-[#F4B400]'
+                }`}
+              />
+              <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+                {/* Left Side: Student Identity & Actions */}
+                <div className="md:col-span-7 p-4 sm:p-6 flex flex-col justify-center space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wide border ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wide border ${
                         isPassed
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-                          : 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
+                          ? 'bg-emerald-50 text-[#0B5D3B] border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
+                          : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800'
                       }`}
                     >
                       {isPassed ? (
@@ -1475,7 +1498,7 @@ function ResultSearchContent() {
                       )}
                       {resultStatusLabel}
                     </span>
-                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
                       {examService.formatExamNameForDisplay(selectedExam)}
                     </span>
                     {isSpeciallyApprovedResult && (
@@ -1484,18 +1507,18 @@ function ResultSearchContent() {
                       </span>
                     )}
                   </div>
-                  <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                  <h3 className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight break-words">
                     {foundStudent.name}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400 font-semibold">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] sm:text-xs text-slate-600 dark:text-slate-400 font-semibold">
                     <span>
                       {isBn ? 'রোল:' : 'Roll:'}{' '}
-                      <strong className="font-mono text-slate-900 dark:text-white">
+                      <strong className="tabular-nums text-slate-900 dark:text-white font-extrabold">
                         {formatPortalNumber(foundStudent.roll, lang)}
                       </strong>
                     </span>
                     <span className="text-slate-300 dark:text-slate-700">•</span>
-                    <span>{formatPortalClassName(foundStudent.grade, lang)}</span>
+                    <span className="text-slate-800 dark:text-slate-200">{formatPortalClassName(foundStudent.grade, lang)}</span>
                     <span className="text-slate-300 dark:text-slate-700">•</span>
                     <span>
                       {isBn ? `শাখা: ${foundStudent.section || 'A'}` : `Section ${foundStudent.section || 'A'}`}
@@ -1508,8 +1531,8 @@ function ResultSearchContent() {
                     )}
                     {foundStudent.fatherName && (
                       <>
-                        <span className="hidden sm:inline text-slate-300 dark:text-slate-700">•</span>
-                        <span className="hidden sm:inline">
+                        <span className="text-slate-300 dark:text-slate-700">•</span>
+                        <span>
                           {isBn ? 'পিতা:' : 'Father:'} {foundStudent.fatherName}
                         </span>
                       </>
@@ -1538,35 +1561,35 @@ function ResultSearchContent() {
                   )}
                 </div>
 
-                {/* Right Half: Dedicated Executive Merit / Consideration Rank Box */}
+                {/* Right Side: Dedicated Executive Merit / Consideration Rank Box */}
                 <div
-                  className={`border-t md:border-t-0 md:border-l p-5 sm:p-6 flex items-center justify-between gap-4 ${
+                  className={`md:col-span-5 border-t md:border-t-0 md:border-l p-4 sm:p-6 flex items-center justify-between gap-3 ${
                     onlineRankMeta.isConsideration
-                      ? 'border-amber-200/80 dark:border-amber-800/60 bg-gradient-to-br from-amber-50/90 via-white to-rose-50/70 dark:from-amber-950/40 dark:via-slate-900 dark:to-rose-950/25'
-                      : 'border-indigo-100 dark:border-indigo-900/60 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/70 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25'
+                      ? 'border-amber-200/90 dark:border-amber-800/60 bg-gradient-to-br from-amber-50 via-white to-rose-50/80 dark:from-amber-950/40 dark:via-slate-900 dark:to-rose-950/25'
+                      : 'border-emerald-100 dark:border-indigo-900/60 bg-gradient-to-br from-emerald-50/80 via-white to-amber-50/75 dark:from-indigo-950/50 dark:via-slate-900 dark:to-amber-950/25'
                   }`}
                 >
-                  <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br text-white flex items-center justify-center shadow-sm shrink-0 ${
+                      className={`w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-gradient-to-br text-white flex items-center justify-center shadow-sm shrink-0 ${
                         onlineRankMeta.isConsideration
                           ? 'from-amber-500 to-rose-500'
-                          : 'from-amber-400 to-amber-600'
+                          : 'from-[#F4B400] to-amber-600'
                       }`}
                     >
-                      <Award className="w-7 h-7" />
+                      <Award className="w-6 h-6 sm:w-7 sm:h-7" />
                     </div>
                     <div className="min-w-0">
                       <span
-                        className={`text-xs sm:text-sm font-black tracking-wide block ${
+                        className={`text-sm font-black tracking-wide block ${
                           onlineRankMeta.isConsideration
                             ? 'text-amber-800 dark:text-amber-200'
-                            : 'text-indigo-800 dark:text-indigo-200'
+                            : 'text-[#0B5D3B] dark:text-emerald-300'
                         }`}
                       >
                         {onlineRankMeta.title}
                       </span>
-                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mt-0.5">
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 block mt-0.5 leading-snug">
                         {onlineRankMeta.subtitle}
                       </span>
                     </div>
@@ -1574,10 +1597,10 @@ function ResultSearchContent() {
 
                   <div className="text-right shrink-0">
                     <div
-                      className={`text-4xl sm:text-5xl font-black tracking-tight leading-none ${
+                      className={`text-3xl sm:text-4xl lg:text-[42px] font-black tracking-tight leading-none tabular-nums ${
                         onlineRankMeta.isConsideration
-                          ? 'text-amber-950 dark:text-amber-100'
-                          : 'text-indigo-950 dark:text-white'
+                          ? 'text-amber-900 dark:text-amber-100'
+                          : 'text-[#0B5D3B] dark:text-white'
                       }`}
                     >
                       {resolvedMeritPosition !== null
@@ -1588,10 +1611,10 @@ function ResultSearchContent() {
                     </div>
                     {resolvedMeritPosition !== null && resolvedTotalClassStudents > 0 && (
                       <div
-                        className={`mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                        className={`mt-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold tabular-nums ${
                           onlineRankMeta.isConsideration
-                            ? 'bg-amber-100/85 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
-                            : 'bg-indigo-100/80 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200'
+                            ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200'
+                            : 'bg-emerald-100 dark:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-200'
                         }`}
                       >
                         {isBn
@@ -1625,16 +1648,18 @@ function ResultSearchContent() {
             </div>
 
             {/* 2. Four Crisp Executive KPI Metric Cards (Hidden on Print) */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 print:hidden">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 print:hidden">
               {/* KPI 1: Total Marks */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-[#0B5D3B] rounded-2xl p-3.5 sm:p-5 shadow-sm space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-400">
                   <span>{isBn ? 'মোট প্রাপ্ত নম্বর' : 'Total Marks'}</span>
-                  <Award className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 flex items-center justify-center shrink-0">
+                    <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#0B5D3B] dark:text-emerald-400" />
+                  </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+                <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight leading-none">
                   {formatPortalNumber(totalObtainedMarks, lang)}{' '}
-                  <span className="text-sm font-semibold text-slate-400">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-400">
                     / {formatPortalNumber(totalMaxMarks, lang)}
                   </span>
                 </div>
@@ -1649,15 +1674,17 @@ function ResultSearchContent() {
               </div>
 
               {/* KPI 2: Overall Percentage */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-teal-600 rounded-2xl p-3.5 sm:p-5 shadow-sm space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-400">
                   <span>{isBn ? 'শতকরা হার' : 'Overall Percentage'}</span>
-                  <TrendingUp className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-teal-50 dark:bg-teal-950/70 flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-teal-600 dark:text-teal-400" />
+                  </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+                <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight leading-none">
                   {formatPortalNumber(averagePercentage, lang)}%
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
                   {isBn
                     ? `মোট ${formatPortalNumber(subjectsList.length + (optionalSubMark ? 1 : 0), lang)}টি বিষয়ে মূল্যায়িত`
                     : `Across ${subjectsList.length + (optionalSubMark ? 1 : 0)} evaluated subjects`}
@@ -1665,18 +1692,20 @@ function ResultSearchContent() {
               </div>
 
               {/* KPI 3: Final GPA */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 border-t-indigo-600 rounded-2xl p-3.5 sm:p-5 shadow-sm space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-400">
                   <span>{isBn ? 'চূড়ান্ত জিপিএ' : 'Final GPA'}</span>
-                  <GraduationCap className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 flex items-center justify-center shrink-0">
+                    <GraduationCap className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-600 dark:text-indigo-400" />
+                  </span>
                 </div>
-                <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight">
+                <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight leading-none">
                   {formatPortalNumber(gpaScore, lang)}{' '}
-                  <span className="text-sm font-semibold text-slate-400">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-400">
                     / {formatPortalNumber('5.00', lang)}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium pt-0.5">
                   {bonusGp > 0 && isPassed
                     ? isBn
                       ? `৪র্থ বিষয় বোনাস: +${formatPortalNumber(bonusGp.toFixed(2), lang)} পয়েন্ট`
@@ -1688,25 +1717,37 @@ function ResultSearchContent() {
               </div>
 
               {/* KPI 4: Grade & Status */}
-              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xs space-y-2">
-                <div className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+              <div
+                className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-t-2 rounded-2xl p-3.5 sm:p-5 shadow-sm space-y-2 ${
+                  isPassed ? 'border-t-emerald-600' : 'border-t-rose-500'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-400">
                   <span>{isBn ? 'লেটার গ্রেড ও ফলাফল' : 'Grade & Status'}</span>
-                  {isPassed ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-500" />
-                  )}
-                </div>
-                <div className="flex items-center gap-2.5">
                   <span
-                    className={`inline-flex items-center justify-center min-w-[44px] px-2.5 py-1 rounded-xl text-xl font-black border ${getGradeBadgeStyle(
+                    className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                      isPassed
+                        ? 'bg-emerald-50 dark:bg-emerald-950/70'
+                        : 'bg-rose-50 dark:bg-rose-950/70'
+                    }`}
+                  >
+                    {isPassed ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500" />
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center justify-center min-w-[38px] sm:min-w-[44px] px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl text-lg sm:text-xl font-black border ${getGradeBadgeStyle(
                       overallGrade
                     )}`}
                   >
                     {overallGrade}
                   </span>
                   <span
-                    className={`text-sm font-extrabold uppercase tracking-wide ${
+                    className={`text-xs sm:text-sm font-extrabold tracking-wide ${
                       isPassed
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
@@ -1715,7 +1756,7 @@ function ResultSearchContent() {
                     {resultStatusLabel}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                   {resolvedMeritPosition !== null
                     ? isBn
                       ? `${onlineRankMeta.title}: ${formatMeritPositionBn(resolvedMeritPosition)}${resolvedTotalClassStudents > 0 ? ` (${formatPortalNumber(resolvedTotalClassStudents, 'bn')} জনে)` : ''}`
@@ -1773,8 +1814,19 @@ function ResultSearchContent() {
             {/* 4A. Mobile-Friendly Summary View (Default when Official Marksheet is OFF, or Breakdown tab) */}
             {(!showOnlineMarksheet || resultViewMode === 'breakdown') && (
               <div className="space-y-3 print:hidden">
-                {/* Mobile Stacked Subject Cards (< 640px — zero horizontal scroll) */}
+                {/* Mobile Stacked Subject Cards (< 640px — zero horizontal scroll, crisp institutional light design) */}
                 <div className="sm:hidden space-y-2.5">
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B5D3B] text-white shadow-sm">
+                    <span className="text-xs font-black tracking-wide">
+                      {isBn ? 'বিষয়ভিত্তিক ফলাফল বিবরণী' : 'Subject-wise Result Breakdown'}
+                    </span>
+                    <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white tabular-nums">
+                      {isBn
+                        ? `${formatPortalNumber(subjectsList.length + (optionalSubMark ? 1 : 0), lang)}টি বিষয়`
+                        : `${subjectsList.length + (optionalSubMark ? 1 : 0)} Subjects`}
+                    </span>
+                  </div>
+
                   {subjectsList.map((sub, idx) => {
                     const hasJointPartnerNext = Boolean(
                       sub.isJointMaster && subjectsList[idx + 1]?.isJointSlave
@@ -1782,52 +1834,63 @@ function ResultSearchContent() {
                     const isMergedSlave = Boolean(
                       sub.isJointSlave && idx > 0 && subjectsList[idx - 1]?.isJointMaster
                     );
+                    const isRowFailed = sub.letterGrade === 'F';
                     return (
                       <div
                         key={`mob-${sub.code}-${sub.name}`}
-                        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-3.5 shadow-2xs flex items-center justify-between gap-3"
+                        className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 border-l-4 ${getGradeAccentBorder(
+                          isMergedSlave ? subjectsList[idx - 1]?.letterGrade : sub.letterGrade
+                        )} ${isRowFailed ? 'bg-rose-50/40 dark:bg-rose-950/20' : ''} rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-3`}
                       >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-start gap-2">
+                            <span className="text-[10px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0 mt-0.5">
                               {formatPortalNumber(sub.code, lang)}
                             </span>
-                            <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                            <h4 className="text-[13.5px] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
                               {sub.name}
                             </h4>
                           </div>
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            <span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold">
                               {isBn ? 'মোট:' : 'Total:'}{' '}
-                              <strong className="font-mono text-slate-900 dark:text-white">
-                                {formatPortalNumber(sub.totalMarks, lang)}/{formatPortalNumber(sub.fullMarks, lang)}
-                              </strong>
+                              {formatPortalNumber(sub.totalMarks, lang)}/{formatPortalNumber(sub.fullMarks, lang)}
                             </span>
-                            <span>CQ: {formatPortalNumber(sub.cq, lang)}</span>
-                            {showPortalMcqCol && <span>MCQ: {formatPortalNumber(sub.mcq, lang)}</span>}
-                            {showPortalPracCol && <span>{isBn ? 'ব্যব.' : 'Prac'}: {formatPortalNumber(sub.practical, lang)}</span>}
+                            <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                              CQ: {formatPortalNumber(sub.cq, lang)}
+                            </span>
+                            {showPortalMcqCol && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                                MCQ: {formatPortalNumber(sub.mcq, lang)}
+                              </span>
+                            )}
+                            {showPortalPracCol && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
+                                {isBn ? 'ব্যব.' : 'Prac'}: {formatPortalNumber(sub.practical, lang)}
+                              </span>
+                            )}
                           </div>
                         </div>
-                        <div className="text-right shrink-0 space-y-0.5">
+                        <div className="text-right shrink-0 space-y-1">
                           {isMergedSlave ? (
-                            <span className="inline-block px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                              {isBn ? 'যৌথ (১ম+২য়)' : 'Joint (1st+2nd)'}
+                            <span className="inline-block px-2 py-1 rounded-md bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                              {isBn ? '১ম+২য় যৌথ' : 'Joint (1st+2nd)'}
                             </span>
                           ) : (
                             <>
                               <span
-                                className={`inline-flex items-center justify-center min-w-[36px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                                className={`inline-flex items-center justify-center min-w-[38px] px-2 py-0.5 rounded-lg text-xs font-black border ${getGradeBadgeStyle(
                                   sub.letterGrade
                                 )}`}
                               >
                                 {sub.letterGrade || '—'}
                               </span>
-                              <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                              <div className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 tabular-nums">
                                 GP {formatPortalNumber(sub.gradePoint !== undefined ? sub.gradePoint.toFixed(2) : '0.00', lang)}
                               </div>
                               {hasJointPartnerNext && (
-                                <div className="text-[9px] font-bold text-indigo-600 dark:text-indigo-400">
-                                  {isBn ? '১ম+২য় যৌথ' : 'Combined 1st+2nd'}
+                                <div className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300">
+                                  {isBn ? '১ম+২য় যৌথ' : 'Combined'}
                                 </div>
                               )}
                             </>
@@ -1836,76 +1899,103 @@ function ResultSearchContent() {
                       </div>
                     );
                   })}
+
                   {optionalSubMark && (
-                    <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3.5 shadow-2xs flex items-center justify-between gap-3">
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300">
+                    <div className="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 border-l-4 border-l-[#0B5D3B] rounded-xl p-3.5 shadow-sm flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-start gap-1.5 flex-wrap">
+                          <span className="text-[10px] font-extrabold tabular-nums px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-300 shrink-0">
                             {formatPortalNumber(optionalSubMark.code, lang)}
                           </span>
-                          <h4 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                          <h4 className="text-[13.5px] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
                             {optionalSubMark.name}
                           </h4>
-                          <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/80 text-emerald-800 dark:text-emerald-200">
+                          <span className="text-[9.5px] font-black px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/80 text-[#0B5D3B] dark:text-emerald-200">
                             {isBn ? '৪র্থ বিষয়' : 'Optional'}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                          <span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-emerald-200 text-slate-900 dark:text-white font-extrabold">
                             {isBn ? 'মোট:' : 'Total:'}{' '}
-                            <strong className="font-mono text-slate-900 dark:text-white">
-                              {formatPortalNumber(optionalSubMark.totalMarks, lang)}/{formatPortalNumber(optionalSubMark.fullMarks, lang)}
-                            </strong>
+                            {formatPortalNumber(optionalSubMark.totalMarks, lang)}/{formatPortalNumber(optionalSubMark.fullMarks, lang)}
                           </span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0 space-y-0.5">
+                      <div className="text-right shrink-0 space-y-1">
                         <span
-                          className={`inline-flex items-center justify-center min-w-[36px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                          className={`inline-flex items-center justify-center min-w-[38px] px-2 py-0.5 rounded-lg text-xs font-black border ${getGradeBadgeStyle(
                             optionalSubMark.letterGrade
                           )}`}
                         >
                           {optionalSubMark.letterGrade || '—'}
                         </span>
-                        <div className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                        <div className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 tabular-nums">
                           GP {formatPortalNumber(optionalSubMark.gradePoint !== undefined ? optionalSubMark.gradePoint.toFixed(2) : '0.00', lang)}
                         </div>
                       </div>
                     </div>
                   )}
+
+                  {/* Mobile Summary Footer Strip */}
+                  <div className="rounded-xl bg-gradient-to-r from-[#0B5D3B] to-emerald-800 text-white p-3.5 shadow-sm flex items-center justify-between gap-2 tabular-nums">
+                    <div>
+                      <span className="text-[10px] font-bold text-emerald-100 block">
+                        {isBn ? 'সর্বমোট নম্বর' : 'Total Marks'}
+                      </span>
+                      <span className="text-sm font-black">
+                        {formatPortalNumber(totalObtainedMarks, lang)} / {formatPortalNumber(totalMaxMarks, lang)}
+                      </span>
+                    </div>
+                    <div className="text-center">
+                      <span className="text-[10px] font-bold text-emerald-100 block">
+                        {isBn ? 'শতকরা' : 'Percent'}
+                      </span>
+                      <span className="text-sm font-black">
+                        {formatPortalNumber(averagePercentage, lang)}%
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-[10px] font-bold text-emerald-100 block">
+                        {isBn ? 'চূড়ান্ত জিপিএ' : 'Final GPA'}
+                      </span>
+                      <span className="text-sm font-black text-amber-300">
+                        {formatPortalNumber(gpaScore, lang)} ({overallGrade})
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {/* Tablet & Desktop Summary Table */}
-                <div className="hidden sm:block bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
+                <div className="hidden sm:block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md shadow-slate-900/5">
                   <div className="overflow-x-auto">
                   <table className="w-full text-xs sm:text-sm">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-                        <th className="py-3 px-4 text-left font-bold">
+                      <tr className="bg-[#0B5D3B] text-white">
+                        <th className="py-3.5 px-4 text-left font-bold">
                           {isBn ? 'কোড' : 'Code'}
                         </th>
-                        <th className="py-3 px-4 text-left font-bold">
+                        <th className="py-3.5 px-4 text-left font-bold">
                           {isBn ? 'বিষয়ের নাম' : 'Subject'}
                         </th>
-                        <th className="py-3 px-3 text-center font-bold">
+                        <th className="py-3.5 px-3 text-center font-bold">
                           {isBn ? 'পূর্ণমান' : 'Full'}
                         </th>
-                        <th className="py-3 px-3 text-center font-bold">CQ</th>
+                        <th className="py-3.5 px-3 text-center font-bold">CQ</th>
                         {showPortalMcqCol && (
-                          <th className="py-3 px-3 text-center font-bold">MCQ</th>
+                          <th className="py-3.5 px-3 text-center font-bold">MCQ</th>
                         )}
                         {showPortalPracCol && (
-                          <th className="py-3 px-3 text-center font-bold">
+                          <th className="py-3.5 px-3 text-center font-bold">
                             {isBn ? 'ব্যব.' : 'Prac'}
                           </th>
                         )}
-                        <th className="py-3 px-3 text-center font-bold">
+                        <th className="py-3.5 px-3 text-center font-bold">
                           {isBn ? 'মোট' : 'Total'}
                         </th>
-                        <th className="py-3 px-3 text-center font-bold">
+                        <th className="py-3.5 px-3 text-center font-bold border-l border-emerald-700/70">
                           {isBn ? 'গ্রেড' : 'Grade'}
                         </th>
-                        <th className="py-3 px-4 text-center font-bold">
+                        <th className="py-3.5 px-4 text-center font-bold">
                           {isBn ? 'পয়েন্ট' : 'GP'}
                         </th>
                       </tr>
@@ -1918,44 +2008,53 @@ function ResultSearchContent() {
                         const isMergedSlave = Boolean(
                           sub.isJointSlave && idx > 0 && subjectsList[idx - 1]?.isJointMaster
                         );
+                        const isRowFailed = sub.letterGrade === 'F';
                         return (
                           <tr
                             key={`${sub.code}-${sub.name}`}
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                            className={`transition-colors ${
+                              isRowFailed
+                                ? 'bg-rose-50/55 dark:bg-rose-950/20'
+                                : idx % 2 === 1
+                                ? 'bg-slate-50/55 dark:bg-slate-800/30'
+                                : 'bg-white dark:bg-slate-900'
+                            } hover:bg-emerald-50/40 dark:hover:bg-slate-800/50`}
                           >
-                            <td className="py-3 px-4 font-mono text-xs text-slate-500 dark:text-slate-400">
+                            <td className="py-3 px-4 tabular-nums text-xs font-bold text-slate-500 dark:text-slate-400">
                               {formatPortalNumber(sub.code, lang)}
                             </td>
                             <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
                               {sub.name}
                             </td>
-                            <td className="py-3 px-3 text-center font-mono text-slate-500 dark:text-slate-400">
+                            <td className="py-3 px-3 text-center tabular-nums font-medium text-slate-500 dark:text-slate-400">
                               {formatPortalNumber(sub.fullMarks, lang)}
                             </td>
-                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                            <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                               {formatPortalNumber(sub.cq, lang)}
                             </td>
                             {showPortalMcqCol && (
-                              <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                                 {formatPortalNumber(sub.mcq, lang)}
                               </td>
                             )}
                             {showPortalPracCol && (
-                              <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                              <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                                 {formatPortalNumber(sub.practical, lang)}
                               </td>
                             )}
-                            <td className="py-3 px-3 text-center font-mono font-extrabold text-slate-900 dark:text-white">
+                            <td className="py-3 px-3 text-center tabular-nums font-black text-slate-900 dark:text-white">
                               {formatPortalNumber(sub.totalMarks, lang)}
                             </td>
                             {!isMergedSlave && (
                               <>
                                 <td
                                   rowSpan={hasJointPartnerNext ? 2 : 1}
-                                  className="py-3 px-3 text-center align-middle border-l border-slate-100 dark:border-slate-800"
+                                  className={`py-3 px-3 text-center align-middle border-l border-slate-200/80 dark:border-slate-800 ${
+                                    hasJointPartnerNext ? 'bg-indigo-50/35 dark:bg-indigo-950/20' : ''
+                                  }`}
                                 >
                                   <span
-                                    className={`inline-flex items-center justify-center min-w-[34px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                                    className={`inline-flex items-center justify-center min-w-[38px] px-2.5 py-0.5 rounded-lg text-xs font-black border ${getGradeBadgeStyle(
                                       sub.letterGrade
                                     )}`}
                                   >
@@ -1964,7 +2063,9 @@ function ResultSearchContent() {
                                 </td>
                                 <td
                                   rowSpan={hasJointPartnerNext ? 2 : 1}
-                                  className="py-3 px-4 text-center align-middle font-mono font-bold text-slate-800 dark:text-slate-100"
+                                  className={`py-3 px-4 text-center align-middle tabular-nums font-extrabold text-slate-900 dark:text-slate-100 ${
+                                    hasJointPartnerNext ? 'bg-indigo-50/35 dark:bg-indigo-950/20' : ''
+                                  }`}
                                 >
                                   <div>
                                     {formatPortalNumber(
@@ -1973,7 +2074,7 @@ function ResultSearchContent() {
                                     )}
                                   </div>
                                   {hasJointPartnerNext && (
-                                    <span className="block text-[9.5px] font-sans font-bold text-indigo-600 dark:text-indigo-400 mt-0.5">
+                                    <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-100/80 dark:bg-indigo-900/60 text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 mt-1">
                                       {isBn ? '১ম+২য় যৌথ' : 'Combined'}
                                     </span>
                                   )}
@@ -1985,47 +2086,47 @@ function ResultSearchContent() {
                       })}
 
                       {optionalSubMark && (
-                        <tr className="bg-emerald-50/50 dark:bg-emerald-950/25">
-                          <td className="py-3 px-4 font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                        <tr className="bg-emerald-50/60 dark:bg-emerald-950/25">
+                          <td className="py-3 px-4 tabular-nums text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
                             {formatPortalNumber(optionalSubMark.code, lang)}
                           </td>
                           <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
                             <div className="flex flex-wrap items-center gap-2">
                               <span>{optionalSubMark.name}</span>
-                              <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-emerald-800 dark:text-emerald-300">
+                              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-300">
                                 {isBn ? '৪র্থ / ঐচ্ছিক বিষয়' : '4th / Optional'}
                               </span>
                             </div>
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-500 dark:text-slate-400">
+                          <td className="py-3 px-3 text-center tabular-nums font-medium text-slate-600 dark:text-slate-400">
                             {formatPortalNumber(optionalSubMark.fullMarks, lang)}
                           </td>
-                          <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                          <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                             {formatPortalNumber(optionalSubMark.cq, lang)}
                           </td>
                           {showPortalMcqCol && (
-                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                            <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                               {formatPortalNumber(optionalSubMark.mcq, lang)}
                             </td>
                           )}
                           {showPortalPracCol && (
-                            <td className="py-3 px-3 text-center font-mono text-slate-700 dark:text-slate-200">
+                            <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
                               {formatPortalNumber(optionalSubMark.practical, lang)}
                             </td>
                           )}
-                          <td className="py-3 px-3 text-center font-mono font-extrabold text-slate-900 dark:text-white">
+                          <td className="py-3 px-3 text-center tabular-nums font-black text-slate-900 dark:text-white">
                             {formatPortalNumber(optionalSubMark.totalMarks, lang)}
                           </td>
-                          <td className="py-3 px-3 text-center">
+                          <td className="py-3 px-3 text-center border-l border-slate-200/80 dark:border-slate-800">
                             <span
-                              className={`inline-flex items-center justify-center min-w-[34px] px-2 py-0.5 rounded-md text-xs font-extrabold border ${getGradeBadgeStyle(
+                              className={`inline-flex items-center justify-center min-w-[38px] px-2.5 py-0.5 rounded-lg text-xs font-black border ${getGradeBadgeStyle(
                                 optionalSubMark.letterGrade
                               )}`}
                             >
                               {optionalSubMark.letterGrade || '—'}
                             </span>
                           </td>
-                          <td className="py-3 px-4 text-center font-mono font-bold text-slate-800 dark:text-slate-100">
+                          <td className="py-3 px-4 text-center tabular-nums font-extrabold text-slate-900 dark:text-slate-100">
                             {formatPortalNumber(
                               optionalSubMark.gradePoint !== undefined
                                 ? optionalSubMark.gradePoint.toFixed(2)
@@ -2036,6 +2137,42 @@ function ResultSearchContent() {
                         </tr>
                       )}
                     </tbody>
+                    <tfoot>
+                      <tr className="bg-emerald-50/90 dark:bg-emerald-950/40 border-t-2 border-[#0B5D3B]/30 text-slate-900 dark:text-white font-black">
+                        <td
+                          colSpan={2}
+                          className="py-3.5 px-4 text-left text-xs sm:text-sm text-[#0B5D3B] dark:text-emerald-300"
+                        >
+                          {isBn
+                            ? `সর্বমোট ফলাফল (মোট ${formatPortalNumber(subjectsList.length + (optionalSubMark ? 1 : 0), lang)}টি বিষয় • ${formatPortalNumber(averagePercentage, lang)}%)`
+                            : `Grand Total (${subjectsList.length + (optionalSubMark ? 1 : 0)} Subjects • ${averagePercentage}%)`}
+                        </td>
+                        <td className="py-3.5 px-3 text-center tabular-nums">
+                          {formatPortalNumber(totalMaxMarks, lang)}
+                        </td>
+                        <td
+                          colSpan={1 + (showPortalMcqCol ? 1 : 0) + (showPortalPracCol ? 1 : 0)}
+                          className="py-3.5 px-3 text-center text-[11px] font-bold text-slate-500 dark:text-slate-400"
+                        >
+                          —
+                        </td>
+                        <td className="py-3.5 px-3 text-center tabular-nums text-[#0B5D3B] dark:text-emerald-300 text-base">
+                          {formatPortalNumber(totalObtainedMarks, lang)}
+                        </td>
+                        <td className="py-3.5 px-3 text-center border-l border-emerald-200/80 dark:border-emerald-800/70">
+                          <span
+                            className={`inline-flex items-center justify-center min-w-[38px] px-2.5 py-0.5 rounded-lg text-xs font-black border ${getGradeBadgeStyle(
+                              overallGrade
+                            )}`}
+                          >
+                            {overallGrade}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-center tabular-nums text-base text-[#0B5D3B] dark:text-emerald-300">
+                          {formatPortalNumber(gpaScore, lang)}
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                   </div>
                 </div>

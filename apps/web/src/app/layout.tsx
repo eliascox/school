@@ -158,7 +158,7 @@ export default function RootLayout({
                   window.__deferredPwaPrompt = e;
                 });
                 var theme = localStorage.getItem('sms_theme');
-                if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                if (theme === 'dark') {
                   document.documentElement.classList.add('dark');
                   document.documentElement.classList.remove('light');
                   document.documentElement.setAttribute('data-theme', 'dark');
