@@ -44,7 +44,31 @@ export interface Student {
   stipendStartMonth?: string;   // উপবৃত্তি কার্যকর হওয়ার মাস ('জানুয়ারি', ...)
   examMarkAvg?: number;         // ৬ মাসিক/বার্ষিক অর্জিত নম্বর (%)
   prevRoll?: string;            // পূর্ববর্তী বা ফাইলে প্রাপ্ত রোল নম্বর (Uploaded original / previous roll)
+  prevGrade?: string;           // প্রমোশনের আগের শ্রেণি (Undo / historical lookup)
+  prevSection?: string;         // প্রমোশনের আগের শাখা (Undo / historical lookup)
+  prevGroup?: string;           // প্রমোশনের আগের বিভাগ (Undo / historical lookup)
+  prevSession?: string;         // প্রমোশনের আগের সেশন (Undo / historical lookup)
 }
+
+export interface PromotionRollbackSnapshot {
+  studentId: string;
+  grade: string;
+  roll: string;
+  section: string;
+  branch?: string;
+  group: string;
+  session: string;
+}
+
+const normalizeSessionToken = (session?: string): string => {
+  const ascii = String(session || '')
+    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+    .trim();
+  if (!ascii) return '';
+  const years = ascii.match(/\d{4}/g);
+  if (years && years.length > 0) return years[years.length - 1];
+  return ascii.toLowerCase().replace(/[^a-z0-9]/g, '');
+};
 
 // ─── NO DEMO / HARDCODED STUDENTS HERE ───
 // The system starts EMPTY. Admin must bulk upload or add students manually.
@@ -54,6 +78,7 @@ export interface Student {
 // When sms_demo_cleared === 'true', system returns [] until real data is entered.
 
 const getStudentDedupeKey = (s: Partial<Student>, idx: number): string => {
+  const session = normalizeSessionToken(s.session);
   const grade = (s.grade || s.gradeBn || '8th').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
   const section = (s.section || s.branch || 'a').toString().toLowerCase().trim();
   const roll = (s.roll || String(idx + 1)).toString().trim().replace(/^0+/, '');
@@ -61,10 +86,11 @@ const getStudentDedupeKey = (s: Partial<Student>, idx: number): string => {
   const name = (s.name || '').toString().toLowerCase().trim().replace(/\s+/g, '');
 
   if (grade && roll) {
-    // 🛡️ CRITICAL FIX: Include group in dedupe key so that identical rolls in different departments (বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা) never collide!
-    return `${grade}_${group}_${section}_${roll}`;
+    // 🛡️ CRITICAL FIX: Include session AND group in dedupe key so different sessions (e.g. 2026 vs 2027)
+    // and different departments (বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা) with identical rolls never collide or overwrite!
+    return `${session}_${grade}_${group}_${section}_${roll}`;
   }
-  return `${grade}_${group}_${name}_${idx}`;
+  return `${session}_${grade}_${group}_${name}_${idx}`;
 };
 
 const deduplicateStudentList = (list: Student[]): Student[] => {
@@ -176,9 +202,10 @@ export const studentService = {
     return sorted.slice();
   },
 
-  // Get filtered students for specific Grade, Section & Group
-  getStudentsByFilter: (grade?: string, section?: string, group?: string): Student[] => {
+  // Get filtered students for specific Grade, Section, Group & optional Session
+  getStudentsByFilter: (grade?: string, section?: string, group?: string, session?: string): Student[] => {
     const all = studentService.getAllStudents();
+    const targetSessionToken = session && session !== 'all' ? normalizeSessionToken(session) : '';
     const gradeBnMap: Record<string, string> = {
       '6th': '৬ষ্ঠ শ্রেণি',
       '7th': '৭ম শ্রেণি',
@@ -239,7 +266,14 @@ export const studentService = {
         }
       }
 
-      return matchGrade && matchSection && matchGroup;
+      let matchSession = true;
+      if (targetSessionToken) {
+        const sSessionToken = normalizeSessionToken(s.session);
+        // Treat blank legacy session values as belonging to the queried session only if none was assigned
+        matchSession = !sSessionToken || sSessionToken === targetSessionToken;
+      }
+
+      return matchGrade && matchSection && matchGroup && matchSession;
     });
   },
 
@@ -617,28 +651,54 @@ export const studentService = {
     listeners.forEach((fn) => fn());
   },
 
-  // Bulk promote students to new grade/session (with optional merit-based roll overrides)
+  // Bulk promote students to new grade/session (with optional merit-based roll overrides & prev* rollback backup)
   promoteStudents: (
     studentIds: string[],
     targetGrade: string,
     targetSession: string = '২০২৭',
     groupOverride?: string,
-    rollOverrides?: Record<string, string>
-  ): { success: boolean; message: string; count: number } => {
-    if (typeof window === 'undefined') return { success: false, message: 'Browser environment missing', count: 0 };
+    rollOverrides?: Record<string, string>,
+    extraOverrides?: Record<string, { section?: string; group?: string }>
+  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+    }
 
     const all = studentService.getAllStudents();
     let updatedCount = 0;
+    const rollbackSnapshots: PromotionRollbackSnapshot[] = [];
 
     const updatedStudents = all.map(st => {
       if (studentIds.includes(st.id)) {
         updatedCount++;
+        const currentSection = st.section || st.branch || 'A';
+        const currentGroup = st.group || 'সাধারণ';
+        const currentSession = st.session || '২০২৬';
+        rollbackSnapshots.push({
+          studentId: st.id,
+          grade: st.grade,
+          roll: st.roll,
+          section: currentSection,
+          branch: st.branch || currentSection,
+          group: currentGroup,
+          session: currentSession,
+        });
+
         const nextRoll = rollOverrides?.[st.id];
+        const nextSection = extraOverrides?.[st.id]?.section || currentSection;
+        const nextGroup = groupOverride || extraOverrides?.[st.id]?.group || currentGroup;
         return {
           ...st,
+          prevGrade: st.grade,
+          prevRoll: st.roll,
+          prevSection: currentSection,
+          prevGroup: currentGroup,
+          prevSession: currentSession,
           grade: targetGrade,
           session: targetSession,
-          group: groupOverride || st.group || 'সাধারণ',
+          section: nextSection,
+          branch: nextSection,
+          group: nextGroup,
           ...(nextRoll ? { roll: nextRoll } : {})
         };
       }
@@ -646,6 +706,7 @@ export const studentService = {
     });
 
     localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
+    invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
     import('./firebaseSyncService').then(({ firebaseSyncService }) => {
@@ -655,7 +716,62 @@ export const studentService = {
     return {
       success: true,
       message: `${updatedCount} জন শিক্ষার্থীকে সফলভাবে ${targetGrade} (সেশন ${targetSession}) এ প্রমোশন দেওয়া হয়েছে!`,
-      count: updatedCount
+      count: updatedCount,
+      rollbackSnapshots,
+    };
+  },
+
+  // Restore students back to their exact pre-promotion state using captured batch snapshots
+  rollbackPromotionBatch: (
+    snapshots: PromotionRollbackSnapshot[]
+  ): { success: boolean; message: string; count: number } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'Browser environment missing', count: 0 };
+    }
+    if (!Array.isArray(snapshots) || snapshots.length === 0) {
+      return { success: false, message: 'পূর্বাবস্থায় ফেরানোর মতো কোনো স্ন্যাপশট পাওয়া যায়নি।', count: 0 };
+    }
+
+    const snapMap = new Map<string, PromotionRollbackSnapshot>();
+    snapshots.forEach((snap) => {
+      if (snap && snap.studentId) snapMap.set(snap.studentId, snap);
+    });
+
+    const all = studentService.getAllStudents();
+    let restoredCount = 0;
+
+    const updatedStudents = all.map((st) => {
+      const snap = snapMap.get(st.id);
+      if (!snap) return st;
+      restoredCount++;
+      const restored: Student = {
+        ...st,
+        grade: snap.grade,
+        roll: snap.roll,
+        section: snap.section || st.section || 'A',
+        branch: snap.branch || snap.section || st.branch || 'A',
+        group: snap.group || st.group || 'সাধারণ',
+        session: snap.session || '২০২৬',
+      };
+      delete restored.prevGrade;
+      delete restored.prevSection;
+      delete restored.prevGroup;
+      delete restored.prevSession;
+      return restored;
+    });
+
+    localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
+    invalidateStudentCache();
+    window.dispatchEvent(new Event('storage'));
+    listeners.forEach((fn) => fn());
+    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+      firebaseSyncService.uploadAllToCloud().catch(() => {});
+    }).catch(() => {});
+
+    return {
+      success: true,
+      message: `${restoredCount} জন শিক্ষার্থীকে সফলভাবে পূর্বের শ্রেণি, রোল ও সেশনে ফিরিয়ে আনা হয়েছে।`,
+      count: restoredCount,
     };
   },
 

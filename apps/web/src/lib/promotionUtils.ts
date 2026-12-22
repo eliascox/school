@@ -4,6 +4,13 @@ export type PromotionGradeKey = '6th' | '7th' | '8th' | '9th' | '10th';
 export type PromotionRollMode = 'keep' | 'merit';
 export type PromotionStatusFilter = 'all' | 'Pass' | 'Fail' | 'Pending' | 'selected';
 
+export type PromotionMeritTier =
+  | 'passed'
+  | 'failed_tier'
+  | 'special_approved'
+  | 'withheld'
+  | 'pending';
+
 export interface StudentPromotionItem {
   id: string;
   roll: string;
@@ -11,15 +18,69 @@ export interface StudentPromotionItem {
   grade: string;
   section: string;
   group: string;
+  session?: string;
   gpa: string;
   letterGrade?: string;
   status: 'Pass' | 'Fail' | 'Pending';
   hasMarks: boolean;
   failedCount?: number;
   totalObtained?: number;
+  gpaWithout4th?: number;
+  meritPosition?: number | null;
+  meritTier?: PromotionMeritTier;
+  isApprovedByMeritList?: boolean;
+  isSpeciallyApproved?: boolean;
   selected: boolean;
   alreadyPromoted?: boolean;
 }
+
+export interface StagedPromotionEntry {
+  studentId: string;
+  name: string;
+  prevRoll: string;
+  newRoll: string;
+  prevSection: string;
+  newSection: string;
+  prevGroup: string;
+  newGroup: string;
+  meritPosition?: number | null;
+  meritTier?: PromotionMeritTier;
+}
+
+export interface StagedPromotionBatch {
+  id: string;
+  examTitle: string;
+  fromGrade: PromotionGradeKey;
+  toGrade: string;
+  sourceSession: string;
+  targetSession: string;
+  rollMode: PromotionRollMode;
+  targetGroup?: string;
+  createdAt: string;
+  entries: StagedPromotionEntry[];
+}
+
+export interface TargetClassCollisionResult {
+  hasCollision: boolean;
+  blockingCount: number;
+  sameTargetSessionCount: number;
+  targetGradeKey: string;
+  targetGradeLabelBn: string;
+  recommendedPreviousGrade: PromotionGradeKey | null;
+  recommendedPreviousLabelBn: string | null;
+}
+
+/**
+ * Top-down safe rollover sequence so every destination class is emptied BEFORE
+ * the lower class moves into it (10th → Alumni, 9th → 10th, 8th → 9th, 7th → 8th, 6th → 7th).
+ */
+export const TOP_DOWN_PROMOTION_ORDER: PromotionGradeKey[] = [
+  '10th',
+  '9th',
+  '8th',
+  '7th',
+  '6th',
+];
 
 export interface PromotionStepConfig {
   fromKey: PromotionGradeKey;
@@ -252,4 +313,209 @@ export function filterPromotionStudents(
 
     return true;
   });
+}
+
+export function normalizePromotionSessionYear(session?: string | null): string {
+  const ascii = normalizeRollDigits(String(session || '')).trim();
+  if (!ascii) return '';
+  const years = ascii.match(/\d{4}/g);
+  if (years && years.length > 0) return years[years.length - 1];
+  return ascii.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function normalizeGradeToken(grade?: string | null): string {
+  const raw = String(grade || '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw === 'alumni' || raw.includes('alumni') || raw.includes('পাস আউট')) return 'Alumni';
+  if (raw.includes('10') || raw.includes('ten') || raw.includes('১০')) return '10th';
+  if (raw.includes('9') || raw.includes('nine') || raw.includes('৯')) return '9th';
+  if (raw.includes('8') || raw.includes('eight') || raw.includes('৮')) return '8th';
+  if (raw.includes('7') || raw.includes('seven') || raw.includes('৭')) return '7th';
+  if (raw.includes('6') || raw.includes('six') || raw.includes('৬')) return '6th';
+  return raw;
+}
+
+/**
+ * Checks whether promoting from `sourceGrade` into `targetGradeKey` would collide with
+ * active students from `sourceSession` still sitting inside `targetGradeKey`.
+ */
+export function detectTargetClassCollision(
+  allStudents: Array<{ grade?: string; gradeBn?: string; session?: string }>,
+  sourceGrade: PromotionGradeKey,
+  targetGradeKey: string,
+  sourceSession: string,
+  targetSession: string,
+): TargetClassCollisionResult {
+  const step = getPromotionStep(sourceGrade);
+  if (targetGradeKey === 'Alumni') {
+    return {
+      hasCollision: false,
+      blockingCount: 0,
+      sameTargetSessionCount: 0,
+      targetGradeKey,
+      targetGradeLabelBn: step.toShortBn,
+      recommendedPreviousGrade: null,
+      recommendedPreviousLabelBn: null,
+    };
+  }
+
+  const srcYear = normalizePromotionSessionYear(sourceSession);
+  const tgtYear = normalizePromotionSessionYear(targetSession);
+  const normTarget = normalizeGradeToken(targetGradeKey);
+
+  let blockingCount = 0;
+  let sameTargetSessionCount = 0;
+
+  for (const st of allStudents) {
+    const g = normalizeGradeToken(st.grade || st.gradeBn);
+    if (g !== normTarget) continue;
+    const stYear = normalizePromotionSessionYear(st.session);
+    if (tgtYear && stYear === tgtYear) {
+      sameTargetSessionCount++;
+    } else if (!srcYear || !stYear || stYear === srcYear || stYear !== tgtYear) {
+      blockingCount++;
+    }
+  }
+
+  const recommendedPrev =
+    TOP_DOWN_PROMOTION_ORDER.includes(normTarget as PromotionGradeKey)
+      ? (normTarget as PromotionGradeKey)
+      : null;
+  const recommendedStep = recommendedPrev ? getPromotionStep(recommendedPrev) : null;
+
+  return {
+    hasCollision: blockingCount > 0,
+    blockingCount,
+    sameTargetSessionCount,
+    targetGradeKey,
+    targetGradeLabelBn: step.toShortBn,
+    recommendedPreviousGrade: recommendedPrev,
+    recommendedPreviousLabelBn: recommendedStep
+      ? `${recommendedStep.fromShortBn} → ${recommendedStep.toShortBn}`
+      : null,
+  };
+}
+
+/**
+ * Generates merit-synced new rolls ISOLATED per cohort scope:
+ * - Class 6th–8th: separate 01, 02, ... sequence per Section (A, B, ...)
+ * - Class 9th–10th: separate 01, 02, ... sequence per Group (বিজ্ঞান, মানবিক, ব্যবসায় শিক্ষা)
+ * When `meritPosition` from Rank-Result's Unified Merit Engine is present, it takes strict priority.
+ */
+export function computeMeritSyncedRollMap(
+  students: StudentPromotionItem[],
+  rollMode: PromotionRollMode,
+  targetGradeKey: string,
+  options?: { sourceGrade?: PromotionGradeKey; targetGroup?: string },
+): Record<string, string> {
+  if (targetGradeKey === 'Alumni') return {};
+  const eligibleSelected = students.filter((s) => s.selected && !s.alreadyPromoted);
+  if (eligibleSelected.length === 0) return {};
+
+  const result: Record<string, string> = {};
+  if (rollMode === 'keep') {
+    for (const st of eligibleSelected) {
+      const clean = normalizeRollDigits(st.roll);
+      const n = parseRollNumber(clean);
+      result[st.id] = n !== Number.MAX_SAFE_INTEGER ? formatPaddedRoll(n) : clean || '01';
+    }
+    return result;
+  }
+
+  const isTargetUpper = targetGradeKey === '9th' || targetGradeKey === '10th';
+  const buckets = new Map<string, StudentPromotionItem[]>();
+
+  for (const st of eligibleSelected) {
+    const scopeKey = isTargetUpper
+      ? normalizeGroupForMatch(options?.targetGroup || st.group)
+      : String(st.section || 'A').trim().toUpperCase();
+    const list = buckets.get(scopeKey);
+    if (list) list.push(st);
+    else buckets.set(scopeKey, [st]);
+  }
+
+  const tierPriority = (st: StudentPromotionItem): number => {
+    if (st.meritTier === 'passed' || st.status === 'Pass') return 0;
+    if (st.meritTier === 'failed_tier') return 1;
+    if (st.meritTier === 'special_approved' || st.isSpeciallyApproved) return 2;
+    if (st.meritTier === 'pending' || st.status === 'Pending') return 3;
+    return 4;
+  };
+
+  for (const [, bucketStudents] of buckets) {
+    const ranked = [...bucketStudents].sort((a, b) => {
+      const hasPosA = typeof a.meritPosition === 'number' && a.meritPosition > 0;
+      const hasPosB = typeof b.meritPosition === 'number' && b.meritPosition > 0;
+      if (hasPosA && hasPosB) {
+        if (a.meritPosition! !== b.meritPosition!) {
+          return a.meritPosition! - b.meritPosition!;
+        }
+      } else if (hasPosA !== hasPosB) {
+        return hasPosA ? -1 : 1;
+      }
+
+      const tDiff = tierPriority(a) - tierPriority(b);
+      if (tDiff !== 0) return tDiff;
+
+      const fA = a.failedCount ?? 0;
+      const fB = b.failedCount ?? 0;
+      if (fA !== fB) return fA - fB;
+
+      const gpaA = Number.isNaN(parseFloat(a.gpa)) ? -1 : parseFloat(a.gpa);
+      const gpaB = Number.isNaN(parseFloat(b.gpa)) ? -1 : parseFloat(b.gpa);
+      if (gpaB !== gpaA) return gpaB - gpaA;
+
+      const no4A = typeof a.gpaWithout4th === 'number' ? a.gpaWithout4th : -1;
+      const no4B = typeof b.gpaWithout4th === 'number' ? b.gpaWithout4th : -1;
+      if (no4B !== no4A) return no4B - no4A;
+
+      const mA = a.totalObtained ?? 0;
+      const mB = b.totalObtained ?? 0;
+      if (mB !== mA) return mB - mA;
+
+      return parseRollNumber(a.roll) - parseRollNumber(b.roll);
+    });
+
+    ranked.forEach((st, idx) => {
+      result[st.id] = formatPaddedRoll(idx + 1);
+    });
+  }
+
+  return result;
+}
+
+export function buildSafeStagedBatch(params: {
+  examTitle: string;
+  fromGrade: PromotionGradeKey;
+  toGrade: string;
+  sourceSession: string;
+  targetSession: string;
+  rollMode: PromotionRollMode;
+  targetGroup?: string;
+  selectedStudents: StudentPromotionItem[];
+  rollPreviewMap: Record<string, string>;
+}): StagedPromotionBatch {
+  return {
+    id: `STAGED-${params.fromGrade}-${normalizePromotionSessionYear(params.targetSession) || 'next'}-${Date.now()}`,
+    examTitle: params.examTitle,
+    fromGrade: params.fromGrade,
+    toGrade: params.toGrade,
+    sourceSession: params.sourceSession,
+    targetSession: params.targetSession,
+    rollMode: params.rollMode,
+    targetGroup: params.targetGroup,
+    createdAt: new Date().toLocaleString('bn-BD'),
+    entries: params.selectedStudents.map((st) => ({
+      studentId: st.id,
+      name: st.name,
+      prevRoll: String(st.roll || '').padStart(2, '0'),
+      newRoll: params.rollPreviewMap[st.id] || String(st.roll || '').padStart(2, '0'),
+      prevSection: st.section || 'A',
+      newSection: st.section || 'A',
+      prevGroup: st.group || 'সাধারণ',
+      newGroup: params.targetGroup || st.group || 'সাধারণ',
+      meritPosition: st.meritPosition ?? null,
+      meritTier: st.meritTier,
+    })),
+  };
 }

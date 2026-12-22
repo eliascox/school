@@ -1293,6 +1293,15 @@ class SupabaseSyncService {
         if (Array.isArray(ad.class_routines?.routines) && ad.class_routines.routines.length > 0) {
           localStorage.setItem('sms_master_class_routine', JSON.stringify(ad.class_routines.routines));
         }
+        if (ad.promotion_state && typeof ad.promotion_state === 'object') {
+          if (Array.isArray(ad.promotion_state.history)) {
+            localStorage.setItem('sms_promotion_history', JSON.stringify(ad.promotion_state.history));
+          }
+          if (Array.isArray(ad.promotion_state.staged)) {
+            localStorage.setItem('sms_staged_promotions', JSON.stringify(ad.promotion_state.staged));
+          }
+          window.dispatchEvent(new CustomEvent('sms_promotion_state_changed', { detail: ad.promotion_state }));
+        }
         if (ad.omr_store) {
           if (Array.isArray(ad.omr_store.sessions) && ad.omr_store.sessions.length > 0) {
             localStorage.setItem('sms_omr_sessions', JSON.stringify(ad.omr_store.sessions));
@@ -1803,6 +1812,19 @@ class SupabaseSyncService {
         collection: 'academic_data',
         docId: 'class_routines',
         data: { routines: routines.slice(0, 1000) },
+      });
+    }
+    const promoHistory = this.readLocalJson<any[]>('sms_promotion_history', []);
+    const stagedPromos = this.readLocalJson<any[]>('sms_staged_promotions', []);
+    if (promoHistory.length > 0 || stagedPromos.length > 0) {
+      await this.mutateViaServerApi({
+        action: 'patch',
+        collection: 'academic_data',
+        docId: 'promotion_state',
+        data: {
+          history: promoHistory.slice(0, 100),
+          staged: stagedPromos.slice(0, 20),
+        },
       });
     }
   }
@@ -2372,6 +2394,22 @@ class SupabaseSyncService {
     } catch {
       return { synced: false, studentCount: 0, markKeysCount: 0 };
     }
+  }
+
+  public async syncPromotionStateToCloud(
+    history: unknown[],
+    staged: unknown[],
+  ): Promise<void> {
+    const ok = await this.mutateViaServerApi({
+      action: 'patch',
+      collection: 'academic_data',
+      docId: 'promotion_state',
+      data: this.sanitizeObject({
+        history: Array.isArray(history) ? history.slice(0, 100) : [],
+        staged: Array.isArray(staged) ? staged.slice(0, 20) : [],
+      }),
+    });
+    if (!ok) enqueuePendingCloudDomain('exams');
   }
 
   public async syncWorkspaceConfigDoc(docId: string, payload: Record<string, any>): Promise<void> {
