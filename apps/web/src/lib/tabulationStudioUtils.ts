@@ -995,8 +995,8 @@ export function buildTabulationWordHtml(params: {
       const resultText = formatTabulationResultCell(st, lang);
       const resColor = st.hasFailed ? '#b91c1c' : '#15803d';
       return `<tr>
-        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatTabulationDigits(st.roll, lang))}</td>
-        <td style="border:1px solid #94a3b8;padding:2px 5px;text-align:left;font-weight:600;white-space:nowrap;">${escapeHtml(lang === 'en' ? st.nameEn || st.name : st.name)}</td>
+        <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;width:28px;white-space:nowrap;">${escapeHtml(formatTabulationDigits(st.roll, lang))}</td>
+        <td style="border:1px solid #94a3b8;padding:2px 8px 2px 5px;text-align:left;font-weight:600;width:1%;white-space:nowrap;">${escapeHtml(lang === 'en' ? st.nameEn || st.name : st.name)}</td>
         ${cells}
         <td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;font-weight:700;">${escapeHtml(formatTabulationDigits(st.totalObtained, lang))}</td>
         ${columns.show4thSubject ? `<td style="border:1px solid #94a3b8;padding:2px 4px;text-align:center;">${escapeHtml(formatTabulationDigits(st.hasFailed ? '0.00' : st.gpaWithout4th.toFixed(2), lang))}</td>` : ''}
@@ -1039,8 +1039,8 @@ export function buildTabulationWordHtml(params: {
   <table>
     <thead>
       <tr>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colRoll)}</th>
-        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:left;">${escapeHtml(labels.colName)}</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;width:28px;white-space:nowrap;">${escapeHtml(labels.colRoll)}</th>
+        <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px 8px 3px 5px;text-align:left;width:1%;white-space:nowrap;">${escapeHtml(labels.colName)}</th>
         ${headRow1}
         <th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colTotal)}</th>
         ${columns.show4thSubject ? `<th rowspan="2" style="background:#f1f5f9;border:1px solid #475569;padding:3px;text-align:center;">${escapeHtml(labels.colGpaNo4th)}</th>` : ''}

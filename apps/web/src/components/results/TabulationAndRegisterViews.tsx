@@ -195,7 +195,7 @@ export function TabulationMatrixView({
                 <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 text-center w-12">
                   {lang === 'bn' ? 'রোল' : 'Roll'}
                 </th>
-                <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 text-left min-w-[130px]">
+                <th className="py-1.5 pl-2 pr-2.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 text-left w-px whitespace-nowrap">
                   {lang === 'bn' ? 'শিক্ষার্থীর নাম' : 'Student Name'}
                 </th>
                 {displayedSubjects.map((sub) => (
@@ -257,7 +257,7 @@ export function TabulationMatrixView({
                     <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 text-center font-mono font-black">
                       {res.studentRoll}
                     </td>
-                    <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 font-bold">
+                    <td className="py-1.5 pl-2 pr-2.5 border border-slate-300 dark:border-slate-700 print:border-slate-900 font-bold w-px whitespace-nowrap">
                       {res.studentName}
                     </td>
 

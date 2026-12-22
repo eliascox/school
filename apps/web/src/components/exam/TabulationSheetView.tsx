@@ -284,7 +284,7 @@ export function TabulationSheetView({
                   </th>
                   <th
                     rowSpan={2}
-                    className={`${headPadClass} pl-2 text-left bg-slate-100 text-slate-900 border-r border-slate-500 min-w-[125px] align-middle`}
+                    className={`${headPadClass} pl-1.5 pr-2.5 text-left bg-slate-100 text-slate-900 border-r border-slate-500 w-px whitespace-nowrap align-middle`}
                   >
                     {labels.colName}
                   </th>
@@ -383,7 +383,7 @@ export function TabulationSheetView({
                       {formatTabulationDigits(st.roll, docLang)}
                     </td>
                     <td
-                      className={`${cellPadClass} pl-2 font-bold border-r border-slate-500 text-slate-950 whitespace-nowrap`}
+                      className={`${cellPadClass} pl-1.5 pr-2.5 font-bold border-r border-slate-500 text-slate-950 w-px whitespace-nowrap`}
                     >
                       {docLang === 'en' ? st.nameEn || st.name : st.name}
                     </td>

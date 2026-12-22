@@ -304,6 +304,9 @@ describe('tabulationStudioUtils — Phase 3 Master Tabulation Sheet Studio', () 
     expect(htmlNoOpt).toContain('ইং ২য়');
     expect(htmlNoOpt).not.toContain('উ. গণিত');
     expect(htmlNoOpt).not.toContain('কৃষি');
+    // Name column shrinks tightly to longest student name with compact trailing padding (no wide auto-stretch gap)
+    expect(htmlNoOpt).toContain('w-px whitespace-nowrap');
+    expect(htmlNoOpt).not.toContain('min-w-[125px]');
 
     const wordNoOpt = buildTabulationWordHtml({
       rows: rowsWithoutOptional,
