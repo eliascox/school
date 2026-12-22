@@ -115,16 +115,14 @@ export function computeUnifiedMeritRanking<T extends UnifiedMeritInput>(
       continue;
     }
 
-    if (st.hasFailed && isApproved) {
-      specialApproved.push(st);
-      continue;
-    }
-
     const fails = normalizeSortFailCount(st);
     const allowedRegular =
       st.hasFailed && (maxFailLimit === null || fails <= maxFailLimit);
+
     if (allowedRegular) {
       failedEligible.push(st);
+    } else if (st.hasFailed && isApproved) {
+      specialApproved.push(st);
     } else {
       withheld.push(st);
     }

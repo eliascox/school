@@ -22,6 +22,7 @@ import {
   RankDocLang,
   formatBanglaOrdinal,
   formatEnglishOrdinal,
+  formatFailedConsiderationLabel,
   getRankGroupEn,
 } from '@/lib/rankResultUtils';
 import type { RankGradeId, RankMainTab, RankPrintPaperMode } from './RankResultControlRail';
@@ -627,8 +628,12 @@ export function RankResultDocumentSheet({
                       }`}
                     >
                       {st.hasFailed ? (
-                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold text-amber-900 dark:text-amber-200 print:text-slate-900 bg-amber-100/80 dark:bg-amber-950/60 print:bg-transparent border border-amber-300/80 dark:border-amber-800 print:border-slate-500">
-                          {isEn ? 'Consideration' : 'বিশেষ বিবেচনা'}
+                        <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold text-amber-900 dark:text-amber-200 print:text-slate-900 bg-amber-100/80 dark:bg-amber-950/60 print:bg-transparent border border-amber-300/80 dark:border-amber-800 print:border-slate-500 whitespace-nowrap">
+                          {formatFailedConsiderationLabel(
+                            st.failedCount,
+                            st.isConsidered,
+                            isEn ? 'en' : 'bn',
+                          )}
                         </span>
                       ) : (
                         <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold text-emerald-800 dark:text-emerald-300 print:text-slate-950 bg-emerald-50 dark:bg-emerald-950/50 print:bg-transparent border border-emerald-200 dark:border-emerald-800 print:border-slate-500">

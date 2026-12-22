@@ -3,17 +3,22 @@ import {
   EvaluatedRankStudent,
   buildChampionsExcelRows,
   buildClassRankExcelRows,
+  buildCriteriaForMaxFailCount,
   buildCriteriaForPreset,
   buildStudentRankDedupKey,
+  computeCombinedPassSimulation,
   computeSchoolChampions,
   detectRankPresetMode,
   formatBanglaOrdinal,
   formatEnglishOrdinal,
+  formatFailedConsiderationLabel,
   getRankGroupEn,
   normalizeRankGrade,
   normalizeRankGroupAndSection,
   normalizeRankRollNumber,
+  parseCustomFailCountInput,
   rankAndFilterClassStudents,
+  resolvePublishMaxFailFromCriteria,
   summarizeAvailableScopes,
 } from '@/lib/rankResultUtils';
 
@@ -320,5 +325,58 @@ describe('rankResultUtils — Board-Grade Merit Ranking, Deduplication & Print/E
     expect(enRows[0]['Failed Subjects']).toBe('গণিত');
     expect(enRows[3]['Merit Position']).toBe('1st');
     expect(enRows[3]['Result / Status']).toBe('Passed');
+  });
+
+  it('supports custom fail thresholds (3, 4, 5...), combined pass simulation, Bengali/English input parsing, and tiered labels', () => {
+    expect(parseCustomFailCountInput('৩')).toBe(3);
+    expect(parseCustomFailCountInput('০৫')).toBe(5);
+    expect(parseCustomFailCountInput('4')).toBe(4);
+    expect(parseCustomFailCountInput('0')).toBe(0);
+    expect(parseCustomFailCountInput('')).toBeNull();
+    expect(parseCustomFailCountInput('abc')).toBeNull();
+
+    const cohort: EvaluatedRankStudent[] = [
+      makeStudent({ id: 'p1', roll: '01', finalGPA: 5.0, totalObtained: 950 }),
+      makeStudent({ id: 'f1a', roll: '02', hasFailed: true, failedCount: 1, finalGPA: 0, overallGrade: 'F', totalObtained: 710, isConsidered: true }),
+      makeStudent({ id: 'f1b', roll: '03', hasFailed: true, failedCount: 1, finalGPA: 0, overallGrade: 'F', totalObtained: 640 }),
+      makeStudent({ id: 'f2a', roll: '04', hasFailed: true, failedCount: 2, finalGPA: 0, overallGrade: 'F', totalObtained: 760 }),
+      makeStudent({ id: 'f3a', roll: '05', hasFailed: true, failedCount: 3, finalGPA: 0, overallGrade: 'F', totalObtained: 780 }),
+      makeStudent({ id: 'f4a', roll: '06', hasFailed: true, failedCount: 4, finalGPA: 0, overallGrade: 'F', totalObtained: 620 }),
+      makeStudent({ id: 'f5a', roll: '07', hasFailed: true, failedCount: 5, finalGPA: 0, overallGrade: 'F', totalObtained: 500 }),
+    ];
+
+    const criteria3 = buildCriteriaForMaxFailCount(3);
+    expect(detectRankPresetMode(criteria3)).toBe('custom_threshold');
+    expect(resolvePublishMaxFailFromCriteria(criteria3)).toBe(3);
+
+    const sim3 = computeCombinedPassSimulation(cohort, criteria3);
+    expect(sim3.totalStudents).toBe(7);
+    expect(sim3.directPassedCount).toBe(1);
+    expect(sim3.combinedFailIncludedCount).toBe(4); // f1a, f1b, f2a, f3a
+    expect(sim3.combinedTotalEligible).toBe(5);
+    expect(sim3.withheldCount).toBe(2); // f4a, f5a
+    expect(sim3.failCountsBySubject[3]).toBe(1);
+    expect(sim3.failCountsBySubject[4]).toBe(1);
+    expect(sim3.fail5PlusCount).toBe(1);
+
+    const ranked3 = rankAndFilterClassStudents(cohort, criteria3, '', {
+      sortMode: 'merit',
+      publishMaxFailCount: 3,
+      specialConsideredIds: ['f1a'],
+    });
+    expect(ranked3.displayedList.map((s) => [s.id, s.meritPosition])).toEqual([
+      ['p1', 1],
+      ['f1a', 2],
+      ['f1b', 3],
+      ['f2a', 4],
+      ['f3a', 5],
+    ]);
+
+    expect(detectRankPresetMode(buildCriteriaForPreset('pass_plus_1'))).toBe('pass_plus_1');
+    expect(formatFailedConsiderationLabel(1, false, 'bn')).toBe('১ম বিবেচনা (০১ বিষয়)');
+    expect(formatFailedConsiderationLabel(2, false, 'bn')).toBe('২য় বিবেচনা (০২ বিষয়)');
+    expect(formatFailedConsiderationLabel(3, false, 'bn')).toBe('বিশেষ বিবেচনা (০৩ বিষয়)');
+    expect(formatFailedConsiderationLabel(4, true, 'bn')).toBe('বিশেষ বিবেচনা (০৪ বিষয় · অনুমোদিত)');
+    expect(formatFailedConsiderationLabel(3, false, 'en')).toBe('Special Consideration (03 Sub)');
   });
 });

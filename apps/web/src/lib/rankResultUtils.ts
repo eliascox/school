@@ -53,13 +53,30 @@ export interface CombinedRankCriteria {
   includeFail3: boolean;
   includeFail4Plus: boolean;
   includeConsidered: boolean;
+  /**
+   * Optional exact maximum fail count (e.g. 0, 1, 2, 3, 4, 5...).
+   * When set to a finite non-negative integer N, failed students qualify
+   * iff 1 <= failedCount <= N (or when specially considered & includeConsidered is true).
+   */
+  customMaxFailCount?: number | null;
+  /**
+   * Optional explicit fail-subject counts (e.g. [1, 2, 4]) for arbitrary multi-bucket simulation.
+   */
+  selectedFailCounts?: number[];
 }
 
 export type RankSortMode = 'merit' | 'roll';
 export type RankTieBreakerMode = 'gpa_first' | 'marks_first';
 export type RankTopNLimit = 'all' | 3 | 5 | 10 | 20;
 export type RankDocLang = 'bn' | 'en';
-export type RankPresetMode = 'pass_only' | 'notice_default' | 'fail_only' | 'all' | 'custom';
+export type RankPresetMode =
+  | 'pass_only'
+  | 'pass_plus_1'
+  | 'notice_default'
+  | 'custom_threshold'
+  | 'fail_only'
+  | 'all'
+  | 'custom';
 
 export interface RankColumnConfig {
   showMarks: boolean;
@@ -90,11 +107,27 @@ export interface ClassRankSummaryStats {
   fail1Count: number;
   fail2Count: number;
   fail3Count: number;
+  fail4Count: number;
+  fail5PlusCount: number;
   fail4PlusCount: number;
   consideredCount: number;
   selectedCount: number;
   highestMarks: number;
   highestGpa: number;
+}
+
+export interface CombinedPassSimulationResult {
+  totalStudents: number;
+  directPassedCount: number;
+  directPassRate: number;
+  failCountsBySubject: Record<number, number>;
+  fail5PlusCount: number;
+  incompleteFailCount: number;
+  combinedFailIncludedCount: number;
+  specialIncludedCount: number;
+  combinedTotalEligible: number;
+  combinedEligibleRate: number;
+  withheldCount: number;
 }
 
 export const RANK_GRADE_BN_MAP: Record<string, string> = {
@@ -148,8 +181,82 @@ export function formatEnglishOrdinal(n: number): string {
   return `${n}th`;
 }
 
+export function parseCustomFailCountInput(raw: string | number | null | undefined): number | null {
+  if (raw === null || raw === undefined) return null;
+  const ascii = toAsciiDigits(String(raw)).trim();
+  if (!ascii) return null;
+  if (!/^\d+$/.test(ascii)) return null;
+  const parsed = parseInt(ascii, 10);
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
+  return Math.min(20, parsed);
+}
+
+export function buildCriteriaForMaxFailCount(
+  maxFail: number | null,
+  options: { includePass?: boolean; includeConsidered?: boolean } = {},
+): CombinedRankCriteria {
+  const includePass = options.includePass ?? true;
+  if (maxFail === null) {
+    return {
+      includePass,
+      includeFail1: true,
+      includeFail2: true,
+      includeFail3: true,
+      includeFail4Plus: true,
+      includeConsidered: options.includeConsidered ?? true,
+      customMaxFailCount: null,
+    };
+  }
+  const safeMax = Math.max(0, Math.floor(maxFail));
+  if (safeMax === 0) {
+    return {
+      includePass,
+      includeFail1: false,
+      includeFail2: false,
+      includeFail3: false,
+      includeFail4Plus: false,
+      includeConsidered: options.includeConsidered ?? false,
+      customMaxFailCount: 0,
+    };
+  }
+  return {
+    includePass,
+    includeFail1: safeMax >= 1,
+    includeFail2: safeMax >= 2,
+    includeFail3: safeMax >= 3,
+    includeFail4Plus: safeMax >= 4,
+    includeConsidered: options.includeConsidered ?? true,
+    customMaxFailCount: safeMax,
+  };
+}
+
+export function resolvePublishMaxFailFromCriteria(
+  criteria: CombinedRankCriteria,
+): number | null {
+  if (Array.isArray(criteria.selectedFailCounts)) {
+    if (criteria.includeFail4Plus) return null;
+    if (criteria.selectedFailCounts.length === 0) return 0;
+    return Math.max(0, ...criteria.selectedFailCounts);
+  }
+  if (
+    typeof criteria.customMaxFailCount === 'number' &&
+    Number.isFinite(criteria.customMaxFailCount) &&
+    criteria.customMaxFailCount >= 0
+  ) {
+    return Math.floor(criteria.customMaxFailCount);
+  }
+  if (criteria.customMaxFailCount === null && criteria.includeFail4Plus) {
+    return null;
+  }
+  if (criteria.includeFail4Plus) return null;
+  if (criteria.includeFail3) return 3;
+  if (criteria.includeFail2) return 2;
+  if (criteria.includeFail1) return 1;
+  return 0;
+}
+
 export function buildCriteriaForPreset(
-  preset: Exclude<RankPresetMode, 'custom'>,
+  preset: Exclude<RankPresetMode, 'custom' | 'custom_threshold'>,
 ): CombinedRankCriteria {
   if (preset === 'pass_only') {
     return {
@@ -159,6 +266,17 @@ export function buildCriteriaForPreset(
       includeFail3: false,
       includeFail4Plus: false,
       includeConsidered: false,
+    };
+  }
+  if (preset === 'pass_plus_1') {
+    return {
+      includePass: true,
+      includeFail1: true,
+      includeFail2: false,
+      includeFail3: false,
+      includeFail4Plus: false,
+      includeConsidered: true,
+      customMaxFailCount: 1,
     };
   }
   if (preset === 'fail_only') {
@@ -192,6 +310,22 @@ export function buildCriteriaForPreset(
 }
 
 export function detectRankPresetMode(c: CombinedRankCriteria): RankPresetMode {
+  if (Array.isArray(c.selectedFailCounts)) {
+    return 'custom';
+  }
+  if (
+    typeof c.customMaxFailCount === 'number' &&
+    Number.isFinite(c.customMaxFailCount) &&
+    c.customMaxFailCount >= 0
+  ) {
+    const limit = Math.floor(c.customMaxFailCount);
+    if (!c.includePass) return 'custom';
+    if (limit === 0 && !c.includeConsidered) return 'pass_only';
+    if (limit === 1 && c.includeConsidered) return 'pass_plus_1';
+    if (limit === 2 && c.includeConsidered) return 'notice_default';
+    if (limit >= 3) return 'custom_threshold';
+    return 'custom';
+  }
   if (
     c.includePass &&
     !c.includeFail1 &&
@@ -201,6 +335,16 @@ export function detectRankPresetMode(c: CombinedRankCriteria): RankPresetMode {
     !c.includeConsidered
   ) {
     return 'pass_only';
+  }
+  if (
+    c.includePass &&
+    c.includeFail1 &&
+    !c.includeFail2 &&
+    !c.includeFail3 &&
+    !c.includeFail4Plus &&
+    c.includeConsidered
+  ) {
+    return 'pass_plus_1';
   }
   if (
     c.includePass &&
@@ -233,6 +377,145 @@ export function detectRankPresetMode(c: CombinedRankCriteria): RankPresetMode {
     return 'all';
   }
   return 'custom';
+}
+
+export function matchesRankCriteria(
+  st: EvaluatedRankStudent,
+  criteria: CombinedRankCriteria,
+): boolean {
+  if (criteria.includeConsidered && st.isConsidered) return true;
+  if (!st.hasFailed) return Boolean(criteria.includePass);
+
+  if (Array.isArray(criteria.selectedFailCounts)) {
+    if (st.failedCount >= 1 && criteria.selectedFailCounts.includes(st.failedCount)) {
+      return true;
+    }
+    if (criteria.includeFail4Plus && (st.failedCount >= 5 || st.failedCount === 0)) {
+      return true;
+    }
+    return false;
+  }
+
+  if (
+    typeof criteria.customMaxFailCount === 'number' &&
+    Number.isFinite(criteria.customMaxFailCount) &&
+    criteria.customMaxFailCount >= 0
+  ) {
+    const limit = Math.floor(criteria.customMaxFailCount);
+    return st.failedCount >= 1 && st.failedCount <= limit;
+  }
+
+  if (st.failedCount === 1 && criteria.includeFail1) return true;
+  if (st.failedCount === 2 && criteria.includeFail2) return true;
+  if (st.failedCount === 3 && criteria.includeFail3) return true;
+  if ((st.failedCount >= 4 || st.failedCount === 0) && criteria.includeFail4Plus) return true;
+  return false;
+}
+
+export function computeCombinedPassSimulation(
+  students: EvaluatedRankStudent[],
+  criteria: CombinedRankCriteria,
+): CombinedPassSimulationResult {
+  const totalStudents = students.length;
+  let directPassedCount = 0;
+  const failCountsBySubject: Record<number, number> = {};
+  let fail5PlusCount = 0;
+  let incompleteFailCount = 0;
+  let combinedFailIncludedCount = 0;
+  let specialIncludedCount = 0;
+  let combinedTotalEligible = 0;
+
+  for (const st of students) {
+    if (!st.hasFailed) {
+      directPassedCount += 1;
+      if (matchesRankCriteria(st, criteria)) {
+        combinedTotalEligible += 1;
+      }
+      continue;
+    }
+
+    if (st.failedCount >= 1) {
+      failCountsBySubject[st.failedCount] = (failCountsBySubject[st.failedCount] || 0) + 1;
+      if (st.failedCount >= 5) {
+        fail5PlusCount += 1;
+      }
+    } else {
+      incompleteFailCount += 1;
+    }
+
+    // Check whether student qualifies by regular fail criteria vs special consideration alone
+    const criteriaWithoutSpecial: CombinedRankCriteria = {
+      ...criteria,
+      includeConsidered: false,
+    };
+    const matchedByFailRule = matchesRankCriteria(st, criteriaWithoutSpecial);
+    const matchedWithSpecial = matchesRankCriteria(st, criteria);
+
+    if (matchedByFailRule) {
+      combinedFailIncludedCount += 1;
+      combinedTotalEligible += 1;
+    } else if (matchedWithSpecial) {
+      specialIncludedCount += 1;
+      combinedTotalEligible += 1;
+    }
+  }
+
+  const directPassRate =
+    totalStudents > 0 ? Number(((directPassedCount / totalStudents) * 100).toFixed(1)) : 0;
+  const combinedEligibleRate =
+    totalStudents > 0 ? Number(((combinedTotalEligible / totalStudents) * 100).toFixed(1)) : 0;
+  const withheldCount = Math.max(0, totalStudents - combinedTotalEligible);
+
+  return {
+    totalStudents,
+    directPassedCount,
+    directPassRate,
+    failCountsBySubject,
+    fail5PlusCount,
+    incompleteFailCount,
+    combinedFailIncludedCount,
+    specialIncludedCount,
+    combinedTotalEligible,
+    combinedEligibleRate,
+    withheldCount,
+  };
+}
+
+export function formatFailedConsiderationLabel(
+  failedCount: number,
+  isConsidered: boolean,
+  lang: RankDocLang = 'bn',
+): string {
+  const safeCount = Math.max(0, Math.floor(Number(failedCount) || 0));
+  if (lang === 'en') {
+    if (safeCount === 1) {
+      return isConsidered ? '1st Consideration (Approved)' : '1st Consideration (01 Sub)';
+    }
+    if (safeCount === 2) {
+      return isConsidered ? '2nd Consideration (Approved)' : '2nd Consideration (02 Sub)';
+    }
+    if (safeCount >= 3) {
+      const num = String(safeCount).padStart(2, '0');
+      return isConsidered
+        ? `Special Consideration (${num} Sub · Approved)`
+        : `Special Consideration (${num} Sub)`;
+    }
+    return isConsidered ? 'Special Consideration (Approved)' : 'Special Consideration';
+  }
+
+  const bnPadded = toBanglaDigits(String(safeCount).padStart(2, '0'));
+  if (safeCount === 1) {
+    return isConsidered ? '১ম বিবেচনা (অনুমোদিত)' : `১ম বিবেচনা (${bnPadded} বিষয়)`;
+  }
+  if (safeCount === 2) {
+    return isConsidered ? '২য় বিবেচনা (অনুমোদিত)' : `২য় বিবেচনা (${bnPadded} বিষয়)`;
+  }
+  if (safeCount >= 3) {
+    return isConsidered
+      ? `বিশেষ বিবেচনা (${bnPadded} বিষয় · অনুমোদিত)`
+      : `বিশেষ বিবেচনা (${bnPadded} বিষয়)`;
+  }
+  return isConsidered ? 'বিশেষ বিবেচনা (অনুমোদিত)' : 'বিশেষ বিবেচনা';
 }
 
 export function summarizeAvailableScopes(allStudents: RankStudentBase[]): {
@@ -440,18 +723,8 @@ export function rankAndFilterClassStudents(
     .filter((s) => !s.hasFailed)
     .sort((a, b) => comparePassedClassMerit(a, b, tieBreaker));
 
-  // 2. Apply criteria checkboxes (passed + selected fail buckets + special consideration)
-  const criteriaMatched = classStudents.filter((st) => {
-    if (criteria.includeConsidered && st.isConsidered) return true;
-    if (!st.hasFailed && criteria.includePass) return true;
-    if (st.hasFailed) {
-      if (st.failedCount === 1 && criteria.includeFail1) return true;
-      if (st.failedCount === 2 && criteria.includeFail2) return true;
-      if (st.failedCount === 3 && criteria.includeFail3) return true;
-      if ((st.failedCount >= 4 || st.failedCount === 0) && criteria.includeFail4Plus) return true;
-    }
-    return false;
-  });
+  // 2. Apply criteria (passed + selected/custom fail buckets + special consideration)
+  const criteriaMatched = classStudents.filter((st) => matchesRankCriteria(st, criteria));
 
   const tierRankMap: Record<UnifiedMeritTier, number> = {
     passed: 0,
@@ -526,6 +799,8 @@ export function rankAndFilterClassStudents(
   const fail1Count = classStudents.filter((s) => s.hasFailed && s.failedCount === 1).length;
   const fail2Count = classStudents.filter((s) => s.hasFailed && s.failedCount === 2).length;
   const fail3Count = classStudents.filter((s) => s.hasFailed && s.failedCount === 3).length;
+  const fail4Count = classStudents.filter((s) => s.hasFailed && s.failedCount === 4).length;
+  const fail5PlusCount = classStudents.filter((s) => s.hasFailed && (s.failedCount >= 5 || s.failedCount === 0)).length;
   const fail4PlusCount = classStudents.filter((s) => s.hasFailed && (s.failedCount >= 4 || s.failedCount === 0)).length;
   const consideredCount = classStudents.filter((s) => s.isConsidered).length;
   const highestMarks = classStudents.reduce((acc, s) => Math.max(acc, s.totalObtained), 0);
@@ -542,6 +817,8 @@ export function rankAndFilterClassStudents(
       fail1Count,
       fail2Count,
       fail3Count,
+      fail4Count,
+      fail5PlusCount,
       fail4PlusCount,
       consideredCount,
       selectedCount: displayedList.length,
@@ -651,9 +928,7 @@ export function buildClassRankExcelRows(
       base['Final GPA'] = st.hasFailed ? '0.00' : st.finalGPA.toFixed(2);
       base['Grade'] = st.overallGrade;
       base['Result / Status'] = st.hasFailed
-        ? st.isConsidered
-          ? 'Special Consideration (Approved)'
-          : 'Special Consideration'
+        ? formatFailedConsiderationLabel(st.failedCount, st.isConsidered, 'en')
         : 'Passed';
       if (options.officeCopyMode) {
         base['Failed Subjects Count'] = st.failedCount;
@@ -679,9 +954,7 @@ export function buildClassRankExcelRows(
     base['চূড়ান্ত GPA'] = st.hasFailed ? '0.00' : st.finalGPA.toFixed(2);
     base['গ্রেড'] = st.overallGrade;
     base['ফলাফল / মন্তব্য'] = st.hasFailed
-      ? st.isConsidered
-        ? 'বিশেষ বিবেচনা (অনুমোদিত)'
-        : 'বিশেষ বিবেচনা'
+      ? formatFailedConsiderationLabel(st.failedCount, st.isConsidered, 'bn')
       : 'উত্তীর্ণ (পাস)';
     if (options.officeCopyMode) {
       base['অকৃতকার্য বিষয় সংখ্যা'] = st.failedCount;

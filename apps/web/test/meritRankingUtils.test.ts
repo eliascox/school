@@ -145,4 +145,49 @@ describe('unified Merit Ranking, Online Marksheet Switch & Class 6-8 Agriculture
     expect(evalRes?.optionalSubjectMark).toBeUndefined();
     expect(evalRes?.totalFullMarks).toBe(750);
   });
+
+  it('keeps approved 1-fail students in the 01-fail tier and ranks custom thresholds (3, 4, 5+) strictly by fail count ascending then total marks descending', () => {
+    const cohort: UnifiedMeritInput[] = [
+      { id: 'p-1', roll: '01', hasFailed: false, failedCount: 0, finalGPA: 5.0, gpaWithout4th: 4.9, totalObtained: 950, totalFull: 1000 },
+      { id: 'f1-approved-high', roll: '02', hasFailed: true, failedCount: 1, finalGPA: 0, gpaWithout4th: 0, totalObtained: 720, totalFull: 1000 },
+      { id: 'f1-low', roll: '03', hasFailed: true, failedCount: 1, finalGPA: 0, gpaWithout4th: 0, totalObtained: 680, totalFull: 1000 },
+      { id: 'f2-high', roll: '04', hasFailed: true, failedCount: 2, finalGPA: 0, gpaWithout4th: 0, totalObtained: 760, totalFull: 1000 },
+      { id: 'f3-high', roll: '05', hasFailed: true, failedCount: 3, finalGPA: 0, gpaWithout4th: 0, totalObtained: 790, totalFull: 1000 },
+      { id: 'f3-low', roll: '06', hasFailed: true, failedCount: 3, finalGPA: 0, gpaWithout4th: 0, totalObtained: 540, totalFull: 1000 },
+      { id: 'f4-withheld', roll: '07', hasFailed: true, failedCount: 4, finalGPA: 0, gpaWithout4th: 0, totalObtained: 510, totalFull: 1000 },
+      { id: 'f5-special', roll: '08', hasFailed: true, failedCount: 5, finalGPA: 0, gpaWithout4th: 0, totalObtained: 400, totalFull: 1000 },
+    ];
+
+    const res3 = computeUnifiedMeritRanking(cohort, {
+      publishMaxFailCount: 3,
+      specialConsideredIds: ['f1-approved-high', 'f5-special'],
+    });
+
+    expect(res3.ranked.map((r) => [r.id, r.meritPosition, r.meritTier])).toEqual([
+      ['p-1', 1, 'passed'],
+      ['f1-approved-high', 2, 'failed_tier'],
+      ['f1-low', 3, 'failed_tier'],
+      ['f2-high', 4, 'failed_tier'],
+      ['f3-high', 5, 'failed_tier'],
+      ['f3-low', 6, 'failed_tier'],
+      ['f5-special', 7, 'special_approved'],
+      ['f4-withheld', null, 'withheld'],
+    ]);
+  });
+
+  it('publishes and unpublishes by exam title via publishExamResultByTitleOrId (including custom fail limits)', () => {
+    const published = examService.publishExamResultByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', true, 3);
+    expect(published?.title).toBe('বার্ষিক পরীক্ষা ২০২৬');
+    expect(published?.isPublished).toBe(true);
+    expect(examService.isExamResultPublished('Annual Examination 2026')).toBe(true);
+    expect(examService.isExamResultPublished('অর্ধ-বার্ষিক পরীক্ষা ২০২৬')).toBe(false);
+    expect(examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬')).toBe(3);
+
+    examService.publishExamResultByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', true, 4);
+    expect(examService.getExamPublishMaxFailCount('Annual Examination 2026')).toBe(4);
+
+    examService.publishExamResultByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', false);
+    expect(examService.isExamResultPublished('বার্ষিক পরীক্ষা ২০২৬')).toBe(false);
+    expect(examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬')).toBe(4);
+  });
 });

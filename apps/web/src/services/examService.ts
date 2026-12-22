@@ -352,6 +352,34 @@ class ExamService {
     );
   }
 
+  public getExamByTitleOrId(examTitleOrId: string): ExamItem | undefined {
+    return this.findExamByTitleOrId(examTitleOrId);
+  }
+
+  /**
+   * Publishes or unpublishes an exam by its ID or bilingual title, creating the exam record
+   * first if it only existed as a default fallback title, and sets `publishMaxFailCount`.
+   */
+  public publishExamResultByTitleOrId(
+    examTitleOrId: string,
+    isPublished: boolean,
+    publishMaxFailCount?: number | null,
+  ): ExamItem | null {
+    const cleanTitle = String(examTitleOrId || '').trim();
+    if (!cleanTitle) return null;
+    const existing = this.findExamByTitleOrId(cleanTitle);
+    if (existing) {
+      this.setResultPublished(existing.id, isPublished, publishMaxFailCount);
+      return this.findExamByTitleOrId(existing.id) || existing;
+    }
+    return this.addExam({
+      title: cleanTitle,
+      isActive: true,
+      isPublished,
+      publishMaxFailCount: publishMaxFailCount ?? null,
+    });
+  }
+
   /**
    * Check if results for a given exam are published.
    * Exam can be identified by ID or title (Bengali/English).
@@ -694,9 +722,9 @@ class ExamService {
       }
     }
 
-    if (t.includes('বার্ষিক') || t.toLowerCase().includes('annual')) return 'Annual Examination 2026';
     if (t.includes('অর্ধ-বার্ষিক') || t.includes('অর্ধবার্ষিক') || t.toLowerCase().includes('half'))
       return 'Half-Yearly Examination 2026';
+    if (t.includes('বার্ষিক') || t.toLowerCase().includes('annual')) return 'Annual Examination 2026';
     if (t.includes('১ম সাময়িক') || t.includes('১ম সাময়িক') || t.toLowerCase().includes('1st terminal'))
       return '1st Terminal Examination 2026';
     if (t.includes('২য় সাময়িক') || t.includes('২য় সাময়িক') || t.toLowerCase().includes('2nd terminal'))

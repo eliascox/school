@@ -19,6 +19,7 @@ import { getStudentReligion } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
+import { formatPublishRuleLabelBn } from '@/lib/resultPortalUtils';
 import {
   CombinedRankCriteria,
   EvaluatedRankStudent,
@@ -35,13 +36,16 @@ import {
   RankTopNLimit,
   buildChampionsExcelRows,
   buildClassRankExcelRows,
+  buildCriteriaForMaxFailCount,
   buildCriteriaForPreset,
   buildStudentRankDedupKey,
+  computeCombinedPassSimulation,
   computeSchoolChampions,
   getRankGroupEn,
   normalizeRankGrade,
   normalizeRankGroupAndSection,
   rankAndFilterClassStudents,
+  resolvePublishMaxFailFromCriteria,
   summarizeAvailableScopes,
 } from '@/lib/rankResultUtils';
 import {
@@ -83,9 +87,18 @@ export default function FreshRankBasedResultPage() {
   // Fast Studio Controls (Left Control Rail)
   const [showLeftRail, setShowLeftRail] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [criteria, setCriteria] = useState<CombinedRankCriteria>(() =>
+  const [draftCriteria, setDraftCriteria] = useState<CombinedRankCriteria>(() =>
     buildCriteriaForPreset('notice_default'),
   );
+  const [appliedCriteria, setAppliedCriteria] = useState<CombinedRankCriteria>(() =>
+    buildCriteriaForPreset('notice_default'),
+  );
+  const [appliedMaxFailCount, setAppliedMaxFailCount] = useState<number | null>(2);
+  const [customFailInput, setCustomFailInput] = useState<string>('৩');
+  const [examPubState, setExamPubState] = useState<{
+    isPublished: boolean;
+    publishMaxFailCount: number | null;
+  }>({ isPublished: false, publishMaxFailCount: null });
   const [topN, setTopN] = useState<RankTopNLimit>('all');
   const [sortMode, setSortMode] = useState<RankSortMode>('merit');
   const [tieBreaker, setTieBreaker] = useState<RankTieBreakerMode>('gpa_first');
@@ -167,7 +180,7 @@ export default function FreshRankBasedResultPage() {
 
   useEffect(() => {
     if (!mounted) return;
-    const loadApproved = () => {
+    const loadApprovedAndPub = () => {
       setSpecialConsideredIds(
         examService.getSpecialConsideredIds(
           selectedExam,
@@ -176,11 +189,36 @@ export default function FreshRankBasedResultPage() {
           selectedGroup,
         ),
       );
+      setExamPubState({
+        isPublished: examService.isExamResultPublished(selectedExam),
+        publishMaxFailCount: examService.getExamPublishMaxFailCount(selectedExam),
+      });
     };
-    loadApproved();
-    const unsub = examService.subscribe(loadApproved);
+    loadApprovedAndPub();
+    const unsub = examService.subscribe(loadApprovedAndPub);
     return () => unsub();
   }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup]);
+
+  // Sync draft/applied criteria cleanly whenever the user switches exam
+  useEffect(() => {
+    if (!mounted) return;
+    const isPub = examService.isExamResultPublished(selectedExam);
+    const savedMaxFail = examService.getExamPublishMaxFailCount(selectedExam);
+    if (isPub) {
+      const nextCriteria = buildCriteriaForMaxFailCount(savedMaxFail);
+      setDraftCriteria(nextCriteria);
+      setAppliedCriteria(nextCriteria);
+      setAppliedMaxFailCount(savedMaxFail);
+      if (savedMaxFail !== null && savedMaxFail >= 3) {
+        setCustomFailInput(toBanglaDigits(savedMaxFail));
+      }
+    } else {
+      const fallbackCriteria = buildCriteriaForPreset('notice_default');
+      setDraftCriteria(fallbackCriteria);
+      setAppliedCriteria(fallbackCriteria);
+      setAppliedMaxFailCount(2);
+    }
+  }, [mounted, selectedExam]);
 
   const handleToggleSpecialConsideration = (studentId: string) => {
     const updated = examService.toggleSpecialConsideredStudent(
@@ -319,37 +357,54 @@ export default function FreshRankBasedResultPage() {
     };
   };
 
-  // Tab 1: Evaluate ONLY students in the active Class + Section/Group
+  // Evaluate all-school students once so whole-school combined simulation & Champions tab share it
+  const allEvaluatedStudents = useMemo(() => {
+    if (!mounted || allCentralStudents.length === 0) return [];
+    return allCentralStudents.map(evaluateRankStudent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, allCentralStudents, selectedExam, consideredIdSet]);
+
+  // Tab 1: Filter evaluated students in the active Class + Section/Group
   const currentClassStudents = useMemo(() => {
-    const scoped = allCentralStudents.filter((st) => {
+    return allEvaluatedStudents.filter((st) => {
       if (st.grade !== selectedGrade) return false;
       if (isClass9or10) return st.group === selectedGroup;
       return st.section.toLowerCase() === selectedBranch.toLowerCase();
     });
-    return scoped.map(evaluateRankStudent);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allCentralStudents, selectedExam, selectedGrade, selectedBranch, selectedGroup, isClass9or10, consideredIdSet]);
+  }, [allEvaluatedStudents, selectedGrade, selectedBranch, selectedGroup, isClass9or10]);
 
-  // Tab 2: Lazily evaluate all-school students ONLY when Champions tab is active
+  // Live combined pass/fail simulation (instant feedback before pressing Generate / Publish)
+  const classSimulation = useMemo(
+    () => computeCombinedPassSimulation(currentClassStudents, draftCriteria),
+    [currentClassStudents, draftCriteria],
+  );
+  const schoolSimulation = useMemo(
+    () => computeCombinedPassSimulation(allEvaluatedStudents, draftCriteria),
+    [allEvaluatedStudents, draftCriteria],
+  );
+  const hasPendingGenerate = useMemo(
+    () => JSON.stringify(draftCriteria) !== JSON.stringify(appliedCriteria),
+    [draftCriteria, appliedCriteria],
+  );
+
+  // Tab 2: Compute Champions lazily when Champions tab is active
   const championsData = useMemo(() => {
     if (activeMainTab !== 'school_champions') {
       return { schoolChampion: null, allSchoolPassed: [], buckets: [] };
     }
-    const allEvaluated = allCentralStudents.map(evaluateRankStudent);
-    return computeSchoolChampions(allEvaluated, split910ByGroup);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMainTab, allCentralStudents, selectedExam, split910ByGroup, consideredIdSet]);
+    return computeSchoolChampions(allEvaluatedStudents, split910ByGroup);
+  }, [activeMainTab, allEvaluatedStudents, split910ByGroup]);
 
   const { displayedList, summary } = useMemo(
     () =>
-      rankAndFilterClassStudents(currentClassStudents, criteria, searchQuery, {
+      rankAndFilterClassStudents(currentClassStudents, appliedCriteria, searchQuery, {
         sortMode,
         tieBreaker,
         topN,
-        publishMaxFailCount: examService.getExamPublishMaxFailCount(selectedExam),
+        publishMaxFailCount: appliedMaxFailCount,
         specialConsideredIds,
       }),
-    [currentClassStudents, criteria, searchQuery, sortMode, tieBreaker, topN, selectedExam, specialConsideredIds],
+    [currentClassStudents, appliedCriteria, searchQuery, sortMode, tieBreaker, topN, appliedMaxFailCount, specialConsideredIds],
   );
 
   const handleSelectGrade = (nextGrade: RankGradeId) => {
@@ -381,12 +436,155 @@ export default function FreshRankBasedResultPage() {
     setSelectedGroup(sc.group);
   };
 
-  const handleApplyPreset = (preset: Exclude<RankPresetMode, 'custom'>) => {
-    setCriteria(buildCriteriaForPreset(preset));
+  const handleApplyPreset = (preset: Exclude<RankPresetMode, 'custom' | 'custom_threshold'>) => {
+    const next = buildCriteriaForPreset(preset);
+    setDraftCriteria(next);
+    if (preset === 'pass_only') {
+      setCustomFailInput('০');
+    } else if (preset === 'pass_plus_1') {
+      setCustomFailInput('১');
+    } else if (preset === 'notice_default') {
+      setCustomFailInput('২');
+    }
+  };
+
+  const handleApplyCustomFailThreshold = (count: number) => {
+    const safeCount = Math.max(0, Math.min(20, Math.floor(count)));
+    const next = buildCriteriaForMaxFailCount(safeCount);
+    setDraftCriteria(next);
+    setCustomFailInput(toBanglaDigits(safeCount));
+    showToast(
+      safeCount === 0
+        ? 'ফিল্টার প্রস্তুত: শুধুমাত্র সকল বিষয়ে পাস।'
+        : `ফিল্টার প্রস্তুত: পাস + ১–${toBanglaDigits(safeCount)} বিষয় ফেল। তালিকা দেখতে "তালিকা জেনারেট করুন" অথবা "পাবলিশ" চাপুন।`,
+      'info',
+    );
+  };
+
+  const isBucketCurrentlySelected = (
+    c: CombinedRankCriteria,
+    bucket: number | '5plus' | 'pass' | 'considered',
+  ): boolean => {
+    if (bucket === 'pass') return Boolean(c.includePass);
+    if (bucket === 'considered') return Boolean(c.includeConsidered);
+    if (Array.isArray(c.selectedFailCounts)) {
+      if (bucket === '5plus') return Boolean(c.includeFail4Plus);
+      return c.selectedFailCounts.includes(bucket);
+    }
+    if (
+      typeof c.customMaxFailCount === 'number' &&
+      Number.isFinite(c.customMaxFailCount) &&
+      c.customMaxFailCount >= 0
+    ) {
+      const limit = Math.floor(c.customMaxFailCount);
+      if (bucket === '5plus') return limit >= 5;
+      return bucket <= limit;
+    }
+    if (bucket === 1) return Boolean(c.includeFail1);
+    if (bucket === 2) return Boolean(c.includeFail2);
+    if (bucket === 3) return Boolean(c.includeFail3);
+    if (bucket === 4 || bucket === '5plus') return Boolean(c.includeFail4Plus);
+    return false;
+  };
+
+  const handleToggleSpecificFailBucket = (bucket: number | '5plus' | 'pass' | 'considered') => {
+    setDraftCriteria((prev) => {
+      if (bucket === 'pass') {
+        return { ...prev, includePass: !prev.includePass };
+      }
+      if (bucket === 'considered') {
+        return { ...prev, includeConsidered: !prev.includeConsidered };
+      }
+
+      const prevCounts: number[] = [];
+      const maxCheck =
+        typeof prev.customMaxFailCount === 'number' && prev.customMaxFailCount > 4
+          ? Math.min(20, Math.floor(prev.customMaxFailCount))
+          : 4;
+      for (let i = 1; i <= maxCheck; i += 1) {
+        if (isBucketCurrentlySelected(prev, i)) prevCounts.push(i);
+      }
+      const prevHas5Plus = isBucketCurrentlySelected(prev, '5plus');
+
+      let nextCounts = [...prevCounts];
+      let nextHas5Plus = prevHas5Plus;
+
+      if (bucket === '5plus') {
+        nextHas5Plus = !prevHas5Plus;
+      } else {
+        nextCounts = prevCounts.includes(bucket)
+          ? prevCounts.filter((n) => n !== bucket)
+          : [...prevCounts, bucket].sort((a, b) => a - b);
+      }
+
+      return {
+        includePass: prev.includePass,
+        includeConsidered: prev.includeConsidered,
+        includeFail1: nextCounts.includes(1),
+        includeFail2: nextCounts.includes(2),
+        includeFail3: nextCounts.includes(3),
+        includeFail4Plus: nextHas5Plus,
+        customMaxFailCount: undefined,
+        selectedFailCounts: nextCounts,
+      };
+    });
+  };
+
+  const handleToggleCriteria = (key: keyof CombinedRankCriteria) => {
+    setDraftCriteria((prev) => ({
+      ...prev,
+      customMaxFailCount: undefined,
+      selectedFailCounts: undefined,
+      [key]: !prev[key],
+    }));
+  };
+
+  const handleGeneratePreview = () => {
+    const resolvedMaxFail = resolvePublishMaxFailFromCriteria(draftCriteria);
+    setAppliedCriteria(draftCriteria);
+    setAppliedMaxFailCount(resolvedMaxFail);
+    showToast(
+      `তালিকা জেনারেট সম্পন্ন (${formatPublishRuleLabelBn(resolvedMaxFail)})। প্রিভিউ শিট আপডেট হয়েছে।`,
+      'success',
+    );
+  };
+
+  const handleGenerateAndPublish = () => {
+    const resolvedMaxFail = resolvePublishMaxFailFromCriteria(draftCriteria);
+    setAppliedCriteria(draftCriteria);
+    setAppliedMaxFailCount(resolvedMaxFail);
+    const updated = examService.publishExamResultByTitleOrId(
+      selectedExam,
+      true,
+      resolvedMaxFail,
+    );
+    if (updated) {
+      setExamPubState({
+        isPublished: true,
+        publishMaxFailCount: resolvedMaxFail,
+      });
+      showToast(
+        `ফলাফল জেনারেট ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`,
+        'success',
+      );
+    } else {
+      showToast('ফলাফল পাবলিশ করতে সমস্যা হয়েছে। অনুগ্রহ করে পরীক্ষা নির্বাচন করুন।', 'error');
+    }
+  };
+
+  const handleUnpublishExam = () => {
+    const updated = examService.publishExamResultByTitleOrId(selectedExam, false);
+    if (updated) {
+      setExamPubState((prev) => ({ ...prev, isPublished: false }));
+      showToast(`"${selectedExam}" পরীক্ষার অনলাইন ফলাফল অপ্রকাশিত করা হয়েছে।`, 'info');
+    }
   };
 
   const handleResetFilters = () => {
-    setCriteria(buildCriteriaForPreset('all'));
+    const allPreset = buildCriteriaForPreset('all');
+    setDraftCriteria(allPreset);
+    setAppliedCriteria(allPreset);
+    setAppliedMaxFailCount(null);
     setTopN('all');
     setSearchQuery('');
   };
@@ -416,15 +614,32 @@ export default function FreshRankBasedResultPage() {
     }
 
     const onlyPass =
-      criteria.includePass &&
-      !criteria.includeFail1 &&
-      !criteria.includeFail2 &&
-      !criteria.includeFail3 &&
-      !criteria.includeFail4Plus &&
-      !criteria.includeConsidered;
+      appliedCriteria.includePass &&
+      !appliedCriteria.includeFail1 &&
+      !appliedCriteria.includeFail2 &&
+      !appliedCriteria.includeFail3 &&
+      !appliedCriteria.includeFail4Plus &&
+      !appliedCriteria.includeConsidered;
     const onlyFail =
-      !criteria.includePass &&
-      (criteria.includeFail1 || criteria.includeFail2 || criteria.includeFail3 || criteria.includeFail4Plus);
+      !appliedCriteria.includePass &&
+      (appliedCriteria.includeFail1 ||
+        appliedCriteria.includeFail2 ||
+        appliedCriteria.includeFail3 ||
+        appliedCriteria.includeFail4Plus ||
+        (Array.isArray(appliedCriteria.selectedFailCounts) &&
+          appliedCriteria.selectedFailCounts.length > 0));
+    const customLimit =
+      typeof appliedCriteria.customMaxFailCount === 'number' &&
+      appliedCriteria.customMaxFailCount >= 1 &&
+      appliedCriteria.includePass
+        ? appliedCriteria.customMaxFailCount
+        : null;
+    const customSuffix =
+      customLimit !== null
+        ? isEn
+          ? ` · Pass + 1–${customLimit} Fail`
+          : ` · পাস + ১–${toBanglaDigits(customLimit)} ফেল`
+        : '';
     const topSuffix =
       topN !== 'all' ? (isEn ? ` · Top ${topN}` : ` · শীর্ষ ${toBanglaDigits(topN)}`) : '';
 
@@ -433,15 +648,15 @@ export default function FreshRankBasedResultPage() {
         ? `Class Merit List (${gradeShort} — ${scopeLabel}${topSuffix})`
         : onlyFail
           ? `Unsuccessful Students List (${gradeShort} — ${scopeLabel})`
-          : `Combined Result & Merit List (${gradeShort} — ${scopeLabel}${topSuffix})`
+          : `Combined Result & Merit List (${gradeShort} — ${scopeLabel}${customSuffix}${topSuffix})`
       : onlyPass
         ? `শ্রেণিভিত্তিক মেধা তালিকা (${gradeShort} শ্রেণি — ${scopeLabel}${topSuffix})`
         : onlyFail
           ? `অকৃতকার্য শিক্ষার্থীর তালিকা (${gradeShort} শ্রেণি — ${scopeLabel})`
-          : `সম্মিলিত ফলাফল ও মেধা তালিকা (${gradeShort} শ্রেণি — ${scopeLabel}${topSuffix})`;
+          : `সম্মিলিত ফলাফল ও মেধা তালিকা (${gradeShort} শ্রেণি — ${scopeLabel}${customSuffix}${topSuffix})`;
 
     return officeCopyMode ? `${baseTitle} ${isEn ? '[Office Copy]' : '[অফিস কপি]'}` : baseTitle;
-  }, [activeMainTab, docLang, split910ByGroup, selectedGrade, selectedGroup, selectedBranch, isClass9or10, criteria, topN, officeCopyMode]);
+  }, [activeMainTab, docLang, split910ByGroup, selectedGrade, selectedGroup, selectedBranch, isClass9or10, appliedCriteria, topN, officeCopyMode]);
 
   const handleExportExcel = async () => {
     try {
@@ -644,9 +859,21 @@ export default function FreshRankBasedResultPage() {
                 gradeStudentCounts={scopeSummary.byGrade}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
-                criteria={criteria}
-                onToggleCriteria={(k) => setCriteria((prev) => ({ ...prev, [k]: !prev[k] }))}
+                criteria={draftCriteria}
+                onToggleCriteria={handleToggleCriteria}
                 onApplyPreset={handleApplyPreset}
+                customFailInput={customFailInput}
+                onCustomFailInputChange={setCustomFailInput}
+                onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
+                onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
+                classSimulation={classSimulation}
+                schoolSimulation={schoolSimulation}
+                hasPendingGenerate={hasPendingGenerate}
+                isExamPublished={examPubState.isPublished}
+                publishedMaxFailCount={examPubState.publishMaxFailCount}
+                onGeneratePreview={handleGeneratePreview}
+                onGenerateAndPublish={handleGenerateAndPublish}
+                onUnpublishExam={handleUnpublishExam}
                 topN={topN}
                 onTopNChange={setTopN}
                 sortMode={sortMode}
@@ -715,9 +942,21 @@ export default function FreshRankBasedResultPage() {
               gradeStudentCounts={scopeSummary.byGrade}
               searchQuery={searchQuery}
               onSearchChange={setSearchQuery}
-              criteria={criteria}
-              onToggleCriteria={(k) => setCriteria((prev) => ({ ...prev, [k]: !prev[k] }))}
+              criteria={draftCriteria}
+              onToggleCriteria={handleToggleCriteria}
               onApplyPreset={handleApplyPreset}
+              customFailInput={customFailInput}
+              onCustomFailInputChange={setCustomFailInput}
+              onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
+              onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
+              classSimulation={classSimulation}
+              schoolSimulation={schoolSimulation}
+              hasPendingGenerate={hasPendingGenerate}
+              isExamPublished={examPubState.isPublished}
+              publishedMaxFailCount={examPubState.publishMaxFailCount}
+              onGeneratePreview={handleGeneratePreview}
+              onGenerateAndPublish={handleGenerateAndPublish}
+              onUnpublishExam={handleUnpublishExam}
               topN={topN}
               onTopNChange={setTopN}
               sortMode={sortMode}
