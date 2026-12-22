@@ -482,10 +482,39 @@ export function buildTabulationRow(
  * Priority: Final GPA -> GPA w/o 4th -> Total Obtained Marks -> Roll (asc).
  * Output preserves roll-ascending order for the Tabulation Register!
  */
-export function assignTabulationMeritPositions(rows: TabulationRow[]): TabulationRow[] {
+export function assignTabulationMeritPositions(
+  rows: TabulationRow[],
+  tieBreakerRules?: Array<{ key: string; enabled: boolean }>,
+): TabulationRow[] {
+  const activeRules =
+    tieBreakerRules && tieBreakerRules.length > 0
+      ? tieBreakerRules.filter((r) => r.enabled)
+      : null;
+
   const passed = rows
     .filter((r) => !r.hasFailed)
     .sort((a, b) => {
+      if (activeRules && activeRules.length > 0) {
+        for (const rule of activeRules) {
+          if (rule.key === 'gpa' && b.finalGPA !== a.finalGPA) {
+            return b.finalGPA - a.finalGPA;
+          }
+          if (rule.key === 'failedCount' && a.failedCount !== b.failedCount) {
+            return a.failedCount - b.failedCount;
+          }
+          if (rule.key === 'totalMarks' && b.totalObtained !== a.totalObtained) {
+            return b.totalObtained - a.totalObtained;
+          }
+          if (rule.key === 'gpaWithout4th' && b.gpaWithout4th !== a.gpaWithout4th) {
+            return b.gpaWithout4th - a.gpaWithout4th;
+          }
+          if (rule.key === 'roll') {
+            const diff = normalizeRankRollNumber(a.roll) - normalizeRankRollNumber(b.roll);
+            if (diff !== 0) return diff;
+          }
+        }
+        return normalizeRankRollNumber(a.roll) - normalizeRankRollNumber(b.roll);
+      }
       if (b.finalGPA !== a.finalGPA) return b.finalGPA - a.finalGPA;
       if (b.gpaWithout4th !== a.gpaWithout4th) return b.gpaWithout4th - a.gpaWithout4th;
       if (b.totalObtained !== a.totalObtained) return b.totalObtained - a.totalObtained;

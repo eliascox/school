@@ -17,6 +17,8 @@ const REDIRECT_ONLY_ROUTES = new Set([
   '/dashboard/academic',
   '/dashboard/hr',
   '/dashboard/students/print',
+  // Intentionally removed from sidebar menu per user request; route kept intact on disk
+  '/dashboard/exam/results',
 ]);
 
 function collectDashboardPageRoutes(rootDir: string, currentDir = rootDir): string[] {

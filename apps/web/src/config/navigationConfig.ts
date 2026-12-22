@@ -354,19 +354,6 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
             keywords: 'omr scanner mcq sheet bubble camera pdf উত্তরপত্র ওএমআর স্ক্যানার বহুনির্বাচনি',
           },
           {
-            id: 'exam_results_studio',
-            label: 'Result Analytics Studio',
-            labelBn: 'সমন্বিত ফলাফল স্টুডিও',
-            href: '/dashboard/exam/results',
-            icon: 'fileBarChart',
-            iconColor: 'text-indigo-600 dark:text-indigo-400',
-            badge: '9-in-1',
-            badgeBn: '৯-ইন-১',
-            badgeColor:
-              'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30',
-            keywords: 'result studio analytics transcript summary fail list ফলাফল স্টুডিও',
-          },
-          {
             id: 'exam_tabulation',
             label: 'Tabulation Sheet',
             labelBn: 'মাস্টার ট্যাবুলেশন শীট',
@@ -806,7 +793,7 @@ export const ADMIN_MOBILE_BOTTOM_TABS: MobileBottomTabConfig[] = [
   { id: 'mb_home', label: 'Home', labelBn: 'হোম', href: '/dashboard', icon: 'dashboard' },
   { id: 'mb_students', label: 'Students', labelBn: 'শিক্ষার্থী', href: '/dashboard/students', icon: 'users' },
   { id: 'mb_attendance', label: 'Attendance', labelBn: 'হাজিরা', href: '/dashboard/academic/attendance', icon: 'attendance' },
-  { id: 'mb_results', label: 'Results', labelBn: 'ফলাফল', href: '/dashboard/exam/results', icon: 'award' },
+  { id: 'mb_results', label: 'Results', labelBn: 'ফলাফল', href: '/dashboard/exam/tabulation', icon: 'award' },
   { id: 'mb_menu', label: 'Menu', labelBn: 'মেনু', icon: 'grid', action: 'openMenu' },
 ];
 

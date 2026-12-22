@@ -40,6 +40,7 @@ export interface TabulationSheetViewProps {
   docLang: TabulationDocLang;
   columns: TabulationColumnOptions;
   zoomPercent: number;
+  hideHeader?: boolean;
   onEnableSamplePreview: () => void;
 }
 
@@ -83,6 +84,7 @@ export function TabulationSheetView({
   docLang,
   columns,
   zoomPercent,
+  hideHeader = false,
   onEnableSamplePreview,
 }: TabulationSheetViewProps) {
   const header = getTabulationInstitutionHeader(settings, docLang);
@@ -142,37 +144,39 @@ export function TabulationSheetView({
       >
         {/* OFFICIAL BOARD-STYLE CENTERED HEADER (<div>, NEVER <header>) */}
         <div className="pb-1">
-          <div className="flex items-center justify-between gap-3">
-            <div className="w-12 h-12 shrink-0 flex items-center justify-center">
-              {settings?.schoolLogo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={settings.schoolLogo}
-                  alt="School Logo"
-                  className="w-11 h-11 object-contain"
-                />
-              ) : null}
-            </div>
-            <div className="text-center flex-1 min-w-0">
-              <div className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-tight uppercase">
-                {header.schoolName}
+          {!hideHeader && (
+            <div className="flex items-center justify-between gap-3">
+              <div className="w-12 h-12 shrink-0 flex items-center justify-center">
+                {settings?.schoolLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={settings.schoolLogo}
+                    alt="School Logo"
+                    className="w-11 h-11 object-contain"
+                  />
+                ) : null}
               </div>
-              {(header.address || header.metaLine) && (
-                <div className="text-[10.5px] font-semibold text-slate-600 mt-0.5">
-                  {[header.address, header.metaLine].filter(Boolean).join(' • ')}
+              <div className="text-center flex-1 min-w-0">
+                <div className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-tight uppercase">
+                  {header.schoolName}
                 </div>
-              )}
-              <div className="mt-1.5 flex items-center justify-center">
-                <span className="inline-block px-4 py-0.5 border border-slate-700 bg-white text-slate-950 font-black text-[11px] rounded-md tracking-wider uppercase shadow-2xs">
-                  {labels.sheetTitle}
-                </span>
+                {(header.address || header.metaLine) && (
+                  <div className="text-[10.5px] font-semibold text-slate-600 mt-0.5">
+                    {[header.address, header.metaLine].filter(Boolean).join(' • ')}
+                  </div>
+                )}
+                <div className="mt-1.5 flex items-center justify-center">
+                  <span className="inline-block px-4 py-0.5 border border-slate-700 bg-white text-slate-950 font-black text-[11px] rounded-md tracking-wider uppercase shadow-2xs">
+                    {labels.sheetTitle}
+                  </span>
+                </div>
+                <div className="text-[11px] font-extrabold text-slate-800 mt-1 tracking-wide">
+                  {formattedExam}
+                </div>
               </div>
-              <div className="text-[11px] font-extrabold text-slate-800 mt-1 tracking-wide">
-                {formattedExam}
-              </div>
+              <div className="w-12 shrink-0" />
             </div>
-            <div className="w-12 shrink-0" />
-          </div>
+          )}
 
           {/* COMPACT SUMMARY METADATA BAR (Matches reference board bar) */}
           <div className="mt-2.5 px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-md flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[10.5px] text-slate-800">

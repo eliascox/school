@@ -2,22 +2,37 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   Download,
   Eye,
+  EyeOff,
   FileText,
+  Languages,
+  ListOrdered,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
   Search,
+  Settings2,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { examService } from '@/services/examService';
+import { AppLanguage, languageService } from '@/services/languageService';
 import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
-import { resultService } from '@/services/resultService';
+import { PassEvaluationMode, resultService } from '@/services/resultService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import {
+  DEFAULT_TIE_BREAKER_RULES,
+  TieBreakerRule,
+  applySubjectOrder,
+  loadSubjectOrder,
+  loadTieBreakerRules,
+  saveSubjectOrder,
+  saveTieBreakerRules,
+} from '@/lib/resultAnalyticsEngine';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { RANK_GRADE_BN_MAP } from '@/lib/rankResultUtils';
 import {
@@ -46,6 +61,8 @@ import {
 } from '@/lib/tabulationStudioUtils';
 import { TabulationControlRail } from '@/components/exam/TabulationControlRail';
 import { TabulationSheetView } from '@/components/exam/TabulationSheetView';
+import { SubjectOrderModal, TieBreakerOrderModal } from '@/components/results/ResultConfigModals';
+import { showToast } from '@/components/ui/ToastProvider';
 
 type ToggleableColumnKey =
   | 'showCq'
@@ -82,6 +99,15 @@ export default function DynamicTabulationSheetPage() {
   // Print & Display Controls
   const [paperSize, setPaperSize] = useState<TabulationPaperSize>('a4');
   const [docLang, setDocLang] = useState<TabulationDocLang>('bn');
+  const [uiLang, setUiLang] = useState<AppLanguage>('bn');
+  const [passMode, setPassMode] = useState<PassEvaluationMode>('curriculum');
+  const [hideHeader, setHideHeader] = useState(false);
+  const [tieBreakers, setTieBreakers] = useState<TieBreakerRule[]>(DEFAULT_TIE_BREAKER_RULES);
+  const [subjectOrderCodes, setSubjectOrderCodes] = useState<string[]>([]);
+  const [showTieModal, setShowTieModal] = useState(false);
+  const [showSubjectOrderModal, setShowSubjectOrderModal] = useState(false);
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const settingsMenuRef = useRef<HTMLDivElement | null>(null);
   const [columns, setColumns] = useState<TabulationColumnOptions>(DEFAULT_TABULATION_COLUMNS);
   const [zoomPercent, setZoomPercent] = useState<number>(92);
   const [samplePreview, setSamplePreview] = useState(false);
@@ -92,6 +118,8 @@ export default function DynamicTabulationSheetPage() {
 
   useEffect(() => {
     setMounted(true);
+    setUiLang(languageService.getLanguage());
+    setTieBreakers(loadTieBreakerRules());
 
     const initialStudents = studentService.getAllStudents();
     setAllStudents(initialStudents);
@@ -127,13 +155,25 @@ export default function DynamicTabulationSheetPage() {
       if (next) setSchoolSettings(next);
     });
     const unsubExams = examService.subscribe(() => syncExams());
+    const unsubLang = languageService.subscribe((next) => setUiLang(next));
 
     return () => {
       unsubStudents();
       unsubSettings();
       unsubExams();
+      unsubLang();
     };
   }, []);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (settingsMenuRef.current && !settingsMenuRef.current.contains(e.target as Node)) {
+        setSettingsMenuOpen(false);
+      }
+    };
+    if (settingsMenuOpen) document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [settingsMenuOpen]);
 
   useEffect(() => {
     if (!examOptions.includes(selectedExam)) {
@@ -150,12 +190,27 @@ export default function DynamicTabulationSheetPage() {
   }, [selectedGrade, selectedSection, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
+  const effectiveGroup = isClass9or10 ? selectedGroup : 'সাধারণ';
   const scopeSummary = useMemo(() => summarizeAdmitScopes(allStudents), [allStudents]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    setSubjectOrderCodes(loadSubjectOrder(selectedGrade, effectiveGroup));
+  }, [mounted, selectedGrade, effectiveGroup]);
+
+  const rawCurriculumSubjects = useMemo(() => {
+    if (!mounted) return [];
+    return getActiveCurriculumSubjects(selectedGrade, effectiveGroup);
+  }, [mounted, selectedGrade, effectiveGroup]);
+
+  const orderedCurriculumSubjects = useMemo(
+    () => applySubjectOrder(rawCurriculumSubjects, subjectOrderCodes),
+    [rawCurriculumSubjects, subjectOrderCodes],
+  );
 
   const configuredSubjects: TabulationSubjectSpec[] = useMemo(() => {
     if (!mounted) return [];
-    const list = getActiveCurriculumSubjects(selectedGrade, isClass9or10 ? selectedGroup : 'সাধারণ');
-    return list.map(
+    return orderedCurriculumSubjects.map(
       (s: {
         code: string;
         name: string;
@@ -186,7 +241,7 @@ export default function DynamicTabulationSheetPage() {
         ),
       }),
     );
-  }, [mounted, selectedGrade, selectedGroup, isClass9or10]);
+  }, [mounted, orderedCurriculumSubjects]);
 
   const scopedStudents = useMemo(
     () =>
@@ -222,11 +277,12 @@ export default function DynamicTabulationSheetPage() {
         grade: selectedGrade,
         branch: branchArg,
         group: isClass9or10 ? st.groupBn : 'সাধারণ',
+        passMode,
       });
       return buildTabulationRow(st, evaluated, configuredSubjects);
     });
-    return assignTabulationMeritPositions(rawRows);
-  }, [mounted, scopedStudents, selectedExam, selectedGrade, isClass9or10, configuredSubjects]);
+    return assignTabulationMeritPositions(rawRows, tieBreakers);
+  }, [mounted, scopedStudents, selectedExam, selectedGrade, isClass9or10, configuredSubjects, passMode, tieBreakers]);
 
   // Apply Sample Preview when real class is empty
   const baseRows = useMemo(() => {
@@ -587,6 +643,117 @@ export default function DynamicTabulationSheetPage() {
                 </button>
               )}
 
+              {/* Settings & Options Dropdown (moved from Result Analytics Studio) */}
+              <div className="relative" ref={settingsMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setSettingsMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 shadow-2xs cursor-pointer whitespace-nowrap"
+                >
+                  <Settings2 size={13} className="text-indigo-600 dark:text-indigo-400" />
+                  <span>{uiLang === 'bn' ? 'সেটিংস ও অপশন' : 'Preferences'}</span>
+                  <ChevronDown
+                    size={12}
+                    className={`transition-transform ${settingsMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {settingsMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3.5 space-y-3 z-50">
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                        {uiLang === 'bn' ? 'পাস মূল্যায়ন নিয়ম' : 'Pass Evaluation Rule'}
+                      </div>
+                      <select
+                        value={passMode}
+                        onChange={(e) => setPassMode(e.target.value as PassEvaluationMode)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                      >
+                        <option value="curriculum">
+                          {uiLang === 'bn' ? 'পাঠ্যক্রম অনুযায়ী (স্মার্ট)' : 'Curriculum Default'}
+                        </option>
+                        <option value="total">
+                          {uiLang === 'bn' ? 'সর্বমোট ৩৩% পাস (সম্মিলিত)' : 'Total 33% Cumulative'}
+                        </option>
+                        <option value="part_by_part">
+                          {uiLang === 'bn' ? 'CQ/MCQ/PR আলাদা ৩৩% পাস' : 'Part-by-Part 33% Strict'}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next: AppLanguage = uiLang === 'bn' ? 'en' : 'bn';
+                          languageService.setLanguage(next);
+                          settingsService.updateSettings({ language: next });
+                          setDocLang(next);
+                          setSettingsMenuOpen(false);
+                        }}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Languages size={14} className="text-emerald-600" />
+                          {uiLang === 'bn' ? 'ইন্টারফেস ভাষা' : 'UI Language'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px]">
+                          {uiLang === 'bn' ? 'বাংলা → EN' : 'EN → বাংলা'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setHideHeader((v) => !v)}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {hideHeader ? (
+                            <Eye size={14} className="text-indigo-500" />
+                          ) : (
+                            <EyeOff size={14} className="text-slate-500" />
+                          )}
+                          {uiLang === 'bn' ? 'প্রিন্ট প্যাড হেডার' : 'Print Header'}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px]">
+                          {hideHeader
+                            ? uiLang === 'bn'
+                              ? 'লুকানো'
+                              : 'Hidden'
+                            : uiLang === 'bn'
+                              ? 'দৃশ্যমান'
+                              : 'Visible'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettingsMenuOpen(false);
+                          setShowSubjectOrderModal(true);
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <ListOrdered size={14} className="text-violet-500" />
+                        {uiLang === 'bn' ? 'বিষয়ের কলাম ক্রম সাজান' : 'Customize Subject Order'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSettingsMenuOpen(false);
+                          setShowTieModal(true);
+                        }}
+                        className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <SlidersHorizontal size={14} className="text-amber-500" />
+                        {uiLang === 'bn' ? 'মেধাক্রম টাই-ব্রেকার নিয়ম' : 'Tie-Breaker Ranking Rules'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Export & Print Buttons (Green Excel, Blue Word, Dark-Blue Print) */}
               <div className="flex items-center gap-1.5">
                 <button
@@ -648,10 +815,47 @@ export default function DynamicTabulationSheetPage() {
             docLang={docLang}
             columns={columns}
             zoomPercent={zoomPercent}
+            hideHeader={hideHeader}
             onEnableSamplePreview={() => setSamplePreview(true)}
           />
         </div>
       </div>
+
+      {/* Configuration Modals (Subject Order & Merit Tie-Breaker Priority) */}
+      <TieBreakerOrderModal
+        key={`tab_tie_${showTieModal}`}
+        isOpen={showTieModal}
+        initialRules={tieBreakers}
+        lang={uiLang}
+        onSave={(next) => {
+          setTieBreakers(next);
+          saveTieBreakerRules(next);
+          showToast(
+            uiLang === 'bn'
+              ? 'মেধাক্রম ও টাই-ব্রেকার নিয়ম সংরক্ষিত হয়েছে।'
+              : 'Tie-breaker priority updated.',
+            'success',
+          );
+        }}
+        onClose={() => setShowTieModal(false)}
+      />
+
+      <SubjectOrderModal
+        key={`tab_sub_${selectedGrade}_${effectiveGroup}_${showSubjectOrderModal}`}
+        isOpen={showSubjectOrderModal}
+        subjects={orderedCurriculumSubjects}
+        defaultSubjects={rawCurriculumSubjects}
+        lang={uiLang}
+        onSave={(codes) => {
+          setSubjectOrderCodes(codes);
+          saveSubjectOrder(selectedGrade, effectiveGroup, codes);
+          showToast(
+            uiLang === 'bn' ? 'বিষয়ের কলাম ক্রম সংরক্ষিত হয়েছে।' : 'Subject order updated.',
+            'success',
+          );
+        }}
+        onClose={() => setShowSubjectOrderModal(false)}
+      />
 
       {/* FLOATING BOTTOM-LEFT HIDE/SHOW PANEL PILL (Matches reference UX) */}
       <button
