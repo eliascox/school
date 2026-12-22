@@ -1244,23 +1244,23 @@ function MarksheetSheetCardInner({
             <div className="py-1 px-0.5 text-[10.5px] font-bold grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-1 sm:mr-[132px] print:mr-[132px] bg-transparent border-0">
               <div className="space-y-1">
                 <div className="flex items-baseline">
-                  <span className="w-[86px] text-slate-600 font-bold shrink-0">Student&apos;s Name</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[86px] text-[#000000] print:text-[#000000] font-bold shrink-0">Student&apos;s Name</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-black text-slate-950 text-[11.5px] truncate">{student.name}</span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[86px] text-slate-600 font-bold shrink-0">Father&apos;s Name</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[86px] text-[#000000] print:text-[#000000] font-bold shrink-0">Father&apos;s Name</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-bold text-slate-900 truncate">{student.fatherName || '—'}</span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[86px] text-slate-600 font-bold shrink-0">Mother&apos;s Name</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[86px] text-[#000000] print:text-[#000000] font-bold shrink-0">Mother&apos;s Name</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-bold text-slate-900 truncate">{student.motherName || '—'}</span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[86px] text-slate-600 font-bold shrink-0">Class</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[86px] text-[#000000] print:text-[#000000] font-bold shrink-0">Class</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-black text-slate-950">
                     {isClass9or10
                       ? formatGrade(student.grade, student.gradeBn)
@@ -1271,25 +1271,25 @@ function MarksheetSheetCardInner({
 
               <div className="space-y-1">
                 <div className="flex items-baseline">
-                  <span className="w-[78px] text-slate-600 font-bold shrink-0">Roll No.</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[78px] text-[#000000] print:text-[#000000] font-bold shrink-0">Roll No.</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-black text-slate-950 font-mono text-[11.5px]">
                     {toEnNumber(student.roll)}
                   </span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[78px] text-slate-600 font-bold shrink-0">Group</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[78px] text-[#000000] print:text-[#000000] font-bold shrink-0">Group</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-black text-slate-950">{translateGroup(student.group)}</span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[78px] text-slate-600 font-bold shrink-0">Session</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[78px] text-[#000000] print:text-[#000000] font-bold shrink-0">Session</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-bold text-slate-950 font-mono">{toEnNumber(student.session)}</span>
                 </div>
                 <div className="flex items-baseline">
-                  <span className="w-[78px] text-slate-600 font-bold shrink-0">Merit Pos.</span>
-                  <span className="mr-1.5 font-black text-slate-900">:</span>
+                  <span className="w-[78px] text-[#000000] print:text-[#000000] font-bold shrink-0">Merit Pos.</span>
+                  <span className="mr-1.5 font-black text-[#000000] print:text-[#000000]">:</span>
                   <span className="font-black" style={{ color: palette.accentText }}>
                     {meritFormatted}
                   </span>
