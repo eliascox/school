@@ -280,5 +280,18 @@ describe('unified Merit Ranking, Online Marksheet Switch & Class 6-8 Agriculture
         group: 'মানবিক',
       }),
     ).toBe(0);
+
+    // Toggling Online Marksheet by bilingual title works seamlessly while keeping class scope rules intact
+    examService.setOnlineMarksheetEnabledByTitleOrId('Annual Examination 2026', true);
+    expect(examService.isOnlineMarksheetEnabled('বার্ষিক পরীক্ষা ২০২৬')).toBe(true);
+    expect(
+      examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬', {
+        grade: '6th',
+        branchOrSection: 'A',
+        group: 'সাধারণ',
+      }),
+    ).toBe(5);
+    examService.setOnlineMarksheetEnabledByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', false);
+    expect(examService.isOnlineMarksheetEnabled('Annual Examination 2026')).toBe(false);
   });
 });

@@ -374,6 +374,28 @@ export default function DynamicTabulationSheetPage() {
 
   const summary = useMemo(() => computeTabulationSummary(displayedRows), [displayedRows]);
 
+  const isOnlineMarksheetOn = useMemo(() => {
+    if (!mounted) return false;
+    void examSetupVersion;
+    return examService.isOnlineMarksheetEnabled(selectedExam);
+  }, [mounted, selectedExam, examSetupVersion]);
+
+  const handleToggleOnlineMarksheet = () => {
+    const next = !isOnlineMarksheetOn;
+    examService.setOnlineMarksheetEnabledByTitleOrId(selectedExam, next);
+    setExamSetupVersion((v) => v + 1);
+    showToast(
+      next
+        ? uiLang === 'bn'
+          ? 'অনলাইন অফিশিয়াল মার্কশিট চালু (ON) করা হয়েছে।'
+          : 'Online official marksheet enabled (ON).'
+        : uiLang === 'bn'
+          ? 'অনলাইন অফিশিয়াল মার্কশিট বন্ধ (OFF — শুধু সামারি) করা হয়েছে।'
+          : 'Online official marksheet disabled (OFF — summary only).',
+      'info',
+    );
+  };
+
   const handleToggleColumn = (key: ToggleableColumnKey) => {
     setColumns((prev) => ({ ...prev, [key]: !prev[key] }));
   };
@@ -844,6 +866,48 @@ export default function DynamicTabulationSheetPage() {
 
                       <button
                         type="button"
+                        onClick={() => handleToggleColumn('showGradePoint')}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <span>
+                          {uiLang === 'bn'
+                            ? 'গ্রেড ও পয়েন্ট সাব-লেবেল'
+                            : 'Subject Grade & Point'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                            columns.showGradePoint
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {columns.showGradePoint ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleColumn('show4thSubject')}
+                        className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                      >
+                        <span>
+                          {uiLang === 'bn'
+                            ? '৪র্থ বিষয় ছাড়া GPA কলাম'
+                            : 'GPA Excl. 4th Subject'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                            columns.show4thSubject
+                              ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                          }`}
+                        >
+                          {columns.show4thSubject ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => {
                           setSettingsMenuOpen(false);
                           setShowTieModal(true);
@@ -853,6 +917,42 @@ export default function DynamicTabulationSheetPage() {
                         <SlidersHorizontal size={14} className="text-amber-500" />
                         {uiLang === 'bn' ? 'মেধাক্রম টাই-ব্রেকার নিয়ম' : 'Tie-Breaker Ranking Rules'}
                       </button>
+
+                      <div className="pt-1.5 mt-1 border-t border-slate-100 dark:border-slate-800">
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isOnlineMarksheetOn}
+                          onClick={handleToggleOnlineMarksheet}
+                          className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        >
+                          <span className="text-left">
+                            <span className="block">
+                              {uiLang === 'bn'
+                                ? 'অনলাইন অফিশিয়াল মার্কশিট'
+                                : 'Online Official Marksheet'}
+                            </span>
+                            <span className="block text-[10px] font-semibold text-slate-400">
+                              {isOnlineMarksheetOn
+                                ? uiLang === 'bn'
+                                  ? 'সামারি + A4 মার্কশিট'
+                                  : 'Summary + A4 Marksheet'
+                                : uiLang === 'bn'
+                                  ? 'শুধু মোবাইল সামারি'
+                                  : 'Mobile Summary Only'}
+                            </span>
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${
+                              isOnlineMarksheetOn
+                                ? 'bg-[#0B5D3B] text-white'
+                                : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {isOnlineMarksheetOn ? 'ON' : 'OFF'}
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}

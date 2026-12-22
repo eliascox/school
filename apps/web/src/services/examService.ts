@@ -837,6 +837,30 @@ class ExamService {
   }
 
   /**
+   * Toggle whether public /result renders the Official A4 Marksheet or only the mobile summary,
+   * resolving by either exam ID or bilingual title (auto-creating if only a fallback title existed).
+   */
+  public setOnlineMarksheetEnabledByTitleOrId(
+    examTitleOrId: string,
+    enabled: boolean,
+  ): ExamItem | null {
+    const cleanTitle = String(examTitleOrId || '').trim();
+    if (!cleanTitle) return null;
+    let target = this.findExamByTitleOrId(cleanTitle);
+    if (!target) {
+      target = this.addExam({
+        title: cleanTitle,
+        isActive: true,
+        isPublished: false,
+        showOnlineMarksheet: enabled,
+      });
+      return target;
+    }
+    this.setOnlineMarksheetEnabled(target.id, enabled);
+    return this.findExamByTitleOrId(target.id) || target;
+  }
+
+  /**
    * Returns ordered student IDs granted Special Approval for a given exam & class scope.
    * Reads synced `ExamItem.specialConsideredMap` first, falling back to legacy localStorage keys.
    */

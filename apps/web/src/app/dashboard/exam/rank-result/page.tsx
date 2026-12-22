@@ -101,11 +101,13 @@ export default function FreshRankBasedResultPage() {
     publishMaxFailCount: number | null;
     hasScopeOverride: boolean;
     isScopeRankPrepared: boolean;
+    showOnlineMarksheet: boolean;
   }>({
     isPublished: false,
     publishMaxFailCount: null,
     hasScopeOverride: false,
     isScopeRankPrepared: false,
+    showOnlineMarksheet: false,
   });
   const [topN, setTopN] = useState<RankTopNLimit>('all');
   const [sortMode, setSortMode] = useState<RankSortMode>('merit');
@@ -223,6 +225,7 @@ export default function FreshRankBasedResultPage() {
           selectedExam,
           currentScopeSelector,
         ),
+        showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
       });
     };
     loadApprovedAndPub();
@@ -591,6 +594,7 @@ export default function FreshRankBasedResultPage() {
       publishMaxFailCount: resolvedMaxFail,
       hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
       isScopeRankPrepared: true,
+      showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
     });
     showToast(
       applyToAllClasses
@@ -619,6 +623,7 @@ export default function FreshRankBasedResultPage() {
         publishMaxFailCount: resolvedMaxFail,
         hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
         isScopeRankPrepared: true,
+        showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
       });
       showToast(
         applyToAllClasses
@@ -646,9 +651,21 @@ export default function FreshRankBasedResultPage() {
       publishMaxFailCount: inheritedRule,
       hasScopeOverride: false,
       isScopeRankPrepared: examService.isScopeRankPrepared(selectedExam, currentScopeSelector),
+      showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
     });
     showToast(
       `${activeScopeLabelBn}-এর আলাদা ফেল-সীমা সরিয়ে সাধারণ নিয়মে (${formatPublishRuleLabelBn(inheritedRule)}) ফেরানো হয়েছে।`,
+      'info',
+    );
+  };
+
+  const handleToggleOnlineMarksheet = (nextEnabled: boolean) => {
+    examService.setOnlineMarksheetEnabledByTitleOrId(selectedExam, nextEnabled);
+    setExamPubState((prev) => ({ ...prev, showOnlineMarksheet: nextEnabled }));
+    showToast(
+      nextEnabled
+        ? 'অনলাইন অফিশিয়াল মার্কশিট চালু (ON) করা হয়েছে।'
+        : 'অনলাইন অফিশিয়াল মার্কশিট বন্ধ (OFF — শুধু মোবাইল সামারি) করা হয়েছে।',
       'info',
     );
   };
@@ -958,6 +975,8 @@ export default function FreshRankBasedResultPage() {
                 applyToAllClasses={applyToAllClasses}
                 onApplyToAllClassesChange={setApplyToAllClasses}
                 onResetScopeOverride={handleResetScopeOverride}
+                showOnlineMarksheet={examPubState.showOnlineMarksheet}
+                onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
                 onGeneratePreview={handleGeneratePreview}
                 onGenerateAndPublish={handleGenerateAndPublish}
                 onUnpublishExam={handleUnpublishExam}
@@ -1047,6 +1066,8 @@ export default function FreshRankBasedResultPage() {
               applyToAllClasses={applyToAllClasses}
               onApplyToAllClassesChange={setApplyToAllClasses}
               onResetScopeOverride={handleResetScopeOverride}
+              showOnlineMarksheet={examPubState.showOnlineMarksheet}
+              onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
               onGeneratePreview={handleGeneratePreview}
               onGenerateAndPublish={handleGenerateAndPublish}
               onUnpublishExam={handleUnpublishExam}

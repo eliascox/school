@@ -91,6 +91,8 @@ export interface RankResultControlRailProps {
   applyToAllClasses: boolean;
   onApplyToAllClassesChange: (all: boolean) => void;
   onResetScopeOverride: () => void;
+  showOnlineMarksheet: boolean;
+  onToggleOnlineMarksheet: (enabled: boolean) => void;
   onGeneratePreview: () => void;
   onGenerateAndPublish: () => void;
   onUnpublishExam: () => void;
@@ -148,6 +150,8 @@ export function RankResultControlRail({
   applyToAllClasses,
   onApplyToAllClassesChange,
   onResetScopeOverride,
+  showOnlineMarksheet,
+  onToggleOnlineMarksheet,
   onGeneratePreview,
   onGenerateAndPublish,
   onUnpublishExam,
@@ -801,6 +805,38 @@ export function RankResultControlRail({
                 অনলাইন ফলাফল অপ্রকাশিত করুন
               </button>
             )}
+
+            {/* Consolidated Online Official Marksheet Switch (ON = Summary + A4 Marksheet; OFF = Summary Only) */}
+            <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="text-[10.5px] font-extrabold text-slate-700 dark:text-slate-200 block truncate">
+                  অনলাইন অফিশিয়াল মার্কশিট
+                </span>
+                <span className="text-[9.5px] font-semibold text-slate-500 dark:text-slate-400 block truncate">
+                  {showOnlineMarksheet
+                    ? 'চালু (সামারি + A4 মার্কশিট)'
+                    : 'বন্ধ (মোবাইল সামারি শুধু)'}
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showOnlineMarksheet}
+                onClick={() => onToggleOnlineMarksheet(!showOnlineMarksheet)}
+                className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold border transition cursor-pointer shrink-0 inline-flex items-center gap-1.5 ${
+                  showOnlineMarksheet
+                    ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    showOnlineMarksheet ? 'bg-white' : 'bg-slate-400'
+                  }`}
+                />
+                <span>{showOnlineMarksheet ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Top-N Filter Pills */}
