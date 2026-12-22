@@ -121,6 +121,45 @@ export function LandingAchieversTab({
           </div>
         </div>
 
+        {/* Auto-Sync Best Students From Published Exam Results Toggle */}
+        <div className="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-4 flex-wrap">
+          <div className="space-y-0.5">
+            <h4 className="text-xs font-black text-emerald-950 dark:text-emerald-200">
+              প্রকাশিত ফলাফল থেকে অটো-সিঙ্ক (নাম ও জিপিএ)
+            </h4>
+            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300">
+              চালু (ON) থাকলে সর্বশেষ প্রকাশিত পরীক্ষার প্রকৃত মেধাতালিকা থেকে প্রতিটি শ্রেণির সেরা শিক্ষার্থীর নাম ও জিপিএ স্বয়ংক্রিয়ভাবে ল্যান্ডিং পেজে দেখানো হবে।
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={config.achievers.autoSyncFromResults !== false}
+            onClick={() => {
+              const nextAuto = config.achievers.autoSyncFromResults === false;
+              handleUpdateConfig({
+                ...config,
+                achievers: {
+                  ...config.achievers,
+                  autoSyncFromResults: nextAuto,
+                },
+              });
+              showToast(
+                nextAuto
+                  ? 'সেরা শিক্ষার্থী অটো-সিঙ্ক চালু (ON) করা হয়েছে।'
+                  : 'অটো-সিঙ্ক বন্ধ (OFF) — এখন ম্যানুয়াল তালিকা দেখানো হবে।',
+              );
+            }}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-black transition cursor-pointer shrink-0 ${
+              config.achievers.autoSyncFromResults !== false
+                ? 'bg-[#0B5D3B] text-white'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {config.achievers.autoSyncFromResults !== false ? 'অটো-সিঙ্ক: ON' : 'অটো-সিঙ্ক: OFF'}
+          </button>
+        </div>
+
         {/* Image Dimension Guidelines Banner for Achievers */}
         <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-50 dark:from-amber-950/30 dark:to-yellow-950/30 border border-amber-200 dark:border-amber-800/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">

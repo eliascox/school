@@ -30,6 +30,8 @@ import {
 } from '@/services/settingsService';
 import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { examService, ExamItem } from '@/services/examService';
+import { studentService } from '@/services/studentService';
+import { invalidateMarkStorageCache } from '@/lib/markStorageUtils';
 import {
   MarksheetSheetCard,
   MARKSHEET_A4_PRINT_STYLES,
@@ -205,6 +207,9 @@ export default function AcademicMarksheetPage() {
     }
 
     const unsubSettings = settingsService.subscribe((s) => setSettings(s));
+    const unsubStudents = studentService.subscribe(() => {
+      setExamsVersion((v) => v + 1);
+    });
     const unsubExams = examService.subscribe(() => {
       const snap = getSyncedExamSetup();
       setSelectedExam((prev) =>
@@ -214,10 +219,30 @@ export default function AcademicMarksheetPage() {
       );
       setExamsVersion((v) => v + 1);
     });
+    const onWorkspaceOrMarksSync = (e?: Event) => {
+      if (
+        !e ||
+        !(e instanceof StorageEvent) ||
+        !e.key ||
+        e.key.startsWith('sms_marks_') ||
+        e.key.startsWith('sms_special_considered_') ||
+        e.key === 'sms_exam_setup' ||
+        e.key === 'sms_students' ||
+        e.key === 'sms_uploaded_students'
+      ) {
+        invalidateMarkStorageCache();
+        setExamsVersion((v) => v + 1);
+      }
+    };
+    window.addEventListener('sms_workspace_synced', onWorkspaceOrMarksSync);
+    window.addEventListener('storage', onWorkspaceOrMarksSync);
     return () => {
       active = false;
       unsubSettings();
+      unsubStudents();
       unsubExams();
+      window.removeEventListener('sms_workspace_synced', onWorkspaceOrMarksSync);
+      window.removeEventListener('storage', onWorkspaceOrMarksSync);
     };
   }, []);
 

@@ -216,6 +216,18 @@ export default function PublicSchoolHomePage() {
       setStudents(allStudents);
       setTotalStudents(allStudents.length);
     });
+    let unsubLandingCloud: (() => void) | null = null;
+    if (typeof window !== 'undefined' && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      import('@/services/firebaseSyncService')
+        .then(({ firebaseSyncService }) => {
+          if (!active) return;
+          unsubLandingCloud = firebaseSyncService.subscribeLandingPageCloud((liveData) => {
+            if (!active) return;
+            applyCloudData(liveData as Parameters<typeof applyCloudData>[0]);
+          });
+        })
+        .catch(() => {});
+    }
 
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', loadData);
@@ -228,6 +240,7 @@ export default function PublicSchoolHomePage() {
       unsubLanding();
       unsubNotices();
       unsubStudents();
+      if (unsubLandingCloud) unsubLandingCloud();
       if (typeof window !== 'undefined') {
         window.removeEventListener('storage', loadData);
         window.removeEventListener('focus', onVisibilityOrFocus);

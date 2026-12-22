@@ -142,6 +142,8 @@ export interface AchieversConfig {
   title: string;
   subtitle: string;
   viewAllLink: string;
+  /** When true (default), auto-syncs Name & GPA live from the published exam results. */
+  autoSyncFromResults?: boolean;
   students: AchieverStudent[];
 }
 

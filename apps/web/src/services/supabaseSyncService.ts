@@ -50,6 +50,7 @@ import {
   safeFirestoreStorageDocId,
   shouldApplyCloudMark,
 } from '../lib/markSyncUtils';
+import { invalidateMarkStorageCache } from '../lib/markStorageUtils';
 import {
   CLOUD_SYNC_SCHEMA_VERSION,
   hasHydratedLocalWorkspace,
@@ -487,6 +488,7 @@ class SupabaseSyncService {
   private publicLandingSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
   private financeSyncTimer: ReturnType<typeof setTimeout> | null = null;
   private routineSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private realtimeBootstrapTimer: ReturnType<typeof setTimeout> | null = null;
   private onlineReconnectCleanup: (() => void) | null = null;
   private visibilitySyncCleanup: (() => void) | null = null;
   private lastVisibilityBootstrapAt = 0;
@@ -1100,6 +1102,7 @@ class SupabaseSyncService {
       }
     }
     if (cloudSavedAt) SupabaseSyncService.stampMarkKeysSaved([key], cloudSavedAt);
+    invalidateMarkStorageCache();
     return 'applied';
   }
 
@@ -2124,21 +2127,36 @@ class SupabaseSyncService {
     const client = getSupabaseBrowserClient();
     if (!client || typeof window === 'undefined') return () => {};
 
+    let landingPullTimer: ReturnType<typeof setTimeout> | null = null;
     const pullLatest = async () => {
       const overview = await this.fetchLandingPageCloudData();
       if (overview && Object.keys(overview).length > 0) {
         callback(overview);
       }
     };
+    const schedulePullLatest = () => {
+      if (landingPullTimer) clearTimeout(landingPullTimer);
+      landingPullTimer = setTimeout(() => {
+        landingPullTimer = null;
+        void pullLatest();
+      }, 900);
+    };
 
     this.landingRealtimeChannel = client
       .channel('sms_landing_public_live')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, () => void pullLatest())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'landing_page' }, () => void pullLatest())
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, () => void pullLatest())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, schedulePullLatest)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'landing_page' }, schedulePullLatest)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, schedulePullLatest)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, schedulePullLatest)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'academic_data' }, schedulePullLatest)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_marks' }, schedulePullLatest)
       .subscribe();
 
     return () => {
+      if (landingPullTimer) {
+        clearTimeout(landingPullTimer);
+        landingPullTimer = null;
+      }
       if (this.landingRealtimeChannel) {
         void client.removeChannel(this.landingRealtimeChannel);
         this.landingRealtimeChannel = null;
@@ -2693,6 +2711,19 @@ class SupabaseSyncService {
         void this.syncSettingsToCloud(settingsService.getSettings()).catch(() => {});
       }
 
+      const scheduleDebouncedWorkspaceBootstrap = (collection: string) => {
+        if (!navigator.onLine) return;
+        if (this.realtimeBootstrapTimer) clearTimeout(this.realtimeBootstrapTimer);
+        this.realtimeBootstrapTimer = setTimeout(() => {
+          this.realtimeBootstrapTimer = null;
+          void this.tryPullWorkspaceFromServerBootstrap()
+            .then((ok) => {
+              if (ok) this.recordLiveSyncTouch(collection, 1);
+            })
+            .catch(() => {});
+        }, 700);
+      };
+
       this.liveRealtimeChannel = client
         .channel('sms_workspace_live_sync')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'settings' }, (payload) => {
@@ -2728,8 +2759,64 @@ class SupabaseSyncService {
             }
           });
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => {
+          scheduleDebouncedWorkspaceBootstrap('students');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_marks' }, (payload) => {
+          const newRow = payload.new && typeof payload.new === 'object'
+            ? (payload.new as Record<string, any>)
+            : null;
+          if (newRow) {
+            const decoded = decodeSupabaseRow(newRow);
+            if (decoded?.storageKey && typeof decoded?.value === 'string') {
+              const status = this.applyCloudMarkDoc(decoded);
+              if (status === 'applied') {
+                this.recordLiveSyncTouch('exam_marks', 1);
+                try {
+                  window.dispatchEvent(new Event('storage'));
+                  window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'exam_marks' } }));
+                } catch {}
+                return;
+              }
+            }
+          }
+          scheduleDebouncedWorkspaceBootstrap('exam_marks');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'academic_data' }, (payload) => {
+          const row = payload.new && typeof payload.new === 'object'
+            ? (payload.new as Record<string, any>)
+            : null;
+          if (row?.id === 'exam_setup') {
+            const decoded = decodeSupabaseRow(row);
+            if (Array.isArray(decoded.exams) && decoded.exams.length > 0) {
+              if (this.writeLocalIfChanged('sms_exam_setup', JSON.stringify(decoded.exams))) {
+                window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: decoded.exams }));
+                window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'exam_setup' } }));
+                this.recordLiveSyncTouch('exam_setup', decoded.exams.length);
+              }
+              return;
+            }
+          }
+          if (row?.id === 'curriculum_subjects') {
+            const decoded = decodeSupabaseRow(row);
+            if (Array.isArray(decoded.subjects) && decoded.subjects.length > 0) {
+              if (this.writeLocalIfChanged('sms_curriculum_subjects', JSON.stringify(decoded.subjects))) {
+                window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'curriculum_subjects' } }));
+                this.recordLiveSyncTouch('curriculum_subjects', decoded.subjects.length);
+              }
+              return;
+            }
+          }
+          scheduleDebouncedWorkspaceBootstrap('academic_data');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records' }, () => {
+          scheduleDebouncedWorkspaceBootstrap('attendance_records');
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'teachers' }, () => {
+          scheduleDebouncedWorkspaceBootstrap('teachers');
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teacher_leaves' }, () => {
-          void this.tryPullWorkspaceFromServerBootstrap().catch(() => {});
+          scheduleDebouncedWorkspaceBootstrap('teacher_leaves');
         })
         .subscribe();
 
@@ -2769,6 +2856,10 @@ class SupabaseSyncService {
 
   public stopLiveWorkspaceSync(): void {
     this.liveWorkspaceActive = false;
+    if (this.realtimeBootstrapTimer) {
+      clearTimeout(this.realtimeBootstrapTimer);
+      this.realtimeBootstrapTimer = null;
+    }
     const client = getSupabaseBrowserClient();
     if (this.liveRealtimeChannel && client) {
       void client.removeChannel(this.liveRealtimeChannel);

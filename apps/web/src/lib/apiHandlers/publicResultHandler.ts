@@ -127,6 +127,10 @@ function setCachedCohortMerit(key: string, entry: CachedCohortMerit): void {
   cohortMeritCache.set(key, entry);
 }
 
+export function invalidatePublicResultMeritCache(): void {
+  cohortMeritCache.clear();
+}
+
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
 }

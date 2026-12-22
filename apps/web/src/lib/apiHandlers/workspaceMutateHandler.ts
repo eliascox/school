@@ -12,7 +12,29 @@ import {
   isSupabaseAdminConfigured,
   offloadPayloadAssetsToStorageAdmin,
 } from '@/lib/supabaseServerAdmin';
+import { invalidatePublicResultMeritCache } from '@/lib/apiHandlers/publicResultHandler';
+import { invalidatePublicBestStudentsCache } from '@/lib/apiHandlers/publicSchoolDataHandler';
 import { supabaseConfig } from '@/lib/supabaseClient';
+
+const PUBLIC_CACHE_SENSITIVE_COLLECTIONS = new Set([
+  'exam_marks',
+  'students',
+  'academic_data',
+  'exam_setup',
+  'curriculum_subjects',
+  'settings',
+  'landing_page',
+  'notices',
+  'teachers',
+  'classes',
+]);
+
+function invalidateAffectedPublicCaches(collection: string): void {
+  if (PUBLIC_CACHE_SENSITIVE_COLLECTIONS.has(collection)) {
+    invalidatePublicResultMeritCache();
+    invalidatePublicBestStudentsCache();
+  }
+}
 
 const ADMIN_ALL_COLLECTIONS = new Set([
   'settings',
@@ -238,6 +260,7 @@ export async function POST(req: NextRequest) {
       }
 
       const batchRes = await commitFirestoreBatchAdmin(batchOps);
+      if (batchRes.ok) invalidateAffectedPublicCaches(collection);
       return NextResponse.json(
         {
           success: batchRes.ok,
@@ -285,6 +308,7 @@ export async function POST(req: NextRequest) {
       }
 
       const delRes = await commitFirestoreBatchAdmin(deleteOps);
+      if (delRes.ok) invalidateAffectedPublicCaches(collection);
       return NextResponse.json(
         {
           success: delRes.ok,
@@ -322,6 +346,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'delete') {
       const ok = await deleteFirestoreDocumentAdmin(collection, docId);
+      if (ok) invalidateAffectedPublicCaches(collection);
       return NextResponse.json({ success: ok }, { status: ok ? 200 : 502, headers: cors });
     }
 
@@ -339,6 +364,7 @@ export async function POST(req: NextRequest) {
       action === 'set' || body.replace
         ? await setFirestoreDocumentAdmin(collection, docId, payload)
         : await patchFirestoreDocumentAdmin(collection, docId, payload);
+    if (ok) invalidateAffectedPublicCaches(collection);
 
     return NextResponse.json({ success: ok }, { status: ok ? 200 : 502, headers: cors });
   } catch {

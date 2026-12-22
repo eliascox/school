@@ -66,6 +66,10 @@ let cachedBestStudentsEntry: {
   items: AutoSyncedBestStudent[];
 } | null = null;
 
+export function invalidatePublicBestStudentsCache(): void {
+  cachedBestStudentsEntry = null;
+}
+
 function isQuotaError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const e = err as { status?: unknown; code?: unknown; name?: unknown };
@@ -294,7 +298,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           ...cors,
-          'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600',
+          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
         },
       }
     );

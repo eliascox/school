@@ -72,8 +72,9 @@ export default function PublicBestStudentsSection({
     serverBestStudents && serverBestStudents.length > 0
       ? serverBestStudents
       : localComputedBest;
+  const shouldPreferAutoSync = achieversConfig?.autoSyncFromResults !== false;
 
-  const bestStudents: BestStudent[] =
+  const mappedManualStudents: BestStudent[] =
     configuredAchievers && configuredAchievers.length > 0
       ? configuredAchievers.map((st, i) => {
           const cleanGpa = String(st.gpa || '').trim();
@@ -95,7 +96,14 @@ export default function PublicBestStudentsSection({
             quote: 'নিয়মিত অধ্যাবসায় ও শিক্ষকদের সঠিক দিকনির্দেশনাই পরীক্ষায় ভালো ফলাফলের মূল চাবিকাঠি।',
           };
         })
-      : autoSyncedStudents;
+      : [];
+
+  const bestStudents: BestStudent[] =
+    shouldPreferAutoSync && autoSyncedStudents.length > 0
+      ? autoSyncedStudents
+      : mappedManualStudents.length > 0
+        ? mappedManualStudents
+        : autoSyncedStudents;
 
   const sectionTitle = achieversConfig?.title || 'সেরা ছাত্র/ছাত্রী';
   const sectionSubtitle =
