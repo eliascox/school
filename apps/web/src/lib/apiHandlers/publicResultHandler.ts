@@ -104,6 +104,7 @@ interface CachedCohortMerit {
   cachedAtMs: number;
   ranked: ReturnType<typeof computeUnifiedMeritRanking>;
   totalCohort: number;
+  hasAnyMissingInCohort: boolean;
 }
 
 const cohortMeritCache = new Map<string, CachedCohortMerit>();
@@ -480,16 +481,19 @@ export async function POST(req: NextRequest) {
     let meritPosition: number | null = null;
     let meritTier: string = 'withheld';
     let totalCohort = cohortStudents.length;
+    let hasAnyMissingInCohort = false;
 
     if (cachedMerit) {
       meritPosition = cachedMerit.ranked.meritById.get(studentId) ?? null;
       meritTier = cachedMerit.ranked.tierById.get(studentId) ?? 'withheld';
       totalCohort = cachedMerit.totalCohort;
+      hasAnyMissingInCohort = cachedMerit.hasAnyMissingInCohort;
     } else {
       const computed = runWithInMemoryCurriculum(
         rawCurriculumList,
         () =>
           runWithInMemoryMarkStorage(cohortMarksMap, () => {
+            let cohortHasMissing = false;
             const evaluatedInputs = cohortStudents.map((st) => {
               const stId = String(st.id || '');
               const res = resultService.calculateStudentResult({
@@ -506,6 +510,9 @@ export async function POST(req: NextRequest) {
                 branch: canonicalBranch,
                 group: isClass9or10 ? groupBn : 'সাধারণ',
               });
+              if (res?.hasMissingMarks) {
+                cohortHasMissing = true;
+              }
               return {
                 id: stId,
                 roll: String(st.roll || ''),
@@ -526,6 +533,7 @@ export async function POST(req: NextRequest) {
             return {
               ranked,
               totalCohort: evaluatedInputs.length,
+              cohortHasMissing,
             };
           }),
       );
@@ -534,11 +542,25 @@ export async function POST(req: NextRequest) {
           cachedAtMs: Date.now(),
           ranked: computed.ranked,
           totalCohort: computed.totalCohort,
+          hasAnyMissingInCohort: computed.cohortHasMissing,
         });
       }
       meritPosition = computed.ranked.meritById.get(studentId) ?? null;
       meritTier = computed.ranked.tierById.get(studentId) ?? 'withheld';
       totalCohort = computed.totalCohort;
+      hasAnyMissingInCohort = computed.cohortHasMissing;
+    }
+
+    // Server defense-in-depth: never expose public results while 'M' (Missing Script) exists in the cohort!
+    if (hasAnyMissingInCohort) {
+      return NextResponse.json(
+        {
+          success: true,
+          published: false,
+          exams,
+        },
+        { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+      );
     }
 
     const showOnlineMarksheet = Boolean(matchedExam?.showOnlineMarksheet);

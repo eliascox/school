@@ -1858,19 +1858,23 @@ function ResultSearchContent() {
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
                             <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold">
                               {isBn ? 'মোট:' : 'Total:'}{' '}
-                              {formatPortalNumber(sub.totalMarks, lang)}/{formatPortalNumber(sub.fullMarks, lang)}
+                              {sub.totalStatus === 'A'
+                                ? 'A'
+                                : sub.totalStatus === 'M'
+                                  ? 'M'
+                                  : formatPortalNumber(sub.totalMarks, lang)}/{formatPortalNumber(sub.fullMarks, lang)}
                             </span>
                             <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                              CQ: {formatPortalNumber(sub.cq, lang)}
+                              CQ: {sub.cqStatus || formatPortalNumber(sub.cq, lang)}
                             </span>
                             {showPortalMcqCol && (
                               <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                                MCQ: {formatPortalNumber(sub.mcq, lang)}
+                                MCQ: {sub.mcqStatus || formatPortalNumber(sub.mcq, lang)}
                               </span>
                             )}
                             {showPortalPracCol && (
                               <span className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700">
-                                {isBn ? 'ব্যব.' : 'Prac'}: {formatPortalNumber(sub.practical, lang)}
+                                {isBn ? 'ব্যব.' : 'Prac'}: {sub.practicalStatus || sub.caStatus || formatPortalNumber(sub.practical, lang)}
                               </span>
                             )}
                           </div>
@@ -2033,21 +2037,25 @@ function ResultSearchContent() {
                             <td className="py-3 px-3 text-center tabular-nums font-medium text-slate-500 dark:text-slate-400">
                               {formatPortalNumber(sub.fullMarks, lang)}
                             </td>
-                            <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                              {formatPortalNumber(sub.cq, lang)}
+                            <td className={`py-3 px-3 text-center tabular-nums font-semibold ${sub.cqStatus === 'M' ? 'text-rose-600 font-black' : sub.cqStatus === 'A' ? 'text-amber-700 font-black' : 'text-slate-700 dark:text-slate-200'}`}>
+                              {sub.cqStatus || formatPortalNumber(sub.cq, lang)}
                             </td>
                             {showPortalMcqCol && (
-                              <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                                {formatPortalNumber(sub.mcq, lang)}
+                              <td className={`py-3 px-3 text-center tabular-nums font-semibold ${sub.mcqStatus === 'M' ? 'text-rose-600 font-black' : sub.mcqStatus === 'A' ? 'text-amber-700 font-black' : 'text-slate-700 dark:text-slate-200'}`}>
+                                {sub.mcqStatus || formatPortalNumber(sub.mcq, lang)}
                               </td>
                             )}
                             {showPortalPracCol && (
-                              <td className="py-3 px-3 text-center tabular-nums font-semibold text-slate-700 dark:text-slate-200">
-                                {formatPortalNumber(sub.practical, lang)}
+                              <td className={`py-3 px-3 text-center tabular-nums font-semibold ${(sub.practicalStatus || sub.caStatus) === 'M' ? 'text-rose-600 font-black' : (sub.practicalStatus || sub.caStatus) === 'A' ? 'text-amber-700 font-black' : 'text-slate-700 dark:text-slate-200'}`}>
+                                {sub.practicalStatus || sub.caStatus || formatPortalNumber(sub.practical, lang)}
                               </td>
                             )}
-                            <td className="py-3 px-3 text-center tabular-nums font-black text-slate-900 dark:text-white">
-                              {formatPortalNumber(sub.totalMarks, lang)}
+                            <td className={`py-3 px-3 text-center tabular-nums font-black ${sub.hasMissing ? 'text-rose-600' : sub.totalStatus === 'A' ? 'text-amber-700' : 'text-slate-900 dark:text-white'}`}>
+                              {sub.totalStatus === 'A'
+                                ? 'A'
+                                : sub.totalStatus === 'M'
+                                  ? 'M'
+                                  : formatPortalNumber(sub.totalMarks, lang)}
                             </td>
                             {!isMergedSlave && (
                               <>

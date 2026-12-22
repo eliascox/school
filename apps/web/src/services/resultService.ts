@@ -1,5 +1,6 @@
 import { getActiveCurriculumSubjects, DynamicClassSubject } from '@/lib/curriculumUtils';
 import { getUniversalStudentMark } from '@/lib/markStorageUtils';
+import type { MarkSpecialStatus } from '@/lib/markStatusUtils';
 import {
   getReligionSubjectCode,
   getReligionSubjectDisplayName,
@@ -21,6 +22,13 @@ export interface SubjectMarkEntry {
   practical?: number;
   ca?: number;
   totalMarks: number;
+  cqStatus?: MarkSpecialStatus | null;
+  mcqStatus?: MarkSpecialStatus | null;
+  practicalStatus?: MarkSpecialStatus | null;
+  caStatus?: MarkSpecialStatus | null;
+  totalStatus?: MarkSpecialStatus | null;
+  hasAbsent?: boolean;
+  hasMissing?: boolean;
   letterGrade: string;
   gradePoint: number;
   hasMarks?: boolean;
@@ -51,6 +59,10 @@ export interface StudentExamResult {
   isPassed: boolean;
   failedCount: number;
   failedSubjects: string[];
+  absentSubjects?: string[];
+  missingSubjects?: string[];
+  hasAbsentMarks?: boolean;
+  hasMissingMarks?: boolean;
   hasIncompleteMarks?: boolean;
   enteredSubjectsCount?: number;
   expectedSubjectsCount?: number;
@@ -121,7 +133,20 @@ export const resolveSubjectPassMode = (
  * Failing either CQ, MCQ, Practical, or CA independently results in Fail (F).
  */
 export const evaluateSubjectGradeAndPass = (
-  mark: { cq?: number; mcq?: number; practical?: number; ca?: number; total: number },
+  mark: {
+    cq?: number;
+    mcq?: number;
+    practical?: number;
+    ca?: number;
+    total: number;
+    cqStatus?: MarkSpecialStatus | null;
+    mcqStatus?: MarkSpecialStatus | null;
+    practicalStatus?: MarkSpecialStatus | null;
+    caStatus?: MarkSpecialStatus | null;
+    totalStatus?: MarkSpecialStatus | null;
+    hasAbsent?: boolean;
+    hasMissing?: boolean;
+  },
   subject: Pick<DynamicClassSubject, 'fullMarks' | 'cq' | 'mcq' | 'practical' | 'ca' | 'passMarks' | 'passRules'>,
   passMode: PassEvaluationMode = 'curriculum',
 ): {
@@ -136,6 +161,18 @@ export const evaluateSubjectGradeAndPass = (
   const appliedMode = resolveSubjectPassMode(subject, passMode);
   const failedComponents: string[] = [];
 
+  const isMissingAny = Boolean(
+    mark.hasMissing ||
+      mark.cqStatus === 'M' ||
+      mark.mcqStatus === 'M' ||
+      mark.practicalStatus === 'M' ||
+      mark.caStatus === 'M' ||
+      mark.totalStatus === 'M',
+  );
+  if (isMissingAny) {
+    failedComponents.push('খাতা মিসিং (M)');
+  }
+
   if (appliedMode === 'part_by_part') {
     const cqFull = Number(subject.cq) || 0;
     const mcqFull = Number(subject.mcq) || 0;
@@ -148,19 +185,35 @@ export const evaluateSubjectGradeAndPass = (
 
     if (cqFull > 0) {
       const minCq = Math.round(cqFull * 0.33);
-      if (cqObt < minCq) failedComponents.push(`CQ (${cqObt}/${minCq})`);
+      if (cqObt < minCq) {
+        failedComponents.push(
+          mark.cqStatus ? `CQ (${mark.cqStatus})` : `CQ (${cqObt}/${minCq})`,
+        );
+      }
     }
     if (mcqFull > 0) {
       const minMcq = Math.round(mcqFull * 0.33);
-      if (mcqObt < minMcq) failedComponents.push(`MCQ (${mcqObt}/${minMcq})`);
+      if (mcqObt < minMcq) {
+        failedComponents.push(
+          mark.mcqStatus ? `MCQ (${mark.mcqStatus})` : `MCQ (${mcqObt}/${minMcq})`,
+        );
+      }
     }
     if (prFull > 0) {
       const minPr = Math.round(prFull * 0.33);
-      if (prObt < minPr) failedComponents.push(`Practical (${prObt}/${minPr})`);
+      if (prObt < minPr) {
+        failedComponents.push(
+          mark.practicalStatus ? `Practical (${mark.practicalStatus})` : `Practical (${prObt}/${minPr})`,
+        );
+      }
     }
     if (caFull > 0) {
       const minCa = Math.round(caFull * 0.33);
-      if (caObt < minCa) failedComponents.push(`CA (${caObt}/${minCa})`);
+      if (caObt < minCa) {
+        failedComponents.push(
+          mark.caStatus ? `CA (${mark.caStatus})` : `CA (${caObt}/${minCa})`,
+        );
+      }
     }
   }
 
@@ -372,6 +425,8 @@ export const resultService = {
     let enteredSubjectsCount = 0;
     let expectedSubjectsCount = 0;
     const failedSubjects: string[] = [];
+    const absentSubjects: string[] = [];
+    const missingSubjects: string[] = [];
     const pendingSubjectNames: string[] = [];
 
     const processedCodes = new Set<string>();
@@ -482,6 +537,11 @@ export const resultService = {
         if (mark2.hasMarks) enteredSubjectsCount += 1;
         else pendingSubjectNames.push(partnerSub.name);
 
+        if (mark1.hasAbsent) absentSubjects.push(primarySub.name);
+        if (mark1.hasMissing) missingSubjects.push(primarySub.name);
+        if (mark2.hasAbsent) absentSubjects.push(partnerSub.name);
+        if (mark2.hasMissing) missingSubjects.push(partnerSub.name);
+
         const jointTotal = mark1.total + mark2.total;
         const jointFull = (primarySub.fullMarks || 100) + (partnerSub.fullMarks || 100);
         const evalRes = evaluateSubjectGradeAndPass(
@@ -491,6 +551,7 @@ export const resultService = {
             practical: mark1.practical + mark2.practical,
             ca: mark1.ca + mark2.ca,
             total: jointTotal,
+            hasMissing: Boolean(mark1.hasMissing || mark2.hasMissing),
           },
           {
             fullMarks: jointFull,
@@ -518,6 +579,13 @@ export const resultService = {
           practical: mark1.practical,
           ca: mark1.ca,
           totalMarks: mark1.total,
+          cqStatus: mark1.cqStatus,
+          mcqStatus: mark1.mcqStatus,
+          practicalStatus: mark1.practicalStatus,
+          caStatus: mark1.caStatus,
+          totalStatus: mark1.totalStatus,
+          hasAbsent: mark1.hasAbsent,
+          hasMissing: mark1.hasMissing,
           letterGrade: evalRes.letterGrade,
           gradePoint: evalRes.gradePoint,
           hasMarks: mark1.hasMarks,
@@ -538,6 +606,13 @@ export const resultService = {
           practical: mark2.practical,
           ca: mark2.ca,
           totalMarks: mark2.total,
+          cqStatus: mark2.cqStatus,
+          mcqStatus: mark2.mcqStatus,
+          practicalStatus: mark2.practicalStatus,
+          caStatus: mark2.caStatus,
+          totalStatus: mark2.totalStatus,
+          hasAbsent: mark2.hasAbsent,
+          hasMissing: mark2.hasMissing,
           letterGrade: evalRes.letterGrade,
           gradePoint: evalRes.gradePoint,
           hasMarks: mark2.hasMarks,
@@ -581,6 +656,9 @@ export const resultService = {
         const outCode = isRel ? getReligionSubjectCode(studentRel) : sub.code;
         const outName = isRel ? getReligionSubjectDisplayName(studentRel) : sub.name;
 
+        if (mark.hasAbsent) absentSubjects.push(outName);
+        if (mark.hasMissing) missingSubjects.push(outName);
+
         if (!evalRes.isPassed) {
           failedCount++;
           failedSubjects.push(outName);
@@ -595,6 +673,13 @@ export const resultService = {
           practical: mark.practical,
           ca: mark.ca,
           totalMarks: mark.total,
+          cqStatus: mark.cqStatus,
+          mcqStatus: mark.mcqStatus,
+          practicalStatus: mark.practicalStatus,
+          caStatus: mark.caStatus,
+          totalStatus: mark.totalStatus,
+          hasAbsent: mark.hasAbsent,
+          hasMissing: mark.hasMissing,
           letterGrade: evalRes.letterGrade,
           gradePoint: evalRes.gradePoint,
           hasMarks: mark.hasMarks,
@@ -631,9 +716,19 @@ export const resultService = {
         religion: studentRel,
       });
 
-      const hasValidOptMarks = optRetrieved.hasMarks && (optRetrieved.total > 0 || optRetrieved.cq > 0 || optRetrieved.mcq > 0 || optRetrieved.practical > 0);
+      const hasValidOptMarks =
+        optRetrieved.hasMarks &&
+        (optRetrieved.total > 0 ||
+          optRetrieved.cq > 0 ||
+          optRetrieved.mcq > 0 ||
+          optRetrieved.practical > 0 ||
+          Boolean(optRetrieved.hasAbsent) ||
+          Boolean(optRetrieved.hasMissing));
       // For Classes 6–8, omit unentered optional subjects completely so Agriculture never shows F
       if (isClass9or10 || hasValidOptMarks) {
+        if (optRetrieved.hasAbsent) absentSubjects.push(effectiveOptName);
+        if (optRetrieved.hasMissing) missingSubjects.push(effectiveOptName);
+
         const optFullMarks = curriculumOptSubject.fullMarks || 100;
         const optEval = evaluateSubjectGradeAndPass(
           optRetrieved,
@@ -651,6 +746,13 @@ export const resultService = {
           practical: optRetrieved.practical,
           ca: optRetrieved.ca,
           totalMarks: optRetrieved.total,
+          cqStatus: optRetrieved.cqStatus,
+          mcqStatus: optRetrieved.mcqStatus,
+          practicalStatus: optRetrieved.practicalStatus,
+          caStatus: optRetrieved.caStatus,
+          totalStatus: optRetrieved.totalStatus,
+          hasAbsent: optRetrieved.hasAbsent,
+          hasMissing: optRetrieved.hasMissing,
           letterGrade: optEval.letterGrade,
           gradePoint: optEval.gradePoint,
           hasMarks: optRetrieved.hasMarks,
@@ -692,6 +794,10 @@ export const resultService = {
       isPassed: !hasFailed,
       failedCount,
       failedSubjects,
+      absentSubjects,
+      missingSubjects,
+      hasAbsentMarks: absentSubjects.length > 0,
+      hasMissingMarks: missingSubjects.length > 0,
       hasIncompleteMarks: pendingSubjectNames.length > 0,
       enteredSubjectsCount,
       expectedSubjectsCount,

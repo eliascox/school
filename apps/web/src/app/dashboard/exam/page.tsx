@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertOctagon,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -22,6 +23,8 @@ import {
 import { buildApiUrl } from '@/lib/apiOrigin';
 import { studentService } from '@/services/studentService';
 import { examService, ExamItem } from '@/services/examService';
+import { ExamReadinessAlertBanner } from '@/components/exam/ExamReadinessAlertBanner';
+import type { ExamReadinessAuditReport } from '@/lib/examReadinessAudit';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import {
   ResultViewStatsSummary,
@@ -35,6 +38,9 @@ export default function ExamPage() {
   const [totalStudentsCount, setTotalStudentsCount] = useState<number>(0);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastTone, setToastTone] = useState<'success' | 'error'>('success');
+  const [activeReadinessBanner, setActiveReadinessBanner] = useState<ExamReadinessAuditReport | null>(null);
+  const [marksAuditTick, setMarksAuditTick] = useState(0);
   const [resultViewStats, setResultViewStats] = useState<ResultViewStatsSummary | null>(null);
   const [isLoadingViewStats, setIsLoadingViewStats] = useState(false);
 
@@ -80,7 +86,18 @@ export default function ExamPage() {
 
     loadExams();
     const unsub = examService.subscribe(loadExams);
-    return () => unsub();
+    const onStorageOrSync = (e?: Event) => {
+      if (!e || !(e instanceof StorageEvent) || !e.key || e.key.startsWith('sms_marks_') || e.key.includes('students')) {
+        setMarksAuditTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('storage', onStorageOrSync);
+    window.addEventListener('sms_workspace_synced', onStorageOrSync);
+    return () => {
+      unsub();
+      window.removeEventListener('storage', onStorageOrSync);
+      window.removeEventListener('sms_workspace_synced', onStorageOrSync);
+    };
   }, []);
 
   const fetchResultViewStats = useCallback(async () => {
@@ -104,10 +121,20 @@ export default function ExamPage() {
     fetchResultViewStats();
   }, [fetchResultViewStats]);
 
-  const showToast = (msg: string) => {
+  const showToast = (msg: string, tone: 'success' | 'error' = 'success') => {
+    setToastTone(tone);
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 3500);
+    setTimeout(() => setToastMsg(null), 5000);
   };
+
+  const readinessByExamId = useMemo(() => {
+    void marksAuditTick;
+    const map = new Map<string, ExamReadinessAuditReport>();
+    exams.forEach((ex) => {
+      map.set(ex.id, examService.auditExamPublicationReadiness(ex.title));
+    });
+    return map;
+  }, [exams, marksAuditTick]);
 
   // Toggle Active / Inactive Status
   const handleToggleActive = (id: string) => {
@@ -129,11 +156,37 @@ export default function ExamPage() {
     );
   };
 
-  // Toggle Result Publication Status (একক প্রাইমারি ফলাফল পাবলিশ / অপ্রকাশিত করুন CTA)
+  // Toggle Result Publication Status (একক প্রাইমারি ফলাফল পাবলিশ / অপ্রকাশিত করুন CTA — 'M' থাকলে কঠোরভাবে ব্লক!)
   const handleTogglePublish = (id: string) => {
     const target = exams.find((e) => e.id === id);
     if (!target) return;
+
+    if (!target.isPublished) {
+      const readiness = examService.auditExamPublicationReadiness(target.title);
+      if (readiness.hasMissing) {
+        setActiveReadinessBanner(readiness);
+        showToast(`⛔ ফলাফল প্রকাশ করা যাবে না! ${readiness.missingBlockerTextBn}`, 'error');
+        return;
+      }
+      if (readiness.hasAbsent) {
+        setActiveReadinessBanner(readiness);
+      } else {
+        setActiveReadinessBanner(null);
+      }
+      const nextState = examService.toggleResultPublished(id);
+      showToast(
+        nextState
+          ? readiness.hasAbsent
+            ? `"${target.title}" পরীক্ষার ফলাফল পাবলিশ হয়েছে। (সতর্কবার্তা: ${readiness.absentWarningTextBn})`
+            : `"${target.title}" পরীক্ষার ফলাফল অনলাইনে পাবলিশ করা হয়েছে!`
+          : `খাতার নম্বর মিসিং (M) থাকায় ফলাফল প্রকাশ করা যায়নি!`,
+        nextState ? 'success' : 'error',
+      );
+      return;
+    }
+
     const nextState = examService.toggleResultPublished(id);
+    setActiveReadinessBanner(null);
     showToast(
       nextState
         ? `"${target.title}" পরীক্ষার ফলাফল অনলাইনে পাবলিশ করা হয়েছে!`
@@ -146,19 +199,33 @@ export default function ExamPage() {
     e.preventDefault();
     if (!newExamTitle.trim()) return;
 
+    const cleanNewTitle = newExamTitle.trim();
+    const readiness = newExamPublish
+      ? examService.auditExamPublicationReadiness(cleanNewTitle)
+      : null;
+    const blockedByMissing = Boolean(newExamPublish && readiness?.hasMissing);
+
     examService.addExam({
-      title: newExamTitle.trim(),
+      title: cleanNewTitle,
       date: newExamDate.trim() || 'তারিখ নির্ধারিত নয়',
       status: 'নতুন (New)',
       totalStudents: Number(newExamStudents),
       isActive: true,
-      isPublished: newExamPublish,
+      isPublished: blockedByMissing ? false : newExamPublish,
     });
 
     setIsAddModalOpen(false);
     setNewExamTitle('');
     setNewExamDate('');
     setNewExamPublish(false);
+    if (blockedByMissing && readiness) {
+      setActiveReadinessBanner(readiness);
+      showToast(
+        `পরীক্ষা তৈরি হয়েছে, কিন্তু খাতার নম্বর মিসিং (M) থাকায় ফলাফল অপ্রকাশিত রাখা হয়েছে: ${readiness.missingBlockerTextBn}`,
+        'error',
+      );
+      return;
+    }
     showToast(
       newExamPublish
         ? 'নতুন পরীক্ষা তৈরি ও ফলাফল অবিলম্বে পাবলিশ করা হয়েছে!'
@@ -182,6 +249,17 @@ export default function ExamPage() {
   const handleEditExamSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editExamModal || !editExamForm.title.trim()) return;
+
+    const cleanEditedTitle = editExamForm.title.trim();
+    if (editExamForm.isPublished && !editExamModal.isPublished) {
+      const readiness = examService.auditExamPublicationReadiness(cleanEditedTitle);
+      if (readiness.hasMissing) {
+        setEditExamModal(null);
+        setActiveReadinessBanner(readiness);
+        showToast(`⛔ ফলাফল পাবলিশ করা সম্ভব নয়! ${readiness.missingBlockerTextBn}`, 'error');
+        return;
+      }
+    }
 
     examService.updateExam(editExamModal.id, {
       title: editExamForm.title.trim(),
@@ -236,10 +314,28 @@ export default function ExamPage() {
 
       {/* Toast Notification */}
       {toastMsg && (
-        <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in">
-          <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+        <div
+          className={`p-3.5 rounded-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in border ${
+            toastTone === 'error'
+              ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+              : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300'
+          }`}
+        >
+          {toastTone === 'error' ? (
+            <AlertOctagon size={18} className="text-rose-600 dark:text-rose-400 shrink-0" />
+          ) : (
+            <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+          )}
           <span>{toastMsg}</span>
         </div>
+      )}
+
+      {/* Pre-Publication Readiness Alert Banner (Absent 'A' & Missing 'M' Blocker) */}
+      {activeReadinessBanner && (
+        <ExamReadinessAlertBanner
+          report={activeReadinessBanner}
+          onDismiss={() => setActiveReadinessBanner(null)}
+        />
       )}
 
       {/* SUMMARY OVERVIEW STATS */}
@@ -339,6 +435,8 @@ export default function ExamPage() {
             0;
           const examineeCount =
             ex.totalStudents !== undefined ? ex.totalStudents : totalStudentsCount;
+          const examReadiness = readinessByExamId.get(ex.id);
+          const hasMissingInExam = Boolean(examReadiness?.hasMissing);
 
           return (
             <div
@@ -474,7 +572,9 @@ export default function ExamPage() {
                         <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium truncate">
                           {ex.isPublished
                             ? 'অনলাইন পোর্টালে ফলাফল উন্মুক্ত'
-                            : 'অনলাইনে ফলাফল প্রদর্শন বন্ধ'}
+                            : hasMissingInExam
+                              ? `⛔ ${toBanglaDigits(examReadiness?.missingStudentCount || 0)} জনের খাতা মিসিং (M)`
+                              : 'অনলাইনে ফলাফল প্রদর্শন বন্ধ'}
                         </span>
                         {views > 0 && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[9.5px] font-extrabold">
@@ -492,18 +592,27 @@ export default function ExamPage() {
                     className={`h-8.5 px-3 rounded-xl text-[11px] font-extrabold transition-all inline-flex items-center gap-1.5 shrink-0 cursor-pointer shadow-2xs active:scale-95 ${
                       ex.isPublished
                         ? 'bg-white hover:bg-rose-50 dark:bg-slate-900 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
-                        : 'bg-[#0B5D3B] hover:bg-[#094a2f] text-white'
+                        : hasMissingInExam
+                          ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                          : 'bg-[#0B5D3B] hover:bg-[#094a2f] text-white'
                     }`}
                     title={
                       ex.isPublished
                         ? 'ক্লিক করে অনলাইন ফলাফল অপ্রকাশিত করুন'
-                        : 'ক্লিক করে ফলাফল অনলাইনে পাবলিশ করুন'
+                        : hasMissingInExam
+                          ? 'খাতার নম্বর মিসিং (M) থাকায় ফলাফল প্রকাশ লক করা আছে — বিস্তারিত দেখতে ক্লিক করুন'
+                          : 'ক্লিক করে ফলাফল অনলাইনে পাবলিশ করুন'
                     }
                   >
                     {ex.isPublished ? (
                       <>
                         <EyeOff size={13} />
                         <span>অপ্রকাশিত করুন</span>
+                      </>
+                    ) : hasMissingInExam ? (
+                      <>
+                        <Lock size={13} />
+                        <span>পাবলিশ লকড (M)</span>
                       </>
                     ) : (
                       <>

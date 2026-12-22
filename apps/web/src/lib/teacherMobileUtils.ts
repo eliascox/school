@@ -7,6 +7,11 @@ import { syncQueueService } from '@/services/syncQueueService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
 import {
+  type MarkSpecialStatus,
+  normalizeMarkSpecialStatus,
+  summarizeSubjectComponentStatuses,
+} from '@/lib/markStatusUtils';
+import {
   candidateMarkKeys,
   canonicalMarkKeysForSubject,
   mergeMarkRows,
@@ -129,6 +134,10 @@ export interface MobileMarkRow {
   mcq: number;
   practical: number;
   total: number;
+  writtenStatus?: MarkSpecialStatus;
+  mcqStatus?: MarkSpecialStatus;
+  practicalStatus?: MarkSpecialStatus;
+  totalStatus?: MarkSpecialStatus;
 }
 
 export interface SubjectMarksLimits {
@@ -278,10 +287,42 @@ export function loadMobileMarkRows(params: {
   const rows: MobileMarkRow[] = rawStudents
     .sort((a, b) => (parseInt(String(a.roll), 10) || 999) - (parseInt(String(b.roll), 10) || 999))
     .map((s) => {
-      const savedSt = savedMap[s.roll] || savedMap[s.id];
-      const written = Math.min(limits.writtenMax, Math.max(0, Number(savedSt?.written) || 0));
-      const mcq = limits.hasMcq ? Math.min(limits.mcqMax, Math.max(0, Number(savedSt?.mcq) || 0)) : 0;
-      const practical = limits.hasPractical ? Math.min(limits.practicalMax, Math.max(0, Number(savedSt?.practical) || 0)) : 0;
+      const savedSt = (savedMap[s.roll] || savedMap[s.id]) as (MobileMarkRow & Record<string, unknown>) | undefined;
+      const savedTotStatus = normalizeMarkSpecialStatus(
+        savedSt?.totalStatus ?? (typeof savedSt?.total === 'string' ? savedSt.total : null),
+      );
+      const rawWrittenStatus = normalizeMarkSpecialStatus(
+        savedSt?.writtenStatus ?? savedSt?.cqStatus ?? (typeof savedSt?.written === 'string' ? savedSt.written : null),
+      );
+      const rawMcqStatus = limits.hasMcq
+        ? normalizeMarkSpecialStatus(savedSt?.mcqStatus ?? (typeof savedSt?.mcq === 'string' ? savedSt.mcq : null))
+        : null;
+      const rawPrStatus = limits.hasPractical
+        ? normalizeMarkSpecialStatus(savedSt?.practicalStatus ?? (typeof savedSt?.practical === 'string' ? savedSt.practical : null))
+        : null;
+
+      const numWritten = Number(savedSt?.written) || 0;
+      const numMcq = Number(savedSt?.mcq) || 0;
+      const numPr = Number(savedSt?.practical) || 0;
+      const allZero = numWritten === 0 && numMcq === 0 && numPr === 0;
+
+      const writtenStatus = rawWrittenStatus || (limits.writtenMax > 0 && allZero ? savedTotStatus : null);
+      const mcqStatus = rawMcqStatus || (limits.hasMcq && allZero ? savedTotStatus : null);
+      const practicalStatus = rawPrStatus || (limits.hasPractical && allZero ? savedTotStatus : null);
+
+      const written = writtenStatus ? 0 : Math.min(limits.writtenMax, Math.max(0, numWritten));
+      const mcq = !limits.hasMcq || mcqStatus ? 0 : Math.min(limits.mcqMax, Math.max(0, numMcq));
+      const practical = !limits.hasPractical || practicalStatus ? 0 : Math.min(limits.practicalMax, Math.max(0, numPr));
+      const total = written + mcq + practical;
+      const summary = summarizeSubjectComponentStatuses(
+        [
+          { enabled: limits.writtenMax > 0, status: writtenStatus, numeric: written },
+          { enabled: limits.hasMcq, status: mcqStatus, numeric: mcq },
+          { enabled: limits.hasPractical, status: practicalStatus, numeric: practical },
+        ],
+        savedTotStatus,
+      );
+
       return {
         id: s.id,
         roll: String(s.roll),
@@ -290,7 +331,11 @@ export function loadMobileMarkRows(params: {
         written,
         mcq,
         practical,
-        total: written + mcq + practical,
+        total,
+        ...(writtenStatus ? { writtenStatus } : {}),
+        ...(mcqStatus ? { mcqStatus } : {}),
+        ...(practicalStatus ? { practicalStatus } : {}),
+        ...(summary.totalStatus ? { totalStatus: summary.totalStatus } : {}),
       };
     });
 
@@ -340,20 +385,43 @@ export function saveTeacherSubjectMarks(params: {
 
   const limits = resolveSubjectMarksConfig(subject, grade, group);
   const normalizedRows: MobileMarkRow[] = rows.map((st) => {
-    const written = Math.min(limits.writtenMax, Math.max(0, Number.isFinite(st.written) ? st.written : 0));
-    const mcq = limits.hasMcq
-      ? Math.min(limits.mcqMax, Math.max(0, Number.isFinite(st.mcq) ? st.mcq : 0))
-      : 0;
-    const practical = limits.hasPractical
-      ? Math.min(limits.practicalMax, Math.max(0, Number.isFinite(st.practical) ? st.practical : 0))
-      : 0;
-    return {
-      ...st,
+    const writtenStatus = limits.writtenMax > 0 ? normalizeMarkSpecialStatus(st.writtenStatus) : null;
+    const mcqStatus = limits.hasMcq ? normalizeMarkSpecialStatus(st.mcqStatus) : null;
+    const practicalStatus = limits.hasPractical ? normalizeMarkSpecialStatus(st.practicalStatus) : null;
+
+    const written = writtenStatus
+      ? 0
+      : Math.min(limits.writtenMax, Math.max(0, Number.isFinite(st.written) ? st.written : 0));
+    const mcq =
+      !limits.hasMcq || mcqStatus
+        ? 0
+        : Math.min(limits.mcqMax, Math.max(0, Number.isFinite(st.mcq) ? st.mcq : 0));
+    const practical =
+      !limits.hasPractical || practicalStatus
+        ? 0
+        : Math.min(limits.practicalMax, Math.max(0, Number.isFinite(st.practical) ? st.practical : 0));
+    const total = written + mcq + practical;
+    const summary = summarizeSubjectComponentStatuses([
+      { enabled: limits.writtenMax > 0, status: writtenStatus, numeric: written },
+      { enabled: limits.hasMcq, status: mcqStatus, numeric: mcq },
+      { enabled: limits.hasPractical, status: practicalStatus, numeric: practical },
+    ]);
+
+    const cleanRow: MobileMarkRow = {
+      id: st.id,
+      roll: st.roll,
+      name: st.name,
+      religion: st.religion,
       written,
       mcq,
       practical,
-      total: written + mcq + practical,
+      total,
     };
+    if (writtenStatus) cleanRow.writtenStatus = writtenStatus;
+    if (mcqStatus) cleanRow.mcqStatus = mcqStatus;
+    if (practicalStatus) cleanRow.practicalStatus = practicalStatus;
+    if (summary.totalStatus) cleanRow.totalStatus = summary.totalStatus;
+    return cleanRow;
   });
 
   if (typeof window === 'undefined') {

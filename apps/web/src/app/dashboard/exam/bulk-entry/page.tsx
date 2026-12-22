@@ -34,6 +34,13 @@ import {
   ReligionType
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases, getUniversalStudentMark } from '@/lib/markStorageUtils';
+import {
+  type MarkSpecialStatus,
+  formatMarkInputDisplay,
+  formatTotalWithSpecialStatus,
+  parseMarkCellInput,
+  summarizeSubjectComponentStatuses,
+} from '@/lib/markStatusUtils';
 import { DynamicClassSubject, getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import {
   evaluateBulkStudentRow,
@@ -61,6 +68,10 @@ interface SubjectMarkBreakdown {
   mcq: number;
   practical: number;
   total: number;
+  cqStatus?: MarkSpecialStatus;
+  mcqStatus?: MarkSpecialStatus;
+  practicalStatus?: MarkSpecialStatus;
+  totalStatus?: MarkSpecialStatus;
 }
 
 interface StudentBulkRow {
@@ -293,9 +304,34 @@ export default function BulkMarkEntryPage() {
         const mcq = resolved.hasMarks ? Number(resolved.mcq || 0) : 0;
         const practical = resolved.hasMarks ? Number(resolved.practical || resolved.ca || 0) : 0;
         const val = resolved.hasMarks ? Number(resolved.total || cq + mcq + practical) : 0;
+        const cqStatus = resolved.hasMarks && flags.hasCq ? (resolved.cqStatus ?? undefined) : undefined;
+        const mcqStatus = resolved.hasMarks && flags.hasMcq ? (resolved.mcqStatus ?? undefined) : undefined;
+        const practicalStatus =
+          resolved.hasMarks && flags.hasPr
+            ? ((resolved.practicalStatus || resolved.caStatus) ?? undefined)
+            : undefined;
+        const summaryStatus = resolved.hasMarks
+          ? summarizeSubjectComponentStatuses(
+              [
+                { enabled: flags.hasCq, status: cqStatus, numeric: cq },
+                { enabled: flags.hasMcq, status: mcqStatus, numeric: mcq },
+                { enabled: flags.hasPr, status: practicalStatus, numeric: practical },
+              ],
+              resolved.totalStatus,
+            )
+          : { totalStatus: null, hasAbsent: false, hasMissing: false };
 
         marksMap[sub.code] = val;
-        breakdownMap[sub.code] = { cq, mcq, practical, total: val };
+        breakdownMap[sub.code] = {
+          cq,
+          mcq,
+          practical,
+          total: val,
+          ...(cqStatus ? { cqStatus } : {}),
+          ...(mcqStatus ? { mcqStatus } : {}),
+          ...(practicalStatus ? { practicalStatus } : {}),
+          ...(summaryStatus.totalStatus ? { totalStatus: summaryStatus.totalStatus } : {}),
+        };
       });
 
       const evaluated = evaluateBulkStudentRow({
@@ -328,26 +364,41 @@ export default function BulkMarkEntryPage() {
     setStudentRows(rows);
   }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, subjects, isClass9or10, workspaceTick, activePassMode]);
 
-  // Handle single cell total mark update
-  const handleCellMarkChange = (studentId: string, subCode: string, subFullMarks: number, value: number) => {
-    const clamped = Math.min(subFullMarks, Math.max(0, isNaN(value) ? 0 : value));
+  // Handle single cell total mark update (supports numeric 0..max, 'A' = Absent, 'M' = Missing Script)
+  const handleCellMarkChange = (studentId: string, subCode: string, subFullMarks: number, rawInput: string) => {
     const subObj = subjects.find((s) => s.code === subCode);
     const flags = subObj ? resolveSubjectComponentFlags(subObj) : null;
 
     const updatedRows = studentRows.map((row) => {
       if (row.id !== studentId) return row;
 
-      const newMarks = { ...row.marks, [subCode]: clamped };
       const currentBd = row.subjectBreakdown?.[subCode] || { cq: 0, mcq: 0, practical: 0, total: 0 };
+      const prevStatus = currentBd.totalStatus || currentBd.cqStatus || currentBd.mcqStatus || currentBd.practicalStatus;
+      const parsed = parseMarkCellInput(rawInput, subFullMarks, prevStatus);
+      const clamped = parsed.status ? 0 : parsed.numeric;
+
+      const newMarks = { ...row.marks, [subCode]: clamped };
+      const nextSubBd: SubjectMarkBreakdown = parsed.status
+        ? {
+            cq: 0,
+            mcq: 0,
+            practical: 0,
+            total: 0,
+            ...(flags?.hasCq !== false ? { cqStatus: parsed.status } : {}),
+            ...(flags?.hasMcq ? { mcqStatus: parsed.status } : {}),
+            ...(flags?.hasPr ? { practicalStatus: parsed.status } : {}),
+            totalStatus: parsed.status,
+          }
+        : {
+            cq: flags && !flags.hasCq ? 0 : clamped,
+            mcq: 0,
+            practical: 0,
+            total: clamped,
+          };
+
       const newBreakdown = {
         ...row.subjectBreakdown,
-        [subCode]: {
-          ...currentBd,
-          cq: flags && !flags.hasCq ? 0 : clamped,
-          mcq: 0,
-          practical: 0,
-          total: clamped,
-        },
+        [subCode]: nextSubBd,
       };
 
       const evaluated = evaluateBulkStudentRow({
@@ -376,22 +427,57 @@ export default function BulkMarkEntryPage() {
     saveSingleSubjectToStorage(subCode, updatedRows);
   };
 
-  // Handle breakdown component mark change (CQ / MCQ / Practical)
+  // Handle breakdown component mark change (CQ / MCQ / Practical — supports 0..max, 'A', 'M')
   const handleBreakdownCellMarkChange = (
     studentId: string,
     subCode: string,
     componentMax: number,
     type: 'cq' | 'mcq' | 'practical',
-    value: number
+    rawInput: string
   ) => {
-    const clamped = Math.min(componentMax, Math.max(0, isNaN(value) ? 0 : value));
+    const subObj = subjects.find((s) => s.code === subCode);
+    const flags = subObj
+      ? resolveSubjectComponentFlags(subObj)
+      : { hasCq: true, hasMcq: true, hasPr: true, cqMax: 100, mcqMax: 30, prMax: 25, activeParts: 3, isMultiPart: true };
+    const statusField = type === 'cq' ? 'cqStatus' : type === 'mcq' ? 'mcqStatus' : 'practicalStatus';
 
     const updatedRows = studentRows.map((row) => {
       if (row.id !== studentId) return row;
 
-      const currentBd = row.subjectBreakdown?.[subCode] || { cq: 0, mcq: 0, practical: 0, total: row.marks[subCode] || 0 };
-      const newBd = { ...currentBd, [type]: clamped };
-      newBd.total = (newBd.cq || 0) + (newBd.mcq || 0) + (newBd.practical || 0);
+      const currentBd: SubjectMarkBreakdown = row.subjectBreakdown?.[subCode] || {
+        cq: 0,
+        mcq: 0,
+        practical: 0,
+        total: row.marks[subCode] || 0,
+      };
+      const parsed = parseMarkCellInput(rawInput, componentMax, currentBd[statusField]);
+      const clamped = parsed.status ? 0 : parsed.numeric;
+
+      const nextCqStatus = type === 'cq' ? parsed.status : currentBd.cqStatus || null;
+      const nextMcqStatus = type === 'mcq' ? parsed.status : currentBd.mcqStatus || null;
+      const nextPrStatus = type === 'practical' ? parsed.status : currentBd.practicalStatus || null;
+
+      const nextCq = nextCqStatus ? 0 : type === 'cq' ? clamped : currentBd.cq || 0;
+      const nextMcq = nextMcqStatus ? 0 : type === 'mcq' ? clamped : currentBd.mcq || 0;
+      const nextPr = nextPrStatus ? 0 : type === 'practical' ? clamped : currentBd.practical || 0;
+      const nextTotal = nextCq + nextMcq + nextPr;
+
+      const summary = summarizeSubjectComponentStatuses([
+        { enabled: flags.hasCq, status: nextCqStatus, numeric: nextCq },
+        { enabled: flags.hasMcq, status: nextMcqStatus, numeric: nextMcq },
+        { enabled: flags.hasPr, status: nextPrStatus, numeric: nextPr },
+      ]);
+
+      const newBd: SubjectMarkBreakdown = {
+        cq: nextCq,
+        mcq: nextMcq,
+        practical: nextPr,
+        total: nextTotal,
+        ...(nextCqStatus ? { cqStatus: nextCqStatus } : {}),
+        ...(nextMcqStatus ? { mcqStatus: nextMcqStatus } : {}),
+        ...(nextPrStatus ? { practicalStatus: nextPrStatus } : {}),
+        ...(summary.totalStatus ? { totalStatus: summary.totalStatus } : {}),
+      };
 
       const newMarks = { ...row.marks, [subCode]: newBd.total };
       const newBreakdown = { ...row.subjectBreakdown, [subCode]: newBd };
@@ -520,7 +606,7 @@ export default function BulkMarkEntryPage() {
       subName.toLowerCase().includes('christ');
 
     const buildMarkItem = (r: StudentBulkRow) => {
-      const bd = r.subjectBreakdown?.[subCode] || {
+      const bd: SubjectMarkBreakdown = r.subjectBreakdown?.[subCode] || {
         cq: r.marks[subCode] || 0,
         mcq: 0,
         practical: 0,
@@ -536,6 +622,10 @@ export default function BulkMarkEntryPage() {
         mcq: bd.mcq || 0,
         practical: bd.practical || 0,
         total: tot,
+        ...(bd.cqStatus ? { writtenStatus: bd.cqStatus } : {}),
+        ...(bd.mcqStatus ? { mcqStatus: bd.mcqStatus } : {}),
+        ...(bd.practicalStatus ? { practicalStatus: bd.practicalStatus } : {}),
+        ...(bd.totalStatus ? { totalStatus: bd.totalStatus } : {}),
       };
     };
 
@@ -737,19 +827,20 @@ export default function BulkMarkEntryPage() {
       const rowCols: string[] = [`"${r.roll}"`, `"${r.name}"`, `"${r.religion}"`];
       if (type === 'breakdown') {
         subjects.forEach((s) => {
-          const bd = r.subjectBreakdown?.[s.code] || { cq: 0, mcq: 0, practical: 0, total: r.marks[s.code] || 0 };
+          const bd: SubjectMarkBreakdown = r.subjectBreakdown?.[s.code] || { cq: 0, mcq: 0, practical: 0, total: r.marks[s.code] || 0 };
           const flags = resolveSubjectComponentFlags(s);
           if (!flags.isMultiPart) {
-            rowCols.push(String(bd.total || bd.cq || r.marks[s.code] || 0));
+            rowCols.push(bd.totalStatus || bd.cqStatus || String(bd.total || bd.cq || r.marks[s.code] || 0));
           } else {
-            if (flags.hasCq) rowCols.push(String(bd.cq || 0));
-            if (flags.hasMcq) rowCols.push(String(bd.mcq || 0));
-            if (flags.hasPr) rowCols.push(String(bd.practical || 0));
+            if (flags.hasCq) rowCols.push(bd.cqStatus || String(bd.cq || 0));
+            if (flags.hasMcq) rowCols.push(bd.mcqStatus || String(bd.mcq || 0));
+            if (flags.hasPr) rowCols.push(bd.practicalStatus || String(bd.practical || 0));
           }
         });
       } else {
         subjects.forEach(s => {
-          rowCols.push(String(r.marks[s.code] || 0));
+          const bd = r.subjectBreakdown?.[s.code];
+          rowCols.push(bd?.totalStatus || String(r.marks[s.code] || 0));
         });
       }
       return rowCols.join(',');
@@ -818,37 +909,82 @@ export default function BulkMarkEntryPage() {
             let mcqVal = 0;
             let prVal = 0;
             let totalVal = 0;
-            let foundInHeader = false;
+            let cqSt: MarkSpecialStatus | null = null;
+            let mcqSt: MarkSpecialStatus | null = null;
+            let prSt: MarkSpecialStatus | null = null;
+            let totSt: MarkSpecialStatus | null = null;
+            let foundPartHeader = false;
+            let foundTotalHeader = false;
 
             headers.forEach((h, hIdx) => {
               const matchedKind = matchBulkCsvHeaderToSubject(h, sub);
               if (!matchedKind) return;
-              foundInHeader = true;
-              const val = Number(parts[hIdx]) || 0;
+              const rawCell = parts[hIdx];
               if (matchedKind === 'mcq') {
-                mcqVal = val;
+                foundPartHeader = true;
+                const parsed = parseMarkCellInput(rawCell, flags.mcqMax);
+                mcqVal = parsed.numeric;
+                mcqSt = parsed.status;
                 csvHadBreakdownComponent = true;
               } else if (matchedKind === 'cq') {
-                cqVal = val;
+                foundPartHeader = true;
+                const parsed = parseMarkCellInput(rawCell, flags.cqMax);
+                cqVal = parsed.numeric;
+                cqSt = parsed.status;
                 if (flags.isMultiPart) csvHadBreakdownComponent = true;
               } else if (matchedKind === 'practical') {
-                prVal = val;
+                foundPartHeader = true;
+                const parsed = parseMarkCellInput(rawCell, flags.prMax);
+                prVal = parsed.numeric;
+                prSt = parsed.status;
                 csvHadBreakdownComponent = true;
               } else {
-                totalVal = val;
+                foundTotalHeader = true;
+                const parsed = parseMarkCellInput(rawCell, sub.fullMarks || 100);
+                totalVal = parsed.numeric;
+                totSt = parsed.status;
               }
             });
 
-            if (foundInHeader) {
-              const hasPartVals = Boolean(cqVal || mcqVal || prVal);
-              const calculatedTotal = hasPartVals ? cqVal + mcqVal + prVal : totalVal;
-              newMarks[sub.code] = calculatedTotal;
-              newBreakdown[sub.code] = {
-                cq: flags.hasCq ? (hasPartVals ? cqVal : totalVal) : 0,
-                mcq: mcqVal,
-                practical: prVal,
-                total: calculatedTotal,
-              };
+            if (foundPartHeader || foundTotalHeader) {
+              if (foundPartHeader) {
+                const calculatedTotal = cqVal + mcqVal + prVal;
+                const summary = summarizeSubjectComponentStatuses([
+                  { enabled: flags.hasCq, status: cqSt, numeric: cqVal },
+                  { enabled: flags.hasMcq, status: mcqSt, numeric: mcqVal },
+                  { enabled: flags.hasPr, status: prSt, numeric: prVal },
+                ]);
+                newMarks[sub.code] = calculatedTotal;
+                newBreakdown[sub.code] = {
+                  cq: flags.hasCq ? cqVal : 0,
+                  mcq: mcqVal,
+                  practical: prVal,
+                  total: calculatedTotal,
+                  ...(flags.hasCq && cqSt ? { cqStatus: cqSt } : {}),
+                  ...(flags.hasMcq && mcqSt ? { mcqStatus: mcqSt } : {}),
+                  ...(flags.hasPr && prSt ? { practicalStatus: prSt } : {}),
+                  ...(summary.totalStatus ? { totalStatus: summary.totalStatus } : {}),
+                };
+              } else {
+                newMarks[sub.code] = totSt ? 0 : totalVal;
+                newBreakdown[sub.code] = totSt
+                  ? {
+                      cq: 0,
+                      mcq: 0,
+                      practical: 0,
+                      total: 0,
+                      ...(flags.hasCq ? { cqStatus: totSt } : {}),
+                      ...(flags.hasMcq ? { mcqStatus: totSt } : {}),
+                      ...(flags.hasPr ? { practicalStatus: totSt } : {}),
+                      totalStatus: totSt,
+                    }
+                  : {
+                      cq: flags.hasCq ? totalVal : 0,
+                      mcq: 0,
+                      practical: 0,
+                      total: totalVal,
+                    };
+              }
             }
           });
 
@@ -1122,6 +1258,38 @@ export default function BulkMarkEntryPage() {
           </div>
         </div>
 
+        {/* Absent (A) & Missing (M) Quick Instruction Strip */}
+        {(() => {
+          let absentCells = 0;
+          let missingCells = 0;
+          studentRows.forEach((r) => {
+            Object.values(r.subjectBreakdown || {}).forEach((bd) => {
+              if (bd.cqStatus === 'A' || bd.mcqStatus === 'A' || bd.practicalStatus === 'A' || bd.totalStatus === 'A') {
+                absentCells += 1;
+              }
+              if (bd.cqStatus === 'M' || bd.mcqStatus === 'M' || bd.practicalStatus === 'M' || bd.totalStatus === 'M') {
+                missingCells += 1;
+              }
+            });
+          });
+          return (
+            <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="text-slate-700 dark:text-slate-300 font-semibold">
+                💡 অনুপস্থিত থাকলে <strong className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 font-mono font-black">A</strong> এবং খাতা মিসিং থাকলে{' '}
+                <strong className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 font-mono font-black">M</strong> লিখুন (CSV আপলোডেও A ও M সমর্থিত)। ফলাফল প্রকাশের আগে M-এর ঘরে ০ বা প্রাপ্ত নম্বর বসাতে হবে।
+              </span>
+              <div className="flex items-center gap-2">
+                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${absentCells > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+                  Absent (A): {absentCells}টি বিষয়
+                </span>
+                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${missingCells > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+                  Missing (M): {missingCells}টি বিষয়
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
         {/* Matrix Table */}
         <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-slate-300">
           <table className="w-full text-left text-xs border-collapse font-sans min-w-[1000px]">
@@ -1226,18 +1394,23 @@ export default function BulkMarkEntryPage() {
                             {flags.hasCq && (
                               <td className={`p-1 text-center ${nextCellBorder()} ${isAllowed ? 'bg-slate-50/40 dark:bg-slate-950/40' : 'bg-slate-100/80 dark:bg-slate-800/80 opacity-60'}`}>
                                 <input
-                                  type="number"
-                                  min={0}
-                                  max={flags.cqMax}
+                                  type="text"
+                                  inputMode="text"
+                                  maxLength={4}
                                   disabled={!isAllowed}
-                                  value={bd.cq || 0}
-                                  onWheel={(e) => e.currentTarget.blur()}
-                                  onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.cqMax, 'cq', Number(e.target.value))}
-                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-bold text-xs font-mono outline-none ${
-                                    isAllowed ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-300' : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                  value={formatMarkInputDisplay(bd.cq, bd.cqStatus)}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.cqMax, 'cq', e.target.value)}
+                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-black text-xs font-mono outline-none ${
+                                    !isAllowed
+                                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                      : bd.cqStatus === 'M'
+                                        ? 'border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300'
+                                        : bd.cqStatus === 'A'
+                                          ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
+                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-300'
                                   }`}
-                                  title={isAllowed ? `CQ max ${flags.cqMax}` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
+                                  title={isAllowed ? `CQ max ${flags.cqMax} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                                 />
                               </td>
                             )}
@@ -1246,18 +1419,23 @@ export default function BulkMarkEntryPage() {
                             {flags.hasMcq && (
                               <td className={`p-1 text-center ${nextCellBorder()} ${isAllowed ? 'bg-slate-50/40 dark:bg-slate-950/40' : 'bg-slate-100/80 dark:bg-slate-800/80 opacity-60'}`}>
                                 <input
-                                  type="number"
-                                  min={0}
-                                  max={flags.mcqMax}
+                                  type="text"
+                                  inputMode="text"
+                                  maxLength={4}
                                   disabled={!isAllowed}
-                                  value={bd.mcq || 0}
-                                  onWheel={(e) => e.currentTarget.blur()}
-                                  onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.mcqMax, 'mcq', Number(e.target.value))}
-                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-bold text-xs font-mono outline-none ${
-                                    isAllowed ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-amber-300' : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                  value={formatMarkInputDisplay(bd.mcq, bd.mcqStatus)}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.mcqMax, 'mcq', e.target.value)}
+                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-black text-xs font-mono outline-none ${
+                                    !isAllowed
+                                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                      : bd.mcqStatus === 'M'
+                                        ? 'border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300'
+                                        : bd.mcqStatus === 'A'
+                                          ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
+                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-amber-300'
                                   }`}
-                                  title={isAllowed ? `MCQ max ${flags.mcqMax}` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
+                                  title={isAllowed ? `MCQ max ${flags.mcqMax} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                                 />
                               </td>
                             )}
@@ -1266,51 +1444,76 @@ export default function BulkMarkEntryPage() {
                             {flags.hasPr && (
                               <td className={`p-1 text-center ${nextCellBorder()} ${isAllowed ? 'bg-slate-50/40 dark:bg-slate-950/40' : 'bg-slate-100/80 dark:bg-slate-800/80 opacity-60'}`}>
                                 <input
-                                  type="number"
-                                  min={0}
-                                  max={flags.prMax}
+                                  type="text"
+                                  inputMode="text"
+                                  maxLength={4}
                                   disabled={!isAllowed}
-                                  value={bd.practical || 0}
-                                  onWheel={(e) => e.currentTarget.blur()}
-                                  onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.prMax, 'practical', Number(e.target.value))}
-                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-bold text-xs font-mono outline-none ${
-                                    isAllowed ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-emerald-300' : 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                  value={formatMarkInputDisplay(bd.practical, bd.practicalStatus)}
+                                  onFocus={(e) => e.currentTarget.select()}
+                                  onChange={(e) => handleBreakdownCellMarkChange(row.id, sub.code, flags.prMax, 'practical', e.target.value)}
+                                  className={`w-10 px-1 py-1 border rounded-lg text-center font-black text-xs font-mono outline-none ${
+                                    !isAllowed
+                                      ? 'border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
+                                      : bd.practicalStatus === 'M'
+                                        ? 'border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300'
+                                        : bd.practicalStatus === 'A'
+                                          ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
+                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-emerald-300'
                                   }`}
-                                  title={isAllowed ? `Practical max ${flags.prMax}` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
+                                  title={isAllowed ? `Practical max ${flags.prMax} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                                 />
                               </td>
                             )}
 
                             {/* Calculated Total Cell */}
-                            <td className="p-1 text-center font-black font-mono text-indigo-700 dark:text-indigo-300 text-xs bg-indigo-50/60 dark:bg-indigo-950/50 border-r border-slate-200 dark:border-slate-800 w-10">
-                              {bd.total}
+                            <td className={`p-1 text-center font-black font-mono text-xs border-r border-slate-200 dark:border-slate-800 w-10 ${
+                              bd.cqStatus === 'M' || bd.mcqStatus === 'M' || bd.practicalStatus === 'M' || bd.totalStatus === 'M'
+                                ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300'
+                                : bd.cqStatus === 'A' || bd.mcqStatus === 'A' || bd.practicalStatus === 'A' || bd.totalStatus === 'A'
+                                  ? 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
+                                  : 'bg-indigo-50/60 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                            }`}>
+                              {formatTotalWithSpecialStatus(
+                                bd.total,
+                                summarizeSubjectComponentStatuses(
+                                  [
+                                    { enabled: flags.hasCq, status: bd.cqStatus, numeric: bd.cq },
+                                    { enabled: flags.hasMcq, status: bd.mcqStatus, numeric: bd.mcq },
+                                    { enabled: flags.hasPr, status: bd.practicalStatus, numeric: bd.practical },
+                                  ],
+                                  bd.totalStatus,
+                                ),
+                              )}
                             </td>
                           </React.Fragment>
                         );
                       } else {
                         // Single-box Input (Total mode OR single-component subject without MCQ/Practical)
+                        const singleStatus = bd.totalStatus || bd.cqStatus || bd.mcqStatus || bd.practicalStatus;
                         return (
                           <td key={sub.code} className={`p-2 text-center border-l border-slate-100 dark:border-slate-800 ${isAllowed ? '' : 'bg-slate-100/80 dark:bg-slate-800/80 opacity-60'}`}>
                             <input
-                              type="number"
-                              min={0}
-                              max={subFull}
+                              type="text"
+                              inputMode="text"
+                              maxLength={4}
                               disabled={!isAllowed}
-                              value={row.marks[sub.code] || 0}
-                              onWheel={(e) => e.currentTarget.blur()}
-                              onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                              onChange={(e) => handleCellMarkChange(row.id, sub.code, subFull, Number(e.target.value))}
-                              className={`w-20 px-1.5 py-1.5 border rounded-xl text-center font-bold text-xs font-mono outline-none transition ${
+                              value={formatMarkInputDisplay(row.marks[sub.code] || 0, singleStatus)}
+                              onFocus={(e) => e.currentTarget.select()}
+                              onChange={(e) => handleCellMarkChange(row.id, sub.code, subFull, e.target.value)}
+                              className={`w-20 px-1.5 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
                                 !isAllowed
                                   ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed'
-                                  : (row.marks[sub.code] || 0) === 0
-                                  ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-400 focus:ring-2 focus:ring-indigo-300'
-                                  : (row.marks[sub.code] || 0) < subFull * 0.33
-                                  ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 focus:ring-2 focus:ring-indigo-300'
-                                  : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-300'
+                                  : singleStatus === 'M'
+                                    ? 'bg-rose-50 dark:bg-rose-950/70 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300'
+                                    : singleStatus === 'A'
+                                      ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200'
+                                      : (row.marks[sub.code] || 0) === 0
+                                        ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-400 focus:ring-2 focus:ring-indigo-300'
+                                        : (row.marks[sub.code] || 0) < subFull * 0.33
+                                          ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 focus:ring-2 focus:ring-indigo-300'
+                                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-300'
                               }`}
-                              title={isAllowed ? undefined : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
+                              title={isAllowed ? `পূর্ণমান ${subFull} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                             />
                           </td>
                         );

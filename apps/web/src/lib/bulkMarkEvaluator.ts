@@ -1,5 +1,6 @@
 import type { DynamicClassSubject } from '@/lib/curriculumUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
+import type { MarkSpecialStatus } from '@/lib/markStatusUtils';
 import { isReligionSubject } from '@/lib/religionUtils';
 import {
   computeJointPassMarks,
@@ -15,6 +16,11 @@ export interface BulkSubjectBreakdown {
   practical: number;
   ca?: number;
   total: number;
+  cqStatus?: MarkSpecialStatus;
+  mcqStatus?: MarkSpecialStatus;
+  practicalStatus?: MarkSpecialStatus;
+  caStatus?: MarkSpecialStatus;
+  totalStatus?: MarkSpecialStatus;
 }
 
 export interface BulkRowEvaluationResult {
@@ -185,14 +191,41 @@ export function evaluateBulkStudentRow(params: {
     if (!bd) {
       return { cq: fallbackTotal, mcq: 0, practical: 0, ca: 0, total: fallbackTotal };
     }
-    const cq = Number(bd.cq || 0);
-    const mcq = Number(bd.mcq || 0);
-    const rawPr = Number(bd.practical || 0);
+    const cq = bd.cqStatus ? 0 : Number(bd.cq || 0);
+    const mcq = bd.mcqStatus ? 0 : Number(bd.mcq || 0);
+    const rawPr = bd.practicalStatus ? 0 : Number(bd.practical || 0);
     const hasCaOnly = (Number(sub.practical) || 0) === 0 && (Number(sub.ca) || 0) > 0;
     const practical = hasCaOnly ? 0 : rawPr;
-    const ca = hasCaOnly ? Number(bd.ca ?? rawPr) : Number(bd.ca || 0);
+    const ca = hasCaOnly ? (bd.caStatus ? 0 : Number(bd.ca ?? rawPr)) : Number(bd.ca || 0);
     const total = bd.total !== undefined ? Number(bd.total || 0) : cq + mcq + rawPr;
-    return { cq, mcq, practical, ca, total };
+    const hasMissing = Boolean(
+      bd.cqStatus === 'M' ||
+        bd.mcqStatus === 'M' ||
+        bd.practicalStatus === 'M' ||
+        bd.caStatus === 'M' ||
+        bd.totalStatus === 'M',
+    );
+    const hasAbsent = Boolean(
+      bd.cqStatus === 'A' ||
+        bd.mcqStatus === 'A' ||
+        bd.practicalStatus === 'A' ||
+        bd.caStatus === 'A' ||
+        bd.totalStatus === 'A',
+    );
+    return {
+      cq,
+      mcq,
+      practical,
+      ca,
+      total,
+      cqStatus: bd.cqStatus,
+      mcqStatus: bd.mcqStatus,
+      practicalStatus: bd.practicalStatus,
+      caStatus: bd.caStatus,
+      totalStatus: bd.totalStatus,
+      hasMissing,
+      hasAbsent,
+    };
   };
 
   let totalObtained = 0;
@@ -231,6 +264,7 @@ export function evaluateBulkStudentRow(params: {
           practical: m1.practical + m2.practical,
           ca: m1.ca + m2.ca,
           total: jointTotal,
+          hasMissing: Boolean(m1.hasMissing || m2.hasMissing),
         },
         {
           fullMarks: jointFull,

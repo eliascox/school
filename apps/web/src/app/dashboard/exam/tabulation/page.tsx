@@ -61,6 +61,8 @@ import {
 } from '@/lib/tabulationStudioUtils';
 import { TabulationControlRail } from '@/components/exam/TabulationControlRail';
 import { TabulationSheetView } from '@/components/exam/TabulationSheetView';
+import { ExamReadinessAlertBanner } from '@/components/exam/ExamReadinessAlertBanner';
+import { auditExamAbsentAndMissing } from '@/lib/examReadinessAudit';
 import { SubjectOrderModal, TieBreakerOrderModal } from '@/components/results/ResultConfigModals';
 import { showToast } from '@/components/ui/ToastProvider';
 
@@ -160,12 +162,19 @@ export default function DynamicTabulationSheetPage() {
       setExamSetupVersion((v) => v + 1);
     });
     const onStorage = (e: StorageEvent) => {
-      if (!e.key || e.key === 'sms_exam_setup' || e.key.startsWith('sms_special_considered_')) {
+      if (
+        !e.key ||
+        e.key === 'sms_exam_setup' ||
+        e.key.startsWith('sms_special_considered_') ||
+        e.key.startsWith('sms_marks_')
+      ) {
         syncExams();
         setExamSetupVersion((v) => v + 1);
       }
     };
+    const onWorkspaceSynced = () => setExamSetupVersion((v) => v + 1);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('sms_workspace_synced', onWorkspaceSynced);
     const unsubLang = languageService.subscribe((next) => setUiLang(next));
 
     return () => {
@@ -174,6 +183,7 @@ export default function DynamicTabulationSheetPage() {
       unsubExams();
       unsubLang();
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('sms_workspace_synced', onWorkspaceSynced);
     };
   }, []);
 
@@ -379,6 +389,19 @@ export default function DynamicTabulationSheetPage() {
     void examSetupVersion;
     return examService.isOnlineMarksheetEnabled(selectedExam);
   }, [mounted, selectedExam, examSetupVersion]);
+
+  const tabulationReadinessReport = useMemo(() => {
+    void examSetupVersion;
+    return auditExamAbsentAndMissing({
+      examTitle: selectedExam,
+      students: mounted ? (allStudents as unknown as Array<Record<string, unknown>>) : [],
+      scope: {
+        grade: selectedGrade,
+        branchOrSection: isClass9or10 ? selectedGroup : selectedSection,
+        group: isClass9or10 ? selectedGroup : 'সাধারণ',
+      },
+    });
+  }, [mounted, selectedExam, allStudents, selectedGrade, selectedSection, selectedGroup, isClass9or10, examSetupVersion]);
 
   const handleToggleOnlineMarksheet = () => {
     const next = !isOnlineMarksheetOn;
@@ -1005,6 +1028,9 @@ export default function DynamicTabulationSheetPage() {
               </button>
             </div>
           )}
+
+          {/* Pre-Result Readiness Warning Banner (Absent 'A' Rolls & Missing 'M' Blocker) */}
+          <ExamReadinessAlertBanner report={tabulationReadinessReport} />
 
           {/* LIVE BOARD-STYLE MATRIX TABULATION SHEET */}
           <TabulationSheetView

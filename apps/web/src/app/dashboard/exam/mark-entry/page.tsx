@@ -36,6 +36,14 @@ import {
 } from '@/lib/religionUtils';
 import { getAllSubjectAliases } from '@/lib/markStorageUtils';
 import {
+  type MarkSpecialStatus,
+  formatMarkInputDisplay,
+  formatTotalWithSpecialStatus,
+  normalizeMarkSpecialStatus,
+  parseMarkCellInput,
+  summarizeSubjectComponentStatuses,
+} from '@/lib/markStatusUtils';
+import {
   candidateMarkKeys,
   canonicalMarkKeysForSubject,
   enqueueGroupForGrade,
@@ -61,6 +69,10 @@ interface StudentMarkRow {
   mcq: number;     // MCQ
   practical: number; // Practical / CA
   total: number;
+  writtenStatus?: MarkSpecialStatus;
+  mcqStatus?: MarkSpecialStatus;
+  practicalStatus?: MarkSpecialStatus;
+  totalStatus?: MarkSpecialStatus;
 }
 
 // Helper to load dynamic subjects directly from Curriculum & Academic Control Panel
@@ -442,24 +454,74 @@ export default function ProfessionalMarkEntryPage() {
       }).catch(() => {});
     }
 
-    // Recalculate marks and totals cleanly according to current subject's config
+    // Recalculate marks and totals cleanly according to current subject's config (preserving 'A' and 'M')
     const normalized = directoryList.map(st => {
-      const savedSt = savedMap.get(st.roll) || savedMap.get(st.id);
-      const rawWritten = savedSt ? savedSt.written : st.written;
-      const rawMcq = savedSt ? savedSt.mcq : st.mcq;
-      const rawPractical = savedSt ? savedSt.practical : st.practical;
+      const savedSt = (savedMap.get(st.roll) || savedMap.get(st.id)) as (StudentMarkRow & Record<string, unknown>) | undefined;
+      const savedTotalStatus = normalizeMarkSpecialStatus(
+        savedSt?.totalStatus ?? (typeof savedSt?.total === 'string' ? savedSt.total : null),
+      );
+      const rawWrittenStatus = config.hasWritten
+        ? normalizeMarkSpecialStatus(
+            savedSt?.writtenStatus ??
+              savedSt?.cqStatus ??
+              (typeof savedSt?.written === 'string' ? savedSt.written : null),
+          )
+        : null;
+      const rawMcqStatus = config.hasMcq
+        ? normalizeMarkSpecialStatus(
+            savedSt?.mcqStatus ?? (typeof savedSt?.mcq === 'string' ? savedSt.mcq : null),
+          )
+        : null;
+      const rawPracticalStatus = config.hasPractical
+        ? normalizeMarkSpecialStatus(
+            savedSt?.practicalStatus ??
+              (typeof savedSt?.practical === 'string' ? savedSt.practical : null),
+          )
+        : null;
 
-      const written = Math.min(config.writtenMax, Math.max(0, rawWritten || 0));
-      const mcq = config.hasMcq ? Math.min(config.mcqMax, Math.max(0, rawMcq || 0)) : 0;
-      const practical = config.hasPractical ? Math.min(config.practicalMax, Math.max(0, rawPractical || 0)) : 0;
+      const rawWritten = savedSt ? Number(savedSt.written) || 0 : st.written;
+      const rawMcq = savedSt ? Number(savedSt.mcq) || 0 : st.mcq;
+      const rawPractical = savedSt ? Number(savedSt.practical) || 0 : st.practical;
+      const allNumericZero = rawWritten === 0 && rawMcq === 0 && rawPractical === 0;
+
+      const writtenStatus =
+        rawWrittenStatus || (config.hasWritten && allNumericZero ? savedTotalStatus : null);
+      const mcqStatus =
+        rawMcqStatus || (config.hasMcq && allNumericZero ? savedTotalStatus : null);
+      const practicalStatus =
+        rawPracticalStatus || (config.hasPractical && allNumericZero ? savedTotalStatus : null);
+
+      const written =
+        !config.hasWritten || writtenStatus
+          ? 0
+          : Math.min(config.writtenMax, Math.max(0, rawWritten));
+      const mcq =
+        !config.hasMcq || mcqStatus ? 0 : Math.min(config.mcqMax, Math.max(0, rawMcq));
+      const practical =
+        !config.hasPractical || practicalStatus
+          ? 0
+          : Math.min(config.practicalMax, Math.max(0, rawPractical));
       const total = written + mcq + practical;
+
+      const summary = summarizeSubjectComponentStatuses(
+        [
+          { enabled: config.hasWritten, status: writtenStatus, numeric: written },
+          { enabled: config.hasMcq, status: mcqStatus, numeric: mcq },
+          { enabled: config.hasPractical, status: practicalStatus, numeric: practical },
+        ],
+        savedTotalStatus,
+      );
 
       return {
         ...st,
         written,
         mcq,
         practical,
-        total
+        total,
+        ...(writtenStatus ? { writtenStatus } : {}),
+        ...(mcqStatus ? { mcqStatus } : {}),
+        ...(practicalStatus ? { practicalStatus } : {}),
+        ...(summary.totalStatus ? { totalStatus: summary.totalStatus } : {}),
       };
     });
 
@@ -593,8 +655,8 @@ export default function ProfessionalMarkEntryPage() {
     await flushPendingMarksToCloud(writtenKeys, true);
   };
 
-  // Instant Change Handler & Auto Save
-  const handleMarkChange = (id: string, field: 'written' | 'mcq' | 'practical', value: number) => {
+  // Instant Change Handler & Auto Save (supports numeric 0..max, 'A' = Absent, 'M' = Missing Script)
+  const handleMarkChange = (id: string, field: 'written' | 'mcq' | 'practical', rawInput: string) => {
     // RBAC: Require authenticated session and verify teacher owns this subject
     if (!session) {
       showToast('অনুগ্রহ করে আগে লগইন করুন।', 'error');
@@ -606,26 +668,80 @@ export default function ProfessionalMarkEntryPage() {
     }
 
     const config = getSubjectMarksConfig(selectedSubject, configuredSubjectsList);
+    const maxForField =
+      field === 'written'
+        ? config.writtenMax
+        : field === 'mcq'
+          ? config.mcqMax
+          : config.practicalMax;
 
     const updated = marks.map(st => {
       if (st.id === id) {
-        const rawWritten = field === 'written' ? value : st.written;
-        const rawMcq = field === 'mcq' ? value : st.mcq;
-        const rawPractical = field === 'practical' ? value : st.practical;
+        const prevStatus =
+          field === 'written'
+            ? st.writtenStatus
+            : field === 'mcq'
+              ? st.mcqStatus
+              : st.practicalStatus;
+        const parsed = parseMarkCellInput(rawInput, maxForField, prevStatus);
 
-        const written = config.hasWritten ? Math.min(config.writtenMax, Math.max(0, isNaN(rawWritten) ? 0 : rawWritten)) : 0;
-        const mcq = config.hasMcq ? Math.min(config.mcqMax, Math.max(0, isNaN(rawMcq) ? 0 : rawMcq)) : 0;
-        const practical = config.hasPractical ? Math.min(config.practicalMax, Math.max(0, isNaN(rawPractical) ? 0 : rawPractical)) : 0;
+        const nextWrittenStatus = config.hasWritten
+          ? field === 'written'
+            ? parsed.status
+            : st.writtenStatus || null
+          : null;
+        const nextMcqStatus = config.hasMcq
+          ? field === 'mcq'
+            ? parsed.status
+            : st.mcqStatus || null
+          : null;
+        const nextPracticalStatus = config.hasPractical
+          ? field === 'practical'
+            ? parsed.status
+            : st.practicalStatus || null
+          : null;
+
+        const written =
+          !config.hasWritten || nextWrittenStatus
+            ? 0
+            : field === 'written'
+              ? parsed.numeric
+              : Math.min(config.writtenMax, Math.max(0, st.written || 0));
+        const mcq =
+          !config.hasMcq || nextMcqStatus
+            ? 0
+            : field === 'mcq'
+              ? parsed.numeric
+              : Math.min(config.mcqMax, Math.max(0, st.mcq || 0));
+        const practical =
+          !config.hasPractical || nextPracticalStatus
+            ? 0
+            : field === 'practical'
+              ? parsed.numeric
+              : Math.min(config.practicalMax, Math.max(0, st.practical || 0));
 
         const total = written + mcq + practical;
+        const summary = summarizeSubjectComponentStatuses([
+          { enabled: config.hasWritten, status: nextWrittenStatus, numeric: written },
+          { enabled: config.hasMcq, status: nextMcqStatus, numeric: mcq },
+          { enabled: config.hasPractical, status: nextPracticalStatus, numeric: practical },
+        ]);
 
-        return {
-          ...st,
+        const nextRow: StudentMarkRow = {
+          id: st.id,
+          roll: st.roll,
+          name: st.name,
+          religion: st.religion,
           written,
           mcq,
           practical,
-          total
+          total,
         };
+        if (nextWrittenStatus) nextRow.writtenStatus = nextWrittenStatus;
+        if (nextMcqStatus) nextRow.mcqStatus = nextMcqStatus;
+        if (nextPracticalStatus) nextRow.practicalStatus = nextPracticalStatus;
+        if (summary.totalStatus) nextRow.totalStatus = summary.totalStatus;
+        return nextRow;
       }
       return st;
     });
@@ -720,6 +836,12 @@ export default function ProfessionalMarkEntryPage() {
   const showMcqCol = isClass9or10 || marksConfig.hasMcq;
   const showPracticalCol = isClass9or10 || marksConfig.hasPractical;
   const entryTableColSpan = 4 + (showMcqCol ? 1 : 0) + (showPracticalCol ? 1 : 0);
+  const absentRowCount = marks.filter(
+    (st) => st.writtenStatus === 'A' || st.mcqStatus === 'A' || st.practicalStatus === 'A' || st.totalStatus === 'A',
+  ).length;
+  const missingRowCount = marks.filter(
+    (st) => st.writtenStatus === 'M' || st.mcqStatus === 'M' || st.practicalStatus === 'M' || st.totalStatus === 'M',
+  ).length;
 
   if (!mounted || !session) {
     return <div className="p-8 text-center text-slate-400 font-bold">মার্ক এন্ট্রি পেজ লোড হচ্ছে...</div>;
@@ -983,6 +1105,28 @@ export default function ProfessionalMarkEntryPage() {
           </div>
         )}
 
+        {/* Absent (A) & Missing Script (M) Entry Instruction & Live Summary Strip */}
+        <div className="px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950/80 border border-slate-200/80 dark:border-slate-800 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2 text-slate-700 dark:text-slate-300 font-semibold">
+            <span>
+              💡 অনুপস্থিত হলে ঘরের ভেতরে <strong className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 font-mono font-black">A</strong> এবং খাতা পাওয়া না গেলে{' '}
+              <strong className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 font-mono font-black">M</strong> লিখুন।
+            </span>
+            <span className="text-slate-400 hidden sm:inline">•</span>
+            <span className="text-rose-700 dark:text-rose-300 font-bold">
+              ফলাফল প্রকাশের আগে M-এর ঘরে ০ বা প্রাপ্ত নম্বর বসাতে হবে।
+            </span>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${absentRowCount > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+              অনুপস্থিত (A): {absentRowCount} জন
+            </span>
+            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${missingRowCount > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+              খাতা মিসিং (M): {missingRowCount} জন
+            </span>
+          </div>
+        </div>
+
         {/* Entry Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse font-sans">
@@ -1047,19 +1191,24 @@ export default function ProfessionalMarkEntryPage() {
                     {/* Written CQ */}
                     <td className="p-3 text-center">
                       <input
-                        type="number"
-                        min={0}
-                        max={marksConfig.writtenMax}
+                        type="text"
+                        inputMode="text"
+                        maxLength={4}
                         disabled={!marksConfig.hasWritten}
-                        value={marksConfig.hasWritten ? st.written : 0}
-                        onWheel={(e) => e.currentTarget.blur()}
-                        onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                        onChange={(e) => handleMarkChange(st.id, 'written', Number(e.target.value))}
-                        className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                          marksConfig.hasWritten
-                            ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
-                            : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                        value={marksConfig.hasWritten ? formatMarkInputDisplay(st.written, st.writtenStatus) : '0'}
+                        placeholder="0 / A / M"
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) => handleMarkChange(st.id, 'written', e.target.value)}
+                        className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
+                          !marksConfig.hasWritten
+                            ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                            : st.writtenStatus === 'M'
+                              ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
+                              : st.writtenStatus === 'A'
+                                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
+                                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
                         }`}
+                        title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                       />
                     </td>
 
@@ -1067,19 +1216,24 @@ export default function ProfessionalMarkEntryPage() {
                     {showMcqCol && (
                       <td className="p-3 text-center">
                         <input
-                          type="number"
-                          min={0}
-                          max={marksConfig.mcqMax}
+                          type="text"
+                          inputMode="text"
+                          maxLength={4}
                           disabled={!marksConfig.hasMcq}
-                          value={marksConfig.hasMcq ? st.mcq : 0}
-                          onWheel={(e) => e.currentTarget.blur()}
-                          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                          onChange={(e) => handleMarkChange(st.id, 'mcq', Number(e.target.value))}
-                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                            marksConfig.hasMcq
-                              ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
-                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                          value={marksConfig.hasMcq ? formatMarkInputDisplay(st.mcq, st.mcqStatus) : '0'}
+                          placeholder="0 / A / M"
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => handleMarkChange(st.id, 'mcq', e.target.value)}
+                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
+                            !marksConfig.hasMcq
+                              ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                              : st.mcqStatus === 'M'
+                                ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
+                                : st.mcqStatus === 'A'
+                                  ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
                           }`}
+                          title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                         />
                       </td>
                     )}
@@ -1088,26 +1242,47 @@ export default function ProfessionalMarkEntryPage() {
                     {showPracticalCol && (
                       <td className="p-3 text-center">
                         <input
-                          type="number"
-                          min={0}
-                          max={marksConfig.practicalMax}
+                          type="text"
+                          inputMode="text"
+                          maxLength={4}
                           disabled={!marksConfig.hasPractical}
-                          value={marksConfig.hasPractical ? st.practical : 0}
-                          onWheel={(e) => e.currentTarget.blur()}
-                          onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault(); }}
-                          onChange={(e) => handleMarkChange(st.id, 'practical', Number(e.target.value))}
-                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-bold text-xs font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none ${
-                            marksConfig.hasPractical
-                              ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
-                              : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                          value={marksConfig.hasPractical ? formatMarkInputDisplay(st.practical, st.practicalStatus) : '0'}
+                          placeholder="0 / A / M"
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => handleMarkChange(st.id, 'practical', e.target.value)}
+                          className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
+                            !marksConfig.hasPractical
+                              ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed opacity-60'
+                              : st.practicalStatus === 'M'
+                                ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
+                                : st.practicalStatus === 'A'
+                                  ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
                           }`}
+                          title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                         />
                       </td>
                     )}
 
                     {/* Total */}
-                    <td className="p-3 text-center font-black font-mono text-indigo-700 dark:text-indigo-300 text-sm">
-                      {st.total}
+                    <td className="p-3 text-center font-black font-mono text-sm">
+                      {(() => {
+                        const rowMeta = summarizeSubjectComponentStatuses(
+                          [
+                            { enabled: marksConfig.hasWritten, status: st.writtenStatus, numeric: st.written },
+                            { enabled: marksConfig.hasMcq, status: st.mcqStatus, numeric: st.mcq },
+                            { enabled: marksConfig.hasPractical, status: st.practicalStatus, numeric: st.practical },
+                          ],
+                          st.totalStatus,
+                        );
+                        const label = formatTotalWithSpecialStatus(st.total, rowMeta);
+                        const cls = rowMeta.hasMissing
+                          ? 'px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
+                          : rowMeta.hasAbsent
+                            ? 'px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
+                            : 'text-indigo-700 dark:text-indigo-300';
+                        return <span className={cls}>{label}</span>;
+                      })()}
                     </td>
                   </tr>
                 ))
@@ -1237,15 +1412,27 @@ export default function ProfessionalMarkEntryPage() {
                           {st.name} ({st.religion === 'Muslim' ? 'মুসলিম' : 'হিন্দু'})
                         </td>
                         {marksConfig.hasWritten && (
-                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.written}</td>
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.writtenStatus || st.written}</td>
                         )}
                         {marksConfig.hasMcq && (
-                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.mcq}</td>
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.mcqStatus || st.mcq}</td>
                         )}
                         {marksConfig.hasPractical && (
-                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.practical}</td>
+                          <td className="p-2.5 text-center font-mono border-r border-slate-950">{st.practicalStatus || st.practical}</td>
                         )}
-                        <td className="p-2.5 text-center font-black font-mono">{st.total}</td>
+                        <td className="p-2.5 text-center font-black font-mono">
+                          {formatTotalWithSpecialStatus(
+                            st.total,
+                            summarizeSubjectComponentStatuses(
+                              [
+                                { enabled: marksConfig.hasWritten, status: st.writtenStatus, numeric: st.written },
+                                { enabled: marksConfig.hasMcq, status: st.mcqStatus, numeric: st.mcq },
+                                { enabled: marksConfig.hasPractical, status: st.practicalStatus, numeric: st.practical },
+                              ],
+                              st.totalStatus,
+                            ),
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -20,6 +20,7 @@ import {
   formatMeritCell,
   formatTabulationDigits,
   formatTabulationResultCell,
+  formatTabulationSubColCell,
   formatTabulationSubjectName,
   getSubjectHeaderTone,
   getTabulationDocLabels,
@@ -413,52 +414,50 @@ export function TabulationSheetView({
                           );
                         }
 
-                        const rawVal =
-                          sc === 'cq'
-                            ? mark.cq ?? 0
-                            : sc === 'mcq'
-                              ? mark.mcq ?? 0
-                              : sc === 'practical'
-                                ? mark.practical ?? 0
-                                : sc === 'ca'
-                                  ? mark.ca ?? 0
-                                  : mark.total;
+                        const formattedCell = formatTabulationSubColCell(mark, sc, docLang);
 
                         const isFailCell =
                           sc === 'cq'
-                            ? Boolean(mark.cqFailed)
+                            ? Boolean(mark.cqFailed || mark.cqStatus === 'M' || mark.cqStatus === 'A')
                             : sc === 'mcq'
-                              ? Boolean(mark.mcqFailed)
+                              ? Boolean(mark.mcqFailed || mark.mcqStatus === 'M' || mark.mcqStatus === 'A')
                               : sc === 'practical'
-                                ? Boolean(mark.practicalFailed)
+                                ? Boolean(mark.practicalFailed || mark.practicalStatus === 'M' || mark.practicalStatus === 'A')
                                 : sc === 'ca'
-                                  ? Boolean(mark.caFailed)
-                                  : Boolean(mark.totalFailed);
+                                  ? Boolean(mark.caFailed || mark.caStatus === 'M' || mark.caStatus === 'A')
+                                  : Boolean(mark.totalFailed || mark.hasMissing);
 
-                        // Component-level fail highlight:
-                        // Compulsory subject fail => soft rose-red (#FEE2E2) + bold crimson text
-                        // 4th Optional subject fail => soft amber (#FEF3C7) + bold amber text
-                        const cellColorClass = isFailCell
-                          ? isOpt
-                            ? 'bg-amber-100/90 text-amber-800 font-bold underline decoration-amber-500/60 decoration-dotted'
-                            : sc === 'tot'
-                              ? 'bg-rose-100 text-rose-800 font-black'
-                              : 'bg-rose-100/85 text-rose-700 font-bold'
-                          : sc === 'tot'
-                            ? 'text-slate-950 font-extrabold'
-                            : 'text-slate-700';
+                        // Component-level fail & special status ('A' / 'M') highlight:
+                        const cellColorClass =
+                          formattedCell.specialStatus === 'M'
+                            ? 'bg-rose-200/95 text-rose-950 font-black ring-1 ring-inset ring-rose-500/60'
+                            : formattedCell.specialStatus === 'A'
+                              ? 'bg-amber-100/90 text-amber-900 font-black'
+                              : isFailCell
+                                ? isOpt
+                                  ? 'bg-amber-100/90 text-amber-800 font-bold underline decoration-amber-500/60 decoration-dotted'
+                                  : sc === 'tot'
+                                    ? 'bg-rose-100 text-rose-800 font-black'
+                                    : 'bg-rose-100/85 text-rose-700 font-bold'
+                                : sc === 'tot'
+                                  ? 'text-slate-950 font-extrabold'
+                                  : 'text-slate-700';
 
                         return (
                           <td
                             key={`${st.id}-${sub.code}-${sc}`}
                             className={`${cellPadClass} text-center font-mono tabular-nums ${borderClass} ${cellColorClass}`}
                             title={
-                              isFailCell && mark.failedComponents?.length
-                                ? `${formatTabulationSubjectName(sub.name, docLang, sub.code)}: ${mark.failedComponents.join(', ')}`
-                                : undefined
+                              formattedCell.specialStatus === 'M'
+                                ? `${formatTabulationSubjectName(sub.name, docLang, sub.code)}: খাতা মিসিং (M)`
+                                : formattedCell.specialStatus === 'A'
+                                  ? `${formatTabulationSubjectName(sub.name, docLang, sub.code)}: অনুপস্থিত (Absent - A)`
+                                  : isFailCell && mark.failedComponents?.length
+                                    ? `${formatTabulationSubjectName(sub.name, docLang, sub.code)}: ${mark.failedComponents.join(', ')}`
+                                    : undefined
                             }
                           >
-                            <div>{formatTabulationDigits(rawVal, docLang)}</div>
+                            <div>{formattedCell.text}</div>
                             {sc === 'tot' && columns.showGradePoint && (
                               <div className="text-[7.5px] leading-none text-slate-500 font-semibold mt-0.5">
                                 {mark.grade} ({formatTabulationDigits(mark.point.toFixed(1), docLang)})
@@ -604,8 +603,18 @@ export function TabulationSheetView({
                   <span className="inline-block w-3 h-3 rounded-xs bg-amber-100 border border-amber-300" />
                   <span>
                     {docLang === 'en'
-                      ? 'Amber cell = Optional (4th) subject fail (does not cause overall FAIL)'
-                      : 'হলুদ/কমলা ঘর = ৪র্থ (ঐচ্ছিক) বিষয়ে ফেল (মোট রেজাল্টে ফেল হয় না)'}
+                      ? 'Amber cell = Optional (4th) subject fail / A = Absent'
+                      : 'হলুদ/কমলা ঘর = ৪র্থ বিষয়ে ফেল বা A (অনুপস্থিত)'}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block px-1 rounded-xs bg-rose-200 border border-rose-400 text-[8px] font-black text-rose-950 leading-tight">
+                    M
+                  </span>
+                  <span>
+                    {docLang === 'en'
+                      ? 'M = Missing Script (blocks online publication)'
+                      : 'M = খাতার নম্বর মিসিং (সমাধান ছাড়া ফল প্রকাশ বন্ধ)'}
                   </span>
                 </span>
               </div>

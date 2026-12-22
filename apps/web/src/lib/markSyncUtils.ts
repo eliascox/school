@@ -6,6 +6,11 @@
  * science-group key must never shadow the real marks.
  */
 
+import {
+  type MarkSpecialStatus,
+  normalizeMarkSpecialStatus,
+} from '@/lib/markStatusUtils';
+
 export const GENERAL_GROUP = 'সাধারণ';
 export const STALE_GROUPS_6_TO_8 = ['science', 'humanities', 'commerce'];
 
@@ -315,26 +320,48 @@ export function isStaleGroupMarkKey(key: string, grade: string): boolean {
 export interface MarkRowLike {
   id?: string;
   roll?: string;
-  written?: number;
-  mcq?: number;
-  practical?: number;
-  total?: number;
+  written?: number | string;
+  cq?: number | string;
+  mcq?: number | string;
+  practical?: number | string;
+  total?: number | string;
+  writtenStatus?: MarkSpecialStatus | null;
+  cqStatus?: MarkSpecialStatus | null;
+  mcqStatus?: MarkSpecialStatus | null;
+  practicalStatus?: MarkSpecialStatus | null;
+  totalStatus?: MarkSpecialStatus | null;
+}
+
+export function rowHasSpecialStatus(row: MarkRowLike | undefined | null): boolean {
+  if (!row) return false;
+  return Boolean(
+    normalizeMarkSpecialStatus(row.writtenStatus) ||
+      normalizeMarkSpecialStatus(row.cqStatus) ||
+      normalizeMarkSpecialStatus(row.mcqStatus) ||
+      normalizeMarkSpecialStatus(row.practicalStatus) ||
+      normalizeMarkSpecialStatus(row.totalStatus) ||
+      (typeof row.written === 'string' && normalizeMarkSpecialStatus(row.written)) ||
+      (typeof row.cq === 'string' && normalizeMarkSpecialStatus(row.cq)) ||
+      (typeof row.mcq === 'string' && normalizeMarkSpecialStatus(row.mcq)) ||
+      (typeof row.practical === 'string' && normalizeMarkSpecialStatus(row.practical)) ||
+      (typeof row.total === 'string' && normalizeMarkSpecialStatus(row.total)),
+  );
 }
 
 export function rowMarkSum(row: MarkRowLike | undefined | null): number {
   if (!row) return 0;
-  const parts = [row.written, row.mcq, row.practical].map((v) =>
+  const parts = [row.written ?? row.cq, row.mcq, row.practical].map((v) =>
     typeof v === 'number' && Number.isFinite(v) ? v : 0,
   );
   const sum = parts.reduce((a, b) => a + b, 0);
-  return sum > 0 ? sum : typeof row.total === 'number' ? row.total : 0;
+  return sum > 0 ? sum : typeof row.total === 'number' && Number.isFinite(row.total) ? row.total : 0;
 }
 
 /**
  * Merge mark rows from several candidate snapshots. Per student the row
- * with the higher non-zero marks wins, so a stale all-zero/partial
- * snapshot can never shadow real marks. Earlier lists win ties, so pass
- * the real save-key snapshot first.
+ * with the higher non-zero marks wins, while explicit 'A' (Absent) or 'M' (Missing)
+ * statuses from canonical save keys (passed first) are strictly preserved so stale
+ * alias snapshots can never overwrite an intentional 'A' or 'M'.
  */
 export function mergeMarkRows<T extends MarkRowLike>(lists: T[][]): Map<string, T> {
   const byKey = new Map<string, T>();
@@ -346,7 +373,17 @@ export function mergeMarkRows<T extends MarkRowLike>(lists: T[][]): Map<string, 
         if (!id) continue;
         const key = String(id);
         const existing = byKey.get(key);
-        if (!existing || rowMarkSum(row) > rowMarkSum(existing)) {
+        if (!existing) {
+          byKey.set(key, row);
+          continue;
+        }
+        if (rowHasSpecialStatus(existing)) {
+          // Canonical snapshot already carries an explicit 'A' or 'M'; never overwrite with stale alias
+          continue;
+        }
+        const incomingSum = rowMarkSum(row);
+        const existingSum = rowMarkSum(existing);
+        if (incomingSum > existingSum || (existingSum === 0 && rowHasSpecialStatus(row))) {
           byKey.set(key, row);
         }
       }
@@ -366,10 +403,22 @@ export function marksValueSum(value: string | null | undefined): number {
   }
 }
 
+export function marksValueHasSpecialStatus(value: string | null | undefined): boolean {
+  if (!value) return false;
+  try {
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed)) return false;
+    return parsed.some((r: MarkRowLike) => rowHasSpecialStatus(r));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Decide whether a pulled cloud mark value may overwrite the local one.
  * Local wins when it was saved after the cloud copy, or when the cloud
- * copy is all-zero while local holds real marks (older/empty snapshot).
+ * copy is completely empty (all-zero and no 'A'/'M' status) while local holds
+ * real marks or 'A'/'M' statuses.
  */
 export function shouldApplyCloudMark(args: {
   localValue: string | null;
@@ -387,7 +436,9 @@ export function shouldApplyCloudMark(args: {
   ) {
     return false;
   }
-  if (marksValueSum(cloudValue) === 0 && marksValueSum(localValue) > 0) return false;
+  const cloudHasSignal = marksValueSum(cloudValue) > 0 || marksValueHasSpecialStatus(cloudValue);
+  const localHasSignal = marksValueSum(localValue) > 0 || marksValueHasSpecialStatus(localValue);
+  if (!cloudHasSignal && localHasSignal) return false;
   return true;
 }
 

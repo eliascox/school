@@ -17,6 +17,12 @@ import {
 import { UserSession } from '@/services/teacherAuthService';
 import { SubjectAssignment } from '@/services/teacherRBACService';
 import { evaluateSubjectGradeAndPass } from '@/services/resultService';
+import {
+  formatMarkInputDisplay,
+  formatTotalWithSpecialStatus,
+  parseMarkCellInput,
+  summarizeSubjectComponentStatuses,
+} from '@/lib/markStatusUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import {
@@ -79,10 +85,29 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
   onInputBlur,
   registerInputRef,
 }: RapidMarkRowItemProps) {
+  const rowStatusMeta = useMemo(
+    () =>
+      summarizeSubjectComponentStatuses(
+        [
+          { enabled: limits.writtenMax > 0, status: row.writtenStatus, numeric: row.written },
+          { enabled: limits.hasMcq, status: row.mcqStatus, numeric: row.mcq },
+          { enabled: limits.hasPractical, status: row.practicalStatus, numeric: row.practical },
+        ],
+        row.totalStatus,
+      ),
+    [row.writtenStatus, row.mcqStatus, row.practicalStatus, row.totalStatus, row.written, row.mcq, row.practical, limits],
+  );
+
   const gradeInfo = useMemo(
     () =>
       evaluateSubjectGradeAndPass(
-        { cq: row.written, mcq: row.mcq, practical: row.practical, total: row.total },
+        {
+          cq: row.written,
+          mcq: row.mcq,
+          practical: row.practical,
+          total: row.total,
+          hasMissing: rowStatusMeta.hasMissing,
+        },
         {
           fullMarks: limits.fullMarks,
           cq: limits.writtenMax,
@@ -93,10 +118,10 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
           passRules: 'পৃথক পাস',
         }
       ),
-    [row.written, row.mcq, row.practical, row.total, limits]
+    [row.written, row.mcq, row.practical, row.total, rowStatusMeta.hasMissing, limits]
   );
 
-  const hasEntered = row.total > 0;
+  const hasEntered = row.total > 0 || rowStatusMeta.hasAbsent || rowStatusMeta.hasMissing;
   const isPass = gradeInfo.isPassed;
 
   const handleKeyDown = (field: MarkInputField) => (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -138,38 +163,48 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
         {/* Written Input */}
         <input
           ref={(el) => registerInputRef(`${row.id}:written`, el)}
-          type="number"
-          inputMode="numeric"
+          type="text"
+          inputMode="text"
           enterKeyHint="next"
-          min={0}
-          max={limits.writtenMax}
-          value={row.written === 0 ? '' : row.written}
-          placeholder="—"
+          maxLength={4}
+          value={formatMarkInputDisplay(row.written, row.writtenStatus, { blankWhenZero: true })}
+          placeholder="0/A/M"
           aria-label={`রোল ${row.roll} লিখিত নম্বর`}
           onFocus={(e) => e.currentTarget.select()}
           onChange={(e) => onChangeMark(row.id, 'written', e.target.value)}
           onKeyDown={handleKeyDown('written')}
           onBlur={onInputBlur}
-          className="w-12 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-center text-xs font-black text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shrink-0"
+          className={`w-12 h-9 rounded-lg border text-center text-xs font-black outline-none focus:ring-2 shrink-0 ${
+            row.writtenStatus === 'M'
+              ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 focus:ring-rose-500/20'
+              : row.writtenStatus === 'A'
+                ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 focus:ring-amber-500/20'
+                : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-indigo-500/20'
+          }`}
         />
 
         {/* MCQ Input */}
         {limits.hasMcq && (
           <input
             ref={(el) => registerInputRef(`${row.id}:mcq`, el)}
-            type="number"
-            inputMode="numeric"
+            type="text"
+            inputMode="text"
             enterKeyHint="next"
-            min={0}
-            max={limits.mcqMax}
-            value={row.mcq === 0 ? '' : row.mcq}
-            placeholder="—"
+            maxLength={4}
+            value={formatMarkInputDisplay(row.mcq, row.mcqStatus, { blankWhenZero: true })}
+            placeholder="0/A/M"
             aria-label={`রোল ${row.roll} MCQ নম্বর`}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => onChangeMark(row.id, 'mcq', e.target.value)}
             onKeyDown={handleKeyDown('mcq')}
             onBlur={onInputBlur}
-            className="w-11 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-center text-xs font-black text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shrink-0"
+            className={`w-11 h-9 rounded-lg border text-center text-xs font-black outline-none focus:ring-2 shrink-0 ${
+              row.mcqStatus === 'M'
+                ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 focus:ring-rose-500/20'
+                : row.mcqStatus === 'A'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 focus:ring-amber-500/20'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-indigo-500/20'
+            }`}
           />
         )}
 
@@ -177,26 +212,31 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
         {limits.hasPractical && (
           <input
             ref={(el) => registerInputRef(`${row.id}:practical`, el)}
-            type="number"
-            inputMode="numeric"
+            type="text"
+            inputMode="text"
             enterKeyHint="next"
-            min={0}
-            max={limits.practicalMax}
-            value={row.practical === 0 ? '' : row.practical}
-            placeholder="—"
+            maxLength={4}
+            value={formatMarkInputDisplay(row.practical, row.practicalStatus, { blankWhenZero: true })}
+            placeholder="0/A/M"
             aria-label={`রোল ${row.roll} ব্যবহারিক নম্বর`}
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => onChangeMark(row.id, 'practical', e.target.value)}
             onKeyDown={handleKeyDown('practical')}
             onBlur={onInputBlur}
-            className="w-11 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-center text-xs font-black text-slate-900 dark:text-white outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 shrink-0"
+            className={`w-11 h-9 rounded-lg border text-center text-xs font-black outline-none focus:ring-2 shrink-0 ${
+              row.practicalStatus === 'M'
+                ? 'border-rose-400 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 focus:ring-rose-500/20'
+                : row.practicalStatus === 'A'
+                  ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 focus:ring-amber-500/20'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-indigo-500/20'
+            }`}
           />
         )}
 
         {/* Live Total & Grade */}
         <div className="w-12 text-right shrink-0 leading-tight">
-          <span className="text-[11.5px] font-black font-mono text-slate-900 dark:text-white block">
-            {hasEntered ? toBnDigit(row.total) : '—'}
+          <span className={`text-[11.5px] font-black font-mono block ${rowStatusMeta.hasMissing ? 'text-rose-600 dark:text-rose-400' : rowStatusMeta.hasAbsent ? 'text-amber-700 dark:text-amber-300' : 'text-slate-900 dark:text-white'}`}>
+            {hasEntered ? formatTotalWithSpecialStatus(row.total, rowStatusMeta, toBnDigit) : '—'}
           </span>
           {hasEntered && (
             <span
@@ -273,13 +313,12 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
           </label>
           <input
             ref={(el) => registerInputRef(`${row.id}:written`, el)}
-            type="number"
-            inputMode="numeric"
+            type="text"
+            inputMode="text"
             enterKeyHint="next"
-            min={0}
-            max={limits.writtenMax}
-            value={row.written === 0 ? '' : row.written}
-            placeholder="0"
+            maxLength={4}
+            value={formatMarkInputDisplay(row.written, row.writtenStatus, { blankWhenZero: true })}
+            placeholder="0 / A / M"
             onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => onChangeMark(row.id, 'written', e.target.value)}
             onKeyDown={handleKeyDown('written')}
@@ -295,13 +334,12 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
             </label>
             <input
               ref={(el) => registerInputRef(`${row.id}:mcq`, el)}
-              type="number"
-              inputMode="numeric"
+              type="text"
+              inputMode="text"
               enterKeyHint="next"
-              min={0}
-              max={limits.mcqMax}
-              value={row.mcq === 0 ? '' : row.mcq}
-              placeholder="0"
+              maxLength={4}
+              value={formatMarkInputDisplay(row.mcq, row.mcqStatus, { blankWhenZero: true })}
+              placeholder="0 / A / M"
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => onChangeMark(row.id, 'mcq', e.target.value)}
               onKeyDown={handleKeyDown('mcq')}
@@ -318,13 +356,12 @@ const RapidMarkRowItem = memo(function RapidMarkRowItem({
             </label>
             <input
               ref={(el) => registerInputRef(`${row.id}:practical`, el)}
-              type="number"
-              inputMode="numeric"
+              type="text"
+              inputMode="text"
               enterKeyHint="next"
-              min={0}
-              max={limits.practicalMax}
-              value={row.practical === 0 ? '' : row.practical}
-              placeholder="0"
+              maxLength={4}
+              value={formatMarkInputDisplay(row.practical, row.practicalStatus, { blankWhenZero: true })}
+              placeholder="0 / A / M"
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => onChangeMark(row.id, 'practical', e.target.value)}
               onKeyDown={handleKeyDown('practical')}
@@ -553,8 +590,6 @@ export default function RapidMarksEntryPanel({
 
   const handleMarkInputChange = useCallback(
     (studentId: string, field: MarkInputField, rawValue: string) => {
-      const cleaned = rawValue.replace(/\D/g, '');
-      const parsed = cleaned === '' ? 0 : parseInt(cleaned, 10) || 0;
       const maxAllowed =
         field === 'written'
           ? markLimits.writtenMax
@@ -562,31 +597,80 @@ export default function RapidMarksEntryPanel({
           ? markLimits.mcqMax
           : markLimits.practicalMax;
 
-      if (parsed > maxAllowed) {
-        setClampNotice(`সর্বোচ্চ ${toBnDigit(maxAllowed)} নির্ধারিত — অটো সমন্বয় হয়েছে`);
-        if (clampTimerRef.current) clearTimeout(clampTimerRef.current);
-        clampTimerRef.current = setTimeout(() => setClampNotice(''), 2200);
-      }
-
+      let didClamp = false;
       setMarkRows((prev) => {
         const next = prev.map((row) => {
           if (row.id !== studentId) return row;
-          const written = field === 'written' ? Math.min(markLimits.writtenMax, Math.max(0, parsed)) : row.written;
-          const mcq = markLimits.hasMcq
+          const prevStatus =
+            field === 'written'
+              ? row.writtenStatus
+              : field === 'mcq'
+                ? row.mcqStatus
+                : row.practicalStatus;
+          const parsed = parseMarkCellInput(rawValue, maxAllowed, prevStatus);
+          if (parsed.wasClamped) didClamp = true;
+
+          const nextWrittenStatus = field === 'written' ? parsed.status : row.writtenStatus || null;
+          const nextMcqStatus = markLimits.hasMcq
             ? field === 'mcq'
-              ? Math.min(markLimits.mcqMax, Math.max(0, parsed))
-              : row.mcq
-            : 0;
-          const practical = markLimits.hasPractical
+              ? parsed.status
+              : row.mcqStatus || null
+            : null;
+          const nextPrStatus = markLimits.hasPractical
             ? field === 'practical'
-              ? Math.min(markLimits.practicalMax, Math.max(0, parsed))
-              : row.practical
-            : 0;
-          return { ...row, written, mcq, practical, total: written + mcq + practical };
+              ? parsed.status
+              : row.practicalStatus || null
+            : null;
+
+          const written = nextWrittenStatus
+            ? 0
+            : field === 'written'
+              ? parsed.numeric
+              : row.written;
+          const mcq =
+            !markLimits.hasMcq || nextMcqStatus
+              ? 0
+              : field === 'mcq'
+                ? parsed.numeric
+                : row.mcq;
+          const practical =
+            !markLimits.hasPractical || nextPrStatus
+              ? 0
+              : field === 'practical'
+                ? parsed.numeric
+                : row.practical;
+          const total = written + mcq + practical;
+          const summary = summarizeSubjectComponentStatuses([
+            { enabled: markLimits.writtenMax > 0, status: nextWrittenStatus, numeric: written },
+            { enabled: markLimits.hasMcq, status: nextMcqStatus, numeric: mcq },
+            { enabled: markLimits.hasPractical, status: nextPrStatus, numeric: practical },
+          ]);
+
+          const updatedRow: MobileMarkRow = {
+            id: row.id,
+            roll: row.roll,
+            name: row.name,
+            religion: row.religion,
+            written,
+            mcq,
+            practical,
+            total,
+          };
+          if (nextWrittenStatus) updatedRow.writtenStatus = nextWrittenStatus;
+          if (nextMcqStatus) updatedRow.mcqStatus = nextMcqStatus;
+          if (nextPrStatus) updatedRow.practicalStatus = nextPrStatus;
+          if (summary.totalStatus) updatedRow.totalStatus = summary.totalStatus;
+          return updatedRow;
         });
         latestRowsRef.current = next;
         return next;
       });
+
+      if (didClamp) {
+        setClampNotice(`সর্বোচ্চ ${toBnDigit(maxAllowed)} নির্ধারিত — অটো সমন্বয় হয়েছে`);
+        if (clampTimerRef.current) clearTimeout(clampTimerRef.current);
+        clampTimerRef.current = setTimeout(() => setClampNotice(''), 2200);
+      }
 
       dirtyRef.current = true;
       onDirtyChange?.(true);

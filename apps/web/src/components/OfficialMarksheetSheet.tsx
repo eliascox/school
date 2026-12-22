@@ -8,6 +8,10 @@ import {
   isReligionSubject,
 } from '@/lib/religionUtils';
 import { getUniversalStudentMark } from '@/lib/markStorageUtils';
+import {
+  type MarkSpecialStatus,
+  formatTotalWithSpecialStatus,
+} from '@/lib/markStatusUtils';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { studentService } from '@/services/studentService';
 import {
@@ -59,6 +63,16 @@ export interface SubjectMark {
   practical: number;
   ca: number;
   totalMarks: number;
+  cqStatus?: MarkSpecialStatus | null;
+  mcqStatus?: MarkSpecialStatus | null;
+  practicalStatus?: MarkSpecialStatus | null;
+  caStatus?: MarkSpecialStatus | null;
+  totalStatus?: MarkSpecialStatus | null;
+  hasAbsent?: boolean;
+  hasMissing?: boolean;
+  jointHasAbsent?: boolean;
+  jointHasMissing?: boolean;
+  jointTotalStatus?: MarkSpecialStatus | null;
   cqFull?: number;
   mcqFull?: number;
   practicalFull?: number;
@@ -304,6 +318,13 @@ export const generateStudentMarksheetData = (
       practical: retrieved.practical,
       ca: retrieved.ca,
       totalMarks: retrieved.total,
+      cqStatus: retrieved.cqStatus,
+      mcqStatus: retrieved.mcqStatus,
+      practicalStatus: retrieved.practicalStatus,
+      caStatus: retrieved.caStatus,
+      totalStatus: retrieved.totalStatus,
+      hasAbsent: retrieved.hasAbsent,
+      hasMissing: retrieved.hasMissing,
       cqFull: Number(sub.cq) || 0,
       mcqFull: Number(sub.mcq) || 0,
       practicalFull: Number(sub.practical) || 0,
@@ -390,7 +411,14 @@ export const generateStudentMarksheetData = (
       });
 
       const optTotal = optRetrieved.hasMarks ? optRetrieved.total : 0;
-      const hasValidOptMarks = optRetrieved.hasMarks && (optRetrieved.total > 0 || optRetrieved.cq > 0 || optRetrieved.mcq > 0 || optRetrieved.practical > 0);
+      const hasValidOptMarks =
+        optRetrieved.hasMarks &&
+        (optRetrieved.total > 0 ||
+          optRetrieved.cq > 0 ||
+          optRetrieved.mcq > 0 ||
+          optRetrieved.practical > 0 ||
+          Boolean(optRetrieved.hasAbsent) ||
+          Boolean(optRetrieved.hasMissing));
 
       // For Classes 6–8, skip empty optional row completely so Agriculture never inflates marks or shows F
       if (isTargetClass9or10 || hasValidOptMarks) {
@@ -401,6 +429,13 @@ export const generateStudentMarksheetData = (
             practical: optRetrieved.practical,
             ca: optRetrieved.ca,
             total: optTotal,
+            cqStatus: optRetrieved.cqStatus,
+            mcqStatus: optRetrieved.mcqStatus,
+            practicalStatus: optRetrieved.practicalStatus,
+            caStatus: optRetrieved.caStatus,
+            totalStatus: optRetrieved.totalStatus,
+            hasAbsent: optRetrieved.hasAbsent,
+            hasMissing: optRetrieved.hasMissing,
           },
           matchedOptConfig,
           passMode,
@@ -414,6 +449,12 @@ export const generateStudentMarksheetData = (
           mcq: optRetrieved.mcq,
           practical: optRetrieved.practical || optRetrieved.ca,
           totalMarks: optTotal,
+          cqStatus: optRetrieved.cqStatus,
+          mcqStatus: optRetrieved.mcqStatus,
+          practicalStatus: optRetrieved.practicalStatus || optRetrieved.caStatus,
+          totalStatus: optRetrieved.totalStatus,
+          hasAbsent: optRetrieved.hasAbsent,
+          hasMissing: optRetrieved.hasMissing,
           hasEnteredMarks: optRetrieved.hasMarks,
           isPassed: optRetrieved.hasMarks ? optEval.isPassed : false,
           failedComponents: optRetrieved.hasMarks ? optEval.failedComponents : [],
@@ -453,6 +494,14 @@ export const generateStudentMarksheetData = (
       const partnerSub = jointMatch.partner;
       const jointCombinedTotal = primarySub.totalMarks + partnerSub.totalMarks;
       const jointCombinedFull = primarySub.fullMarks + partnerSub.fullMarks;
+      const jointHasMissing = Boolean(primarySub.hasMissing || partnerSub.hasMissing);
+      const jointHasAbsent = Boolean(primarySub.hasAbsent || partnerSub.hasAbsent);
+      const jointTotalStatus: MarkSpecialStatus | null =
+        primarySub.totalStatus === 'M' && partnerSub.totalStatus === 'M'
+          ? 'M'
+          : primarySub.totalStatus === 'A' && partnerSub.totalStatus === 'A'
+            ? 'A'
+            : null;
       const jointEval = evaluateSubjectGradeAndPass(
         {
           cq: (primarySub.cq || 0) + (partnerSub.cq || 0),
@@ -460,6 +509,7 @@ export const generateStudentMarksheetData = (
           practical: (primarySub.practical || 0) + (partnerSub.practical || 0),
           ca: (primarySub.ca || 0) + (partnerSub.ca || 0),
           total: jointCombinedTotal,
+          hasMissing: jointHasMissing,
         },
         {
           fullMarks: jointCombinedFull,
@@ -494,6 +544,9 @@ export const generateStudentMarksheetData = (
         jointCombinedTotal,
         jointCombinedGrade: jointEval.letterGrade,
         jointCombinedPoint: jointEval.gradePoint,
+        jointHasAbsent,
+        jointHasMissing,
+        jointTotalStatus,
         letterGrade: jointEval.letterGrade,
         gradePoint: jointEval.gradePoint
       });
@@ -520,6 +573,13 @@ export const generateStudentMarksheetData = (
           practical: sub.practical,
           ca: sub.ca,
           total: sub.totalMarks,
+          cqStatus: sub.cqStatus,
+          mcqStatus: sub.mcqStatus,
+          practicalStatus: sub.practicalStatus,
+          caStatus: sub.caStatus,
+          totalStatus: sub.totalStatus,
+          hasAbsent: sub.hasAbsent,
+          hasMissing: sub.hasMissing,
         },
         {
           fullMarks: sub.fullMarks,
@@ -1294,17 +1354,17 @@ function MarksheetSheetCardInner({
                     <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
                       {sub.fullMarks}
                     </td>
-                    <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                      {sub.cq || '-'}
+                    <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono ${sub.cqStatus === 'M' ? 'text-rose-700 font-black' : sub.cqStatus === 'A' ? 'text-amber-800 font-black' : ''}`}>
+                      {sub.cqStatus || (sub.cq || '-')}
                     </td>
                     {showMcqCol && (
-                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                        {sub.mcq || '-'}
+                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono ${sub.mcqStatus === 'M' ? 'text-rose-700 font-black' : sub.mcqStatus === 'A' ? 'text-amber-800 font-black' : ''}`}>
+                        {sub.mcqStatus || (sub.mcq || '-')}
                       </td>
                     )}
                     {showPracCol && (
-                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                        {sub.practical || sub.ca || '-'}
+                      <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono ${(sub.practicalStatus || sub.caStatus) === 'M' ? 'text-rose-700 font-black' : (sub.practicalStatus || sub.caStatus) === 'A' ? 'text-amber-800 font-black' : ''}`}>
+                        {sub.practicalStatus || sub.caStatus || (sub.practical || sub.ca || '-')}
                       </td>
                     )}
 
@@ -1312,9 +1372,13 @@ function MarksheetSheetCardInner({
                       <>
                         <td
                           rowSpan={2}
-                          className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black font-mono text-[11px] align-middle bg-slate-50`}
+                          className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black font-mono text-[11px] align-middle bg-slate-50 ${sub.jointHasMissing ? 'text-rose-700' : sub.jointTotalStatus === 'A' ? 'text-amber-800' : ''}`}
                         >
-                          {sub.jointCombinedTotal}
+                          {formatTotalWithSpecialStatus(sub.jointCombinedTotal || 0, {
+                            totalStatus: sub.jointTotalStatus,
+                            hasAbsent: sub.jointHasAbsent,
+                            hasMissing: sub.jointHasMissing,
+                          })}
                         </td>
                         <td
                           rowSpan={2}
@@ -1341,8 +1405,12 @@ function MarksheetSheetCardInner({
                       </>
                     ) : sub.isJointSlave ? null : (
                       <>
-                        <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black font-mono`}>
-                          {sub.totalMarks}
+                        <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black font-mono ${sub.hasMissing ? 'text-rose-700' : sub.totalStatus === 'A' ? 'text-amber-800' : ''}`}>
+                          {formatTotalWithSpecialStatus(sub.totalMarks || 0, {
+                            totalStatus: sub.totalStatus,
+                            hasAbsent: sub.hasAbsent,
+                            hasMissing: sub.hasMissing,
+                          })}
                         </td>
                         <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black`}>
                           <span
@@ -1439,20 +1507,26 @@ function MarksheetSheetCardInner({
                         {data.optionalSubject.fullMarks}
                       </td>
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                        {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.cq || '-') : '-'}
+                        {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.cqStatus || data.optionalSubject.cq || '-') : '-'}
                       </td>
                       {showMcqCol && (
                         <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.mcq || '-') : '-'}
+                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.mcqStatus || data.optionalSubject.mcq || '-') : '-'}
                         </td>
                       )}
                       {showPracCol && (
                         <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono`}>
-                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.practical || data.optionalSubject.ca || '-') : '-'}
+                          {data.optionalSubject.hasEnteredMarks ? (data.optionalSubject.practicalStatus || data.optionalSubject.practical || data.optionalSubject.ca || '-') : '-'}
                         </td>
                       )}
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-mono font-black`}>
-                        {data.optionalSubject.hasEnteredMarks ? data.optionalSubject.totalMarks : '-'}
+                        {data.optionalSubject.hasEnteredMarks
+                          ? formatTotalWithSpecialStatus(data.optionalSubject.totalMarks || 0, {
+                              totalStatus: data.optionalSubject.totalStatus,
+                              hasAbsent: data.optionalSubject.hasAbsent,
+                              hasMissing: data.optionalSubject.hasMissing,
+                            })
+                          : '-'}
                       </td>
                       <td className={`${cellPadY} px-1 text-center border-r border-slate-900 font-black`}>
                         {data.optionalSubject.hasEnteredMarks ? data.optionalSubject.letterGrade : '-'}

@@ -59,6 +59,8 @@ import {
 } from '@/components/exam/RankResultTopCommandDock';
 import { RankResultSettingsPopover } from '@/components/exam/RankResultSettingsPopover';
 import { RankResultDocumentSheet } from '@/components/exam/RankResultDocumentSheet';
+import { ExamReadinessAlertBanner } from '@/components/exam/ExamReadinessAlertBanner';
+import { auditExamAbsentAndMissing } from '@/lib/examReadinessAudit';
 import SchoolPadWrapper from '@/components/SchoolPadWrapper';
 import { showToast } from '@/components/ui/ToastProvider';
 
@@ -77,6 +79,7 @@ export default function FreshRankBasedResultPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [studentVersion, setStudentVersion] = useState(0);
+  const [marksVersion, setMarksVersion] = useState(0);
   const userPickedExamRef = useRef(false);
 
   // Fast Studio Controls (Horizontal Top Command Dock)
@@ -156,13 +159,19 @@ export default function FreshRankBasedResultPage() {
       if (!e.key || e.key === 'sms_exam_setup') {
         syncExam();
       }
+      if (!e.key || e.key.startsWith('sms_marks_')) {
+        setMarksVersion((v) => v + 1);
+      }
     };
+    const onWorkspaceSynced = () => setMarksVersion((v) => v + 1);
     window.addEventListener('storage', onStorage);
+    window.addEventListener('sms_workspace_synced', onWorkspaceSynced);
     return () => {
       unsubExams();
       unsubSettings();
       unsubStudents();
       window.removeEventListener('storage', onStorage);
+      window.removeEventListener('sms_workspace_synced', onWorkspaceSynced);
     };
   }, []);
 
@@ -404,12 +413,36 @@ export default function FreshRankBasedResultPage() {
     };
   };
 
+  // Pre-result Absent ('A') & Missing ('M') Readiness Audit (per-class + exam-wide)
+  const classReadinessReport = useMemo(() => {
+    void marksVersion;
+    return auditExamAbsentAndMissing({
+      examTitle: selectedExam,
+      students: mounted
+        ? (allCentralStudents as unknown as Array<Record<string, unknown>>)
+        : [],
+      scope: currentScopeSelector,
+    });
+  }, [mounted, selectedExam, allCentralStudents, currentScopeSelector, marksVersion]);
+
+  const schoolReadinessReport = useMemo(() => {
+    void marksVersion;
+    return auditExamAbsentAndMissing({
+      examTitle: selectedExam,
+      students: mounted
+        ? (allCentralStudents as unknown as Array<Record<string, unknown>>)
+        : [],
+      scope: null,
+    });
+  }, [mounted, selectedExam, allCentralStudents, marksVersion]);
+
   // Evaluate all-school students once so whole-school combined simulation & Champions tab share it
   const allEvaluatedStudents = useMemo(() => {
     if (!mounted || allCentralStudents.length === 0) return [];
+    void marksVersion;
     return allCentralStudents.map(evaluateRankStudent);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, allCentralStudents, selectedExam, consideredIdSet]);
+  }, [mounted, allCentralStudents, selectedExam, consideredIdSet, marksVersion]);
 
   // Tab 1: Filter evaluated students in the active Class + Section/Group
   const currentClassStudents = useMemo(() => {
@@ -603,6 +636,25 @@ export default function FreshRankBasedResultPage() {
       isScopeRankPrepared: true,
       showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
     });
+
+    const activeAudit = applyToAllClasses ? schoolReadinessReport : classReadinessReport;
+    if (activeAudit.hasMissing) {
+      showToast(
+        `⚠️ র‍্যাংক খসড়া প্রস্তুত হয়েছে, কিন্তু ${activeAudit.missingBlockerTextBn}`,
+        'error',
+      );
+      document
+        .getElementById('exam-readiness-alert-banner')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    if (activeAudit.hasAbsent) {
+      showToast(
+        `র‍্যাংক প্রস্তুত হয়েছে। সতর্কবার্তা: ${activeAudit.absentWarningTextBn}`,
+        'info',
+      );
+      return;
+    }
     showToast(
       applyToAllClasses
         ? `সকল শ্রেণির র‍্যাংক প্রস্তুত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)}) এবং টেবুলেশন শিটে সিঙ্ক হয়েছে।`
@@ -612,6 +664,18 @@ export default function FreshRankBasedResultPage() {
   };
 
   const handleGenerateAndPublish = () => {
+    // STRICT BLOCK: Never allow publishing if ANY 'M' (Missing Script) exists in the active class or anywhere in the exam!
+    if (classReadinessReport.hasMissing || schoolReadinessReport.hasMissing) {
+      const blockingMsg = classReadinessReport.hasMissing
+        ? classReadinessReport.missingBlockerTextBn
+        : schoolReadinessReport.missingBlockerTextBn;
+      showToast(`⛔ ফলাফল প্রকাশ করা সম্ভব নয়! ${blockingMsg}`, 'error');
+      document
+        .getElementById('exam-readiness-alert-banner')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const resolvedMaxFail = resolvePublishMaxFailFromCriteria(draftCriteria);
     setAppliedCriteria(draftCriteria);
     setAppliedMaxFailCount(resolvedMaxFail);
@@ -632,14 +696,16 @@ export default function FreshRankBasedResultPage() {
         isScopeRankPrepared: true,
         showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
       });
+      const activeAudit = applyToAllClasses ? schoolReadinessReport : classReadinessReport;
+      const absentNote = activeAudit.hasAbsent ? ` (নোট: ${activeAudit.absentWarningTextBn})` : '';
       showToast(
         applyToAllClasses
-          ? `সকল শ্রেণির ফলাফল জেনারেট ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`
-          : `${activeScopeLabelBn}-এর ফলাফল জেনারেট, টেবুলেশন শিটে সিঙ্ক ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`,
+          ? `সকল শ্রেণির ফলাফল জেনারেট ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})${absentNote}।`
+          : `${activeScopeLabelBn}-এর ফলাফল জেনারেট, টেবুলেশন শিটে সিঙ্ক ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})${absentNote}।`,
         'success',
       );
     } else {
-      showToast('ফলাফল পাবলিশ করতে সমস্যা হয়েছে। অনুগ্রহ করে পরীক্ষা নির্বাচন করুন।', 'error');
+      showToast('ফলাফল পাবলিশ করতে সমস্যা হয়েছে। অনুগ্রহ করে খাতার মিসিং (M) নম্বরগুলো যাচাই করুন।', 'error');
     }
   };
 
@@ -984,12 +1050,19 @@ export default function FreshRankBasedResultPage() {
           onGeneratePreview={handleGeneratePreview}
           onGenerateAndPublish={handleGenerateAndPublish}
           onUnpublishExam={handleUnpublishExam}
+          hasMissingBlocker={classReadinessReport.hasMissing || schoolReadinessReport.hasMissing}
           split910ByGroup={split910ByGroup}
           onSplit910Change={setSplit910ByGroup}
           summary={summary}
           schoolChampion={championsData.schoolChampion}
           classPublicationOverview={classPublicationOverview}
           onJumpToOverviewItem={handleJumpToOverviewItem}
+        />
+
+        {/* Pre-Result Readiness Warning Banner (Absent 'A' Rolls & Missing 'M' Blocker) */}
+        <ExamReadinessAlertBanner
+          report={applyToAllClasses ? schoolReadinessReport : classReadinessReport}
+          extraSchoolReport={!applyToAllClasses ? schoolReadinessReport : undefined}
         />
 
         {/* Full-Width Centered Live Printable A4 Merit Document Canvas */}

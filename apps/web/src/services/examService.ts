@@ -1,4 +1,9 @@
 import { auditTrailService } from './auditTrailService';
+import { studentService } from './studentService';
+import {
+  type ExamReadinessAuditReport,
+  auditExamAbsentAndMissing,
+} from '@/lib/examReadinessAudit';
 import {
   formatPublishRuleLabelBn,
   normalizePublishMaxFailCount,
@@ -482,6 +487,10 @@ class ExamService {
     const scopeFailMap = normalizeScopePublishMaxFailMap(examData.scopePublishMaxFailMap);
     const scopePreparedMap = normalizeScopeRankPreparedMap(examData.scopeRankPreparedMap);
 
+    const canPublishInitially =
+      Boolean(examData.isPublished) &&
+      !this.auditExamPublicationReadiness(examData.title.trim()).hasMissing;
+
     const newExam: ExamItem = {
       id: `ex-${Date.now()}`,
       title: examData.title.trim(),
@@ -490,7 +499,7 @@ class ExamService {
       totalStudents: examData.totalStudents ?? 0,
       isActive,
       ...(shouldBeDefault ? { isDefault: true } : {}),
-      isPublished: Boolean(examData.isPublished),
+      isPublished: canPublishInitially,
       ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
       ...(Object.keys(scopeFailMap).length > 0 ? { scopePublishMaxFailMap: scopeFailMap } : {}),
       ...(Object.keys(scopePreparedMap).length > 0 ? { scopeRankPreparedMap: scopePreparedMap } : {}),
@@ -512,10 +521,20 @@ class ExamService {
 
     const updated = exams.map((ex) => {
       if (ex.id === id) {
+        const nextTitle = updates.title !== undefined ? updates.title.trim() : ex.title;
+        const wantsPublish =
+          updates.isPublished !== undefined ? Boolean(updates.isPublished) : Boolean(ex.isPublished);
+        const safePublish =
+          wantsPublish && !ex.isPublished
+            ? !this.auditExamPublicationReadiness(nextTitle).hasMissing
+            : wantsPublish;
         const nextActive = updates.isActive !== undefined ? updates.isActive : ex.isActive;
         updatedExam = {
           ...ex,
           ...updates,
+          title: nextTitle,
+          isPublished: safePublish,
+          publishedAt: safePublish ? updates.publishedAt || ex.publishedAt || new Date().toISOString() : undefined,
           isActive: nextActive,
           isDefault: nextActive ? (updates.isDefault ?? ex.isDefault) : false,
         };
@@ -623,6 +642,12 @@ class ExamService {
     if (!isPublished) {
       this.setResultPublished(target.id, false);
       return this.findExamByTitleOrId(target.id) || target;
+    }
+
+    // HARD GUARD: Never allow result publication while ANY 'M' (Missing Script) exists in the exam!
+    const readiness = this.auditExamPublicationReadiness(target.title);
+    if (readiness.hasMissing) {
+      return null;
     }
 
     if (hasScopeOnly && options?.scope?.grade) {
@@ -988,6 +1013,28 @@ class ExamService {
   }
 
   /**
+   * Audits Absent ('A') and Missing ('M') marks for a given exam (optionally scoped to one class/group).
+   * Used by Rank Studio, Master Tabulation Sheet, and Exam Management to display pre-result warnings
+   * and enforce the strict 'M' publication block.
+   */
+  public auditExamPublicationReadiness(
+    examTitleOrId: string,
+    scope?: ExamScopeSelector | null,
+  ): ExamReadinessAuditReport {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    const resolvedTitle = target?.title || String(examTitleOrId || '').trim();
+    const students =
+      typeof window !== 'undefined'
+        ? (studentService.getAllStudents() as unknown as Array<Record<string, unknown>>)
+        : [];
+    return auditExamAbsentAndMissing({
+      examTitle: resolvedTitle,
+      students,
+      scope: scope || null,
+    });
+  }
+
+  /**
    * Returns ordered student IDs granted Special Approval for a given exam & class scope.
    * Reads synced `ExamItem.specialConsideredMap` first, falling back to legacy localStorage keys.
    */
@@ -1104,6 +1151,17 @@ class ExamService {
    */
   public toggleResultPublished(id: string): boolean {
     const exams = this.getExams();
+    const currentExam = exams.find((e) => e.id === id);
+    if (!currentExam) return false;
+
+    // HARD GUARD: If turning unpublished -> published, strictly refuse when any 'M' (Missing Script) exists
+    if (!currentExam.isPublished) {
+      const readiness = this.auditExamPublicationReadiness(currentExam.title);
+      if (readiness.hasMissing) {
+        return false;
+      }
+    }
+
     let newState = false;
     let targetTitle = '';
     const updated = exams.map((ex) => {
@@ -1145,6 +1203,13 @@ class ExamService {
     publishMaxFailCount?: number | null
   ): void {
     const exams = this.getExams();
+    const currentExam = exams.find((e) => e.id === id);
+    if (isPublished && currentExam) {
+      const readiness = this.auditExamPublicationReadiness(currentExam.title);
+      if (readiness.hasMissing) {
+        return;
+      }
+    }
     let targetTitle = '';
     const hasMaxFailArg = publishMaxFailCount !== undefined;
     const normalizedMaxFail = hasMaxFailArg

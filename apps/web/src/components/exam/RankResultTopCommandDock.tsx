@@ -80,6 +80,7 @@ export interface RankResultTopCommandDockProps {
   onGeneratePreview: () => void;
   onGenerateAndPublish: () => void;
   onUnpublishExam: () => void;
+  hasMissingBlocker?: boolean;
   split910ByGroup: boolean;
   onSplit910Change: (v: boolean) => void;
   summary: ClassRankSummaryStats;
@@ -121,6 +122,7 @@ export function RankResultTopCommandDock({
   onGeneratePreview,
   onGenerateAndPublish,
   onUnpublishExam,
+  hasMissingBlocker = false,
   split910ByGroup,
   onSplit910Change,
   summary,
@@ -702,14 +704,33 @@ export function RankResultTopCommandDock({
                 <span>র‍্যাংক প্রস্তুত</span>
               </button>
 
-              {/* Single Primary CTA: Generate & Publish */}
+              {/* Single Primary CTA: Generate & Publish (Locked with alert style when 'M' exists) */}
               <button
                 type="button"
                 onClick={onGenerateAndPublish}
-                className="h-8.5 px-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+                title={
+                  hasMissingBlocker
+                    ? 'খাতার নম্বর মিসিং (M) থাকায় ফলাফল প্রকাশ বন্ধ রয়েছে — M-এর ঘরে ০ বা ডিজিট বসান'
+                    : undefined
+                }
+                className={`h-8.5 px-3.5 rounded-xl text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer whitespace-nowrap ${
+                  hasMissingBlocker
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-[#0B5D3B] hover:bg-[#094a2f]'
+                }`}
               >
-                <Send className="w-3.5 h-3.5 shrink-0" />
-                <span>{applyToAllClasses ? 'সব শ্রেণিতে পাবলিশ' : 'জেনারেট ও পাবলিশ'}</span>
+                {hasMissingBlocker ? (
+                  <Lock className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Send className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {hasMissingBlocker
+                    ? 'পাবলিশ লকড (M মিসিং)'
+                    : applyToAllClasses
+                      ? 'সব শ্রেণিতে পাবলিশ'
+                      : 'জেনারেট ও পাবলিশ'}
+                </span>
               </button>
             </div>
           </div>

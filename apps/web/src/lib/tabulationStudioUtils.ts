@@ -13,6 +13,10 @@ import {
 } from '@/services/settingsService';
 import type { Student } from '@/services/studentService';
 import type { StudentExamResult, SubjectMarkEntry } from '@/services/resultService';
+import {
+  type MarkSpecialStatus,
+  formatTotalWithSpecialStatus,
+} from '@/lib/markStatusUtils';
 import { getStudentReligion, isReligionSubject, type ReligionType } from '@/lib/religionUtils';
 import { toAsciiDigits, toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
@@ -132,6 +136,13 @@ export interface TabulationCellMark {
   mcq?: number;
   practical?: number;
   ca?: number;
+  cqStatus?: MarkSpecialStatus | null;
+  mcqStatus?: MarkSpecialStatus | null;
+  practicalStatus?: MarkSpecialStatus | null;
+  caStatus?: MarkSpecialStatus | null;
+  totalStatus?: MarkSpecialStatus | null;
+  hasAbsent?: boolean;
+  hasMissing?: boolean;
   grade: string;
   point: number;
   hasMarks?: boolean;
@@ -281,7 +292,9 @@ export function hasEnteredTabulationMark(mark: TabulationCellMark | undefined): 
     Number(mark.cq || 0) > 0 ||
     Number(mark.mcq || 0) > 0 ||
     Number(mark.practical || 0) > 0 ||
-    Number(mark.ca || 0) > 0
+    Number(mark.ca || 0) > 0 ||
+    Boolean(mark.hasAbsent) ||
+    Boolean(mark.hasMissing)
   );
 }
 
@@ -436,6 +449,13 @@ export function buildTabulationRow(
       mcq: entry.mcq,
       practical: entry.practical,
       ca: entry.ca,
+      cqStatus: entry.cqStatus,
+      mcqStatus: entry.mcqStatus,
+      practicalStatus: entry.practicalStatus,
+      caStatus: entry.caStatus,
+      totalStatus: entry.totalStatus,
+      hasAbsent: entry.hasAbsent,
+      hasMissing: entry.hasMissing,
       grade: entry.letterGrade,
       point: entry.gradePoint,
       hasMarks: entry.hasMarks,
@@ -622,6 +642,51 @@ export function computeTabulationSummary(rows: TabulationRow[]): TabulationSumma
 
 export function formatTabulationDigits(val: string | number, lang: TabulationDocLang): string {
   return lang === 'bn' ? toBanglaDigits(val) : toAsciiDigits(val);
+}
+
+/**
+ * Formats an individual sub-column cell (CQ, MCQ, Practical, CA, or Total) on the Tabulation Sheet,
+ * preserving `'A'` (Absent) and `'M'` (Missing Script) tokens instead of rendering indistinguishable `0`.
+ */
+export function formatTabulationSubColCell(
+  mark: TabulationCellMark,
+  sc: TabulationSubColKey,
+  lang: TabulationDocLang,
+): { text: string; specialStatus: MarkSpecialStatus | null } {
+  if (sc === 'cq') {
+    if (mark.cqStatus) return { text: mark.cqStatus, specialStatus: mark.cqStatus };
+    return { text: formatTabulationDigits(mark.cq ?? 0, lang), specialStatus: null };
+  }
+  if (sc === 'mcq') {
+    if (mark.mcqStatus) return { text: mark.mcqStatus, specialStatus: mark.mcqStatus };
+    return { text: formatTabulationDigits(mark.mcq ?? 0, lang), specialStatus: null };
+  }
+  if (sc === 'practical') {
+    if (mark.practicalStatus) {
+      return { text: mark.practicalStatus, specialStatus: mark.practicalStatus };
+    }
+    return { text: formatTabulationDigits(mark.practical ?? 0, lang), specialStatus: null };
+  }
+  if (sc === 'ca') {
+    if (mark.caStatus) return { text: mark.caStatus, specialStatus: mark.caStatus };
+    return { text: formatTabulationDigits(mark.ca ?? 0, lang), specialStatus: null };
+  }
+
+  const text = formatTotalWithSpecialStatus(
+    mark.total,
+    {
+      totalStatus: mark.totalStatus,
+      hasAbsent: mark.hasAbsent,
+      hasMissing: mark.hasMissing,
+    },
+    (v) => formatTabulationDigits(v, lang),
+  );
+  const specialStatus: MarkSpecialStatus | null = mark.hasMissing
+    ? 'M'
+    : mark.hasAbsent
+      ? 'A'
+      : null;
+  return { text, specialStatus };
 }
 
 /**
@@ -891,7 +956,7 @@ export function buildTabulationExcelRows(params: {
 
       const subCols = resolveSubjectSubColumns(sub, columns);
       if (subCols.length === 1) {
-        out[colHeader] = mark ? mark.total : '-';
+        out[colHeader] = mark ? formatTabulationSubColCell(mark, 'tot', 'en').text : '-';
       } else {
         for (const sc of subCols) {
           const suffix =
@@ -907,16 +972,9 @@ export function buildTabulationExcelRows(params: {
           const key = `${shortName} ${suffix}`;
           if (!mark) {
             out[key] = '-';
-          } else if (sc === 'cq') {
-            out[key] = mark.cq ?? 0;
-          } else if (sc === 'mcq') {
-            out[key] = mark.mcq ?? 0;
-          } else if (sc === 'practical') {
-            out[key] = mark.practical ?? 0;
-          } else if (sc === 'ca') {
-            out[key] = mark.ca ?? 0;
           } else {
-            out[key] = mark.total;
+            const formatted = formatTabulationSubColCell(mark, sc, 'en');
+            out[key] = formatted.specialStatus ? formatted.text : Number(formatted.text) || formatted.text;
           }
         }
       }
@@ -1049,31 +1107,40 @@ export function buildTabulationWordHtml(params: {
               if (!mark) {
                 return `<td style="border:1px solid #94a3b8;padding:2px;text-align:center;color:#94a3b8;">—</td>`;
               }
-              const val =
-                sc === 'cq'
-                  ? mark.cq ?? 0
-                  : sc === 'mcq'
-                    ? mark.mcq ?? 0
-                    : sc === 'practical'
-                      ? mark.practical ?? 0
-                      : sc === 'ca'
-                        ? mark.ca ?? 0
-                        : mark.total;
+              const formattedCell = formatTabulationSubColCell(mark, sc, lang);
               const isFailCell =
                 sc === 'cq'
-                  ? Boolean(mark.cqFailed)
+                  ? Boolean(mark.cqFailed || mark.cqStatus === 'M' || mark.cqStatus === 'A')
                   : sc === 'mcq'
-                    ? Boolean(mark.mcqFailed)
+                    ? Boolean(mark.mcqFailed || mark.mcqStatus === 'M' || mark.mcqStatus === 'A')
                     : sc === 'practical'
-                      ? Boolean(mark.practicalFailed)
+                      ? Boolean(mark.practicalFailed || mark.practicalStatus === 'M' || mark.practicalStatus === 'A')
                       : sc === 'ca'
-                        ? Boolean(mark.caFailed)
-                        : Boolean(mark.totalFailed);
+                        ? Boolean(mark.caFailed || mark.caStatus === 'M' || mark.caStatus === 'A')
+                        : Boolean(mark.totalFailed || mark.hasMissing);
 
-              const bg = isFailCell ? (isOpt ? '#fef3c7' : '#fee2e2') : '#ffffff';
-              const color = isFailCell ? (isOpt ? '#b45309' : '#b91c1c') : '#0f172a';
-              const fw = isFailCell || sc === 'tot' ? '700' : '400';
-              return `<td style="border:1px solid #94a3b8;padding:2px;text-align:center;background:${bg};color:${color};font-weight:${fw};">${escapeHtml(formatTabulationDigits(val, lang))}</td>`;
+              const bg =
+                formattedCell.specialStatus === 'M'
+                  ? '#fecdd3'
+                  : formattedCell.specialStatus === 'A'
+                    ? '#fef3c7'
+                    : isFailCell
+                      ? isOpt
+                        ? '#fef3c7'
+                        : '#fee2e2'
+                      : '#ffffff';
+              const color =
+                formattedCell.specialStatus === 'M'
+                  ? '#9f1239'
+                  : formattedCell.specialStatus === 'A'
+                    ? '#92400e'
+                    : isFailCell
+                      ? isOpt
+                        ? '#b45309'
+                        : '#b91c1c'
+                      : '#0f172a';
+              const fw = formattedCell.specialStatus || isFailCell || sc === 'tot' ? '700' : '400';
+              return `<td style="border:1px solid #94a3b8;padding:2px;text-align:center;background:${bg};color:${color};font-weight:${fw};">${escapeHtml(formattedCell.text)}</td>`;
             })
             .join('');
         })

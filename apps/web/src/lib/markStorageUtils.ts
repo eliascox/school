@@ -1,4 +1,8 @@
 import { ReligionType, getReligionSubjectKeys } from '@/lib/religionUtils';
+import {
+  type MarkSpecialStatus,
+  normalizeMarkSpecialStatus,
+} from '@/lib/markStatusUtils';
 
 export interface RetrievedMark {
   cq: number;
@@ -7,6 +11,13 @@ export interface RetrievedMark {
   ca: number;
   total: number;
   hasMarks: boolean;
+  cqStatus?: MarkSpecialStatus | null;
+  mcqStatus?: MarkSpecialStatus | null;
+  practicalStatus?: MarkSpecialStatus | null;
+  caStatus?: MarkSpecialStatus | null;
+  totalStatus?: MarkSpecialStatus | null;
+  hasAbsent?: boolean;
+  hasMissing?: boolean;
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -470,6 +481,28 @@ function extractRetrievedMark(entry: unknown): RetrievedMark | null {
   if (typeof entry === 'number') {
     return { cq: entry, mcq: 0, practical: 0, ca: 0, total: entry, hasMarks: true };
   }
+  if (typeof entry === 'string') {
+    const strStatus = normalizeMarkSpecialStatus(entry);
+    if (strStatus) {
+      return {
+        cq: 0,
+        mcq: 0,
+        practical: 0,
+        ca: 0,
+        total: 0,
+        hasMarks: true,
+        cqStatus: strStatus,
+        totalStatus: strStatus,
+        hasAbsent: strStatus === 'A',
+        hasMissing: strStatus === 'M',
+      };
+    }
+    const asNum = Number(entry);
+    if (entry.trim() !== '' && Number.isFinite(asNum)) {
+      return { cq: asNum, mcq: 0, practical: 0, ca: 0, total: asNum, hasMarks: true };
+    }
+    return null;
+  }
   if (typeof entry !== 'object') return null;
   const obj = entry as Record<string, unknown>;
   if (
@@ -478,16 +511,94 @@ function extractRetrievedMark(entry: unknown): RetrievedMark | null {
     obj.mcq !== undefined ||
     obj.practical !== undefined ||
     obj.ca !== undefined ||
-    obj.total !== undefined
+    obj.total !== undefined ||
+    obj.writtenStatus !== undefined ||
+    obj.cqStatus !== undefined ||
+    obj.mcqStatus !== undefined ||
+    obj.practicalStatus !== undefined ||
+    obj.caStatus !== undefined ||
+    obj.totalStatus !== undefined
   ) {
-    const cq = Number(obj.cq !== undefined ? obj.cq : obj.written || 0);
-    const mcq = Number(obj.mcq || 0);
-    const practical = Number(obj.practical || 0);
-    const ca = Number(obj.ca || 0);
-    const total = obj.total !== undefined ? Number(obj.total) : cq + mcq + practical + ca;
-    return { cq, mcq, practical, ca, total, hasMarks: true };
+    const cqStatus = normalizeMarkSpecialStatus(
+      obj.cqStatus ?? obj.writtenStatus ?? (typeof obj.cq === 'string' ? obj.cq : obj.written),
+    );
+    const mcqStatus = normalizeMarkSpecialStatus(
+      obj.mcqStatus ?? (typeof obj.mcq === 'string' ? obj.mcq : null),
+    );
+    const practicalStatus = normalizeMarkSpecialStatus(
+      obj.practicalStatus ?? (typeof obj.practical === 'string' ? obj.practical : null),
+    );
+    const caStatus = normalizeMarkSpecialStatus(
+      obj.caStatus ?? (typeof obj.ca === 'string' ? obj.ca : null),
+    );
+    const explicitTotalStatus = normalizeMarkSpecialStatus(
+      obj.totalStatus ?? (typeof obj.total === 'string' ? obj.total : null),
+    );
+
+    const rawCqNum = Number(obj.cq !== undefined ? obj.cq : obj.written || 0);
+    const rawMcqNum = Number(obj.mcq || 0);
+    const rawPrNum = Number(obj.practical || 0);
+    const rawCaNum = Number(obj.ca || 0);
+
+    const cq = cqStatus ? 0 : Number.isFinite(rawCqNum) ? rawCqNum : 0;
+    const mcq = mcqStatus ? 0 : Number.isFinite(rawMcqNum) ? rawMcqNum : 0;
+    const practical = practicalStatus ? 0 : Number.isFinite(rawPrNum) ? rawPrNum : 0;
+    const ca = caStatus ? 0 : Number.isFinite(rawCaNum) ? rawCaNum : 0;
+    const sumParts = cq + mcq + practical + ca;
+    const rawTotNum = obj.total !== undefined ? Number(obj.total) : NaN;
+    const total = explicitTotalStatus
+      ? sumParts
+      : Number.isFinite(rawTotNum)
+        ? rawTotNum
+        : sumParts;
+
+    const hasAbsent = Boolean(
+      cqStatus === 'A' ||
+        mcqStatus === 'A' ||
+        practicalStatus === 'A' ||
+        caStatus === 'A' ||
+        explicitTotalStatus === 'A',
+    );
+    const hasMissing = Boolean(
+      cqStatus === 'M' ||
+        mcqStatus === 'M' ||
+        practicalStatus === 'M' ||
+        caStatus === 'M' ||
+        explicitTotalStatus === 'M',
+    );
+
+    let totalStatus: MarkSpecialStatus | null = null;
+    if (explicitTotalStatus === 'M' && total === 0) {
+      totalStatus = 'M';
+    } else if (explicitTotalStatus === 'A' && !hasMissing && total === 0) {
+      totalStatus = 'A';
+    } else if (hasMissing && !hasAbsent && total === 0) {
+      totalStatus = 'M';
+    } else if (hasAbsent && !hasMissing && total === 0) {
+      totalStatus = 'A';
+    }
+
+    return {
+      cq,
+      mcq,
+      practical,
+      ca,
+      total,
+      hasMarks: true,
+      ...(cqStatus ? { cqStatus } : {}),
+      ...(mcqStatus ? { mcqStatus } : {}),
+      ...(practicalStatus ? { practicalStatus } : {}),
+      ...(caStatus ? { caStatus } : {}),
+      ...(totalStatus ? { totalStatus } : {}),
+      ...(hasAbsent ? { hasAbsent: true } : {}),
+      ...(hasMissing ? { hasMissing: true } : {}),
+    };
   }
   return null;
+}
+
+function isNonZeroOrSpecialMarkHit(hit: RetrievedMark): boolean {
+  return hit.total > 0 || Boolean(hit.hasAbsent) || Boolean(hit.hasMissing);
 }
 
 function getIndexedMarkSheet(key: string): IndexedMarkSheet | null {
@@ -618,7 +729,7 @@ export function getUniversalStudentMark(params: {
         const sheet = getIndexedMarkSheet(key);
         const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
         if (hit) {
-          if (hit.total > 0) return hit;
+          if (isNonZeroOrSpecialMarkHit(hit)) return hit;
           if (!bestHit) bestHit = hit;
         }
       }
@@ -766,7 +877,7 @@ export function getUniversalStudentMark(params: {
       const sheet = getIndexedMarkSheet(key);
       const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
       if (hit) {
-        if (hit.total > 0) return hit;
+        if (isNonZeroOrSpecialMarkHit(hit)) return hit;
         if (!bestHit) bestHit = hit;
       }
     }
@@ -783,7 +894,7 @@ export function getUniversalStudentMark(params: {
           const sheet = getIndexedMarkSheet(key);
           const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
           if (hit) {
-            if (hit.total > 0) return hit;
+            if (isNonZeroOrSpecialMarkHit(hit)) return hit;
             if (!bestFallbackHit) bestFallbackHit = hit;
           }
         }
@@ -805,7 +916,7 @@ export function getUniversalStudentMark(params: {
       const sheet = getIndexedMarkSheet(key);
       const hit = lookupStudentInSheet(sheet, normalizedRolls, studentId, studentName);
       if (hit) {
-        if (hit.total > 0) return hit;
+        if (isNonZeroOrSpecialMarkHit(hit)) return hit;
         if (!bestFallbackHit) bestFallbackHit = hit;
       }
     }
