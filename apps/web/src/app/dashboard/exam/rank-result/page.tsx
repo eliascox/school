@@ -6,14 +6,15 @@ import {
   FileSpreadsheet,
   FileText,
   Layers,
-  PanelLeftClose,
-  PanelLeftOpen,
   Printer,
-  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { studentService } from '@/services/studentService';
-import { examService, formatExamScopeLabelBn } from '@/services/examService';
+import {
+  type ClassPublicationOverviewItem,
+  examService,
+  formatExamScopeLabelBn,
+} from '@/services/examService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { getStudentReligion } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
@@ -54,18 +55,12 @@ import {
   RankMainTab,
   RankPrintOrientation,
   RankPrintPaperMode,
-  RankResultControlRail,
-} from '@/components/exam/RankResultControlRail';
+  RankResultTopCommandDock,
+} from '@/components/exam/RankResultTopCommandDock';
+import { RankResultSettingsPopover } from '@/components/exam/RankResultSettingsPopover';
 import { RankResultDocumentSheet } from '@/components/exam/RankResultDocumentSheet';
 import SchoolPadWrapper from '@/components/SchoolPadWrapper';
 import { showToast } from '@/components/ui/ToastProvider';
-
-const DEFAULT_FALLBACK_EXAMS = [
-  'অর্ধ-বার্ষিক পরীক্ষা ২০২৬',
-  'বার্ষিক পরীক্ষা ২০২৬',
-  'এসএসসি প্রাক-নির্বাচনী পরীক্ষা ২০২৬',
-  'এসএসসি নির্বাচনী (টেস্ট) পরীক্ষা ২০২৬',
-];
 
 export default function FreshRankBasedResultPage() {
   const [mounted, setMounted] = useState(false);
@@ -84,9 +79,8 @@ export default function FreshRankBasedResultPage() {
   const [studentVersion, setStudentVersion] = useState(0);
   const userPickedExamRef = useRef(false);
 
-  // Fast Studio Controls (Left Control Rail)
-  const [showLeftRail, setShowLeftRail] = useState(true);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  // Fast Studio Controls (Horizontal Top Command Dock)
+  const [examOverviewVersion, setExamOverviewVersion] = useState(0);
   const [draftCriteria, setDraftCriteria] = useState<CombinedRankCriteria>(() =>
     buildCriteriaForPreset('notice_default'),
   );
@@ -227,6 +221,7 @@ export default function FreshRankBasedResultPage() {
         ),
         showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
       });
+      setExamOverviewVersion((v) => v + 1);
     };
     loadApprovedAndPub();
     const unsub = examService.subscribe(loadApprovedAndPub);
@@ -313,6 +308,18 @@ export default function FreshRankBasedResultPage() {
     () => summarizeAvailableScopes(allCentralStudents),
     [allCentralStudents],
   );
+
+  const classPublicationOverview = useMemo(() => {
+    if (!mounted) return [];
+    void examOverviewVersion;
+    return examService.getClassPublicationOverview(selectedExam, scopeSummary.populatedScopes);
+  }, [mounted, selectedExam, scopeSummary.populatedScopes, examOverviewVersion]);
+
+  const handleJumpToOverviewItem = (item: ClassPublicationOverviewItem) => {
+    setSelectedGrade(item.grade);
+    setSelectedBranch(item.section);
+    setSelectedGroup(item.group);
+  };
 
   // Smart First-Open Scope Auto-Select: if default 8th-A is empty but another class has students, jump directly to it
   useEffect(() => {
@@ -854,30 +861,9 @@ export default function FreshRankBasedResultPage() {
     <div className="min-h-full bg-slate-50/70 dark:bg-slate-950 print:bg-white">
       <style>{dynamicPrintCss}</style>
 
-      {/* ─── SLIM STICKY WORKSPACE ACTION BAR (h-12, print:hidden) ─── */}
+      {/* ─── SLIM STICKY WORKSPACE ACTION BAR (h-13, print:hidden) ─── */}
       <div className="sticky top-0 z-30 h-13 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 print:hidden">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {/* Desktop Rail Toggle */}
-          <button
-            type="button"
-            onClick={() => setShowLeftRail((v) => !v)}
-            className="hidden lg:inline-flex h-8.5 w-8.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 items-center justify-center transition cursor-pointer shrink-0"
-            title={showLeftRail ? 'বাম কন্ট্রোল প্যানেল লুকান' : 'বাম কন্ট্রোল প্যানেল দেখান'}
-            aria-label={showLeftRail ? 'বাম কন্ট্রোল প্যানেল লুকান' : 'বাম কন্ট্রোল প্যানেল দেখান'}
-          >
-            {showLeftRail ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
-          </button>
-
-          {/* Mobile Filter Drawer Trigger */}
-          <button
-            type="button"
-            onClick={() => setMobileDrawerOpen(true)}
-            className="inline-flex lg:hidden h-8.5 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#0B5D3B]" />
-            <span>ফিল্টার</span>
-          </button>
-
           {/* Segmented Main Tabs */}
           <button
             type="button"
@@ -906,8 +892,31 @@ export default function FreshRankBasedResultPage() {
           </button>
         </div>
 
-        {/* Right Quick Export & Print Actions */}
+        {/* Right Quick Settings, Export & Print Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <RankResultSettingsPopover
+            activeMainTab={activeMainTab}
+            isClass9or10={isClass9or10}
+            topN={topN}
+            onTopNChange={setTopN}
+            sortMode={sortMode}
+            onSortModeChange={setSortMode}
+            tieBreaker={tieBreaker}
+            onTieBreakerChange={setTieBreaker}
+            docLang={docLang}
+            onDocLangChange={setDocLang}
+            printMode={printMode}
+            onPrintModeChange={setPrintMode}
+            printOrientation={printOrientation}
+            onPrintOrientationChange={setPrintOrientation}
+            officeCopyMode={officeCopyMode}
+            onToggleOfficeCopy={() => setOfficeCopyMode((v) => !v)}
+            columns={columns}
+            onToggleColumn={(k) => setColumns((prev) => ({ ...prev, [k]: !prev[k] }))}
+            showOnlineMarksheet={examPubState.showOnlineMarksheet}
+            onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
+          />
+
           <button
             type="button"
             onClick={handleExportExcel}
@@ -937,171 +946,76 @@ export default function FreshRankBasedResultPage() {
         </div>
       </div>
 
-      {/* ─── SPLIT-PANE STUDIO WORKSPACE (LEFT RAIL + RIGHT A4 SHEET) ─── */}
-      <div className="p-3 sm:p-4 max-w-[1440px] mx-auto w-full overflow-x-clip print:p-0 print:max-w-none print:overflow-visible print-hide-when-modal">
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-start gap-4 print:block">
-          {/* Left Sticky Control Rail (Desktop) */}
-          {showLeftRail && (
-            <div className="hidden lg:block lg:sticky lg:top-[64px] max-h-[calc(100vh-80px)] overflow-y-auto no-scrollbar print:hidden">
-              <RankResultControlRail
-                activeMainTab={activeMainTab}
-                examOptions={examOptions}
-                selectedExam={selectedExam}
-                onSelectExam={setSelectedExam}
-                selectedGrade={selectedGrade}
-                onSelectGrade={handleSelectGrade}
-                selectedBranch={selectedBranch}
-                onSelectBranch={handleSelectBranch}
-                selectedGroup={selectedGroup}
-                onSelectGroup={handleSelectGroup}
-                gradeStudentCounts={scopeSummary.byGrade}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                criteria={draftCriteria}
-                onToggleCriteria={handleToggleCriteria}
-                onApplyPreset={handleApplyPreset}
-                customFailInput={customFailInput}
-                onCustomFailInputChange={setCustomFailInput}
-                onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
-                onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
-                classSimulation={classSimulation}
-                schoolSimulation={schoolSimulation}
-                hasPendingGenerate={hasPendingGenerate}
-                isExamPublished={examPubState.isPublished}
-                publishedMaxFailCount={examPubState.publishMaxFailCount}
-                activeScopeLabelBn={activeScopeLabelBn}
-                hasScopeOverride={examPubState.hasScopeOverride}
-                isScopeRankPrepared={examPubState.isScopeRankPrepared}
-                applyToAllClasses={applyToAllClasses}
-                onApplyToAllClassesChange={setApplyToAllClasses}
-                onResetScopeOverride={handleResetScopeOverride}
-                showOnlineMarksheet={examPubState.showOnlineMarksheet}
-                onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
-                onGeneratePreview={handleGeneratePreview}
-                onGenerateAndPublish={handleGenerateAndPublish}
-                onUnpublishExam={handleUnpublishExam}
-                topN={topN}
-                onTopNChange={setTopN}
-                sortMode={sortMode}
-                onSortModeChange={setSortMode}
-                tieBreaker={tieBreaker}
-                onTieBreakerChange={setTieBreaker}
-                docLang={docLang}
-                onDocLangChange={setDocLang}
-                printMode={printMode}
-                onPrintModeChange={setPrintMode}
-                printOrientation={printOrientation}
-                onPrintOrientationChange={setPrintOrientation}
-                officeCopyMode={officeCopyMode}
-                onToggleOfficeCopy={() => setOfficeCopyMode((v) => !v)}
-                columns={columns}
-                onToggleColumn={(k) => setColumns((prev) => ({ ...prev, [k]: !prev[k] }))}
-                split910ByGroup={split910ByGroup}
-                onSplit910Change={setSplit910ByGroup}
-                summary={summary}
-                schoolChampion={championsData.schoolChampion}
-              />
-            </div>
-          )}
+      {/* ─── TOP HORIZONTAL COMMAND DOCK + FULL-WIDTH CENTERED A4 SHEET ─── */}
+      <div className="p-3 sm:p-4 max-w-[1360px] mx-auto w-full space-y-4 overflow-x-clip print:p-0 print:max-w-none print:space-y-0 print:overflow-visible print-hide-when-modal">
+        <RankResultTopCommandDock
+          activeMainTab={activeMainTab}
+          examOptions={examOptions}
+          selectedExam={selectedExam}
+          onSelectExam={(ex) => {
+            userPickedExamRef.current = true;
+            setSelectedExam(ex);
+          }}
+          selectedGrade={selectedGrade}
+          onSelectGrade={handleSelectGrade}
+          selectedBranch={selectedBranch}
+          onSelectBranch={handleSelectBranch}
+          selectedGroup={selectedGroup}
+          onSelectGroup={handleSelectGroup}
+          gradeStudentCounts={scopeSummary.byGrade}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          criteria={draftCriteria}
+          onApplyPreset={handleApplyPreset}
+          customFailInput={customFailInput}
+          onCustomFailInputChange={setCustomFailInput}
+          onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
+          onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
+          classSimulation={classSimulation}
+          schoolSimulation={schoolSimulation}
+          hasPendingGenerate={hasPendingGenerate}
+          isExamPublished={examPubState.isPublished}
+          activeScopeLabelBn={activeScopeLabelBn}
+          hasScopeOverride={examPubState.hasScopeOverride}
+          isScopeRankPrepared={examPubState.isScopeRankPrepared}
+          applyToAllClasses={applyToAllClasses}
+          onApplyToAllClassesChange={setApplyToAllClasses}
+          onResetScopeOverride={handleResetScopeOverride}
+          onGeneratePreview={handleGeneratePreview}
+          onGenerateAndPublish={handleGenerateAndPublish}
+          onUnpublishExam={handleUnpublishExam}
+          split910ByGroup={split910ByGroup}
+          onSplit910Change={setSplit910ByGroup}
+          summary={summary}
+          schoolChampion={championsData.schoolChampion}
+          classPublicationOverview={classPublicationOverview}
+          onJumpToOverviewItem={handleJumpToOverviewItem}
+        />
 
-          {/* Right Live Printable A4 Merit Document Canvas */}
-          <RankResultDocumentSheet
-            activeMainTab={activeMainTab}
-            docLang={docLang}
-            printMode={printMode}
-            schoolSettings={schoolSettings}
-            selectedExam={selectedExam}
-            selectedGrade={selectedGrade}
-            selectedBranch={selectedBranch}
-            selectedGroup={selectedGroup}
-            isClass9or10={isClass9or10}
-            officeCopyMode={officeCopyMode}
-            columns={columns}
-            printableListTitle={printableListTitle}
-            displayedList={displayedList}
-            totalClassStudents={currentClassStudents.length}
-            summary={summary}
-            championsData={championsData}
-            populatedScopes={scopeSummary.populatedScopes}
-            onJumpToScope={handleJumpToScope}
-            onResetFilters={handleResetFilters}
-            onToggleSpecialConsideration={handleToggleSpecialConsideration}
-          />
-        </div>
+        {/* Full-Width Centered Live Printable A4 Merit Document Canvas */}
+        <RankResultDocumentSheet
+          activeMainTab={activeMainTab}
+          docLang={docLang}
+          printMode={printMode}
+          schoolSettings={schoolSettings}
+          selectedExam={selectedExam}
+          selectedGrade={selectedGrade}
+          selectedBranch={selectedBranch}
+          selectedGroup={selectedGroup}
+          isClass9or10={isClass9or10}
+          officeCopyMode={officeCopyMode}
+          columns={columns}
+          printableListTitle={printableListTitle}
+          displayedList={displayedList}
+          totalClassStudents={currentClassStudents.length}
+          summary={summary}
+          championsData={championsData}
+          populatedScopes={scopeSummary.populatedScopes}
+          onJumpToScope={handleJumpToScope}
+          onResetFilters={handleResetFilters}
+          onToggleSpecialConsideration={handleToggleSpecialConsideration}
+        />
       </div>
-
-      {/* ─── MOBILE SLIDE-OVER FILTER DRAWER ─── */}
-      {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden bg-slate-950/60 backdrop-blur-xs flex print:hidden">
-          <div className="w-[310px] max-w-[88vw] bg-slate-50 dark:bg-slate-950 h-full overflow-y-auto p-3.5 shadow-2xl border-r border-slate-200 dark:border-slate-800">
-            <RankResultControlRail
-              activeMainTab={activeMainTab}
-              examOptions={examOptions}
-              selectedExam={selectedExam}
-              onSelectExam={setSelectedExam}
-              selectedGrade={selectedGrade}
-              onSelectGrade={handleSelectGrade}
-              selectedBranch={selectedBranch}
-              onSelectBranch={handleSelectBranch}
-              selectedGroup={selectedGroup}
-              onSelectGroup={handleSelectGroup}
-              gradeStudentCounts={scopeSummary.byGrade}
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              criteria={draftCriteria}
-              onToggleCriteria={handleToggleCriteria}
-              onApplyPreset={handleApplyPreset}
-              customFailInput={customFailInput}
-              onCustomFailInputChange={setCustomFailInput}
-              onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
-              onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
-              classSimulation={classSimulation}
-              schoolSimulation={schoolSimulation}
-              hasPendingGenerate={hasPendingGenerate}
-              isExamPublished={examPubState.isPublished}
-              publishedMaxFailCount={examPubState.publishMaxFailCount}
-              activeScopeLabelBn={activeScopeLabelBn}
-              hasScopeOverride={examPubState.hasScopeOverride}
-              isScopeRankPrepared={examPubState.isScopeRankPrepared}
-              applyToAllClasses={applyToAllClasses}
-              onApplyToAllClassesChange={setApplyToAllClasses}
-              onResetScopeOverride={handleResetScopeOverride}
-              showOnlineMarksheet={examPubState.showOnlineMarksheet}
-              onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
-              onGeneratePreview={handleGeneratePreview}
-              onGenerateAndPublish={handleGenerateAndPublish}
-              onUnpublishExam={handleUnpublishExam}
-              topN={topN}
-              onTopNChange={setTopN}
-              sortMode={sortMode}
-              onSortModeChange={setSortMode}
-              tieBreaker={tieBreaker}
-              onTieBreakerChange={setTieBreaker}
-              docLang={docLang}
-              onDocLangChange={setDocLang}
-              printMode={printMode}
-              onPrintModeChange={setPrintMode}
-              printOrientation={printOrientation}
-              onPrintOrientationChange={setPrintOrientation}
-              officeCopyMode={officeCopyMode}
-              onToggleOfficeCopy={() => setOfficeCopyMode((v) => !v)}
-              columns={columns}
-              onToggleColumn={(k) => setColumns((prev) => ({ ...prev, [k]: !prev[k] }))}
-              split910ByGroup={split910ByGroup}
-              onSplit910Change={setSplit910ByGroup}
-              summary={summary}
-              schoolChampion={championsData.schoolChampion}
-              onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
-            />
-          </div>
-          <button
-            type="button"
-            className="flex-1"
-            onClick={() => setMobileDrawerOpen(false)}
-            aria-label="ওভারলে বন্ধ করুন"
-          />
-        </div>
-      )}
 
       {/* ─── BLANK SCHOOL PAD MODAL (ISOLATED VIA .print-modal-active!) ─── */}
       {showBlankPadModal && (

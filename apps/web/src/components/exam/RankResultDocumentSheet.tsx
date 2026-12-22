@@ -25,7 +25,11 @@ import {
   formatFailedConsiderationLabel,
   getRankGroupEn,
 } from '@/lib/rankResultUtils';
-import type { RankGradeId, RankMainTab, RankPrintPaperMode } from './RankResultControlRail';
+import type {
+  RankGradeId,
+  RankMainTab,
+  RankPrintPaperMode,
+} from './RankResultTopCommandDock';
 
 export interface RankResultDocumentSheetProps {
   activeMainTab: RankMainTab;
@@ -124,7 +128,7 @@ export function RankResultDocumentSheet({
     1;
 
   return (
-    <article className="w-full flex-1 min-w-0 max-w-full bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 print:bg-white print:text-slate-950 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 sm:p-6 lg:p-7 space-y-4 print:p-0 print:border-0 print:rounded-none print:shadow-none print:space-y-3">
+    <article className="w-full max-w-[1160px] mx-auto bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 print:max-w-none print:bg-white print:text-slate-950 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 sm:p-6 lg:p-7 space-y-4 print:p-0 print:border-0 print:rounded-none print:shadow-none print:space-y-3">
       {/* 1. Institutional Letterhead Banner (<div>, never <header>, so globals.css print never hides it) */}
       <div
         className={`border-b-2 border-slate-900 dark:border-slate-700 print:border-slate-950 pb-3 ${

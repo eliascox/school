@@ -2,9 +2,12 @@ import { auditTrailService } from './auditTrailService';
 import {
   formatPublishRuleLabelBn,
   normalizePublishMaxFailCount,
+  toBanglaDigits,
 } from '@/lib/resultPortalUtils';
 import {
+  type PopulatedScopeSummary,
   RANK_GRADE_BN_MAP,
+  RANK_GRADE_SHORT_BN,
   normalizeRankGrade,
   normalizeRankGroupAndSection,
 } from '@/lib/rankResultUtils';
@@ -138,6 +141,122 @@ export function resolveScopedPublishMaxFailCount(
     }
   }
   return normalizePublishMaxFailCount(examRecord.publishMaxFailCount);
+}
+
+export type ScopePublicationVisualState =
+  | 'published_custom'
+  | 'published_default'
+  | 'prepared_draft'
+  | 'unpublished';
+
+export interface ClassPublicationOverviewItem {
+  scopeKey: string;
+  grade: '6th' | '7th' | '8th' | '9th' | '10th';
+  section: string;
+  group: 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা';
+  studentCount: number;
+  shortScopeBn: string;
+  visualState: ScopePublicationVisualState;
+  effectiveMaxFail: number | null;
+  hasCustomOverride: boolean;
+  ruleBadgeBn: string;
+  tooltipBn: string;
+}
+
+export function formatShortFailRuleBadgeBn(maxFail: number | null): string {
+  if (maxFail === null) return 'সবাই';
+  if (maxFail === 0) return 'সকল পাস';
+  return `+${toBanglaDigits(maxFail)} ফেল`;
+}
+
+/**
+ * Computes a complete class/section/group publication & allowed fail-count overview
+ * so admins can see at a glance which classes are published or prepared and with how many failed subjects.
+ */
+export function buildClassPublicationOverview(
+  examRecord:
+    | {
+        isPublished?: boolean;
+        resultPublished?: boolean;
+        publishMaxFailCount?: unknown;
+        scopePublishMaxFailMap?: unknown;
+        scopeRankPreparedMap?: unknown;
+      }
+    | null
+    | undefined,
+  scopes: PopulatedScopeSummary[],
+): ClassPublicationOverviewItem[] {
+  const isExamPublished = Boolean(examRecord?.isPublished || examRecord?.resultPublished);
+  const scopeFailMap = normalizeScopePublishMaxFailMap(examRecord?.scopePublishMaxFailMap);
+  const preparedMap = normalizeScopeRankPreparedMap(examRecord?.scopeRankPreparedMap);
+
+  const defaultScopes: PopulatedScopeSummary[] =
+    scopes.length > 0
+      ? scopes
+      : [
+          { grade: '6th', section: 'A', group: 'সাধারণ', count: 0, labelBn: '৬ষ্ঠ · শাখা A' },
+          { grade: '7th', section: 'A', group: 'সাধারণ', count: 0, labelBn: '৭ম · শাখা A' },
+          { grade: '8th', section: 'A', group: 'সাধারণ', count: 0, labelBn: '৮ম · শাখা A' },
+          { grade: '9th', section: 'Science', group: 'বিজ্ঞান', count: 0, labelBn: '৯ম · বিজ্ঞান' },
+          { grade: '10th', section: 'Science', group: 'বিজ্ঞান', count: 0, labelBn: '১০ম · বিজ্ঞান' },
+        ];
+
+  return defaultScopes.map((sc) => {
+    const is9or10 = sc.grade === '9th' || sc.grade === '10th';
+    const scopeSelector: ExamScopeSelector = {
+      grade: sc.grade,
+      branchOrSection: is9or10 ? sc.group : sc.section,
+      group: is9or10 ? sc.group : 'সাধারণ',
+    };
+    const scopeKey = buildExamScopeKey(
+      scopeSelector.grade || sc.grade,
+      scopeSelector.branchOrSection,
+      scopeSelector.group,
+    );
+    const hasCustomOverride =
+      Object.prototype.hasOwnProperty.call(scopeFailMap, scopeKey) ||
+      Object.prototype.hasOwnProperty.call(scopeFailMap, sc.grade);
+    const isPrepared = Boolean(preparedMap[scopeKey] || hasCustomOverride);
+    const effectiveMaxFail = resolveScopedPublishMaxFailCount(examRecord, scopeSelector);
+
+    const gradeShort = RANK_GRADE_SHORT_BN[sc.grade] || sc.grade;
+    const grpShort =
+      sc.group === 'ব্যবসায় শিক্ষা' ? 'ব্যবসায়' : sc.group;
+    const shortScopeBn = is9or10
+      ? `${gradeShort} ${grpShort}`
+      : `${gradeShort} (${sc.section})`;
+
+    const shortRule = formatShortFailRuleBadgeBn(effectiveMaxFail);
+    let visualState: ScopePublicationVisualState = 'unpublished';
+    let ruleBadgeBn = 'অপ্রকাশিত';
+    let tooltipBn = `${formatExamScopeLabelBn(scopeSelector)} — এখনো অনলাইনে প্রকাশিত হয়নি`;
+
+    if (isExamPublished) {
+      visualState = hasCustomOverride ? 'published_custom' : 'published_default';
+      ruleBadgeBn = shortRule;
+      tooltipBn = `${formatExamScopeLabelBn(scopeSelector)} — অনলাইনে প্রকাশিত: ${formatPublishRuleLabelBn(effectiveMaxFail)}${
+        hasCustomOverride ? ' (এই শ্রেণির আলাদা নিয়ম)' : ' (সাধারণ নিয়ম)'
+      }`;
+    } else if (isPrepared) {
+      visualState = 'prepared_draft';
+      ruleBadgeBn = `প্রস্তুত (${shortRule})`;
+      tooltipBn = `${formatExamScopeLabelBn(scopeSelector)} — র‍্যাংক প্রস্তুত ও টেবুলেশনে সিঙ্কড (${formatPublishRuleLabelBn(effectiveMaxFail)}), এখনো অনলাইনে অপ্রকাশিত`;
+    }
+
+    return {
+      scopeKey,
+      grade: sc.grade,
+      section: sc.section,
+      group: sc.group,
+      studentCount: sc.count,
+      shortScopeBn,
+      visualState,
+      effectiveMaxFail,
+      hasCustomOverride,
+      ruleBadgeBn,
+      tooltipBn,
+    };
+  });
 }
 
 function normalizeSpecialConsideredMap(raw: unknown): Record<string, string[]> {
@@ -858,6 +977,14 @@ class ExamService {
     }
     this.setOnlineMarksheetEnabled(target.id, enabled);
     return this.findExamByTitleOrId(target.id) || target;
+  }
+
+  public getClassPublicationOverview(
+    examTitleOrId: string,
+    scopes: PopulatedScopeSummary[],
+  ): ClassPublicationOverviewItem[] {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    return buildClassPublicationOverview(target, scopes);
   }
 
   /**

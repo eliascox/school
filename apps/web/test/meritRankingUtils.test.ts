@@ -31,6 +31,7 @@ if (typeof (globalThis as unknown as { window?: unknown }).window === 'undefined
 
 import { computeUnifiedMeritRanking, type UnifiedMeritInput } from '@/lib/meritRankingUtils';
 import {
+  buildClassPublicationOverview,
   examService,
   resolveScopedPublishMaxFailCount,
 } from '@/services/examService';
@@ -293,5 +294,41 @@ describe('unified Merit Ranking, Online Marksheet Switch & Class 6-8 Agriculture
     ).toBe(5);
     examService.setOnlineMarksheetEnabledByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', false);
     expect(examService.isOnlineMarksheetEnabled('Annual Examination 2026')).toBe(false);
+
+    // Class-wise publication overview shows exact subject counts per class (both published & draft)
+    const sampleScopes = [
+      { grade: '6th' as const, section: 'A', group: 'সাধারণ' as const, count: 81, labelBn: '৬ষ্ঠ · শাখা A' },
+      { grade: '8th' as const, section: 'A', group: 'সাধারণ' as const, count: 89, labelBn: '৮ম · শাখা A' },
+      { grade: '10th' as const, section: 'Science', group: 'বিজ্ঞান' as const, count: 42, labelBn: '১০ম · বিজ্ঞান' },
+    ];
+    const publishedOverview = examService.getClassPublicationOverview(
+      'বার্ষিক পরীক্ষা ২০২৬',
+      sampleScopes,
+    );
+    expect(
+      publishedOverview.map((it) => [it.shortScopeBn, it.visualState, it.ruleBadgeBn]),
+    ).toEqual([
+      ['৬ষ্ঠ (A)', 'published_custom', '+৫ ফেল'],
+      ['৮ম (A)', 'published_custom', '+২ ফেল'],
+      ['১০ম বিজ্ঞান', 'published_default', 'সকল পাস'],
+    ]);
+
+    // When exam is unpublished, prepared classes show 'প্রস্তুত (...)' while untouched classes show 'অপ্রকাশিত'
+    const draftOverview = buildClassPublicationOverview(
+      {
+        isPublished: false,
+        publishMaxFailCount: 0,
+        scopePublishMaxFailMap: { '8th__A': 4 },
+        scopeRankPreparedMap: { '8th__A': true },
+      },
+      sampleScopes,
+    );
+    expect(
+      draftOverview.map((it) => [it.shortScopeBn, it.visualState, it.ruleBadgeBn]),
+    ).toEqual([
+      ['৬ষ্ঠ (A)', 'unpublished', 'অপ্রকাশিত'],
+      ['৮ম (A)', 'prepared_draft', 'প্রস্তুত (+৪ ফেল)'],
+      ['১০ম বিজ্ঞান', 'unpublished', 'অপ্রকাশিত'],
+    ]);
   });
 });
