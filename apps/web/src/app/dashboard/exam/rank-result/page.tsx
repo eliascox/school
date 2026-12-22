@@ -2,10 +2,6 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Crown,
-  FileSpreadsheet,
-  FileText,
-  Layers,
   Printer,
   X,
 } from 'lucide-react';
@@ -57,7 +53,10 @@ import {
   RankPrintPaperMode,
   RankResultTopCommandDock,
 } from '@/components/exam/RankResultTopCommandDock';
-import { RankResultSettingsPopover } from '@/components/exam/RankResultSettingsPopover';
+import {
+  RankResultSettingsPopover,
+  type RankSettingsTab,
+} from '@/components/exam/RankResultSettingsPopover';
 import { RankResultDocumentSheet } from '@/components/exam/RankResultDocumentSheet';
 import { ExamReadinessAlertBanner } from '@/components/exam/ExamReadinessAlertBanner';
 import { auditExamAbsentAndMissing } from '@/lib/examReadinessAudit';
@@ -121,8 +120,10 @@ export default function FreshRankBasedResultPage() {
   const [officeCopyMode, setOfficeCopyMode] = useState<boolean>(false);
   const [split910ByGroup, setSplit910ByGroup] = useState<boolean>(false);
 
-  // Special Consideration & Blank Pad Modal
+  // Special Consideration, Settings Popover & Blank Pad Modal
   const [specialConsideredIds, setSpecialConsideredIds] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [settingsTab, setSettingsTab] = useState<RankSettingsTab>('rules');
   const [showBlankPadModal, setShowBlankPadModal] = useState<boolean>(false);
   const autoPickedScopeRef = useRef(false);
 
@@ -323,6 +324,16 @@ export default function FreshRankBasedResultPage() {
     void examOverviewVersion;
     return examService.getClassPublicationOverview(selectedExam, scopeSummary.populatedScopes);
   }, [mounted, selectedExam, scopeSummary.populatedScopes, examOverviewVersion]);
+
+  const activeOverviewRuleBadgeBn = useMemo(() => {
+    const match = classPublicationOverview.find((item) => {
+      if (item.grade !== selectedGrade) return false;
+      return isClass9or10
+        ? item.group === selectedGroup
+        : item.section.toLowerCase() === selectedBranch.toLowerCase();
+    });
+    return match?.ruleBadgeBn;
+  }, [classPublicationOverview, selectedGrade, selectedBranch, selectedGroup, isClass9or10]);
 
   const handleJumpToOverviewItem = (item: ClassPublicationOverviewItem) => {
     setSelectedGrade(item.grade);
@@ -927,42 +938,71 @@ export default function FreshRankBasedResultPage() {
     <div className="min-h-full bg-slate-50/70 dark:bg-slate-950 print:bg-white">
       <style>{dynamicPrintCss}</style>
 
-      {/* ─── SLIM STICKY WORKSPACE ACTION BAR (h-13, print:hidden) ─── */}
-      <div className="sticky top-0 z-30 h-13 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 print:hidden">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {/* Segmented Main Tabs */}
-          <button
-            type="button"
-            onClick={() => setActiveMainTab('class_rank')}
-            className={`h-8.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeMainTab === 'class_rank'
-                ? 'bg-[#0B5D3B] text-white shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 shrink-0" />
-            <span>শ্রেণিভিত্তিক মেধা তালিকা</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveMainTab('school_champions')}
-            className={`h-8.5 px-3 rounded-xl text-xs font-bold whitespace-nowrap inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-              activeMainTab === 'school_champions'
-                ? 'bg-[#0B5D3B] text-white shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-            }`}
-          >
-            <Crown className="w-3.5 h-3.5 shrink-0" />
-            <span>স্কুল ফার্স্ট ও শীর্ষ ৩</span>
-          </button>
-        </div>
-
-        {/* Right Quick Settings, Export & Print Actions */}
-        <div className="flex items-center gap-1.5 shrink-0">
+      {/* ─── SINGLE UNIFIED STICKY COMMAND BAR (h-14 / 56px, print:hidden) ─── */}
+      <RankResultTopCommandDock
+        activeMainTab={activeMainTab}
+        onSelectMainTab={setActiveMainTab}
+        examOptions={examOptions}
+        selectedExam={selectedExam}
+        onSelectExam={(ex) => {
+          userPickedExamRef.current = true;
+          setSelectedExam(ex);
+        }}
+        selectedGrade={selectedGrade}
+        onSelectGrade={handleSelectGrade}
+        selectedBranch={selectedBranch}
+        onSelectBranch={handleSelectBranch}
+        selectedGroup={selectedGroup}
+        onSelectGroup={handleSelectGroup}
+        gradeStudentCounts={scopeSummary.byGrade}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        split910ByGroup={split910ByGroup}
+        onSplit910Change={setSplit910ByGroup}
+        schoolChampion={championsData.schoolChampion}
+        isExamPublished={examPubState.isPublished}
+        isScopeRankPrepared={examPubState.isScopeRankPrepared}
+        hasMissingBlocker={classReadinessReport.hasMissing || schoolReadinessReport.hasMissing}
+        activeRuleBadgeBn={activeOverviewRuleBadgeBn}
+        onOpenRulesSettings={() => {
+          setSettingsTab('rules');
+          setSettingsOpen(true);
+        }}
+        onPrint={() => window.print()}
+        settingsSlot={
           <RankResultSettingsPopover
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            activeTab={settingsTab}
+            onActiveTabChange={setSettingsTab}
             activeMainTab={activeMainTab}
             isClass9or10={isClass9or10}
+            selectedGrade={selectedGrade}
+            selectedBranch={selectedBranch}
+            selectedGroup={selectedGroup}
+            criteria={draftCriteria}
+            onApplyPreset={handleApplyPreset}
+            customFailInput={customFailInput}
+            onCustomFailInputChange={setCustomFailInput}
+            onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
+            onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
+            classSimulation={classSimulation}
+            schoolSimulation={schoolSimulation}
+            consideredCount={summary.consideredCount}
+            hasPendingGenerate={hasPendingGenerate}
+            isExamPublished={examPubState.isPublished}
+            activeScopeLabelBn={activeScopeLabelBn}
+            hasScopeOverride={examPubState.hasScopeOverride}
+            isScopeRankPrepared={examPubState.isScopeRankPrepared}
+            applyToAllClasses={applyToAllClasses}
+            onApplyToAllClassesChange={setApplyToAllClasses}
+            onResetScopeOverride={handleResetScopeOverride}
+            onGeneratePreview={handleGeneratePreview}
+            onGenerateAndPublish={handleGenerateAndPublish}
+            onUnpublishExam={handleUnpublishExam}
+            hasMissingBlocker={classReadinessReport.hasMissing || schoolReadinessReport.hasMissing}
+            classPublicationOverview={classPublicationOverview}
+            onJumpToOverviewItem={handleJumpToOverviewItem}
             topN={topN}
             onTopNChange={setTopN}
             sortMode={sortMode}
@@ -981,83 +1021,14 @@ export default function FreshRankBasedResultPage() {
             onToggleColumn={(k) => setColumns((prev) => ({ ...prev, [k]: !prev[k] }))}
             showOnlineMarksheet={examPubState.showOnlineMarksheet}
             onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
+            onExportExcel={handleExportExcel}
+            onOpenBlankPad={() => setShowBlankPadModal(true)}
           />
+        }
+      />
 
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="hidden sm:inline-flex h-8.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Excel</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowBlankPadModal(true)}
-            className="hidden md:inline-flex h-8.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5 text-slate-500" />
-            <span>ফাঁকা প্যাড</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="h-8.5 px-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>প্রিন্ট / PDF</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ─── TOP HORIZONTAL COMMAND DOCK + FULL-WIDTH CENTERED A4 SHEET ─── */}
-      <div className="p-3 sm:p-4 max-w-[1360px] mx-auto w-full space-y-4 overflow-x-clip print:p-0 print:max-w-none print:space-y-0 print:overflow-visible print-hide-when-modal">
-        <RankResultTopCommandDock
-          activeMainTab={activeMainTab}
-          examOptions={examOptions}
-          selectedExam={selectedExam}
-          onSelectExam={(ex) => {
-            userPickedExamRef.current = true;
-            setSelectedExam(ex);
-          }}
-          selectedGrade={selectedGrade}
-          onSelectGrade={handleSelectGrade}
-          selectedBranch={selectedBranch}
-          onSelectBranch={handleSelectBranch}
-          selectedGroup={selectedGroup}
-          onSelectGroup={handleSelectGroup}
-          gradeStudentCounts={scopeSummary.byGrade}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          criteria={draftCriteria}
-          onApplyPreset={handleApplyPreset}
-          customFailInput={customFailInput}
-          onCustomFailInputChange={setCustomFailInput}
-          onApplyCustomFailThreshold={handleApplyCustomFailThreshold}
-          onToggleSpecificFailBucket={handleToggleSpecificFailBucket}
-          classSimulation={classSimulation}
-          schoolSimulation={schoolSimulation}
-          hasPendingGenerate={hasPendingGenerate}
-          isExamPublished={examPubState.isPublished}
-          activeScopeLabelBn={activeScopeLabelBn}
-          hasScopeOverride={examPubState.hasScopeOverride}
-          isScopeRankPrepared={examPubState.isScopeRankPrepared}
-          applyToAllClasses={applyToAllClasses}
-          onApplyToAllClassesChange={setApplyToAllClasses}
-          onResetScopeOverride={handleResetScopeOverride}
-          onGeneratePreview={handleGeneratePreview}
-          onGenerateAndPublish={handleGenerateAndPublish}
-          onUnpublishExam={handleUnpublishExam}
-          hasMissingBlocker={classReadinessReport.hasMissing || schoolReadinessReport.hasMissing}
-          split910ByGroup={split910ByGroup}
-          onSplit910Change={setSplit910ByGroup}
-          summary={summary}
-          schoolChampion={championsData.schoolChampion}
-          classPublicationOverview={classPublicationOverview}
-          onJumpToOverviewItem={handleJumpToOverviewItem}
-        />
+      {/* ─── FULL-WIDTH CENTERED A4 MERIT SHEET CANVAS ─── */}
+      <div className="p-3 sm:p-4 max-w-[1360px] mx-auto w-full space-y-3 overflow-x-clip print:p-0 print:max-w-none print:space-y-0 print:overflow-visible print-hide-when-modal">
 
         {/* Pre-Result Readiness Warning Banner (Absent 'A' Rolls & Missing 'M' Blocker) */}
         <ExamReadinessAlertBanner
