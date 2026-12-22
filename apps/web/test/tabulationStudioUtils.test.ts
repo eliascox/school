@@ -344,4 +344,62 @@ describe('tabulationStudioUtils — Phase 3 Master Tabulation Sheet Studio', () 
       filterVisibleTabulationSubjects(scienceSubjects, { showOptionalSubject: false }, rowsWithHigherMath).map((s) => s.code),
     ).toEqual(['101', '107', '108', '136']);
   });
+
+  it('auto-populates prepared unified ranks into Tabulation Sheet rows (Passed -> 1..N fails by total marks -> Special Approval) while keeping roll order', () => {
+    const makeTabRow = (
+      id: string,
+      roll: string,
+      hasFailed: boolean,
+      failedCount: number,
+      finalGPA: number,
+      totalObtained: number,
+    ): TabulationRow => ({
+      id,
+      roll,
+      name: `Student ${roll}`,
+      gradeKey: '6th',
+      sectionNorm: 'A',
+      groupBn: 'সাধারণ',
+      optionalSubject: '',
+      religion: 'Muslim',
+      subjectMarksMap: {},
+      totalObtained,
+      totalFull: 750,
+      gpaWithout4th: finalGPA,
+      bonusGP: 0,
+      finalGPA,
+      overallGrade: hasFailed ? 'F' : 'A',
+      hasFailed,
+      failedCount,
+      meritPosition: null,
+    });
+
+    const rowsInRollOrder: TabulationRow[] = [
+      makeTabRow('r01-f2', '01', true, 2, 0, 410),
+      makeTabRow('r02-p2', '02', false, 0, 4.5, 580),
+      makeTabRow('r03-f5', '03', true, 5, 0, 320),
+      makeTabRow('r04-f1', '04', true, 1, 0, 470),
+      makeTabRow('r05-p1', '05', false, 0, 5.0, 660),
+      makeTabRow('r06-f6-withheld', '06', true, 6, 0, 290),
+      makeTabRow('r07-f7-special', '07', true, 7, 0, 250),
+    ];
+
+    // Class 6 Section A prepared with maxFail = 5 and special approval for r07-f7-special
+    const synced = assignTabulationMeritPositions(rowsInRollOrder, undefined, {
+      useUnifiedMerit: true,
+      publishMaxFailCount: 5,
+      specialConsideredIds: ['r07-f7-special'],
+    });
+
+    // Strictly preserves roll-ascending order 01..07 while auto-populating exact prepared merit ranks!
+    expect(synced.map((r) => [r.roll, r.meritPosition, r.meritTier])).toEqual([
+      ['01', 4, 'failed_tier'], // 2-fail (after 2 passed + 1-fail)
+      ['02', 2, 'passed'], // 2nd passed (GPA 4.5)
+      ['03', 5, 'failed_tier'], // 5-fail (within limit 5!)
+      ['04', 3, 'failed_tier'], // 1-fail (immediately after 2 passed)
+      ['05', 1, 'passed'], // 1st passed (GPA 5.0)
+      ['06', null, 'withheld'], // 6-fail > 5 and not specially approved -> '—'
+      ['07', 6, 'special_approved'], // 7-fail specially approved -> sequential rank 6
+    ]);
+  });
 });

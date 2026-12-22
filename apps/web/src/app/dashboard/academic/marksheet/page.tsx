@@ -271,7 +271,11 @@ export default function AcademicMarksheetPage() {
       normalizedBranch,
       normalizedGroupBn,
     );
-    const publishMaxFailCount = examService.getExamPublishMaxFailCount(selectedExam);
+    const publishMaxFailCount = examService.getExamPublishMaxFailCount(selectedExam, {
+      grade: selectedGrade,
+      branchOrSection: normalizedBranch,
+      group: normalizedGroupBn,
+    });
     const specialConsideredIds = examService.getSpecialConsideredIds(
       selectedExam,
       selectedGrade,

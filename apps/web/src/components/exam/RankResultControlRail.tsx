@@ -85,6 +85,12 @@ export interface RankResultControlRailProps {
   hasPendingGenerate: boolean;
   isExamPublished: boolean;
   publishedMaxFailCount: number | null;
+  activeScopeLabelBn: string;
+  hasScopeOverride: boolean;
+  isScopeRankPrepared: boolean;
+  applyToAllClasses: boolean;
+  onApplyToAllClassesChange: (all: boolean) => void;
+  onResetScopeOverride: () => void;
   onGeneratePreview: () => void;
   onGenerateAndPublish: () => void;
   onUnpublishExam: () => void;
@@ -136,6 +142,12 @@ export function RankResultControlRail({
   hasPendingGenerate,
   isExamPublished,
   publishedMaxFailCount,
+  activeScopeLabelBn,
+  hasScopeOverride,
+  isScopeRankPrepared,
+  applyToAllClasses,
+  onApplyToAllClassesChange,
+  onResetScopeOverride,
   onGeneratePreview,
   onGenerateAndPublish,
   onUnpublishExam,
@@ -497,10 +509,31 @@ export function RankResultControlRail({
             </span>
           </div>
 
-          {isExamPublished && (
-            <p className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 rounded-lg px-2 py-1 leading-snug">
-              অনলাইনে চালু: {formatPublishRuleLabelBn(publishedMaxFailCount)}
-            </p>
+          {(isExamPublished || isScopeRankPrepared) && (
+            <div className="rounded-lg bg-emerald-50/75 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 px-2.5 py-1.5 space-y-1">
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-[10px] font-extrabold text-[#0B5D3B] dark:text-emerald-300 truncate">
+                  {hasScopeOverride ? `${activeScopeLabelBn} (আলাদা নিয়ম)` : `${activeScopeLabelBn}`}
+                </span>
+                {hasScopeOverride && (
+                  <button
+                    type="button"
+                    onClick={onResetScopeOverride}
+                    className="text-[9.5px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0 cursor-pointer"
+                  >
+                    সাধারণ নিয়মে ফেরান
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 leading-snug">
+                {formatPublishRuleLabelBn(publishedMaxFailCount)}
+              </p>
+              {isScopeRankPrepared && (
+                <p className="text-[9.5px] font-bold text-teal-700 dark:text-teal-300">
+                  ✓ মাস্টার টেবুলেশন শিট ও মার্কশিটে র‍্যাংক অটো-সিঙ্কড
+                </p>
+              )}
+            </div>
           )}
 
           {/* 6 Quick Presets: All Pass, +1, +1-2, Custom N, Fail Only, All */}
@@ -698,7 +731,40 @@ export function RankResultControlRail({
             </div>
           </div>
 
-          {/* Generate Preview & Publish Action Buttons */}
+          {/* Per-Class vs All-Classes Rule Scope Selector */}
+          <div className="space-y-1 pt-0.5">
+            <span className="block text-[10px] font-bold text-slate-600 dark:text-slate-300">
+              অনুমোদন ও র‍্যাংক প্রযোজ্য হবে:
+            </span>
+            <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => onApplyToAllClassesChange(false)}
+                className={`h-7 px-1.5 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer truncate ${
+                  !applyToAllClasses
+                    ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title={`${activeScopeLabelBn}-এর জন্য আলাদা অনুমোদন (অন্য শ্রেণির নিয়ম অপরিবর্তিত থাকবে)`}
+              >
+                শুধু এই শ্রেণি/বিভাগ
+              </button>
+              <button
+                type="button"
+                onClick={() => onApplyToAllClassesChange(true)}
+                className={`h-7 px-1.5 rounded-lg text-[10px] font-extrabold transition-all cursor-pointer truncate ${
+                  applyToAllClasses
+                    ? 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 shadow-2xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="সকল শ্রেণিতে এই একই ফেল-সীমা ডিফল্ট নিয়ম হিসেবে প্রযোজ্য হবে"
+              >
+                সকল শ্রেণিতে একই
+              </button>
+            </div>
+          </div>
+
+          {/* Generate Preview (Auto-Syncs Tabulation Rank) & Publish Action Buttons */}
           <div className="space-y-1.5">
             <button
               type="button"
@@ -710,7 +776,7 @@ export function RankResultControlRail({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0" />
-              <span>তালিকা জেনারেট করুন (প্রিভিউ)</span>
+              <span>র‍্যাংক প্রস্তুত ও তালিকা জেনারেট</span>
             </button>
 
             <button
@@ -719,7 +785,11 @@ export function RankResultControlRail({
               className="w-full h-9 px-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             >
               <Send className="w-3.5 h-3.5 shrink-0" />
-              <span>জেনারেট ও ফলাফল পাবলিশ করুন</span>
+              <span>
+                {applyToAllClasses
+                  ? 'সকল শ্রেণিতে জেনারেট ও পাবলিশ'
+                  : 'এই শ্রেণিতে জেনারেট ও পাবলিশ'}
+              </span>
             </button>
 
             {isExamPublished && (

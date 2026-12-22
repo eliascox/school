@@ -112,9 +112,10 @@ export default function DynamicTabulationSheetPage() {
   const [zoomPercent, setZoomPercent] = useState<number>(92);
   const [samplePreview, setSamplePreview] = useState(false);
 
-  // Split-Pane Visibility
+  // Split-Pane Visibility & Live Exam Rule Sync
   const [railVisible, setRailVisible] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [examSetupVersion, setExamSetupVersion] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -154,7 +155,17 @@ export default function DynamicTabulationSheetPage() {
     const unsubSettings = settingsService.subscribe((next) => {
       if (next) setSchoolSettings(next);
     });
-    const unsubExams = examService.subscribe(() => syncExams());
+    const unsubExams = examService.subscribe(() => {
+      syncExams();
+      setExamSetupVersion((v) => v + 1);
+    });
+    const onStorage = (e: StorageEvent) => {
+      if (!e.key || e.key === 'sms_exam_setup' || e.key.startsWith('sms_special_considered_')) {
+        syncExams();
+        setExamSetupVersion((v) => v + 1);
+      }
+    };
+    window.addEventListener('storage', onStorage);
     const unsubLang = languageService.subscribe((next) => setUiLang(next));
 
     return () => {
@@ -162,6 +173,7 @@ export default function DynamicTabulationSheetPage() {
       unsubSettings();
       unsubExams();
       unsubLang();
+      window.removeEventListener('storage', onStorage);
     };
   }, []);
 
@@ -254,9 +266,10 @@ export default function DynamicTabulationSheetPage() {
     [allStudents, selectedGrade, selectedSection, selectedGroup],
   );
 
-  // Evaluate all students in scope & compute official class merit
+  // Evaluate all students in scope & compute official class merit (auto-synced with prepared/published Rank Studio rule!)
   const evaluatedRows = useMemo(() => {
     if (!mounted) return [];
+    void examSetupVersion;
     const rawRows = scopedStudents.map((st) => {
       const branchArg = isClass9or10
         ? st.groupBn === 'বিজ্ঞান'
@@ -281,8 +294,45 @@ export default function DynamicTabulationSheetPage() {
       });
       return buildTabulationRow(st, evaluated, configuredSubjects);
     });
-    return assignTabulationMeritPositions(rawRows, tieBreakers);
-  }, [mounted, scopedStudents, selectedExam, selectedGrade, isClass9or10, configuredSubjects, passMode, tieBreakers]);
+
+    const scopeSelector = {
+      grade: selectedGrade,
+      branchOrSection: isClass9or10 ? selectedGroup : selectedSection,
+      group: isClass9or10 ? selectedGroup : 'সাধারণ',
+    };
+    const isRankPrepared = examService.isScopeRankPrepared(selectedExam, scopeSelector);
+    const scopedMaxFailCount = examService.getExamPublishMaxFailCount(selectedExam, scopeSelector);
+    const specialConsideredIds = examService.getSpecialConsideredIds(
+      selectedExam,
+      selectedGrade,
+      isClass9or10 ? selectedGroup : selectedSection,
+      isClass9or10 ? selectedGroup : 'সাধারণ',
+    );
+
+    return assignTabulationMeritPositions(
+      rawRows,
+      tieBreakers,
+      isRankPrepared
+        ? {
+            useUnifiedMerit: true,
+            publishMaxFailCount: scopedMaxFailCount,
+            specialConsideredIds,
+          }
+        : undefined,
+    );
+  }, [
+    mounted,
+    scopedStudents,
+    selectedExam,
+    selectedGrade,
+    selectedSection,
+    selectedGroup,
+    isClass9or10,
+    configuredSubjects,
+    passMode,
+    tieBreakers,
+    examSetupVersion,
+  ]);
 
   // Apply Sample Preview when real class is empty
   const baseRows = useMemo(() => {

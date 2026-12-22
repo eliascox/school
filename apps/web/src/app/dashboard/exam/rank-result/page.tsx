@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { studentService } from '@/services/studentService';
-import { examService, ExamItem } from '@/services/examService';
+import { examService, formatExamScopeLabelBn } from '@/services/examService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { getStudentReligion } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
@@ -95,10 +95,18 @@ export default function FreshRankBasedResultPage() {
   );
   const [appliedMaxFailCount, setAppliedMaxFailCount] = useState<number | null>(2);
   const [customFailInput, setCustomFailInput] = useState<string>('৩');
+  const [applyToAllClasses, setApplyToAllClasses] = useState<boolean>(false);
   const [examPubState, setExamPubState] = useState<{
     isPublished: boolean;
     publishMaxFailCount: number | null;
-  }>({ isPublished: false, publishMaxFailCount: null });
+    hasScopeOverride: boolean;
+    isScopeRankPrepared: boolean;
+  }>({
+    isPublished: false,
+    publishMaxFailCount: null,
+    hasScopeOverride: false,
+    isScopeRankPrepared: false,
+  });
   const [topN, setTopN] = useState<RankTopNLimit>('all');
   const [sortMode, setSortMode] = useState<RankSortMode>('merit');
   const [tieBreaker, setTieBreaker] = useState<RankTieBreakerMode>('gpa_first');
@@ -177,6 +185,18 @@ export default function FreshRankBasedResultPage() {
   }, [selectedGrade, selectedBranch, sectionValuesForGrade]);
 
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
+  const currentScopeSelector = useMemo(
+    () => ({
+      grade: selectedGrade,
+      branchOrSection: isClass9or10 ? selectedGroup : selectedBranch,
+      group: isClass9or10 ? selectedGroup : 'সাধারণ',
+    }),
+    [selectedGrade, selectedBranch, selectedGroup, isClass9or10],
+  );
+  const activeScopeLabelBn = useMemo(
+    () => formatExamScopeLabelBn(currentScopeSelector),
+    [currentScopeSelector],
+  );
 
   useEffect(() => {
     if (!mounted) return;
@@ -191,25 +211,41 @@ export default function FreshRankBasedResultPage() {
       );
       setExamPubState({
         isPublished: examService.isExamResultPublished(selectedExam),
-        publishMaxFailCount: examService.getExamPublishMaxFailCount(selectedExam),
+        publishMaxFailCount: examService.getExamPublishMaxFailCount(
+          selectedExam,
+          currentScopeSelector,
+        ),
+        hasScopeOverride: examService.hasScopePublishOverride(
+          selectedExam,
+          currentScopeSelector,
+        ),
+        isScopeRankPrepared: examService.isScopeRankPrepared(
+          selectedExam,
+          currentScopeSelector,
+        ),
       });
     };
     loadApprovedAndPub();
     const unsub = examService.subscribe(loadApprovedAndPub);
     return () => unsub();
-  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup]);
+  }, [mounted, selectedExam, selectedGrade, selectedBranch, selectedGroup, currentScopeSelector]);
 
-  // Sync draft/applied criteria cleanly whenever the user switches exam
+  // Sync draft/applied criteria cleanly whenever the user switches exam OR class/section/group!
   useEffect(() => {
     if (!mounted) return;
-    const isPub = examService.isExamResultPublished(selectedExam);
-    const savedMaxFail = examService.getExamPublishMaxFailCount(selectedExam);
-    if (isPub) {
+    const isPreparedOrPublished =
+      examService.isScopeRankPrepared(selectedExam, currentScopeSelector) ||
+      examService.isExamResultPublished(selectedExam);
+    const savedMaxFail = examService.getExamPublishMaxFailCount(
+      selectedExam,
+      currentScopeSelector,
+    );
+    if (isPreparedOrPublished) {
       const nextCriteria = buildCriteriaForMaxFailCount(savedMaxFail);
       setDraftCriteria(nextCriteria);
       setAppliedCriteria(nextCriteria);
       setAppliedMaxFailCount(savedMaxFail);
-      if (savedMaxFail !== null && savedMaxFail >= 3) {
+      if (savedMaxFail !== null && savedMaxFail >= 0) {
         setCustomFailInput(toBanglaDigits(savedMaxFail));
       }
     } else {
@@ -217,8 +253,9 @@ export default function FreshRankBasedResultPage() {
       setDraftCriteria(fallbackCriteria);
       setAppliedCriteria(fallbackCriteria);
       setAppliedMaxFailCount(2);
+      setCustomFailInput('৩');
     }
-  }, [mounted, selectedExam]);
+  }, [mounted, selectedExam, currentScopeSelector]);
 
   const handleToggleSpecialConsideration = (studentId: string) => {
     const updated = examService.toggleSpecialConsideredStudent(
@@ -543,8 +580,22 @@ export default function FreshRankBasedResultPage() {
     const resolvedMaxFail = resolvePublishMaxFailFromCriteria(draftCriteria);
     setAppliedCriteria(draftCriteria);
     setAppliedMaxFailCount(resolvedMaxFail);
+    examService.savePreparedScopeRankRule(
+      selectedExam,
+      currentScopeSelector,
+      resolvedMaxFail,
+      { applyToAllClasses },
+    );
+    setExamPubState({
+      isPublished: examService.isExamResultPublished(selectedExam),
+      publishMaxFailCount: resolvedMaxFail,
+      hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
+      isScopeRankPrepared: true,
+    });
     showToast(
-      `তালিকা জেনারেট সম্পন্ন (${formatPublishRuleLabelBn(resolvedMaxFail)})। প্রিভিউ শিট আপডেট হয়েছে।`,
+      applyToAllClasses
+        ? `সকল শ্রেণির র‍্যাংক প্রস্তুত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)}) এবং টেবুলেশন শিটে সিঙ্ক হয়েছে।`
+        : `${activeScopeLabelBn}-এর র‍্যাংক প্রস্তুত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)}) এবং মাস্টার টেবুলেশন শিটে অটো বসে গেছে।`,
       'success',
     );
   };
@@ -557,19 +608,49 @@ export default function FreshRankBasedResultPage() {
       selectedExam,
       true,
       resolvedMaxFail,
+      {
+        scope: currentScopeSelector,
+        applyToAllClasses,
+      },
     );
     if (updated) {
       setExamPubState({
         isPublished: true,
         publishMaxFailCount: resolvedMaxFail,
+        hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
+        isScopeRankPrepared: true,
       });
       showToast(
-        `ফলাফল জেনারেট ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`,
+        applyToAllClasses
+          ? `সকল শ্রেণির ফলাফল জেনারেট ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`
+          : `${activeScopeLabelBn}-এর ফলাফল জেনারেট, টেবুলেশন শিটে সিঙ্ক ও অনলাইনে প্রকাশিত হয়েছে (${formatPublishRuleLabelBn(resolvedMaxFail)})।`,
         'success',
       );
     } else {
       showToast('ফলাফল পাবলিশ করতে সমস্যা হয়েছে। অনুগ্রহ করে পরীক্ষা নির্বাচন করুন।', 'error');
     }
+  };
+
+  const handleResetScopeOverride = () => {
+    examService.setScopePublishMaxFailCount(selectedExam, currentScopeSelector, 'inherit');
+    const inheritedRule = examService.getExamPublishMaxFailCount(
+      selectedExam,
+      currentScopeSelector,
+    );
+    const nextCriteria = buildCriteriaForMaxFailCount(inheritedRule);
+    setDraftCriteria(nextCriteria);
+    setAppliedCriteria(nextCriteria);
+    setAppliedMaxFailCount(inheritedRule);
+    setExamPubState({
+      isPublished: examService.isExamResultPublished(selectedExam),
+      publishMaxFailCount: inheritedRule,
+      hasScopeOverride: false,
+      isScopeRankPrepared: examService.isScopeRankPrepared(selectedExam, currentScopeSelector),
+    });
+    showToast(
+      `${activeScopeLabelBn}-এর আলাদা ফেল-সীমা সরিয়ে সাধারণ নিয়মে (${formatPublishRuleLabelBn(inheritedRule)}) ফেরানো হয়েছে।`,
+      'info',
+    );
   };
 
   const handleUnpublishExam = () => {
@@ -871,6 +952,12 @@ export default function FreshRankBasedResultPage() {
                 hasPendingGenerate={hasPendingGenerate}
                 isExamPublished={examPubState.isPublished}
                 publishedMaxFailCount={examPubState.publishMaxFailCount}
+                activeScopeLabelBn={activeScopeLabelBn}
+                hasScopeOverride={examPubState.hasScopeOverride}
+                isScopeRankPrepared={examPubState.isScopeRankPrepared}
+                applyToAllClasses={applyToAllClasses}
+                onApplyToAllClassesChange={setApplyToAllClasses}
+                onResetScopeOverride={handleResetScopeOverride}
                 onGeneratePreview={handleGeneratePreview}
                 onGenerateAndPublish={handleGenerateAndPublish}
                 onUnpublishExam={handleUnpublishExam}
@@ -954,6 +1041,12 @@ export default function FreshRankBasedResultPage() {
               hasPendingGenerate={hasPendingGenerate}
               isExamPublished={examPubState.isPublished}
               publishedMaxFailCount={examPubState.publishMaxFailCount}
+              activeScopeLabelBn={activeScopeLabelBn}
+              hasScopeOverride={examPubState.hasScopeOverride}
+              isScopeRankPrepared={examPubState.isScopeRankPrepared}
+              applyToAllClasses={applyToAllClasses}
+              onApplyToAllClassesChange={setApplyToAllClasses}
+              onResetScopeOverride={handleResetScopeOverride}
               onGeneratePreview={handleGeneratePreview}
               onGenerateAndPublish={handleGenerateAndPublish}
               onUnpublishExam={handleUnpublishExam}

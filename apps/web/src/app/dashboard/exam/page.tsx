@@ -29,7 +29,13 @@ import Link from 'next/link';
 
 import { buildApiUrl } from '@/lib/apiOrigin';
 import { studentService } from '@/services/studentService';
-import { examService, ExamItem } from '@/services/examService';
+import {
+  examService,
+  ExamItem,
+  ExamScopeSelector,
+  formatExamScopeLabelBn,
+  normalizeScopePublishMaxFailMap,
+} from '@/services/examService';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import {
   ResultViewStatsSummary,
@@ -48,15 +54,27 @@ const PUBLISH_FAIL_PRESETS: Array<{ label: string; value: number | null }> = [
   { label: 'সবাই', value: null },
 ];
 
+const SCOPE_GRADE_OPTIONS: Array<{ id: '6th' | '7th' | '8th' | '9th' | '10th'; label: string }> = [
+  { id: '6th', label: '৬ষ্ঠ শ্রেণি' },
+  { id: '7th', label: '৭ম শ্রেণি' },
+  { id: '8th', label: '৮ম শ্রেণি' },
+  { id: '9th', label: '৯ম শ্রেণি' },
+  { id: '10th', label: '১০ম শ্রেণি' },
+];
+
 function ResultPublishPolicySelector({
   value,
   onChange,
+  scopeFailMap,
+  onSetScopeRule,
   showMarksheet = false,
   onToggleMarksheet,
   compact = false,
 }: {
   value: number | null | undefined;
   onChange: (nextMaxFailCount: number | null) => void;
+  scopeFailMap?: Record<string, number | null>;
+  onSetScopeRule?: (scope: ExamScopeSelector, maxFailCount: number | null | 'inherit') => void;
   showMarksheet?: boolean;
   onToggleMarksheet?: (next: boolean) => void;
   compact?: boolean;
@@ -67,6 +85,11 @@ function ResultPublishPolicySelector({
   const [customInput, setCustomInput] = useState(
     !isPreset && normalized !== null ? String(normalized) : ''
   );
+  const [scopeEditorOpen, setScopeEditorOpen] = useState(false);
+  const [scopeGrade, setScopeGrade] = useState<'6th' | '7th' | '8th' | '9th' | '10th'>('6th');
+  const [scopeSub, setScopeSub] = useState<string>('A');
+  const [scopeFailInput, setScopeFailInput] = useState<string>('2');
+  const activeScopeEntries = Object.entries(normalizeScopePublishMaxFailMap(scopeFailMap));
 
   useEffect(() => {
     const isStd = normalized === null || normalized === 0 || normalized === 1 || normalized === 2;
@@ -159,6 +182,140 @@ function ResultPublishPolicySelector({
       <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
         {formatWithheldThresholdTextBn(normalized)}
       </p>
+
+      {onSetScopeRule && (
+        <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold text-slate-700 dark:text-slate-200">
+              শ্রেণিভিত্তিক আলাদা অনুমোদন ({toBanglaDigits(activeScopeEntries.length)}টি):
+            </span>
+            <button
+              type="button"
+              onClick={() => setScopeEditorOpen((v) => !v)}
+              className="text-[10px] font-extrabold text-[#0B5D3B] dark:text-emerald-300 hover:underline cursor-pointer"
+            >
+              {scopeEditorOpen ? 'বন্ধ করুন' : '+ শ্রেণির নিয়ম যোগ/বদল'}
+            </button>
+          </div>
+
+          {activeScopeEntries.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {activeScopeEntries.map(([sKey, sVal]) => {
+                const [gPart, secPart] = sKey.split('__');
+                return (
+                  <span
+                    key={sKey}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[9.5px] font-bold text-emerald-900 dark:text-emerald-200"
+                  >
+                    <span>
+                      {formatExamScopeLabelBn(sKey)}:{' '}
+                      {sVal === null
+                        ? 'সবাই'
+                        : sVal === 0
+                          ? 'সকল পাস'
+                          : `+${toBanglaDigits(sVal)} ফেল`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSetScopeRule(
+                          {
+                            grade: gPart,
+                            branchOrSection: secPart,
+                            group: secPart,
+                          },
+                          'inherit',
+                        )
+                      }
+                      aria-label="শ্রেণির আলাদা নিয়ম মুছুন"
+                      className="text-rose-600 hover:text-rose-800 dark:text-rose-400 font-black ml-0.5 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+
+          {scopeEditorOpen && (
+            <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+              <select
+                value={scopeGrade}
+                onChange={(e) => {
+                  const g = e.target.value as '6th' | '7th' | '8th' | '9th' | '10th';
+                  setScopeGrade(g);
+                  setScopeSub(g === '9th' || g === '10th' ? 'বিজ্ঞান' : 'A');
+                }}
+                aria-label="শ্রেণি নির্বাচন"
+                className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white cursor-pointer"
+              >
+                {SCOPE_GRADE_OPTIONS.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+
+              {scopeGrade === '9th' || scopeGrade === '10th' ? (
+                <select
+                  value={scopeSub}
+                  onChange={(e) => setScopeSub(e.target.value)}
+                  aria-label="বিভাগ নির্বাচন"
+                  className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                >
+                  <option value="বিজ্ঞান">বিজ্ঞান</option>
+                  <option value="মানবিক">মানবিক</option>
+                  <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
+                </select>
+              ) : (
+                <select
+                  value={scopeSub}
+                  onChange={(e) => setScopeSub(e.target.value)}
+                  aria-label="শাখা নির্বাচন"
+                  className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                >
+                  <option value="A">শাখা A</option>
+                  <option value="B">শাখা B</option>
+                  <option value="C">শাখা C</option>
+                </select>
+              )}
+
+              <input
+                type="text"
+                inputMode="numeric"
+                value={scopeFailInput}
+                onChange={(e) => setScopeFailInput(e.target.value)}
+                placeholder="ফেল সংখ্যা (০-২০)"
+                aria-label="এই শ্রেণির সর্বোচ্চ ফেল বিষয় সংখ্যা"
+                className="w-20 h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[10.5px] font-bold text-slate-900 dark:text-white"
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = scopeFailInput.trim();
+                  const parsed =
+                    trimmed === '' ? null : normalizePublishMaxFailCount(trimmed);
+                  if (trimmed !== '' && parsed === null) return;
+                  const is910 = scopeGrade === '9th' || scopeGrade === '10th';
+                  onSetScopeRule(
+                    {
+                      grade: scopeGrade,
+                      branchOrSection: scopeSub,
+                      group: is910 ? scopeSub : 'সাধারণ',
+                    },
+                    parsed,
+                  );
+                }}
+                className="h-7 px-2.5 rounded-lg bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-[10px] font-extrabold cursor-pointer"
+              >
+                শ্রেণিতে সেট
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {onToggleMarksheet && (
         <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between gap-2">
@@ -307,6 +464,22 @@ export default function ExamPage() {
     );
   };
 
+  // Update Per-Class / Scope Max-Fail Override
+  const handleUpdateScopePublishRule = (
+    id: string,
+    scope: ExamScopeSelector,
+    maxFailCount: number | null | 'inherit',
+  ) => {
+    const target = exams.find(e => e.id === id);
+    if (!target) return;
+    examService.setScopePublishMaxFailCount(target.id, scope, maxFailCount);
+    const scopeLabel = formatExamScopeLabelBn(scope);
+    showToast(
+      maxFailCount === 'inherit'
+        ? `"${target.title}" — ${scopeLabel}-এর আলাদা নিয়ম সরানো হয়েছে।`
+        : `"${target.title}" — ${scopeLabel}-এর জন্য অনুমোদিত নিয়ম: ${formatPublishRuleLabelBn(maxFailCount)}`
+    );
+  };
   // Update Publish Max-Fail Rule (সকল পাস / ১ ফেল / ২ ফেল / কাস্টম সংখ্যা)
   const handleUpdatePublishRule = (id: string, maxFailCount: number | null) => {
     const target = exams.find(e => e.id === id);
@@ -654,6 +827,10 @@ export default function ExamPage() {
                   compact
                   value={ex.publishMaxFailCount ?? null}
                   onChange={(nextVal) => handleUpdatePublishRule(ex.id, nextVal)}
+                  scopeFailMap={ex.scopePublishMaxFailMap}
+                  onSetScopeRule={(scope, nextVal) =>
+                    handleUpdateScopePublishRule(ex.id, scope, nextVal)
+                  }
                   showMarksheet={Boolean(ex.showOnlineMarksheet)}
                   onToggleMarksheet={(nextVal) => handleToggleOnlineMarksheet(ex.id, nextVal)}
                 />

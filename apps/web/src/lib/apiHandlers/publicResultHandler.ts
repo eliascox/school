@@ -26,7 +26,10 @@ import {
   normalizeResultViewStats,
   safeExamViewKey,
 } from '@/lib/resultPortalUtils';
-import { buildExamScopeKey } from '@/services/examService';
+import {
+  buildExamScopeKey,
+  resolveScopedPublishMaxFailCount,
+} from '@/services/examService';
 import { resultService } from '@/services/resultService';
 import { getStudentReligion } from '@/lib/religionUtils';
 
@@ -415,12 +418,17 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Server-verified cohort ranking & publication threshold enforcement
-    const publishMaxFailCount = normalizePublishMaxFailCount(matchedExam?.publishMaxFailCount);
+    // 4. Server-verified cohort ranking & per-class publication threshold enforcement
+    const scopeSelector = {
+      grade: targetGrade,
+      branchOrSection: isClass9or10 ? studentGroupKey : studentSectionNorm,
+      group: isClass9or10 ? String(matchedStudent.group || targetGroup) : 'সাধারণ',
+    };
+    const publishMaxFailCount = resolveScopedPublishMaxFailCount(matchedExam, scopeSelector);
     const scopeKey = buildExamScopeKey(
-      targetGrade,
-      isClass9or10 ? studentGroupKey : studentSectionNorm,
-      isClass9or10 ? String(matchedStudent.group || targetGroup) : 'সাধারণ',
+      scopeSelector.grade,
+      scopeSelector.branchOrSection,
+      scopeSelector.group,
     );
     const specialMap =
       matchedExam?.specialConsideredMap && typeof matchedExam.specialConsideredMap === 'object'

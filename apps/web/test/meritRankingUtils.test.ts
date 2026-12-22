@@ -30,7 +30,10 @@ if (typeof (globalThis as unknown as { window?: unknown }).window === 'undefined
 }
 
 import { computeUnifiedMeritRanking, type UnifiedMeritInput } from '@/lib/meritRankingUtils';
-import { examService } from '@/services/examService';
+import {
+  examService,
+  resolveScopedPublishMaxFailCount,
+} from '@/services/examService';
 import { resultService } from '@/services/resultService';
 import {
   generateStudentMarksheetData,
@@ -189,5 +192,93 @@ describe('unified Merit Ranking, Online Marksheet Switch & Class 6-8 Agriculture
     examService.publishExamResultByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', false);
     expect(examService.isExamResultPublished('বার্ষিক পরীক্ষা ২০২৬')).toBe(false);
     expect(examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬')).toBe(4);
+  });
+
+  it('supports independent per-class/group allowed fail counts without forcing 5 fails across all classes', () => {
+    // Publish Class 6 Section A with 5 allowed fails ONLY (applyToAllClasses: false)
+    examService.publishExamResultByTitleOrId('বার্ষিক পরীক্ষা ২০২৬', true, 5, {
+      scope: { grade: '6th', branchOrSection: 'A', group: 'সাধারণ' },
+      applyToAllClasses: false,
+    });
+
+    // Class 6 Section A gets 5, while unconfigured Class 10 Science safely defaults to 0 (pass-only)
+    expect(
+      examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬', {
+        grade: '6th',
+        branchOrSection: 'A',
+        group: 'সাধারণ',
+      }),
+    ).toBe(5);
+    expect(
+      examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬', {
+        grade: '10th',
+        branchOrSection: 'Science',
+        group: 'বিজ্ঞান',
+      }),
+    ).toBe(0);
+
+    // Prepare Class 8 Section A with 2 allowed fails and Class 9 Humanities with 1 allowed fail
+    examService.savePreparedScopeRankRule(
+      'বার্ষিক পরীক্ষা ২০২৬',
+      { grade: '8th', branchOrSection: 'A', group: 'সাধারণ' },
+      2,
+    );
+    examService.setScopePublishMaxFailCount(
+      'বার্ষিক পরীক্ষা ২০২৬',
+      { grade: '9th', branchOrSection: 'মানবিক', group: 'মানবিক' },
+      1,
+    );
+
+    expect(
+      examService.getExamPublishMaxFailCount('Annual Examination 2026', {
+        grade: '8th',
+        branchOrSection: 'A',
+        group: 'সাধারণ',
+      }),
+    ).toBe(2);
+    expect(
+      examService.getExamPublishMaxFailCount('Annual Examination 2026', {
+        grade: '9th',
+        branchOrSection: 'Humanities',
+        group: 'মানবিক',
+      }),
+    ).toBe(1);
+    expect(
+      examService.getExamPublishMaxFailCount('Annual Examination 2026', {
+        grade: '6th',
+        branchOrSection: 'A',
+        group: 'সাধারণ',
+      }),
+    ).toBe(5);
+
+    const examRec = examService.getExamByTitleOrId('বার্ষিক পরীক্ষা ২০২৬');
+    expect(
+      resolveScopedPublishMaxFailCount(examRec, {
+        grade: '6th',
+        branchOrSection: 'A',
+        group: 'সাধারণ',
+      }),
+    ).toBe(5);
+    expect(
+      resolveScopedPublishMaxFailCount(examRec, {
+        grade: '9th',
+        branchOrSection: 'Humanities',
+        group: 'মানবিক',
+      }),
+    ).toBe(1);
+
+    // Resetting Class 9 Humanities override returns it to the exam-wide default (0)
+    examService.setScopePublishMaxFailCount(
+      'বার্ষিক পরীক্ষা ২০২৬',
+      { grade: '9th', branchOrSection: 'মানবিক', group: 'মানবিক' },
+      'inherit',
+    );
+    expect(
+      examService.getExamPublishMaxFailCount('বার্ষিক পরীক্ষা ২০২৬', {
+        grade: '9th',
+        branchOrSection: 'Humanities',
+        group: 'মানবিক',
+      }),
+    ).toBe(0);
   });
 });

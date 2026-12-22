@@ -513,7 +513,22 @@ export function TabulationSheetView({
 
                     {columns.showMerit && (
                       <td
-                        className={`${cellPadClass} text-center font-black font-mono text-slate-950`}
+                        className={`${cellPadClass} text-center font-black font-mono whitespace-nowrap ${
+                          st.hasFailed && st.meritPosition !== null
+                            ? 'text-amber-900 print:text-slate-950'
+                            : 'text-slate-950'
+                        }`}
+                        title={
+                          st.hasFailed && st.meritPosition !== null
+                            ? docLang === 'en'
+                              ? st.meritTier === 'special_approved'
+                                ? 'Specially Approved Rank'
+                                : `Consideration Rank (${st.failedCount} failed)`
+                              : st.meritTier === 'special_approved'
+                                ? 'বিশেষ অনুমোদিত মেধাক্রম'
+                                : `বিবেচনাধীন মেধাক্রম (${formatTabulationDigits(st.failedCount, docLang)} বিষয় ফেল)`
+                            : undefined
+                        }
                       >
                         {formatMeritCell(st.meritPosition, docLang)}
                       </td>

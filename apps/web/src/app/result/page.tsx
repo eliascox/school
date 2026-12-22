@@ -538,8 +538,12 @@ function ResultSearchContent() {
         selectedBranch: matched.section || 'A',
       });
 
-      // 5. Enforce per-exam fail-count publication threshold & special approval + compute unified Merit Position
-      const maxAllowedFail = examService.getExamPublishMaxFailCount(params.exam);
+      // 5. Enforce per-class/per-exam fail-count publication threshold & special approval + compute unified Merit Position
+      const maxAllowedFail = examService.getExamPublishMaxFailCount(params.exam, {
+        grade: params.grade,
+        branchOrSection: matched.section || 'A',
+        group: class9or10 ? matched.group : 'সাধারণ',
+      });
       const specialConsideredIds = examService.getSpecialConsideredIds(
         params.exam,
         params.grade,

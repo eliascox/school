@@ -4,6 +4,7 @@ import {
   normalizePublishMaxFailCount,
 } from '@/lib/resultPortalUtils';
 import {
+  RANK_GRADE_BN_MAP,
   normalizeRankGrade,
   normalizeRankGroupAndSection,
 } from '@/lib/rankResultUtils';
@@ -18,13 +19,28 @@ export interface ExamItem {
   /** Marks the primary active exam selected by default across all exam & result modules. */
   isDefault?: boolean;
   isPublished?: boolean; // Controls whether public online result lookup is enabled
-  /** Max allowed failed compulsory subjects shown publicly; null/undefined = unlimited (all students). */
+  /** Max allowed failed compulsory subjects shown publicly (exam-wide default); null/undefined = unlimited (all students). */
   publishMaxFailCount?: number | null;
+  /**
+   * Optional per-class/scope allowed failed-subject counts (keyed by `${grade}__${sectionOrGroup}` or `${grade}`).
+   * Allows each class/group to approve a different fail-subject threshold (e.g. 6th__A -> 5, 8th__A -> 2, 10th__Science -> 0).
+   */
+  scopePublishMaxFailMap?: Record<string, number | null>;
+  /**
+   * Tracks which class/scope has had its rank prepared/generated in Rank Studio so Master Tabulation Sheet & Marksheets sync automatically.
+   */
+  scopeRankPreparedMap?: Record<string, boolean>;
   /** Whether /result renders the Official A4 Marksheet & Print/PDF (default false = summary only). */
   showOnlineMarksheet?: boolean;
   /** Ordered studentIds granted Special Approval per scope (keyed by `${grade}__${sectionOrGroup}`), in chronological approval order. */
   specialConsideredMap?: Record<string, string[]>;
   publishedAt?: string;
+}
+
+export interface ExamScopeSelector {
+  grade?: string;
+  branchOrSection?: string;
+  group?: string;
 }
 
 export function buildExamScopeKey(
@@ -35,6 +51,93 @@ export function buildExamScopeKey(
   const g = normalizeRankGrade(grade);
   const { sectionNorm } = normalizeRankGroupAndSection(g, branchOrSection, group);
   return `${g}__${sectionNorm}`;
+}
+
+export function formatExamScopeLabelBn(scopeKeyOrSelector: string | ExamScopeSelector): string {
+  const rawKey =
+    typeof scopeKeyOrSelector === 'string'
+      ? scopeKeyOrSelector.trim()
+      : buildExamScopeKey(
+          scopeKeyOrSelector.grade || '6th',
+          scopeKeyOrSelector.branchOrSection,
+          scopeKeyOrSelector.group,
+        );
+  const [rawGrade, rawSec] = rawKey.split('__');
+  const g = normalizeRankGrade(rawGrade || '6th');
+  const gradeBn = RANK_GRADE_BN_MAP[g] || g;
+  if (!rawSec) return gradeBn;
+  if (g === '9th' || g === '10th') {
+    const secLower = rawSec.toLowerCase();
+    const grpBn = secLower.includes('hum')
+      ? 'মানবিক'
+      : secLower.includes('com') || secLower.includes('bus')
+        ? 'ব্যবসায় শিক্ষা'
+        : 'বিজ্ঞান';
+    return `${gradeBn} (${grpBn})`;
+  }
+  return `${gradeBn} (শাখা ${rawSec})`;
+}
+
+export function normalizeScopePublishMaxFailMap(
+  raw: unknown,
+): Record<string, number | null> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, number | null> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey || v === undefined) continue;
+    if (v === null) {
+      result[cleanKey] = null;
+      continue;
+    }
+    const norm = normalizePublishMaxFailCount(v);
+    if (norm !== null) {
+      result[cleanKey] = norm;
+    }
+  }
+  return result;
+}
+
+export function normalizeScopeRankPreparedMap(raw: unknown): Record<string, boolean> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, boolean> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cleanKey = String(k || '').trim();
+    if (!cleanKey) continue;
+    if (v === true) {
+      result[cleanKey] = true;
+    }
+  }
+  return result;
+}
+
+/**
+ * Resolves the effective max allowed failed-subject count for a specific class/section/group scope,
+ * falling back to a grade-level override (`6th`..`10th`) and finally the exam-wide `publishMaxFailCount`.
+ */
+export function resolveScopedPublishMaxFailCount(
+  examRecord:
+    | {
+        publishMaxFailCount?: unknown;
+        scopePublishMaxFailMap?: unknown;
+      }
+    | null
+    | undefined,
+  scope?: ExamScopeSelector,
+): number | null {
+  if (!examRecord) return null;
+  const scopeMap = normalizeScopePublishMaxFailMap(examRecord.scopePublishMaxFailMap);
+  if (scope?.grade) {
+    const exactKey = buildExamScopeKey(scope.grade, scope.branchOrSection, scope.group);
+    if (Object.prototype.hasOwnProperty.call(scopeMap, exactKey)) {
+      return scopeMap[exactKey];
+    }
+    const gradeKey = normalizeRankGrade(scope.grade);
+    if (Object.prototype.hasOwnProperty.call(scopeMap, gradeKey)) {
+      return scopeMap[gradeKey];
+    }
+  }
+  return normalizePublishMaxFailCount(examRecord.publishMaxFailCount);
 }
 
 function normalizeSpecialConsideredMap(raw: unknown): Record<string, string[]> {
@@ -121,6 +224,8 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       (Boolean(item.isDefault) || (Boolean(explicitActiveTitle) && title === explicitActiveTitle));
 
     const maxFailCount = normalizePublishMaxFailCount(item.publishMaxFailCount);
+    const scopeFailMap = normalizeScopePublishMaxFailMap(item.scopePublishMaxFailMap);
+    const scopePreparedMap = normalizeScopeRankPreparedMap(item.scopeRankPreparedMap);
     const specialMap = normalizeSpecialConsideredMap(item.specialConsideredMap);
 
     normalized.push({
@@ -133,6 +238,8 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       ...(isDefault ? { isDefault: true } : {}),
       isPublished: Boolean(item.isPublished),
       ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
+      ...(Object.keys(scopeFailMap).length > 0 ? { scopePublishMaxFailMap: scopeFailMap } : {}),
+      ...(Object.keys(scopePreparedMap).length > 0 ? { scopeRankPreparedMap: scopePreparedMap } : {}),
       ...(item.showOnlineMarksheet === true ? { showOnlineMarksheet: true } : {}),
       ...(Object.keys(specialMap).length > 0 ? { specialConsideredMap: specialMap } : {}),
       ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
@@ -242,6 +349,8 @@ class ExamService {
     isDefault?: boolean;
     isPublished?: boolean;
     publishMaxFailCount?: number | null;
+    scopePublishMaxFailMap?: Record<string, number | null>;
+    scopeRankPreparedMap?: Record<string, boolean>;
     showOnlineMarksheet?: boolean;
   }): ExamItem {
     const existingRaw = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
@@ -251,6 +360,8 @@ class ExamService {
       isActive &&
       (examData.isDefault === true || !exams.some((ex) => ex.isActive && ex.isDefault));
     const maxFailCount = normalizePublishMaxFailCount(examData.publishMaxFailCount);
+    const scopeFailMap = normalizeScopePublishMaxFailMap(examData.scopePublishMaxFailMap);
+    const scopePreparedMap = normalizeScopeRankPreparedMap(examData.scopeRankPreparedMap);
 
     const newExam: ExamItem = {
       id: `ex-${Date.now()}`,
@@ -262,6 +373,8 @@ class ExamService {
       ...(shouldBeDefault ? { isDefault: true } : {}),
       isPublished: Boolean(examData.isPublished),
       ...(maxFailCount !== null ? { publishMaxFailCount: maxFailCount } : {}),
+      ...(Object.keys(scopeFailMap).length > 0 ? { scopePublishMaxFailMap: scopeFailMap } : {}),
+      ...(Object.keys(scopePreparedMap).length > 0 ? { scopeRankPreparedMap: scopePreparedMap } : {}),
       ...(examData.showOnlineMarksheet === true ? { showOnlineMarksheet: true } : {}),
     };
 
@@ -358,26 +471,256 @@ class ExamService {
 
   /**
    * Publishes or unpublishes an exam by its ID or bilingual title, creating the exam record
-   * first if it only existed as a default fallback title, and sets `publishMaxFailCount`.
+   * first if it only existed as a default fallback title, and sets either a per-class/scope
+   * rule (`options.scope` with `applyToAllClasses = false`) or the exam-wide `publishMaxFailCount`.
    */
   public publishExamResultByTitleOrId(
     examTitleOrId: string,
     isPublished: boolean,
     publishMaxFailCount?: number | null,
+    options?: {
+      scope?: ExamScopeSelector;
+      applyToAllClasses?: boolean;
+    },
   ): ExamItem | null {
     const cleanTitle = String(examTitleOrId || '').trim();
     if (!cleanTitle) return null;
-    const existing = this.findExamByTitleOrId(cleanTitle);
-    if (existing) {
-      this.setResultPublished(existing.id, isPublished, publishMaxFailCount);
-      return this.findExamByTitleOrId(existing.id) || existing;
+    const hasScopeOnly = Boolean(options?.scope?.grade && !options?.applyToAllClasses);
+    const normalizedMaxFail =
+      publishMaxFailCount !== undefined
+        ? normalizePublishMaxFailCount(publishMaxFailCount)
+        : undefined;
+
+    let target = this.findExamByTitleOrId(cleanTitle);
+    if (!target) {
+      target = this.addExam({
+        title: cleanTitle,
+        isActive: true,
+        isPublished: false,
+        publishMaxFailCount: hasScopeOnly ? 0 : (normalizedMaxFail ?? null),
+      });
     }
-    return this.addExam({
-      title: cleanTitle,
-      isActive: true,
-      isPublished,
-      publishMaxFailCount: publishMaxFailCount ?? null,
+
+    if (!isPublished) {
+      this.setResultPublished(target.id, false);
+      return this.findExamByTitleOrId(target.id) || target;
+    }
+
+    if (hasScopeOnly && options?.scope?.grade) {
+      const scopeKey = buildExamScopeKey(
+        options.scope.grade,
+        options.scope.branchOrSection,
+        options.scope.group,
+      );
+      const scopeLabel = formatExamScopeLabelBn(options.scope);
+      const effectiveRule = normalizedMaxFail !== undefined ? normalizedMaxFail : null;
+      const exams = this.getExams();
+      const updated = exams.map((ex) => {
+        if (ex.id !== target!.id) return ex;
+        const nextScopeMap: Record<string, number | null> = {
+          ...normalizeScopePublishMaxFailMap(ex.scopePublishMaxFailMap),
+          [scopeKey]: effectiveRule,
+        };
+        const nextPreparedMap: Record<string, boolean> = {
+          ...normalizeScopeRankPreparedMap(ex.scopeRankPreparedMap),
+          [scopeKey]: true,
+        };
+        // If exam was previously unpublished with no exam-wide default set, keep other classes safe at 0 (pass-only)
+        const shouldInitDefaultZero = !ex.isPublished && ex.publishMaxFailCount === undefined;
+        return {
+          ...ex,
+          isPublished: true,
+          ...(shouldInitDefaultZero ? { publishMaxFailCount: 0 } : {}),
+          scopePublishMaxFailMap: nextScopeMap,
+          scopeRankPreparedMap: nextPreparedMap,
+          publishedAt: ex.publishedAt || new Date().toISOString(),
+        };
+      });
+      this.saveExams(normalizeRawExamList(updated));
+
+      try {
+        auditTrailService.addLog({
+          action: 'EXAM_SCOPE_RESULT_PUBLISHED',
+          category: 'EXAMINATION',
+          details: `"${target.title}" পরীক্ষার ${scopeLabel}-এর ফলাফল অনলাইনে পাবলিশ করা হয়েছে (${formatPublishRuleLabelBn(effectiveRule)})।`,
+          performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
+          status: 'SUCCESS',
+        });
+      } catch (e) {
+        console.warn('Audit log failed', e);
+      }
+      return this.findExamByTitleOrId(target.id) || target;
+    }
+
+    // Apply to all classes (exam-wide default), clearing conflicting override on active scope if any
+    this.setResultPublished(target.id, true, publishMaxFailCount);
+    if (options?.scope?.grade && options?.applyToAllClasses) {
+      const scopeKey = buildExamScopeKey(
+        options.scope.grade,
+        options.scope.branchOrSection,
+        options.scope.group,
+      );
+      const gradeKey = normalizeRankGrade(options.scope.grade);
+      const examsAfter = this.getExams().map((ex) => {
+        if (ex.id !== target!.id) return ex;
+        const nextScopeMap = { ...normalizeScopePublishMaxFailMap(ex.scopePublishMaxFailMap) };
+        delete nextScopeMap[scopeKey];
+        delete nextScopeMap[gradeKey];
+        const nextPreparedMap: Record<string, boolean> = {
+          ...normalizeScopeRankPreparedMap(ex.scopeRankPreparedMap),
+          [scopeKey]: true,
+        };
+        const nextItem: ExamItem = {
+          ...ex,
+          scopeRankPreparedMap: nextPreparedMap,
+        };
+        if (Object.keys(nextScopeMap).length > 0) {
+          nextItem.scopePublishMaxFailMap = nextScopeMap;
+        } else {
+          delete nextItem.scopePublishMaxFailMap;
+        }
+        return nextItem;
+      });
+      this.saveExams(normalizeRawExamList(examsAfter));
+    }
+    return this.findExamByTitleOrId(target.id) || target;
+  }
+
+  /**
+   * Saves a prepared/generated rank rule for a specific class/scope (or all classes)
+   * WITHOUT forcing online publication, so Master Tabulation Sheet & Marksheet Studio
+   * automatically display the prepared ranks immediately.
+   */
+  public savePreparedScopeRankRule(
+    examTitleOrId: string,
+    scope: ExamScopeSelector,
+    maxFailCount: number | null,
+    options?: { applyToAllClasses?: boolean },
+  ): ExamItem | null {
+    const cleanTitle = String(examTitleOrId || '').trim();
+    if (!cleanTitle || !scope.grade) return null;
+    const normalizedMaxFail = normalizePublishMaxFailCount(maxFailCount);
+    const scopeKey = buildExamScopeKey(scope.grade, scope.branchOrSection, scope.group);
+    const gradeKey = normalizeRankGrade(scope.grade);
+
+    let target = this.findExamByTitleOrId(cleanTitle);
+    if (!target) {
+      target = this.addExam({
+        title: cleanTitle,
+        isActive: true,
+        isPublished: false,
+        publishMaxFailCount: options?.applyToAllClasses ? normalizedMaxFail : 0,
+      });
+    }
+
+    const exams = this.getExams();
+    const updated = exams.map((ex) => {
+      if (ex.id !== target!.id) return ex;
+      const nextScopeMap = { ...normalizeScopePublishMaxFailMap(ex.scopePublishMaxFailMap) };
+      const nextPreparedMap: Record<string, boolean> = {
+        ...normalizeScopeRankPreparedMap(ex.scopeRankPreparedMap),
+        [scopeKey]: true,
+      };
+      const nextItem: ExamItem = {
+        ...ex,
+        scopeRankPreparedMap: nextPreparedMap,
+      };
+
+      if (options?.applyToAllClasses) {
+        delete nextScopeMap[scopeKey];
+        delete nextScopeMap[gradeKey];
+        if (normalizedMaxFail === null) {
+          delete nextItem.publishMaxFailCount;
+        } else {
+          nextItem.publishMaxFailCount = normalizedMaxFail;
+        }
+      } else {
+        nextScopeMap[scopeKey] = normalizedMaxFail;
+      }
+
+      if (Object.keys(nextScopeMap).length > 0) {
+        nextItem.scopePublishMaxFailMap = nextScopeMap;
+      } else {
+        delete nextItem.scopePublishMaxFailMap;
+      }
+      return nextItem;
     });
+
+    this.saveExams(normalizeRawExamList(updated));
+    return this.findExamByTitleOrId(target.id) || target;
+  }
+
+  /**
+   * Sets or resets (`'inherit'`) a per-class/scope allowed fail-subject override on an exam.
+   */
+  public setScopePublishMaxFailCount(
+    examTitleOrId: string,
+    scope: ExamScopeSelector,
+    maxFailCount: number | null | 'inherit',
+  ): ExamItem | null {
+    const cleanTitle = String(examTitleOrId || '').trim();
+    if (!cleanTitle || !scope.grade) return null;
+    const scopeKey = buildExamScopeKey(scope.grade, scope.branchOrSection, scope.group);
+    const gradeKey = normalizeRankGrade(scope.grade);
+    const scopeLabel = formatExamScopeLabelBn(scope);
+
+    let target = this.findExamByTitleOrId(cleanTitle);
+    if (!target) {
+      target = this.addExam({
+        title: cleanTitle,
+        isActive: true,
+        isPublished: false,
+      });
+    }
+
+    const normalizedMaxFail =
+      maxFailCount === 'inherit' ? 'inherit' : normalizePublishMaxFailCount(maxFailCount);
+
+    const exams = this.getExams();
+    const updated = exams.map((ex) => {
+      if (ex.id !== target!.id) return ex;
+      const nextScopeMap = { ...normalizeScopePublishMaxFailMap(ex.scopePublishMaxFailMap) };
+      const nextPreparedMap = { ...normalizeScopeRankPreparedMap(ex.scopeRankPreparedMap) };
+      if (normalizedMaxFail === 'inherit') {
+        delete nextScopeMap[scopeKey];
+        delete nextScopeMap[gradeKey];
+        delete nextPreparedMap[scopeKey];
+      } else {
+        nextScopeMap[scopeKey] = normalizedMaxFail;
+        nextPreparedMap[scopeKey] = true;
+      }
+      const nextItem: ExamItem = { ...ex };
+      if (Object.keys(nextScopeMap).length > 0) {
+        nextItem.scopePublishMaxFailMap = nextScopeMap;
+      } else {
+        delete nextItem.scopePublishMaxFailMap;
+      }
+      if (Object.keys(nextPreparedMap).length > 0) {
+        nextItem.scopeRankPreparedMap = nextPreparedMap;
+      } else {
+        delete nextItem.scopeRankPreparedMap;
+      }
+      return nextItem;
+    });
+
+    this.saveExams(normalizeRawExamList(updated));
+
+    try {
+      auditTrailService.addLog({
+        action: 'EXAM_SCOPE_PUBLISH_RULE_UPDATED',
+        category: 'EXAMINATION',
+        details:
+          normalizedMaxFail === 'inherit'
+            ? `"${target.title}" পরীক্ষার ${scopeLabel}-এর আলাদা নিয়ম বাদ দিয়ে সাধারণ নিয়মে ফেরানো হয়েছে।`
+            : `"${target.title}" পরীক্ষার ${scopeLabel}-এর অনুমোদিত ফেল সীমা নির্ধারণ: ${formatPublishRuleLabelBn(normalizedMaxFail)}।`,
+        performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
+        status: 'SUCCESS',
+      });
+    } catch (e) {
+      console.warn('Audit log failed', e);
+    }
+
+    return this.findExamByTitleOrId(target.id) || target;
   }
 
   /**
@@ -389,11 +732,65 @@ class ExamService {
   }
 
   /**
-   * Returns the maximum allowed failed subjects for public result viewing (null = unlimited).
+   * Returns whether a specific class/scope has an explicit per-class fail-count override.
    */
-  public getExamPublishMaxFailCount(examTitleOrId: string): number | null {
+  public hasScopePublishOverride(examTitleOrId: string, scope: ExamScopeSelector): boolean {
+    if (!scope.grade) return false;
     const target = this.findExamByTitleOrId(examTitleOrId);
-    return normalizePublishMaxFailCount(target?.publishMaxFailCount);
+    const scopeMap = normalizeScopePublishMaxFailMap(target?.scopePublishMaxFailMap);
+    const exactKey = buildExamScopeKey(scope.grade, scope.branchOrSection, scope.group);
+    const gradeKey = normalizeRankGrade(scope.grade);
+    return (
+      Object.prototype.hasOwnProperty.call(scopeMap, exactKey) ||
+      Object.prototype.hasOwnProperty.call(scopeMap, gradeKey)
+    );
+  }
+
+  /**
+   * Returns whether unified rank has been prepared/generated (or published) for this class/scope
+   * so Master Tabulation Sheet automatically displays unified merit positions.
+   */
+  public isScopeRankPrepared(examTitleOrId: string, scope: ExamScopeSelector): boolean {
+    if (!scope.grade) return false;
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    if (!target) {
+      return (
+        this.getSpecialConsideredIds(
+          examTitleOrId,
+          scope.grade,
+          scope.branchOrSection,
+          scope.group,
+        ).length > 0
+      );
+    }
+    const exactKey = buildExamScopeKey(scope.grade, scope.branchOrSection, scope.group);
+    const preparedMap = normalizeScopeRankPreparedMap(target.scopeRankPreparedMap);
+    if (preparedMap[exactKey] === true) return true;
+    if (this.hasScopePublishOverride(examTitleOrId, scope)) return true;
+    if (target.isPublished) return true;
+    if (
+      this.getSpecialConsideredIds(
+        examTitleOrId,
+        scope.grade,
+        scope.branchOrSection,
+        scope.group,
+      ).length > 0
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Returns the maximum allowed failed subjects for public result viewing & unified ranking
+   * (supports optional per-class `scope`, falling back to exam-wide default; null = unlimited).
+   */
+  public getExamPublishMaxFailCount(
+    examTitleOrId: string,
+    scope?: ExamScopeSelector,
+  ): number | null {
+    const target = this.findExamByTitleOrId(examTitleOrId);
+    return resolveScopedPublishMaxFailCount(target, scope);
   }
 
   /**

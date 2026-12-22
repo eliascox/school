@@ -16,6 +16,10 @@ import type { StudentExamResult, SubjectMarkEntry } from '@/services/resultServi
 import { getStudentReligion, isReligionSubject, type ReligionType } from '@/lib/religionUtils';
 import { toAsciiDigits, toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
+  computeUnifiedMeritRanking,
+  type UnifiedMeritTier,
+} from '@/lib/meritRankingUtils';
+import {
   RANK_GRADE_BN_MAP,
   RANK_GRADE_EN_MAP,
   formatEnglishOrdinal,
@@ -153,7 +157,15 @@ export interface TabulationRow extends TabulationStudentBase {
   hasFailed: boolean;
   failedCount: number;
   meritPosition: number | null;
+  meritTier?: UnifiedMeritTier;
   isSample?: boolean;
+}
+
+export interface TabulationMeritOptions {
+  /** When true, populates unified merit positions for Passed + allowed fail tiers + special approvals. */
+  useUnifiedMerit?: boolean;
+  publishMaxFailCount?: number | null;
+  specialConsideredIds?: string[];
 }
 
 export interface TabulationSummaryStats {
@@ -478,18 +490,64 @@ export function buildTabulationRow(
 }
 
 /**
- * Assigns official class merit positions (1..N) strictly to passed students.
- * Priority: Final GPA -> GPA w/o 4th -> Total Obtained Marks -> Roll (asc).
- * Output preserves roll-ascending order for the Tabulation Register!
+ * Assigns official class merit positions (1..N) while strictly preserving roll-ascending order
+ * for the Tabulation Register:
+ *   - When `options.useUnifiedMerit` is enabled (or `publishMaxFailCount` / `specialConsideredIds` is provided),
+ *     syncs 100% with Rank Studio & Marksheets: Passed (GPA) -> Allowed Fail Tiers (1 -> 2 -> 3... by Total Marks) -> Special Approval.
+ *   - Otherwise, assigns merit positions (1..P) strictly to passed students.
  */
 export function assignTabulationMeritPositions(
   rows: TabulationRow[],
   tieBreakerRules?: Array<{ key: string; enabled: boolean }>,
+  options?: TabulationMeritOptions,
 ): TabulationRow[] {
   const activeRules =
     tieBreakerRules && tieBreakerRules.length > 0
       ? tieBreakerRules.filter((r) => r.enabled)
       : null;
+
+  const shouldUseUnified = Boolean(
+    options?.useUnifiedMerit ||
+      options?.publishMaxFailCount !== undefined ||
+      (options?.specialConsideredIds && options.specialConsideredIds.length > 0),
+  );
+
+  if (shouldUseUnified) {
+    let tieBreaker: 'gpa_first' | 'marks_first' = 'gpa_first';
+    if (activeRules && activeRules.length > 0) {
+      const gpaIdx = activeRules.findIndex((r) => r.key === 'gpa');
+      const marksIdx = activeRules.findIndex((r) => r.key === 'totalMarks');
+      if (marksIdx !== -1 && (gpaIdx === -1 || marksIdx < gpaIdx)) {
+        tieBreaker = 'marks_first';
+      }
+    }
+
+    const { meritById, tierById } = computeUnifiedMeritRanking(
+      rows.map((r) => ({
+        id: r.id,
+        roll: r.roll,
+        hasFailed: r.hasFailed,
+        failedCount: r.failedCount,
+        finalGPA: r.finalGPA,
+        gpaWithout4th: r.gpaWithout4th,
+        totalObtained: r.totalObtained,
+        totalFull: r.totalFull,
+        obtainedPercentage:
+          r.totalFull > 0 ? Number(((r.totalObtained / r.totalFull) * 100).toFixed(2)) : 0,
+      })),
+      {
+        publishMaxFailCount: options?.publishMaxFailCount ?? null,
+        specialConsideredIds: options?.specialConsideredIds || [],
+        tieBreaker,
+      },
+    );
+
+    return rows.map((r) => ({
+      ...r,
+      meritPosition: meritById.get(r.id) ?? null,
+      meritTier: tierById.get(r.id),
+    }));
+  }
 
   const passed = rows
     .filter((r) => !r.hasFailed)
