@@ -531,15 +531,25 @@ export function TabulationSheetView({
                     colSpan={Math.max(1, totalSubjectSubCols)}
                     className="px-2 py-1.5 border-r border-slate-500 text-center font-bold"
                   >
-                    {labels.summaryExaminees}: {formatTabulationDigits(summary.total, docLang)} |{' '}
-                    <span className="text-emerald-800">
+                    <span className="inline-block mr-2 px-1.5 py-[1px] rounded bg-white border border-slate-400 text-[9px] font-black text-slate-950 whitespace-nowrap">
+                      {labels.metaClass}: {gradeLabel} ({isClass9or10 ? scopeLabel : `${labels.metaSection}: ${scopeLabel}`})
+                    </span>
+                    <span className="text-slate-400 mr-2">|</span>
+                    <span className="font-mono">
+                      {labels.summaryExaminees}: {formatTabulationDigits(summary.total, docLang)}
+                    </span>{' '}
+                    |{' '}
+                    <span className="text-emerald-800 font-mono">
                       {labels.summaryPassed}: {formatTabulationDigits(summary.passed, docLang)}
                     </span>{' '}
                     |{' '}
-                    <span className="text-rose-700">
+                    <span className="text-rose-700 font-mono">
                       {labels.summaryFailed}: {formatTabulationDigits(summary.failed, docLang)}
                     </span>{' '}
-                    | {labels.summaryAPlus}: {formatTabulationDigits(summary.aPlus, docLang)}
+                    |{' '}
+                    <span className="font-mono">
+                      {labels.summaryAPlus}: {formatTabulationDigits(summary.aPlus, docLang)}
+                    </span>
                   </td>
                   <td className="px-1.5 py-1.5 text-center border-r border-slate-500 font-mono">
                     {labels.summaryAvg}:{' '}
@@ -583,6 +593,11 @@ export function TabulationSheetView({
                       : 'হলুদ/কমলা ঘর = ৪র্থ (ঐচ্ছিক) বিষয়ে ফেল (মোট রেজাল্টে ফেল হয় না)'}
                   </span>
                 </span>
+              </div>
+              <div className="text-[9.5px] font-bold text-slate-800">
+                {labels.metaClass}: {gradeLabel} •{' '}
+                {isClass9or10 ? `${labels.metaGroup}: ${scopeLabel}` : `${labels.metaSection}: ${scopeLabel}`}{' '}
+                • {formattedExam}
               </div>
             </div>
           </>

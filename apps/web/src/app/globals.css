@@ -50,7 +50,7 @@
   --font-sans: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-bengali: 'Hind Siliguri', sans-serif;
   --font-en: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", 'Hind Siliguri', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
 }
 
 /* ═══════════════════════════════════════════════════════════ */
@@ -622,6 +622,14 @@ main[id="main-content"]:focus {
     overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  /* Crisp printable Bengali numerals (fixes thin/illegible '১' in Hind Siliguri on Marksheet & Tabulation Sheet) */
+  .tabulation-print-table .font-mono,
+  .marksheet-card-wrapper .font-mono,
+  .bn-numeral-crisp {
+    font-family: 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
+    font-variant-numeric: tabular-nums;
   }
 
   /* Repeat table headers cleanly across multi-page PDF exports & prevent mid-row splitting */

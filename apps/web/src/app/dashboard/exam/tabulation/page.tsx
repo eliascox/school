@@ -34,7 +34,7 @@ import {
   saveTieBreakerRules,
 } from '@/lib/resultAnalyticsEngine';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
-import { RANK_GRADE_BN_MAP } from '@/lib/rankResultUtils';
+import { RANK_GRADE_BN_MAP, RANK_GRADE_EN_MAP, getRankGroupEn } from '@/lib/rankResultUtils';
 import {
   formatAdmitExamTitle,
   summarizeAdmitScopes,
@@ -399,6 +399,26 @@ export default function DynamicTabulationSheetPage() {
   };
 
   const paperSpec = TABULATION_PAPER_SPECS[paperSize];
+  const escapeCssStr = (val: string) =>
+    String(val || '')
+      .replace(/\\/g, '\\\\')
+      .replace(/"/g, '\\"')
+      .replace(/\r?\n/g, ' ');
+  const printFooterGradeLabel =
+    docLang === 'en' ? RANK_GRADE_EN_MAP[selectedGrade] : RANK_GRADE_BN_MAP[selectedGrade];
+  const printFooterScopeLabel = isClass9or10
+    ? docLang === 'en'
+      ? `Group: ${getRankGroupEn(selectedGroup)}`
+      : `বিভাগ: ${selectedGroup}`
+    : docLang === 'en'
+      ? `Section: ${selectedSection}`
+      : `শাখা: ${selectedSection}`;
+  const printFooterClassText = escapeCssStr(
+    docLang === 'en'
+      ? `Class: ${printFooterGradeLabel} • ${printFooterScopeLabel}`
+      : `শ্রেণি: ${printFooterGradeLabel} • ${printFooterScopeLabel}`,
+  );
+  const printFooterExamText = escapeCssStr(formatAdmitExamTitle(selectedExam, docLang));
 
   if (!mounted) {
     return (
@@ -416,12 +436,39 @@ export default function DynamicTabulationSheetPage() {
       className="w-full max-w-full pb-16 print:p-0 print:m-0 font-sans text-slate-900 dark:text-white relative"
       suppressHydrationWarning
     >
-      {/* DYNAMIC LANDSCAPE PRINT PAGE STYLES (A4 / Legal / A3) */}
+      {/* DYNAMIC LANDSCAPE PRINT PAGE STYLES (A4 / Legal / A3 + per-page class footer) */}
       <style>{`
         @media print {
           @page {
             size: ${paperSpec.cssPageSize} !important;
-            margin: 5mm !important;
+            margin: 5mm 5mm 9mm 5mm !important;
+            @bottom-left {
+              content: "${printFooterClassText}";
+              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-size: 8.5pt;
+              font-weight: 700;
+              color: #0f172a;
+              border-top: 0.6pt solid #94a3b8;
+              padding-top: 1.5mm;
+            }
+            @bottom-center {
+              content: "${printFooterExamText}";
+              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-size: 8pt;
+              font-weight: 600;
+              color: #334155;
+              border-top: 0.6pt solid #94a3b8;
+              padding-top: 1.5mm;
+            }
+            @bottom-right {
+              content: "${docLang === 'en' ? 'Page ' : 'পৃষ্ঠা '}" counter(page) " / " counter(pages);
+              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-size: 8pt;
+              font-weight: 700;
+              color: #0f172a;
+              border-top: 0.6pt solid #94a3b8;
+              padding-top: 1.5mm;
+            }
           }
           html, body {
             background: #ffffff !important;
@@ -436,6 +483,13 @@ export default function DynamicTabulationSheetPage() {
           }
           .tabulation-print-table thead {
             display: table-header-group !important;
+          }
+          .tabulation-print-table tfoot {
+            display: table-footer-group !important;
+          }
+          .tabulation-print-table .font-mono {
+            font-family: 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
+            font-variant-numeric: tabular-nums !important;
           }
           .tabulation-print-table tr,
           .tabulation-signature-block {

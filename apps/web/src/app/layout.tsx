@@ -133,9 +133,9 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- RootLayout applies Hind Siliguri & Plus Jakarta Sans across all App Router routes without requiring build-time network fetch */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- RootLayout applies Hind Siliguri, Noto Sans Bengali (crisp printable Bengali numerals) & Plus Jakarta Sans across all App Router routes without requiring build-time network fetch */}
         <link
-          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
           rel="stylesheet"
         />
         <script
