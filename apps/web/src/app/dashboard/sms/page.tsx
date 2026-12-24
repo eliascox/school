@@ -23,7 +23,7 @@ import {
   Info,
   Check
 } from 'lucide-react';
-import { smsService, SMSGatewayConfig, SMSLogRecord, SMSTemplate, SMSProviderType } from '@/services/smsService';
+import { smsService, deduplicateSmsRecipientsByPhone, SMSGatewayConfig, SMSLogRecord, SMSTemplate, SMSProviderType } from '@/services/smsService';
 import { studentService, Student } from '@/services/studentService';
 import { settingsService } from '@/services/settingsService';
 import { languageService, AppLanguage } from '@/services/languageService';
@@ -58,6 +58,7 @@ export default function SMSDashboardPage() {
   const [templates, setTemplates] = useState<SMSTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('tpl_due');
   const [messageBody, setMessageBody] = useState<string>('');
+  const [dedupeSiblings, setDedupeSiblings] = useState<boolean>(true);
 
   // Execution States
   const [isSending, setIsSending] = useState(false);
@@ -175,14 +176,49 @@ export default function SMSDashboardPage() {
       }));
   }, [targetGroup, selectedGrade, students, customMobile, customName]);
 
+  // Sibling phone deduplication (saves SMS credits when 2+ students share 1 guardian mobile)
+  const dedupeResult = useMemo(
+    () =>
+      deduplicateSmsRecipientsByPhone(
+        targetRecipients as Array<{
+          name: string;
+          category: 'Student' | 'Teacher' | 'Parent' | 'Custom';
+          mobile: string;
+          dueAmount: number;
+          grade: string;
+          roll: string;
+        }>,
+      ),
+    [targetRecipients],
+  );
+  const effectiveRecipients = useMemo(
+    () =>
+      dedupeSiblings
+        ? dedupeResult.uniqueRecipients
+        : (targetRecipients as Array<{
+            name: string;
+            category: 'Student' | 'Teacher' | 'Parent' | 'Custom';
+            mobile: string;
+            dueAmount: number;
+            grade: string;
+            roll: string;
+          }>),
+    [dedupeSiblings, dedupeResult.uniqueRecipients, targetRecipients],
+  );
+
   // Dynamic Character & Credit Calculation
   const smsCreditInfo = useMemo(() => {
     return smsService.calculateSMSCredit(messageBody);
   }, [messageBody]);
 
   const totalCreditsRequired = useMemo(() => {
-    return targetRecipients.length * smsCreditInfo.smsParts;
-  }, [targetRecipients.length, smsCreditInfo.smsParts]);
+    return effectiveRecipients.length * smsCreditInfo.smsParts;
+  }, [effectiveRecipients.length, smsCreditInfo.smsParts]);
+
+  const savedSiblingCredits = useMemo(
+    () => (dedupeSiblings ? dedupeResult.duplicateCount * smsCreditInfo.smsParts : 0),
+    [dedupeSiblings, dedupeResult.duplicateCount, smsCreditInfo.smsParts],
+  );
 
   // Insert Dynamic Variable Pill into text
   const insertVariable = (variableKey: string) => {
@@ -258,7 +294,7 @@ export default function SMSDashboardPage() {
 
     if (!(await confirmDialog({
       title: 'এসএমএস প্রেরণ নিশ্চিতকরণ',
-      message: `আপনি কি নিশ্চিত যে ${targetRecipients.length} জন প্রাপককে মোট ${totalCreditsRequired} টি এসএমএস ক্রেডিট পাঠাতে চান?`,
+      message: `আপনি কি নিশ্চিত যে ${effectiveRecipients.length} জন প্রাপককে মোট ${totalCreditsRequired} টি এসএমএস ক্রেডিট পাঠাতে চান?${savedSiblingCredits > 0 ? ` (ভাই-বোন একত্রিত করায় ${savedSiblingCredits} ক্রেডিট সাশ্রয় হয়েছে)` : ''}`,
       confirmLabel: 'এসএমএস পাঠান',
     }))) {
       return;
@@ -268,8 +304,8 @@ export default function SMSDashboardPage() {
 
     const dynamicSchoolName = settingsService.getSettings().schoolName || 'শিক্ষা প্রতিষ্ঠান';
 
-    // Prepare Interpolated SMS per recipient
-    const batchPayload = targetRecipients.map((r) => {
+    // Prepare Interpolated SMS per deduplicated recipient
+    const batchPayload = effectiveRecipients.map((r) => {
       const interpolated = messageBody
         .replace(/{name}/g, r.name)
         .replace(/{grade}/g, r.grade === '6th' ? '৬ষ্ঠ' : r.grade === '7th' ? '৭ম' : r.grade === '8th' ? '৮ম' : r.grade === '9th' ? '৯ম' : '১০ম')
@@ -538,6 +574,28 @@ export default function SMSDashboardPage() {
               />
             </div>
 
+            {/* Sibling SMS Deduplication Toggle */}
+            <label className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200/90 dark:border-emerald-800/80 text-xs cursor-pointer select-none">
+              <span className="flex items-center gap-2 font-bold text-emerald-950 dark:text-emerald-200">
+                <input
+                  type="checkbox"
+                  checked={dedupeSiblings}
+                  onChange={(e) => setDedupeSiblings(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#0B5D3B]"
+                />
+                <span>একই অভিভাবকের একাধিক সন্তানের SMS একত্রিত করুন (Sibling Dedupe)</span>
+              </span>
+              {dedupeResult.duplicateCount > 0 ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#0B5D3B] text-white text-[10.5px] font-black shrink-0">
+                  {dedupeResult.duplicateCount} টি ডুপ্লিকেট বাদ · {savedSiblingCredits} ক্রেডিট সাশ্রয়
+                </span>
+              ) : (
+                <span className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                  সব নম্বর ইউনিক
+                </span>
+              )}
+            </label>
+
             {/* Live Counter & Cost Estimation */}
             <div className="p-4 bg-slate-900 text-white rounded-2xl grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs font-bold">
               <div>
@@ -552,7 +610,7 @@ export default function SMSDashboardPage() {
 
               <div>
                 <span className="text-[9.5px] text-slate-400 uppercase block">মোট প্রাপক</span>
-                <strong className="text-sm font-mono text-amber-300">{targetRecipients.length} জন</strong>
+                <strong className="text-sm font-mono text-amber-300">{effectiveRecipients.length} জন</strong>
               </div>
 
               <div>

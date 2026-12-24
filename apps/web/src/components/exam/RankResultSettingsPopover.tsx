@@ -85,6 +85,8 @@ export interface RankResultSettingsPopoverProps {
   onGeneratePreview: () => void;
   onGenerateAndPublish: () => void;
   onUnpublishExam: () => void;
+  publishScheduledAt?: string | null;
+  onSchedulePublishChange?: (iso: string | null) => void;
   hasMissingBlocker?: boolean;
   classPublicationOverview: ClassPublicationOverviewItem[];
   onJumpToOverviewItem: (item: ClassPublicationOverviewItem) => void;
@@ -144,6 +146,8 @@ export function RankResultSettingsPopover({
   onGeneratePreview,
   onGenerateAndPublish,
   onUnpublishExam,
+  publishScheduledAt = null,
+  onSchedulePublishChange,
   hasMissingBlocker = false,
   classPublicationOverview,
   onJumpToOverviewItem,
@@ -669,6 +673,58 @@ export function RankResultSettingsPopover({
                             </span>
                           </button>
                         </div>
+
+                        {/* Optional Scheduled Auto-Publish */}
+                        {!isExamPublished && onSchedulePublishChange && (
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 p-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10.5px] font-extrabold text-slate-700 dark:text-slate-200">
+                                স্বয়ংক্রিয় প্রকাশের সময়সূচি (ঐচ্ছিক)
+                              </span>
+                              {publishScheduledAt && (
+                                <button
+                                  type="button"
+                                  onClick={() => onSchedulePublishChange(null)}
+                                  className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                                >
+                                  বাতিল
+                                </button>
+                              )}
+                            </div>
+                            <input
+                              type="datetime-local"
+                              disabled={hasMissingBlocker}
+                              value={
+                                publishScheduledAt
+                                  ? new Date(
+                                      Date.parse(publishScheduledAt) -
+                                        new Date(publishScheduledAt).getTimezoneOffset() * 60000,
+                                    )
+                                      .toISOString()
+                                      .slice(0, 16)
+                                  : ''
+                              }
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                if (!v) {
+                                  onSchedulePublishChange(null);
+                                  return;
+                                }
+                                const parsed = new Date(v);
+                                if (!Number.isNaN(parsed.getTime())) {
+                                  onSchedulePublishChange(parsed.toISOString());
+                                }
+                              }}
+                              aria-label="স্বয়ংক্রিয় ফলাফল প্রকাশের তারিখ ও সময়"
+                              className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 disabled:opacity-45"
+                            />
+                            {publishScheduledAt && (
+                              <p className="text-[10px] font-semibold text-teal-700 dark:text-teal-300">
+                                নির্ধারিত সময়ে /result পোর্টালে ফলাফল অটোমেটিক লাইভ হবে।
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </>
                   ) : (

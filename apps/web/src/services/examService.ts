@@ -43,6 +43,31 @@ export interface ExamItem {
   /** Ordered studentIds granted Special Approval per scope (keyed by `${grade}__${sectionOrGroup}`), in chronological approval order. */
   specialConsideredMap?: Record<string, string[]>;
   publishedAt?: string;
+  /** Optional ISO datetime string for automatic scheduled online result publication. */
+  publishScheduledAt?: string | null;
+}
+
+/**
+ * Pure helper shared by client services and server API routes:
+ * Returns true when an exam is explicitly published OR its scheduled publish timestamp has arrived.
+ */
+export function isExamEffectivelyPublished(
+  exam:
+    | {
+        isPublished?: boolean;
+        resultPublished?: boolean;
+        publishScheduledAt?: string | null;
+      }
+    | null
+    | undefined,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!exam) return false;
+  if (exam.isPublished === true || exam.resultPublished === true) return true;
+  const rawSched = typeof exam.publishScheduledAt === 'string' ? exam.publishScheduledAt.trim() : '';
+  if (!rawSched) return false;
+  const ts = Date.parse(rawSched);
+  return Number.isFinite(ts) && ts <= nowMs;
 }
 
 export interface ExamScopeSelector {
@@ -367,6 +392,7 @@ function normalizeRawExamList(parsed: unknown): ExamItem[] {
       ...(item.showOnlineMarksheet === true ? { showOnlineMarksheet: true } : {}),
       ...(Object.keys(specialMap).length > 0 ? { specialConsideredMap: specialMap } : {}),
       ...(item.publishedAt ? { publishedAt: item.publishedAt } : {}),
+      ...(item.publishScheduledAt ? { publishScheduledAt: item.publishScheduledAt } : {}),
     });
   });
 
@@ -872,7 +898,76 @@ class ExamService {
    * Exam can be identified by ID or title (Bengali/English).
    */
   public isExamResultPublished(examTitleOrId: string): boolean {
-    return Boolean(this.findExamByTitleOrId(examTitleOrId)?.isPublished);
+    return isExamEffectivelyPublished(this.findExamByTitleOrId(examTitleOrId));
+  }
+
+  /**
+   * Returns the ISO scheduled publish timestamp (`publishScheduledAt`) if set on the exam.
+   */
+  public getExamPublishSchedule(examTitleOrId: string): string | null {
+    const raw = this.findExamByTitleOrId(examTitleOrId)?.publishScheduledAt;
+    if (typeof raw !== 'string' || !raw.trim()) return null;
+    const ts = Date.parse(raw);
+    return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+  }
+
+  /**
+   * Schedules (or clears with `null`) automatic online result publishing for an exam.
+   * Respects strict Missing-Script ('M') publish protection.
+   */
+  public setExamPublishSchedule(
+    examTitleOrId: string,
+    isoTimestamp: string | null,
+  ): ExamItem | null {
+    const cleanTitle = String(examTitleOrId || '').trim();
+    if (!cleanTitle) return null;
+
+    if (isoTimestamp) {
+      const readiness = this.auditExamPublicationReadiness(cleanTitle);
+      if (readiness.hasMissing) {
+        console.warn(`[examService] Scheduled publish blocked for "${cleanTitle}":`, readiness.missingBlockerTextBn);
+        return null;
+      }
+    }
+
+    const normalizedIso = (() => {
+      if (!isoTimestamp) return null;
+      const ts = Date.parse(isoTimestamp);
+      return Number.isFinite(ts) ? new Date(ts).toISOString() : null;
+    })();
+
+    const target = this.findExamByTitleOrId(cleanTitle);
+    if (!target) return null;
+
+    const exams = this.getExams();
+    const updated = exams.map((ex) => {
+      if (ex.id !== target.id) return ex;
+      const nextItem: ExamItem = { ...ex };
+      if (normalizedIso) {
+        nextItem.publishScheduledAt = normalizedIso;
+      } else {
+        delete nextItem.publishScheduledAt;
+      }
+      return nextItem;
+    });
+
+    this.saveExams(normalizeRawExamList(updated));
+
+    try {
+      auditTrailService.addLog({
+        action: normalizedIso ? 'EXAM_PUBLISH_SCHEDULED' : 'EXAM_PUBLISH_SCHEDULE_CLEARED',
+        category: 'EXAMINATION',
+        details: normalizedIso
+          ? `"${target.title}" পরীক্ষার ফলাফল স্বয়ংক্রিয় প্রকাশের সময় নির্ধারণ: ${normalizedIso}`
+          : `"${target.title}" পরীক্ষার নির্ধারিত ফলাফল প্রকাশের সময় বাতিল করা হয়েছে।`,
+        performedBy: 'প্রধান শিক্ষক / অ্যাডমিন',
+        status: 'SUCCESS',
+      });
+    } catch (e) {
+      console.warn('Audit log failed', e);
+    }
+
+    return this.findExamByTitleOrId(target.id) || target;
   }
 
   /**

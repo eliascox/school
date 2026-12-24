@@ -133,6 +133,63 @@ async function fetchSMSGateway(url: string): Promise<{ success: boolean; text: s
   }
 }
 
+// ─── HELPER: NORMALIZE BD PHONE KEY FOR SIBLING DEDUPLICATION ──────
+export function normalizeBdPhoneKey(raw?: string | null): string {
+  const digits = String(raw ?? '')
+    .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+    .replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('8801') && digits.length === 13) return digits.slice(2);
+  if (digits.startsWith('01') && digits.length === 11) return digits;
+  if (digits.length > 11 && digits.endsWith('01')) return digits.slice(-11);
+  return digits;
+}
+
+/**
+ * Merges recipients sharing the same guardian mobile number into a single SMS entry
+ * so families with 2+ enrolled siblings receive 1 combined SMS instead of paying twice.
+ */
+export function deduplicateSmsRecipientsByPhone<T extends { name: string; mobile: string }>(
+  recipients: T[],
+): {
+  uniqueRecipients: T[];
+  duplicateCount: number;
+  mergedPhones: string[];
+} {
+  const byPhone = new Map<string, T>();
+  const namesByPhone = new Map<string, string[]>();
+  const mergedPhoneSet = new Set<string>();
+  const unkeyed: T[] = [];
+  let duplicateCount = 0;
+
+  for (const rec of recipients) {
+    const key = normalizeBdPhoneKey(rec.mobile);
+    if (!key) {
+      unkeyed.push(rec);
+      continue;
+    }
+    const existing = byPhone.get(key);
+    if (!existing) {
+      byPhone.set(key, { ...rec });
+      namesByPhone.set(key, [rec.name]);
+    } else {
+      duplicateCount++;
+      mergedPhoneSet.add(key);
+      const list = namesByPhone.get(key)!;
+      if (rec.name && !list.includes(rec.name)) {
+        list.push(rec.name);
+        byPhone.set(key, { ...existing, name: list.join(', ') });
+      }
+    }
+  }
+
+  return {
+    uniqueRecipients: [...byPhone.values(), ...unkeyed],
+    duplicateCount,
+    mergedPhones: [...mergedPhoneSet],
+  };
+}
+
 // ─── HELPER: FORMAT RECIPIENT PHONE NUMBER ─────────────────────────
 export function formatRecipientNumber(raw: string, provider: SMSProviderType): string {
   const digits = raw.replace(/\D/g, '');

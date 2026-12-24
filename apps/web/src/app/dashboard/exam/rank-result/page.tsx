@@ -98,12 +98,14 @@ export default function FreshRankBasedResultPage() {
     hasScopeOverride: boolean;
     isScopeRankPrepared: boolean;
     showOnlineMarksheet: boolean;
+    publishScheduledAt: string | null;
   }>({
     isPublished: false,
     publishMaxFailCount: null,
     hasScopeOverride: false,
     isScopeRankPrepared: false,
     showOnlineMarksheet: false,
+    publishScheduledAt: null,
   });
   const [topN, setTopN] = useState<RankTopNLimit>('all');
   const [sortMode, setSortMode] = useState<RankSortMode>('merit');
@@ -230,6 +232,7 @@ export default function FreshRankBasedResultPage() {
           currentScopeSelector,
         ),
         showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
+        publishScheduledAt: examService.getExamPublishSchedule(selectedExam),
       });
       setExamOverviewVersion((v) => v + 1);
     };
@@ -646,6 +649,7 @@ export default function FreshRankBasedResultPage() {
       hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
       isScopeRankPrepared: true,
       showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
+      publishScheduledAt: examService.getExamPublishSchedule(selectedExam),
     });
 
     const activeAudit = applyToAllClasses ? schoolReadinessReport : classReadinessReport;
@@ -706,6 +710,7 @@ export default function FreshRankBasedResultPage() {
         hasScopeOverride: examService.hasScopePublishOverride(selectedExam, currentScopeSelector),
         isScopeRankPrepared: true,
         showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
+        publishScheduledAt: examService.getExamPublishSchedule(selectedExam),
       });
       const activeAudit = applyToAllClasses ? schoolReadinessReport : classReadinessReport;
       const absentNote = activeAudit.hasAbsent ? ` (নোট: ${activeAudit.absentWarningTextBn})` : '';
@@ -736,6 +741,7 @@ export default function FreshRankBasedResultPage() {
       hasScopeOverride: false,
       isScopeRankPrepared: examService.isScopeRankPrepared(selectedExam, currentScopeSelector),
       showOnlineMarksheet: examService.isOnlineMarksheetEnabled(selectedExam),
+      publishScheduledAt: examService.getExamPublishSchedule(selectedExam),
     });
     showToast(
       `${activeScopeLabelBn}-এর আলাদা ফেল-সীমা সরিয়ে সাধারণ নিয়মে (${formatPublishRuleLabelBn(inheritedRule)}) ফেরানো হয়েছে।`,
@@ -757,9 +763,28 @@ export default function FreshRankBasedResultPage() {
   const handleUnpublishExam = () => {
     const updated = examService.publishExamResultByTitleOrId(selectedExam, false);
     if (updated) {
-      setExamPubState((prev) => ({ ...prev, isPublished: false }));
+      setExamPubState((prev) => ({ ...prev, isPublished: false, publishScheduledAt: null }));
       showToast(`"${selectedExam}" পরীক্ষার অনলাইন ফলাফল অপ্রকাশিত করা হয়েছে।`, 'info');
     }
+  };
+
+  const handleSchedulePublishChange = (iso: string | null) => {
+    const updated = examService.setExamPublishSchedule(selectedExam, iso);
+    if (iso && !updated) {
+      showToast('খাতার নম্বর মিসিং (M) থাকায় স্বয়ংক্রিয় প্রকাশ শিডিউল করা যাবে না।', 'error');
+      return;
+    }
+    setExamPubState((prev) => ({
+      ...prev,
+      publishScheduledAt: examService.getExamPublishSchedule(selectedExam),
+      isPublished: examService.isExamResultPublished(selectedExam),
+    }));
+    showToast(
+      iso
+        ? `ফলাফল প্রকাশের সময়সূচি সেট হয়েছে (${new Date(iso).toLocaleString('bn-BD')})।`
+        : 'স্বয়ংক্রিয় ফলাফল প্রকাশের সময়সূচি বাতিল করা হয়েছে।',
+      'info',
+    );
   };
 
   const handleResetFilters = () => {
@@ -1000,6 +1025,8 @@ export default function FreshRankBasedResultPage() {
             onGeneratePreview={handleGeneratePreview}
             onGenerateAndPublish={handleGenerateAndPublish}
             onUnpublishExam={handleUnpublishExam}
+            publishScheduledAt={examPubState.publishScheduledAt}
+            onSchedulePublishChange={handleSchedulePublishChange}
             hasMissingBlocker={classReadinessReport.hasMissing || schoolReadinessReport.hasMissing}
             classPublicationOverview={classPublicationOverview}
             onJumpToOverviewItem={handleJumpToOverviewItem}

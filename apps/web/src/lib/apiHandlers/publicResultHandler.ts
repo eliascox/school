@@ -28,6 +28,7 @@ import {
 } from '@/lib/resultPortalUtils';
 import {
   buildExamScopeKey,
+  isExamEffectivelyPublished,
   resolveScopedPublishMaxFailCount,
 } from '@/services/examService';
 import { resultService } from '@/services/resultService';
@@ -274,9 +275,13 @@ export async function POST(req: NextRequest) {
       const titleLower = String(e.title || e.name || '').trim().toLowerCase();
       return idMatch || (titleLower.length > 0 && queryExamTokenSet.has(titleLower));
     });
-    const isPublished = matchedExam
-      ? matchedExam.resultPublished === true || matchedExam.isPublished === true
-      : false;
+    const isPublished = isExamEffectivelyPublished(
+      matchedExam as {
+        isPublished?: boolean;
+        resultPublished?: boolean;
+        publishScheduledAt?: string | null;
+      },
+    );
 
     if (!isPublished) {
       return NextResponse.json(

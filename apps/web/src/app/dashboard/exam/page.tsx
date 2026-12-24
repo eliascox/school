@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   BookOpen,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -24,6 +25,7 @@ import { buildApiUrl } from '@/lib/apiOrigin';
 import { studentService } from '@/services/studentService';
 import { examService, ExamItem } from '@/services/examService';
 import { ExamReadinessAlertBanner } from '@/components/exam/ExamReadinessAlertBanner';
+import { ExamRoutineAutoFillModal } from '@/components/exam/ExamRoutineAutoFillModal';
 import type { ExamReadinessAuditReport } from '@/lib/examReadinessAudit';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import {
@@ -65,6 +67,7 @@ export default function ExamPage() {
   const [newExamDate, setNewExamDate] = useState('');
   const [newExamStudents, setNewExamStudents] = useState<number>(0);
   const [newExamPublish, setNewExamPublish] = useState(false);
+  const [isRoutineModalOpen, setIsRoutineModalOpen] = useState(false);
 
   // Load real student count & saved exams from examService
   useEffect(() => {
@@ -303,13 +306,22 @@ export default function ExamPage() {
             পরীক্ষা তৈরি, ডিফল্ট সচল নির্বাচন এবং এক ক্লিকে অনলাইন ফলাফল পাবলিশ নিয়ন্ত্রণ
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#094a2f] text-white rounded-xl font-black text-xs shadow-xs transition flex items-center gap-1.5 shrink-0 active:scale-95 cursor-pointer"
-        >
-          <Plus size={15} /> নতুন পরীক্ষা যোগ করুন
-        </button>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsRoutineModalOpen(true)}
+            className="px-3.5 py-2 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 border border-[#0B5D3B]/30 rounded-xl font-black text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <CalendarDays size={15} /> রুটিন অটো-ফিল
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsAddModalOpen(true)}
+            className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#094a2f] text-white rounded-xl font-black text-xs shadow-xs transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
+          >
+            <Plus size={15} /> নতুন পরীক্ষা যোগ করুন
+          </button>
+        </div>
       </div>
 
       {/* Toast Notification */}
@@ -888,6 +900,13 @@ export default function ExamPage() {
           </div>
         </div>
       )}
+
+      <ExamRoutineAutoFillModal
+        open={isRoutineModalOpen}
+        onClose={() => setIsRoutineModalOpen(false)}
+        examOptions={exams.map((ex) => ex.title)}
+        initialExam={exams.find((ex) => ex.isDefault)?.title || exams[0]?.title}
+      />
     </div>
   );
 }
