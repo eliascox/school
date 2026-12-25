@@ -25,6 +25,9 @@ import {
   Trash2,
   Sparkles,
   Play,
+  Printer,
+  FileText,
+  UserPlus,
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { examService, type ExamScopeSelector } from '@/services/examService';
@@ -41,20 +44,27 @@ import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSyn
 import { getStudentReligion } from '@/lib/religionUtils';
 import {
   TOP_DOWN_PROMOTION_ORDER,
+  PROMOTION_TYPE_LABELS_BN,
   getPromotionStep,
   computePromotionCounts,
   computeMeritSyncedRollMap,
+  computeLatePromotionRollMap,
+  findMaxRollInTargetScope,
+  detectDuplicateRollsInScope,
   detectTargetClassCollision,
   buildSafeStagedBatch,
   filterPromotionStudents,
   normalizeGroupForMatch,
+  normalizePromotionSessionYear,
   type PromotionGradeKey,
   type PromotionRollMode,
   type PromotionStatusFilter,
   type PromotionMeritTier,
+  type PromotionType,
   type StagedPromotionBatch,
   type StudentPromotionItem,
 } from '@/lib/promotionUtils';
+import { PromotionListPrintView } from '@/components/promotion/PromotionListPrintView';
 
 const GRADE_SHORT_BN: Record<PromotionGradeKey, string> = {
   '6th': '৬ষ্ঠ',
@@ -104,7 +114,20 @@ export default function StudentPromotionPage() {
     specialCount: 0,
   });
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
+  const [showPrintListModal, setShowPrintListModal] = useState<boolean>(false);
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+  // Late / Special Consideration / Application-based Promotion Panel state
+  const [lateSelectedIds, setLateSelectedIds] = useState<string[]>([]);
+  const [latePromotionType, setLatePromotionType] = useState<'special_consideration' | 'application'>(
+    'special_consideration',
+  );
+  const [lateReason, setLateReason] = useState<string>('');
+  const [lateRefNo, setLateRefNo] = useState<string>('');
+  const [lateApprovedBy, setLateApprovedBy] = useState<string>('প্রধান শিক্ষক');
+  const [lateSectionOverrides, setLateSectionOverrides] = useState<Record<string, string>>({});
+  const [lateGroupOverrides, setLateGroupOverrides] = useState<Record<string, string>>({});
+  const [showLateConfirmModal, setShowLateConfirmModal] = useState<boolean>(false);
 
   const currentStep = getPromotionStep(fromGrade);
   const toGrade = currentStep.toLabelBn;
@@ -454,15 +477,19 @@ export default function StudentPromotionPage() {
     };
   }, [mounted, fromGrade, selectedExam, sourceSession, loadStudents, loadLogsAndStaged]);
 
-  // Close confirmation modal on Escape
+  // Close confirmation & print modals on Escape
   useEffect(() => {
-    if (!showConfirmModal) return;
+    if (!showConfirmModal && !showLateConfirmModal && !showPrintListModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowConfirmModal(false);
+      if (e.key === 'Escape') {
+        setShowConfirmModal(false);
+        setShowLateConfirmModal(false);
+        setShowPrintListModal(false);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showConfirmModal]);
+  }, [showConfirmModal, showLateConfirmModal, showPrintListModal]);
 
   const showAlert = (type: 'success' | 'error' | 'info', text: string) => {
     setAlertMsg({ type, text });
@@ -474,6 +501,9 @@ export default function StudentPromotionPage() {
     setGroupFilter('all');
     setStatusFilter('all');
     setSearchQuery('');
+    setLateSelectedIds([]);
+    setLateSectionOverrides({});
+    setLateGroupOverrides({});
     loadStudents(grade, selectedExam, sourceSession);
   };
 
@@ -551,9 +581,111 @@ export default function StudentPromotionPage() {
       computeMeritSyncedRollMap(groupScopedStudents, rollMode, targetGradeKey, {
         sourceGrade: fromGrade,
         targetGroup: targetGradeKey === '9th' ? targetGroup : undefined,
+        existingTargetStudents: allStudentsSnapshot,
+        targetSession,
       }),
-    [groupScopedStudents, rollMode, targetGradeKey, fromGrade, targetGroup],
+    [
+      groupScopedStudents,
+      rollMode,
+      targetGradeKey,
+      fromGrade,
+      targetGroup,
+      allStudentsSnapshot,
+      targetSession,
+    ],
   );
+
+  // Promoted students already sitting in targetGradeKey + targetSession (e.g. Class 7 in 2027)
+  const targetSessionPromotedStudents = useMemo(() => {
+    if (targetGradeKey === 'Alumni') return [];
+    const wantSession = normalizePromotionSessionYear(targetSession);
+    if (!wantSession) return [];
+    const targetBnMap: Record<string, string> = {
+      '6th': '৬ষ্ঠ শ্রেণি',
+      '7th': '৭ম শ্রেণি',
+      '8th': '৮ম শ্রেণি',
+      '9th': '৯ম শ্রেণি',
+      '10th': '১০ম শ্রেণি',
+    };
+    const wantBn = targetBnMap[targetGradeKey] || targetGradeKey;
+    return allStudentsSnapshot.filter((st) => {
+      const sGrade = st.grade || st.gradeBn || '';
+      const matchGrade =
+        sGrade === targetGradeKey ||
+        sGrade === wantBn ||
+        sGrade.includes(targetGradeKey) ||
+        (targetGradeKey === '7th' && (sGrade.includes('7') || sGrade.includes('৭'))) ||
+        (targetGradeKey === '8th' && (sGrade.includes('8') || sGrade.includes('৮'))) ||
+        (targetGradeKey === '9th' && (sGrade.includes('9') || sGrade.includes('৯'))) ||
+        (targetGradeKey === '10th' && (sGrade.includes('10') || sGrade.includes('১০')));
+      return matchGrade && normalizePromotionSessionYear(st.session) === wantSession;
+    });
+  }, [allStudentsSnapshot, targetGradeKey, targetSession]);
+
+  // Existing max roll per scope in targetSession (for transparent UI banner & late auto-roll preview)
+  const targetScopeMaxSummary = useMemo(() => {
+    if (targetGradeKey === 'Alumni' || targetSessionPromotedStudents.length === 0) return [];
+    const isTargetUpper = targetGradeKey === '9th' || targetGradeKey === '10th';
+    const scopes = new Set<string>();
+    for (const st of targetSessionPromotedStudents) {
+      if (isTargetUpper) scopes.add(normalizeGroupForMatch(st.group));
+      else scopes.add(String(st.section || st.branch || 'A').trim().toUpperCase());
+    }
+    return Array.from(scopes)
+      .sort()
+      .map((sc) => {
+        const maxRoll = findMaxRollInTargetScope(
+          allStudentsSnapshot,
+          targetGradeKey,
+          targetSession,
+          isTargetUpper ? { group: sc } : { section: sc },
+        );
+        return {
+          scope: sc,
+          label: isTargetUpper ? sc : `শাখা ${sc}`,
+          maxRoll,
+          nextRoll: String(maxRoll + 1).padStart(2, '0'),
+        };
+      });
+  }, [targetGradeKey, targetSessionPromotedStudents, allStudentsSnapshot, targetSession]);
+
+  // Remaining unpromoted students eligible for late / special consideration / application promotion
+  const lateCandidatePool = useMemo(() => {
+    return groupScopedStudents.filter(
+      (s) => !s.alreadyPromoted && (!s.selected || s.status === 'Fail' || !s.isApprovedByMeritList),
+    );
+  }, [groupScopedStudents]);
+
+  const lateSelectedSet = useMemo(() => new Set(lateSelectedIds), [lateSelectedIds]);
+
+  const lateRollPreviewMap = useMemo(() => {
+    if (targetGradeKey === 'Alumni' || lateSelectedIds.length === 0) return {};
+    const candidatesForLate = groupScopedStudents.map((s) => ({
+      ...s,
+      selected: lateSelectedSet.has(s.id) && !s.alreadyPromoted,
+    }));
+    return computeLatePromotionRollMap(
+      allStudentsSnapshot,
+      candidatesForLate,
+      targetGradeKey,
+      targetSession,
+      {
+        targetGroup: targetGradeKey === '9th' ? targetGroup : undefined,
+        sectionOverrides: lateSectionOverrides,
+        groupOverrides: lateGroupOverrides,
+      },
+    );
+  }, [
+    targetGradeKey,
+    lateSelectedIds,
+    groupScopedStudents,
+    lateSelectedSet,
+    allStudentsSnapshot,
+    targetSession,
+    targetGroup,
+    lateSectionOverrides,
+    lateGroupOverrides,
+  ]);
 
   const visibleIdsSet = useMemo(() => new Set(visibleStudents.map((s) => s.id)), [visibleStudents]);
 
@@ -666,13 +798,35 @@ export default function StudentPromotionPage() {
       };
     }
 
+    if (targetKey !== 'Alumni') {
+      const dupCheck = detectDuplicateRollsInScope(
+        studentService.getAllStudents(),
+        targetKey,
+        batch.targetSession,
+        batch.entries.map((e) => ({
+          studentId: e.studentId,
+          newRoll: e.newRoll,
+          section: e.newSection,
+          group: e.newGroup,
+        })),
+      );
+      if (dupCheck.hasDuplicates) {
+        const first = dupCheck.conflicts[0];
+        return showAlert(
+          'error',
+          `ডুপ্লিকেট রোল প্রতিরোধ গার্ড: ${batch.toGrade} (${first.scopeLabel}, সেশন ${batch.targetSession})-এ রোল ${toBanglaDigits(first.roll)} ইতিমধ্যে ব্যবহৃত হয়েছে! অনুগ্রহ করে নতুন করে খসড়া সেভ করুন।`,
+        );
+      }
+    }
+
     const res = studentService.promoteStudents(
       ids,
       targetKey,
       batch.targetSession,
       batch.targetGroup,
-      batch.rollMode === 'merit' ? rollOverrides : undefined,
+      rollOverrides,
       extraOverrides,
+      { promotionType: 'regular' },
     );
 
     if (res.success) {
@@ -690,6 +844,7 @@ export default function StudentPromotionPage() {
         examTitle: batch.examTitle,
         group: batch.targetGroup,
         rollMode: batch.rollMode,
+        promotionType: 'regular',
         promotedIds: ids,
         rollbackSnapshots: res.rollbackSnapshots,
       });
@@ -729,8 +884,30 @@ export default function StudentPromotionPage() {
         : [];
 
     const groupOverride = targetGradeKey === '9th' ? targetGroup : undefined;
-    const rollOverrides =
-      rollMode === 'merit' && targetGradeKey !== 'Alumni' ? newRollPreviewMap : undefined;
+    const rollOverrides = targetGradeKey !== 'Alumni' ? newRollPreviewMap : undefined;
+
+    if (targetGradeKey !== 'Alumni') {
+      const proposedEntries = selectedPromotableStudents.map((st) => ({
+        studentId: st.id,
+        newRoll: newRollPreviewMap[st.id] || String(st.roll || '').padStart(2, '0'),
+        section: st.section || 'A',
+        group: groupOverride || st.group || 'সাধারণ',
+      }));
+      const dupCheck = detectDuplicateRollsInScope(
+        studentService.getAllStudents(),
+        targetGradeKey,
+        targetSession,
+        proposedEntries,
+      );
+      if (dupCheck.hasDuplicates) {
+        setShowConfirmModal(false);
+        const first = dupCheck.conflicts[0];
+        return showAlert(
+          'error',
+          `ডুপ্লিকেট রোল প্রতিরোধ গার্ড: ${currentStep.toShortBn} (${first.scopeLabel}, সেশন ${targetSession})-এ রোল ${toBanglaDigits(first.roll)} ইতিমধ্যে বিদ্যমান!`,
+        );
+      }
+    }
 
     const res = studentService.promoteStudents(
       selectedIds,
@@ -738,6 +915,8 @@ export default function StudentPromotionPage() {
       targetSession,
       groupOverride,
       rollOverrides,
+      undefined,
+      { promotionType: 'regular' },
     );
 
     setShowConfirmModal(false);
@@ -768,6 +947,7 @@ export default function StudentPromotionPage() {
         examTitle: selectedExam,
         group: groupOverride,
         rollMode,
+        promotionType: 'regular',
         promotedIds: selectedIds,
         rollbackSnapshots: res.rollbackSnapshots,
       });
@@ -782,11 +962,148 @@ export default function StudentPromotionPage() {
 
       loadLogsAndStaged();
       loadStudents(fromGrade, selectedExam, sourceSession);
+      setLateSelectedIds([]);
       showAlert(
         'success',
         archivedCount > 0
           ? `${res.message} (${toBanglaDigits(archivedCount)} জন অ্যালুমনাই পোর্টালে সংরক্ষিত হয়েছে)`
           : res.message,
+      );
+    } else {
+      showAlert('error', res.message);
+    }
+  };
+
+  const handleToggleLateCandidate = (id: string) => {
+    setLateSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleOpenLateConfirmation = () => {
+    const validSelected = lateCandidatePool.filter((s) => lateSelectedSet.has(s.id));
+    if (validSelected.length === 0) {
+      return showAlert(
+        'error',
+        'বিশেষ বিবেচনা বা আবেদনভিত্তিক প্রমোশনের জন্য অন্তত একজন শিক্ষার্থী নির্বাচন করুন।',
+      );
+    }
+    if (!lateReason.trim()) {
+      return showAlert(
+        'error',
+        'প্রমোশনের কারণ বা মন্তব্য উল্লেখ করা আবশ্যক (যেমন: অভিভাবকের লিখিত আবেদন ও প্রধান শিক্ষকের অনুমোদন)।',
+      );
+    }
+    setShowLateConfirmModal(true);
+  };
+
+  const handleConfirmExecuteLatePromotion = () => {
+    const validSelected = lateCandidatePool.filter((s) => lateSelectedSet.has(s.id));
+    const ids = validSelected.map((s) => s.id);
+    if (ids.length === 0) {
+      setShowLateConfirmModal(false);
+      return;
+    }
+
+    const isTargetUpper = targetGradeKey === '9th' || targetGradeKey === '10th';
+    const extraOverrides: Record<string, { section?: string; group?: string }> = {};
+    const proposedEntries = validSelected.map((st) => {
+      const nextSec = String(lateSectionOverrides[st.id] || st.section || 'A')
+        .trim()
+        .toUpperCase();
+      const nextGrp = isTargetUpper
+        ? normalizeGroupForMatch(
+            lateGroupOverrides[st.id] ||
+              (targetGradeKey === '9th' ? targetGroup : st.group),
+          )
+        : st.group || 'সাধারণ';
+      extraOverrides[st.id] = { section: nextSec, group: nextGrp };
+      return {
+        studentId: st.id,
+        newRoll: lateRollPreviewMap[st.id] || String(st.roll || '').padStart(2, '0'),
+        section: nextSec,
+        group: nextGrp,
+      };
+    });
+
+    const dupCheck = detectDuplicateRollsInScope(
+      studentService.getAllStudents(),
+      targetGradeKey,
+      targetSession,
+      proposedEntries,
+    );
+    if (dupCheck.hasDuplicates) {
+      setShowLateConfirmModal(false);
+      const first = dupCheck.conflicts[0];
+      return showAlert(
+        'error',
+        `ডুপ্লিকেট রোল প্রতিরোধ গার্ড: ${currentStep.toShortBn} (${first.scopeLabel}, সেশন ${targetSession})-এ রোল ${toBanglaDigits(first.roll)} ইতিমধ্যে ব্যবহৃত হয়েছে!`,
+      );
+    }
+
+    const cleanReason = lateReason.trim();
+    const cleanRef = lateRefNo.trim();
+    const cleanApprover = lateApprovedBy.trim() || 'প্রধান শিক্ষক';
+    const typeLabel = PROMOTION_TYPE_LABELS_BN[latePromotionType];
+
+    const res = studentService.promoteStudents(
+      ids,
+      targetGradeKey,
+      targetSession,
+      undefined,
+      lateRollPreviewMap,
+      extraOverrides,
+      {
+        promotionType: latePromotionType,
+        promotionReason: cleanReason,
+        promotionRefNo: cleanRef || undefined,
+        promotionApprovedBy: cleanApprover,
+      },
+    );
+
+    setShowLateConfirmModal(false);
+
+    if (res.success) {
+      promotionSyncService.appendHistoryLog({
+        id: `LOG-LATE-${Date.now()}`,
+        timestamp: new Date().toLocaleString('bn-BD'),
+        fromGrade: currentStep.fromShortBn,
+        fromGradeKey: fromGrade,
+        toGrade,
+        toGradeKey: targetGradeKey,
+        count: res.count,
+        sourceSession,
+        session: targetSession,
+        examTitle: selectedExam,
+        rollMode: 'merit',
+        promotionType: latePromotionType,
+        promotionReason: cleanReason,
+        promotionRefNo: cleanRef || undefined,
+        promotionApprovedBy: cleanApprover,
+        promotedIds: ids,
+        rollbackSnapshots: res.rollbackSnapshots,
+      });
+
+      const assignedRollsPreview = proposedEntries
+        .map((e) => toBanglaDigits(e.newRoll))
+        .join(', ');
+
+      auditTrailService.addLog({
+        action: 'LATE_SPECIAL_PROMOTION',
+        category: 'Academic',
+        details: `${typeLabel} প্রমোশন: ${currentStep.fromLabelBn} ➔ ${toGrade} (সেশন ${targetSession}): ${res.count} জন (অটো রোল: ${assignedRollsPreview})। কারণ: ${cleanReason}${cleanRef ? ` · আবেদন/স্মারক: ${cleanRef}` : ''} · অনুমোদনকারী: ${cleanApprover}`,
+        performedBy: cleanApprover,
+        status: 'Success',
+      });
+
+      setLateSelectedIds([]);
+      setLateReason('');
+      setLateRefNo('');
+      loadLogsAndStaged();
+      loadStudents(fromGrade, selectedExam, sourceSession);
+      showAlert(
+        'success',
+        `${typeLabel}: ${toBanglaDigits(res.count)} জন শিক্ষার্থীকে সফলভাবে ${currentStep.toShortBn} (সেশন ${targetSession})-এ অটো রোল (${assignedRollsPreview}) সহ প্রমোশন দেওয়া হয়েছে!`,
       );
     } else {
       showAlert('error', res.message);
@@ -941,6 +1258,23 @@ export default function StudentPromotionPage() {
             <Sparkles size={12} />
             <span>মেধাতালিকা সিঙ্ক</span>
           </Link>
+
+          {targetGradeKey !== 'Alumni' && (
+            <button
+              type="button"
+              onClick={() => setShowPrintListModal(true)}
+              className="h-8.5 px-2.5 rounded-xl bg-white hover:bg-emerald-50/70 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+              title={`${currentStep.toShortBn} (${targetSession})-এর প্রমোশন ও নতুন রোল তালিকা প্রিন্ট করুন`}
+            >
+              <Printer size={13} className="text-[#0B5D3B] dark:text-emerald-400" />
+              <span className="hidden sm:inline">প্রমোশন তালিকা প্রিন্ট</span>
+              {targetSessionPromotedStudents.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-200 text-[10px] font-black">
+                  {toBanglaDigits(targetSessionPromotedStudents.length)}
+                </span>
+              )}
+            </button>
+          )}
 
           {promotionLogs.length > 0 && (
             <button
@@ -1309,17 +1643,37 @@ export default function StudentPromotionPage() {
             </div>
           </div>
 
-          {meritSyncMeta.isPreparedAny && (
+          {(meritSyncMeta.isPreparedAny || targetScopeMaxSummary.length > 0) && (
             <div className="px-4 sm:px-5 py-2 bg-emerald-50/45 dark:bg-emerald-950/20 border-b border-emerald-100 dark:border-emerald-900/50 text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
               <span>
-                সক্রিয় মেধাতালিকা নিয়ম: <strong>{meritSyncMeta.ruleSummaryBn}</strong>
-                {meritSyncMeta.specialCount > 0
-                  ? ` · বিশেষ বিবেচনা: ${toBanglaDigits(meritSyncMeta.specialCount)} জন`
-                  : ''}
+                {meritSyncMeta.isPreparedAny ? (
+                  <>
+                    সক্রিয় মেধাতালিকা নিয়ম: <strong>{meritSyncMeta.ruleSummaryBn}</strong>
+                    {meritSyncMeta.specialCount > 0
+                      ? ` · বিশেষ বিবেচনা: ${toBanglaDigits(meritSyncMeta.specialCount)} জন`
+                      : ''}
+                  </>
+                ) : (
+                  <>
+                    লক্ষ্য শ্রেণি: <strong>{currentStep.toShortBn} ({targetSession})</strong>
+                  </>
+                )}
               </span>
-              <span className="text-emerald-700 dark:text-emerald-300">
-                প্রতিটি শাখা/বিভাগে নতুন রোল আলাদাভাবে ০১, ০২... থেকে শুরু হবে
-              </span>
+              {targetScopeMaxSummary.length > 0 ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-teal-100/80 dark:bg-teal-900/50 text-teal-950 dark:text-teal-200 font-extrabold">
+                  <span>
+                    {targetSession}-এ পূর্ববর্তী প্রমোশনকৃত:{' '}
+                    {toBanglaDigits(targetSessionPromotedStudents.length)} জন · নতুন অটো রোল শুরু:{' '}
+                    {targetScopeMaxSummary
+                      .map((item) => `${item.label} ➔ ${toBanglaDigits(item.nextRoll)}`)
+                      .join(' | ')}
+                  </span>
+                </span>
+              ) : (
+                <span className="text-emerald-700 dark:text-emerald-300">
+                  প্রতিটি শাখা/বিভাগে নতুন রোল আলাদাভাবে ০১, ০২... থেকে শুরু হবে
+                </span>
+              )}
             </div>
           )}
 
@@ -1596,6 +1950,307 @@ export default function StudentPromotionPage() {
           )}
         </div>
 
+        {/* ─── DEDICATED LATE / SPECIAL CONSIDERATION & APPLICATION PROMOTION PANEL ─── */}
+        {targetGradeKey !== 'Alumni' &&
+          (lateCandidatePool.length > 0 || targetSessionPromotedStudents.length > 0) && (
+            <section
+              id="late-promotion-panel"
+              aria-label="বিলম্বিত, বিশেষ বিবেচনা ও আবেদনভিত্তিক প্রমোশন"
+              className="bg-white dark:bg-slate-900 border border-indigo-200/90 dark:border-indigo-900/70 rounded-2xl shadow-xs overflow-hidden"
+            >
+              <div className="px-5 py-3.5 bg-indigo-50/65 dark:bg-indigo-950/35 border-b border-indigo-100 dark:border-indigo-900/60 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-start sm:items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <UserPlus size={15} />
+                  </div>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                      <span>বিলম্বিত / বিশেষ বিবেচনা ও আবেদনভিত্তিক প্রমোশন (অটো পরবর্তী রোল)</span>
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 text-[10.5px] font-black">
+                        ডুপ্লিকেট-মুক্ত N+১ রোল
+                      </span>
+                    </h3>
+                    <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">
+                      ফলাফল ও মূল প্রমোশনের পরে অপেক্ষামান/অকৃতকার্য শিক্ষার্থীকে বিশেষ বিবেচনা বা আবেদনের ভিত্তিতে{' '}
+                      <strong>
+                        {currentStep.toShortBn} ({targetSession})
+                      </strong>
+                      -এ প্রমোশন দিলে সর্বশেষ রোলের পরের রোল স্বয়ংক্রিয়ভাবে বসবে।
+                    </p>
+                  </div>
+                </div>
+
+                {targetScopeMaxSummary.length > 0 && (
+                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    {targetScopeMaxSummary.map((item) => (
+                      <span
+                        key={item.scope}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200 font-mono"
+                      >
+                        {item.label}: সর্বশেষ {toBanglaDigits(String(item.maxRoll).padStart(2, '0'))}{' '}
+                        ➔ পরবর্তী <strong>{toBanglaDigits(item.nextRoll)}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {lateCandidatePool.length === 0 ? (
+                <div className="px-5 py-6 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {currentStep.fromLabelBn} ({sourceSession})-এ বিশেষ বা বিলম্বিত প্রমোশনের জন্য কোনো অনির্বাচিত/অপেক্ষামান শিক্ষার্থী বাকি নেই।
+                </div>
+              ) : (
+                <div className="p-4 sm:p-5 space-y-4">
+                  {/* Form Controls: Promotion Type, Reason, Application Ref, Approver */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 text-xs">
+                    <div className="md:col-span-3 space-y-1">
+                      <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                        প্রমোশনের ধরন *
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setLatePromotionType('special_consideration')}
+                          className={`h-9 px-2.5 rounded-xl font-extrabold text-[11.5px] border transition cursor-pointer ${
+                            latePromotionType === 'special_consideration'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          বিশেষ বিবেচনা
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setLatePromotionType('application')}
+                          className={`h-9 px-2.5 rounded-xl font-extrabold text-[11.5px] border transition cursor-pointer ${
+                            latePromotionType === 'application'
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                              : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                          }`}
+                        >
+                          আবেদনের ভিত্তিতে
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="md:col-span-5 space-y-1">
+                      <label
+                        htmlFor="late-promotion-reason"
+                        className="font-bold text-slate-700 dark:text-slate-300 block"
+                      >
+                        কারণ / অনুমোদনের মন্তব্য (আবশ্যক) *
+                      </label>
+                      <input
+                        id="late-promotion-reason"
+                        type="text"
+                        value={lateReason}
+                        onChange={(e) => setLateReason(e.target.value)}
+                        placeholder="যেমন: অভিভাবকের লিখিত অঙ্গীকারনামা ও কমিটির সিদ্ধান্তে অনুমোদিত"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2 space-y-1">
+                      <label
+                        htmlFor="late-promotion-ref"
+                        className="font-bold text-slate-700 dark:text-slate-300 block"
+                      >
+                        আবেদন / স্মারক নং
+                      </label>
+                      <input
+                        id="late-promotion-ref"
+                        type="text"
+                        value={lateRefNo}
+                        onChange={(e) => setLateRefNo(e.target.value)}
+                        placeholder="ঐচ্ছিক (যেমন: আব-১২)"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                      />
+                    </div>
+
+                    <div className="md:col-span-2 space-y-1">
+                      <label
+                        htmlFor="late-promotion-approver"
+                        className="font-bold text-slate-700 dark:text-slate-300 block"
+                      >
+                        অনুমোদনকারী
+                      </label>
+                      <input
+                        id="late-promotion-approver"
+                        type="text"
+                        value={lateApprovedBy}
+                        onChange={(e) => setLateApprovedBy(e.target.value)}
+                        placeholder="প্রধান শিক্ষক"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Candidate List with Live Auto-Roll Preview */}
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-slate-800">
+                          <th className="py-2.5 px-3 w-10 text-center">নির্বাচন</th>
+                          <th className="py-2.5 px-3 w-20 text-center">পূর্বের রোল</th>
+                          <th className="py-2.5 px-3">শিক্ষার্থীর নাম</th>
+                          <th className="py-2.5 px-3 text-center">ফলাফল অবস্থা</th>
+                          <th className="py-2.5 px-3 text-center">
+                            টার্গেট {targetGradeKey === '9th' || targetGradeKey === '10th' ? 'বিভাগ' : 'শাখা'}
+                          </th>
+                          <th className="py-2.5 px-3 text-center">
+                            অটো নতুন রোল ({targetSession})
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {lateCandidatePool.map((st) => {
+                          const isChecked = lateSelectedSet.has(st.id);
+                          const prevR = String(st.roll || '').padStart(2, '0');
+                          const nextR = lateRollPreviewMap[st.id];
+                          const isTargetUpper =
+                            targetGradeKey === '9th' || targetGradeKey === '10th';
+                          const currentTargetSec = String(
+                            lateSectionOverrides[st.id] || st.section || 'A',
+                          ).toUpperCase();
+                          const currentTargetGrp = normalizeGroupForMatch(
+                            lateGroupOverrides[st.id] ||
+                              (targetGradeKey === '9th' ? targetGroup : st.group),
+                          );
+
+                          return (
+                            <tr
+                              key={st.id}
+                              className={
+                                isChecked
+                                  ? 'bg-indigo-50/45 dark:bg-indigo-950/25'
+                                  : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                              }
+                            >
+                              <td className="py-2.5 px-3 text-center">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => handleToggleLateCandidate(st.id)}
+                                  aria-label={`${st.name} বিশেষ প্রমোশনের জন্য নির্বাচন`}
+                                  className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                                />
+                              </td>
+                              <td className="py-2.5 px-3 text-center font-mono font-extrabold text-slate-700 dark:text-slate-200">
+                                {toBanglaDigits(prevR)}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleLateCandidate(st.id)}
+                                  className="text-left font-bold text-slate-900 dark:text-white hover:text-indigo-700 cursor-pointer"
+                                >
+                                  {st.name}
+                                </button>
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {st.status === 'Fail' ? (
+                                  <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-[11px]">
+                                    {toBanglaDigits(st.failedCount || 1)} বিষয়ে অকৃতকার্য
+                                  </span>
+                                ) : st.status === 'Pass' ? (
+                                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold text-[11px]">
+                                    GPA {toBanglaDigits(st.gpa)} (অনির্বাচিত)
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold text-[11px]">
+                                    ফলাফল নেই
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {isTargetUpper ? (
+                                  <select
+                                    value={currentTargetGrp}
+                                    onChange={(e) =>
+                                      setLateGroupOverrides((prev) => ({
+                                        ...prev,
+                                        [st.id]: e.target.value,
+                                      }))
+                                    }
+                                    aria-label={`${st.name}-এর টার্গেট বিভাগ`}
+                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer"
+                                  >
+                                    <option value="বিজ্ঞান">বিজ্ঞান</option>
+                                    <option value="মানবিক">মানবিক</option>
+                                    <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
+                                  </select>
+                                ) : (
+                                  <select
+                                    value={currentTargetSec}
+                                    onChange={(e) =>
+                                      setLateSectionOverrides((prev) => ({
+                                        ...prev,
+                                        [st.id]: e.target.value,
+                                      }))
+                                    }
+                                    aria-label={`${st.name}-এর টার্গেট শাখা`}
+                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer"
+                                  >
+                                    <option value="A">শাখা A</option>
+                                    <option value="B">শাখা B</option>
+                                    <option value="C">শাখা C</option>
+                                  </select>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {isChecked && nextR ? (
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 font-mono font-extrabold">
+                                    <span className="text-slate-400 font-semibold">
+                                      {toBanglaDigits(prevR)}
+                                    </span>
+                                    <ArrowRight size={11} className="text-indigo-600" />
+                                    <span className="text-indigo-700 dark:text-indigo-300 font-black">
+                                      রোল {toBanglaDigits(nextR)}
+                                    </span>
+                                  </span>
+                                ) : (
+                                  <span className="text-[11px] font-semibold text-slate-400">
+                                    টিক দিলে অটো বসবে
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Late Promotion Action Footer */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                    <p className="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">
+                      নির্বাচিত:{' '}
+                      <strong className="text-indigo-700 dark:text-indigo-300 font-black">
+                        {toBanglaDigits(
+                          lateCandidatePool.filter((s) => lateSelectedSet.has(s.id)).length,
+                        )}{' '}
+                        জন
+                      </strong>{' '}
+                      · ধরন: <strong>{PROMOTION_TYPE_LABELS_BN[latePromotionType]}</strong>
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={handleOpenLateConfirmation}
+                      disabled={
+                        lateCandidatePool.filter((s) => lateSelectedSet.has(s.id)).length === 0
+                      }
+                      className="h-9.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-extrabold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                    >
+                      <FileText size={14} />
+                      <span>বিশেষ প্রমোশন ও অটো রোল নিশ্চিত করুন</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
         {/* ─── PROMOTION HISTORY LOGS WITH 1-CLICK UNDO/ROLLBACK ─── */}
         {promotionLogs.length > 0 && (
           <section
@@ -1629,6 +2284,18 @@ export default function StudentPromotionPage() {
                     <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 font-bold text-[11px]">
                       {toBanglaDigits(log.count)} জন
                     </span>
+                    {log.promotionType && log.promotionType !== 'regular' ? (
+                      <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 font-extrabold text-[10.5px]">
+                        {PROMOTION_TYPE_LABELS_BN[log.promotionType as PromotionType] ||
+                          log.promotionType}
+                      </span>
+                    ) : null}
+                    {log.promotionReason && (
+                      <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        ({log.promotionRefNo ? `${log.promotionRefNo} · ` : ''}
+                        {log.promotionReason})
+                      </span>
+                    )}
                     {log.rolledBackAt && (
                       <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[10.5px]">
                         রোলব্যাক হয়েছে
@@ -1783,6 +2450,130 @@ export default function StudentPromotionPage() {
           </div>
         </div>
       )}
+
+      {/* ─── LATE / SPECIAL CONSIDERATION CONFIRMATION MODAL ─── */}
+      {showLateConfirmModal && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setShowLateConfirmModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="late-promotion-confirm-title"
+        >
+          <div
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                  <UserPlus size={18} />
+                </div>
+                <div>
+                  <h3
+                    id="late-promotion-confirm-title"
+                    className="text-sm font-extrabold text-slate-900 dark:text-white"
+                  >
+                    {PROMOTION_TYPE_LABELS_BN[latePromotionType]} প্রমোশন নিশ্চিতকরণ
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    আগের মেধাক্রম রোল অপরিবর্তিত রেখে তালিকার শেষে নতুন অটো রোল বরাদ্দ হবে
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLateConfirmModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                aria-label="বন্ধ করুন"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+                <div>
+                  <span className="text-[11px] text-slate-500 block">শ্রেণি ও সেশন</span>
+                  <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block">
+                    {currentStep.fromShortBn} ({sourceSession}) ➔ {currentStep.toShortBn} ({targetSession})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-500 block">ধরন ও অনুমোদনকারী</span>
+                  <span className="font-extrabold text-indigo-700 dark:text-indigo-300 mt-0.5 block">
+                    {PROMOTION_TYPE_LABELS_BN[latePromotionType]} · {lateApprovedBy || 'প্রধান শিক্ষক'}
+                  </span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-[11px] text-slate-500 block">কারণ / মন্তব্য</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5 block">
+                    {lateRefNo ? `[${lateRefNo}] ` : ''}
+                    {lateReason}
+                  </span>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-52 overflow-y-auto">
+                {lateCandidatePool
+                  .filter((s) => lateSelectedSet.has(s.id))
+                  .map((st) => {
+                    const prevR = String(st.roll || '').padStart(2, '0');
+                    const nextR = lateRollPreviewMap[st.id] || prevR;
+                    return (
+                      <div
+                        key={st.id}
+                        className="px-3.5 py-2 flex items-center justify-between bg-white dark:bg-slate-900"
+                      >
+                        <span className="font-bold text-slate-800 dark:text-slate-200 truncate pr-3">
+                          {st.name}
+                        </span>
+                        <span className="font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0 inline-flex items-center gap-1.5">
+                          <span>রোল {toBanglaDigits(prevR)}</span>
+                          <ArrowRight size={11} className="text-indigo-600" />
+                          <span className="text-indigo-700 dark:text-indigo-300 font-black">
+                            নতুন রোল {toBanglaDigits(nextR)}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+
+            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowLateConfirmModal(false)}
+                className="h-9 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExecuteLatePromotion}
+                className="h-9 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 size={14} />
+                <span>হ্যাঁ, অটো রোলসহ প্রমোশন দিন</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── OFFICIAL A4 PROMOTION ROSTER PRINT MODAL ─── */}
+      <PromotionListPrintView
+        isOpen={showPrintListModal}
+        onClose={() => setShowPrintListModal(false)}
+        targetGradeKey={targetGradeKey}
+        targetGradeLabelBn={currentStep.toShortBn}
+        fromGradeLabelBn={currentStep.fromLabelBn}
+        targetSession={targetSession}
+        sourceSession={sourceSession}
+        examTitle={selectedExam}
+        promotedStudents={targetSessionPromotedStudents}
+      />
     </div>
   );
 }

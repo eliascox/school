@@ -2,6 +2,7 @@ import type { PromotionRollbackSnapshot } from '@/services/studentService';
 import type {
   PromotionGradeKey,
   PromotionRollMode,
+  PromotionType,
   StagedPromotionBatch,
 } from '@/lib/promotionUtils';
 
@@ -18,6 +19,10 @@ export interface PromotionHistoryLog {
   examTitle?: string;
   group?: string;
   rollMode?: PromotionRollMode;
+  promotionType?: PromotionType;
+  promotionReason?: string;
+  promotionRefNo?: string;
+  promotionApprovedBy?: string;
   promotedIds?: string[];
   rollbackSnapshots?: PromotionRollbackSnapshot[];
   rolledBackAt?: string;

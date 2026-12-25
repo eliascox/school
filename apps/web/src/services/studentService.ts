@@ -48,6 +48,19 @@ export interface Student {
   prevSection?: string;         // প্রমোশনের আগের শাখা (Undo / historical lookup)
   prevGroup?: string;           // প্রমোশনের আগের বিভাগ (Undo / historical lookup)
   prevSession?: string;         // প্রমোশনের আগের সেশন (Undo / historical lookup)
+  promotionType?: 'regular' | 'special_consideration' | 'application'; // প্রমোশনের ধরন
+  promotionReason?: string;     // বিশেষ বিবেচনা / আবেদনের কারণ বা মন্তব্য
+  promotionRefNo?: string;      // আবেদন / স্মারক নম্বর
+  promotionApprovedBy?: string; // অনুমোদনকারী (যেমন: প্রধান শিক্ষক)
+  promotedAt?: string;          // প্রমোশনের তারিখ ও সময়
+}
+
+export interface PromotionMetadataInput {
+  promotionType?: 'regular' | 'special_consideration' | 'application';
+  promotionReason?: string;
+  promotionRefNo?: string;
+  promotionApprovedBy?: string;
+  promotedAt?: string;
 }
 
 export interface PromotionRollbackSnapshot {
@@ -58,6 +71,16 @@ export interface PromotionRollbackSnapshot {
   branch?: string;
   group: string;
   session: string;
+  prevRoll?: string;
+  prevGrade?: string;
+  prevSection?: string;
+  prevGroup?: string;
+  prevSession?: string;
+  prevPromotionType?: 'regular' | 'special_consideration' | 'application';
+  prevPromotionReason?: string;
+  prevPromotionRefNo?: string;
+  prevPromotionApprovedBy?: string;
+  prevPromotedAt?: string;
 }
 
 const normalizeSessionToken = (session?: string): string => {
@@ -651,14 +674,15 @@ export const studentService = {
     listeners.forEach((fn) => fn());
   },
 
-  // Bulk promote students to new grade/session (with optional merit-based roll overrides & prev* rollback backup)
+  // Bulk promote students to new grade/session (with optional merit-based roll overrides, promotion metadata & prev* rollback backup)
   promoteStudents: (
     studentIds: string[],
     targetGrade: string,
     targetSession: string = '২০২৭',
     groupOverride?: string,
     rollOverrides?: Record<string, string>,
-    extraOverrides?: Record<string, { section?: string; group?: string }>
+    extraOverrides?: Record<string, { section?: string; group?: string }>,
+    promotionMeta?: PromotionMetadataInput,
   ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
     if (typeof window === 'undefined') {
       return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
@@ -667,6 +691,11 @@ export const studentService = {
     const all = studentService.getAllStudents();
     let updatedCount = 0;
     const rollbackSnapshots: PromotionRollbackSnapshot[] = [];
+    const effectiveType = promotionMeta?.promotionType || 'regular';
+    const effectivePromotedAt = promotionMeta?.promotedAt || new Date().toLocaleString('bn-BD');
+    const cleanReason = promotionMeta?.promotionReason?.trim();
+    const cleanRefNo = promotionMeta?.promotionRefNo?.trim();
+    const cleanApprovedBy = promotionMeta?.promotionApprovedBy?.trim();
 
     const updatedStudents = all.map(st => {
       if (studentIds.includes(st.id)) {
@@ -682,12 +711,22 @@ export const studentService = {
           branch: st.branch || currentSection,
           group: currentGroup,
           session: currentSession,
+          prevRoll: st.prevRoll,
+          prevGrade: st.prevGrade,
+          prevSection: st.prevSection,
+          prevGroup: st.prevGroup,
+          prevSession: st.prevSession,
+          prevPromotionType: st.promotionType,
+          prevPromotionReason: st.promotionReason,
+          prevPromotionRefNo: st.promotionRefNo,
+          prevPromotionApprovedBy: st.promotionApprovedBy,
+          prevPromotedAt: st.promotedAt,
         });
 
         const nextRoll = rollOverrides?.[st.id];
         const nextSection = extraOverrides?.[st.id]?.section || currentSection;
         const nextGroup = groupOverride || extraOverrides?.[st.id]?.group || currentGroup;
-        return {
+        const nextStudent: Student = {
           ...st,
           prevGrade: st.grade,
           prevRoll: st.roll,
@@ -699,8 +738,21 @@ export const studentService = {
           section: nextSection,
           branch: nextSection,
           group: nextGroup,
-          ...(nextRoll ? { roll: nextRoll } : {})
+          promotionType: effectiveType,
+          promotedAt: effectivePromotedAt,
+          ...(nextRoll ? { roll: nextRoll } : {}),
         };
+
+        if (cleanReason) nextStudent.promotionReason = cleanReason;
+        else delete nextStudent.promotionReason;
+
+        if (cleanRefNo) nextStudent.promotionRefNo = cleanRefNo;
+        else delete nextStudent.promotionRefNo;
+
+        if (cleanApprovedBy) nextStudent.promotionApprovedBy = cleanApprovedBy;
+        else delete nextStudent.promotionApprovedBy;
+
+        return nextStudent;
       }
       return st;
     });
@@ -753,10 +805,36 @@ export const studentService = {
         group: snap.group || st.group || 'সাধারণ',
         session: snap.session || '২০২৬',
       };
-      delete restored.prevGrade;
-      delete restored.prevSection;
-      delete restored.prevGroup;
-      delete restored.prevSession;
+      if (snap.prevRoll !== undefined) restored.prevRoll = snap.prevRoll;
+      else delete restored.prevRoll;
+
+      if (snap.prevGrade !== undefined) restored.prevGrade = snap.prevGrade;
+      else delete restored.prevGrade;
+
+      if (snap.prevSection !== undefined) restored.prevSection = snap.prevSection;
+      else delete restored.prevSection;
+
+      if (snap.prevGroup !== undefined) restored.prevGroup = snap.prevGroup;
+      else delete restored.prevGroup;
+
+      if (snap.prevSession !== undefined) restored.prevSession = snap.prevSession;
+      else delete restored.prevSession;
+
+      if (snap.prevPromotionType !== undefined) restored.promotionType = snap.prevPromotionType;
+      else delete restored.promotionType;
+
+      if (snap.prevPromotionReason !== undefined) restored.promotionReason = snap.prevPromotionReason;
+      else delete restored.promotionReason;
+
+      if (snap.prevPromotionRefNo !== undefined) restored.promotionRefNo = snap.prevPromotionRefNo;
+      else delete restored.promotionRefNo;
+
+      if (snap.prevPromotionApprovedBy !== undefined) restored.promotionApprovedBy = snap.prevPromotionApprovedBy;
+      else delete restored.promotionApprovedBy;
+
+      if (snap.prevPromotedAt !== undefined) restored.promotedAt = snap.prevPromotedAt;
+      else delete restored.promotedAt;
+
       return restored;
     });
 
