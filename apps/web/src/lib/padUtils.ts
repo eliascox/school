@@ -261,7 +261,7 @@ export function buildPadHeaderPrintHtml(
   const fontSizePx = config.fontSizePx || 12.5;
 
   const refBlock = cleanRef
-    ? `<div style="position:absolute;top:${config.refTopMm}mm;left:${config.refLeftMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;font-size:${fontSizePx}px;font-weight:700;color:#0f172a;font-family:'Hind Siliguri','Plus Jakarta Sans',monospace;letter-spacing:0.015em;white-space:nowrap;">${escapePrintHtml(cleanRef)}</div>`
+    ? `<div style="position:absolute;top:${config.refTopMm}mm;left:${config.refLeftMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;font-size:${fontSizePx}px;font-weight:700;color:#0f172a;font-family:'BanglaNumerals','Noto Sans Bengali','Hind Siliguri','Plus Jakarta Sans',monospace;letter-spacing:0.015em;white-space:nowrap;">${escapePrintHtml(cleanRef)}</div>`
     : '';
 
   const dateCells = [
@@ -271,7 +271,7 @@ export function buildPadHeaderPrintHtml(
   ]
     .map(
       (cell) =>
-        `<div style="position:absolute;top:${config.dateTopMm}mm;left:${cell.leftMm}mm;width:${cell.widthMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;justify-content:center;font-size:${fontSizePx}px;font-weight:800;color:#0f172a;font-family:'Hind Siliguri','Plus Jakarta Sans',monospace;font-variant-numeric:tabular-nums;letter-spacing:0.02em;">${escapePrintHtml(cell.value)}</div>`,
+        `<div style="position:absolute;top:${config.dateTopMm}mm;left:${cell.leftMm}mm;width:${cell.widthMm}mm;height:${config.boxHeightMm}mm;display:flex;align-items:center;justify-content:center;font-size:${fontSizePx}px;font-weight:800;color:#0f172a;font-family:'BanglaNumerals','Noto Sans Bengali','Hind Siliguri','Plus Jakarta Sans',monospace;font-variant-numeric:tabular-nums;letter-spacing:0.02em;">${escapePrintHtml(cell.value)}</div>`,
     )
     .join('');
 

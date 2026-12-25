@@ -539,7 +539,7 @@ export default function DynamicTabulationSheetPage() {
             margin: 5mm 5mm 9mm 5mm !important;
             @bottom-left {
               content: "${printFooterClassText}";
-              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-family: 'BanglaNumerals', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
               font-size: 8.5pt;
               font-weight: 700;
               color: #0f172a;
@@ -548,7 +548,7 @@ export default function DynamicTabulationSheetPage() {
             }
             @bottom-center {
               content: "${printFooterExamText}";
-              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-family: 'BanglaNumerals', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
               font-size: 8pt;
               font-weight: 600;
               color: #334155;
@@ -557,7 +557,7 @@ export default function DynamicTabulationSheetPage() {
             }
             @bottom-right {
               content: "${docLang === 'en' ? 'Page ' : 'পৃষ্ঠা '}" counter(page) " / " counter(pages);
-              font-family: 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+              font-family: 'BanglaNumerals', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
               font-size: 8pt;
               font-weight: 700;
               color: #0f172a;
@@ -583,7 +583,7 @@ export default function DynamicTabulationSheetPage() {
             display: table-footer-group !important;
           }
           .tabulation-print-table .font-mono {
-            font-family: 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
+            font-family: 'BanglaNumerals', 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
             font-variant-numeric: tabular-nums !important;
           }
           .tabulation-print-table tr,

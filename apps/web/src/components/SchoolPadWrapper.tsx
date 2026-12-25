@@ -52,7 +52,7 @@ export function PadHeaderFieldsOverlay({
             fontSize,
             fontWeight: 700,
             color: '#0f172a',
-            fontFamily: "'Plus Jakarta Sans', 'Hind Siliguri', monospace",
+            fontFamily: "'BanglaNumerals', 'Plus Jakarta Sans', 'Hind Siliguri', monospace",
             letterSpacing: '0.015em',
             whiteSpace: 'nowrap',
           }}
@@ -80,7 +80,7 @@ export function PadHeaderFieldsOverlay({
             fontSize,
             fontWeight: 800,
             color: '#0f172a',
-            fontFamily: "'Hind Siliguri', 'Plus Jakarta Sans', monospace",
+            fontFamily: "'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', monospace",
             fontVariantNumeric: 'tabular-nums',
             letterSpacing: '0.02em',
           }}
@@ -258,7 +258,7 @@ export default function SchoolPadWrapper({
           minHeight: '297mm',
           height: '297mm',
           boxSizing: 'border-box',
-          fontFamily: "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif",
+          fontFamily: "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif",
         }}
       >
         {/* ─── 1. UPLOADED PDF / IMAGE PAD TEMPLATE BACKGROUND ─────────── */}

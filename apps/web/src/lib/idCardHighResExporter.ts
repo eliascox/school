@@ -301,7 +301,7 @@ async function drawSingleCardFace({
   const fmt = (v: string | number) => (isEn ? toAsciiDigits(String(v)) : toBanglaDigits(v));
   const fontStack = isEn
     ? "'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif"
-    : "'Hind Siliguri', 'Nirmala UI', 'Segoe UI', sans-serif";
+    : "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Nirmala UI', 'Segoe UI', sans-serif";
 
   const schoolName = isEn
     ? getEnglishSchoolName(settings, 'Educational Institution')

@@ -52,11 +52,11 @@ import { PadHeaderFieldsOverlay } from './SchoolPadWrapper';
 
 const HAS_BENGALI_RE = /[\u0980-\u09FF]/;
 const CURSIVE_FONT_STACK =
-  "'Great Vibes', 'Alex Brush', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive";
+  "'BanglaNumerals', 'Great Vibes', 'Alex Brush', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive";
 const EDITORIAL_SERIF_STACK =
-  "'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', 'Hind Siliguri', serif";
+  "'BanglaNumerals', 'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', 'Hind Siliguri', serif";
 const BENGALI_PAD_FONT_STACK =
-  "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif";
+  "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif";
 
 export interface OfficialCertificateDocProps {
   cert: CertificateRecord;
@@ -423,7 +423,7 @@ export default function OfficialCertificateDoc({
             backgroundColor: '#ffffff',
             color: '#0f172a',
             boxSizing: 'border-box',
-            fontFamily: lang === 'en' ? "'Georgia', 'Times New Roman', 'Hind Siliguri', serif" : BENGALI_PAD_FONT_STACK,
+            fontFamily: lang === 'en' ? "'BanglaNumerals', 'Georgia', 'Times New Roman', 'Hind Siliguri', serif" : BENGALI_PAD_FONT_STACK,
           }}
         >
           {/* Full-bleed Uploaded Official School Pad Background */}
@@ -579,7 +579,7 @@ export default function OfficialCertificateDoc({
               >
                 <span>
                   {refLabel}:{' '}
-                  <strong style={{ fontFamily: 'monospace' }}>{cert.refNo || cert.id}</strong>
+                  <strong style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace" }}>{cert.refNo || cert.id}</strong>
                 </span>
                 <span>
                   {dateLabelText}: <strong>{formattedIssueDate}</strong>
@@ -692,11 +692,11 @@ export default function OfficialCertificateDoc({
                       <div style={{ fontWeight: 800, color: '#0f172a' }}>
                         {lang === 'en' ? 'Scan to Verify' : 'অনলাইনে যাচাই'}
                       </div>
-                      <div style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>
+                      <div style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontWeight: 700, color: '#0f172a' }}>
                         {cert.id}
                       </div>
                       {cert.verificationCode && (
-                        <div style={{ fontFamily: 'monospace', fontSize: '8.5px' }}>
+                        <div style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontSize: '8.5px' }}>
                           {cert.verificationCode}
                         </div>
                       )}
@@ -845,11 +845,11 @@ export default function OfficialCertificateDoc({
                   <span style={{ color: '#64748b', display: 'block', fontSize: '9px' }}>
                     {lang === 'en' ? 'Cert ID / Serial' : 'সনদ নং'}
                   </span>
-                  <strong style={{ fontFamily: 'monospace', fontSize: '10px', color: palette.primary }}>{cert.id}</strong>
+                  <strong style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontSize: '10px', color: palette.primary }}>{cert.id}</strong>
                 </div>
                 <div>
                   <span style={{ color: '#64748b', display: 'block', fontSize: '9px' }}>{refLabel}</span>
-                  <strong style={{ fontFamily: 'monospace', fontSize: '10px' }}>{cert.refNo || '—'}</strong>
+                  <strong style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontSize: '10px' }}>{cert.refNo || '—'}</strong>
                 </div>
                 <div>
                   <span style={{ color: '#64748b', display: 'block', fontSize: '9px' }}>{dateLabelText}</span>
@@ -1059,7 +1059,7 @@ export default function OfficialCertificateDoc({
               }}
             >
               <span>
-                {refLabel}: <strong style={{ fontFamily: 'monospace', color: '#0f172a' }}>{cert.refNo || cert.id}</strong>
+                {refLabel}: <strong style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", color: '#0f172a' }}>{cert.refNo || cert.id}</strong>
               </span>
               <span>
                 {dateLabelText}: <strong>{formattedIssueDate}</strong>
@@ -1183,9 +1183,9 @@ export default function OfficialCertificateDoc({
                     <div style={{ fontWeight: 800, color: palette.primary }}>
                       {lang === 'en' ? 'Scan to Verify' : 'QR যাচাই'}
                     </div>
-                    <div style={{ fontFamily: 'monospace', fontWeight: 700, color: '#0f172a' }}>{cert.id}</div>
+                    <div style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontWeight: 700, color: '#0f172a' }}>{cert.id}</div>
                     {cert.verificationCode && (
-                      <div style={{ fontFamily: 'monospace', fontSize: '8.5px' }}>{cert.verificationCode}</div>
+                      <div style={{ fontFamily: "'BanglaNumerals', ui-monospace, monospace", fontSize: '8.5px' }}>{cert.verificationCode}</div>
                     )}
                   </div>
                 </>

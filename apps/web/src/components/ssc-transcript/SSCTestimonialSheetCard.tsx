@@ -24,9 +24,9 @@ export interface SSCTestimonialSheetCardProps {
 
 const HAS_BENGALI_RE = /[\u0980-\u09FF]/;
 const CURSIVE_FONT_STACK =
-  "'Great Vibes', 'Alex Brush', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive";
+  "'BanglaNumerals', 'Great Vibes', 'Alex Brush', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive";
 const EDITORIAL_SERIF_STACK =
-  "'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', 'Hind Siliguri', serif";
+  "'BanglaNumerals', 'Cormorant Garamond', 'Playfair Display', Georgia, 'Times New Roman', 'Hind Siliguri', serif";
 
 export default function SSCTestimonialSheetCard({
   record,

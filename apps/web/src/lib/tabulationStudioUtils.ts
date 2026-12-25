@@ -1169,7 +1169,7 @@ export function buildTabulationWordHtml(params: {
 <title>${escapeHtml(formattedExam)} - ${escapeHtml(labels.sheetTitle)}</title>
 <style>
   @page { size: ${paper.cssPageSize}; margin: 8mm; }
-  body { font-family: 'Hind Siliguri', 'Segoe UI', 'Kalpurush', Arial, sans-serif; color: #0f172a; font-size: 8.5pt; }
+  body { font-family: 'Noto Sans Bengali', 'Hind Siliguri', 'Segoe UI', 'Kalpurush', Arial, sans-serif; color: #0f172a; font-size: 8.5pt; }
   table { border-collapse: collapse; width: 100%; }
 </style>
 </head>

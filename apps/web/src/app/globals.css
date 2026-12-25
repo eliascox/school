@@ -2,6 +2,22 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ═══════════════════════════════════════════════════════════ */
+/* CRISP BENGALI NUMERALS ('০'–'৯', '৳') GLOBAL OVERRIDE        */
+/* Uses self-hosted variable Noto Sans Bengali (7 KB, 400-900) */
+/* so thin/curled '১' in Hind Siliguri is replaced everywhere  */
+/* while preserving Hind Siliguri for all Bengali letters.     */
+/* ═══════════════════════════════════════════════════════════ */
+@font-face {
+  font-family: 'BanglaNumerals';
+  font-style: normal;
+  font-weight: 400 900;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url('/fonts/noto-sans-bengali-numerals.woff2') format('woff2');
+  unicode-range: U+09E6-09EF, U+09F3;
+}
+
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
@@ -47,10 +63,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-bengali: 'Hind Siliguri', sans-serif;
-  --font-en: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+  --font-sans: 'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-bengali: 'BanglaNumerals', 'Hind Siliguri', sans-serif;
+  --font-en: 'BanglaNumerals', 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  --font-mono: 'BanglaNumerals', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
 }
 
 /* ═══════════════════════════════════════════════════════════ */
@@ -65,7 +81,7 @@ html {
   scroll-behavior: smooth;
   /* Anchor links (#about, #notices...) land below the floating navbar */
   scroll-padding-top: 96px;
-  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 button, input, select, textarea {
@@ -89,7 +105,7 @@ html.light {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -104,13 +120,13 @@ body {
 
 /* Bangla heading font */
 .font-bengali-heading {
-  font-family: 'Hind Siliguri', sans-serif;
+  font-family: 'BanglaNumerals', 'Hind Siliguri', sans-serif;
   font-weight: 700;
   letter-spacing: -0.01em;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
+  font-family: 'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
   letter-spacing: -0.01em;
 }
 
@@ -613,7 +629,7 @@ main[id="main-content"]:focus {
   html, body {
     background: #ffffff !important;
     color: #0f172a !important;
-    font-family: 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+    font-family: 'BanglaNumerals', 'Hind Siliguri', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
@@ -628,7 +644,7 @@ main[id="main-content"]:focus {
   .tabulation-print-table .font-mono,
   .marksheet-card-wrapper .font-mono,
   .bn-numeral-crisp {
-    font-family: 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
+    font-family: 'BanglaNumerals', 'Noto Sans Bengali', ui-monospace, 'Plus Jakarta Sans', system-ui, sans-serif !important;
     font-variant-numeric: tabular-nums;
   }
 
@@ -718,15 +734,15 @@ main[id="main-content"]:focus {
 
 .font-en {
   /* Hind Siliguri fallback keeps Bengali glyphs consistent inside English-styled UI */
-  font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+  font-family: 'BanglaNumerals', 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
 }
 
 .font-testimonial-cursive {
-  font-family: 'Great Vibes', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive;
+  font-family: 'BanglaNumerals', 'Great Vibes', 'Edwardian Script ITC', 'Brush Script MT', 'Corsiva', 'Hind Siliguri', cursive;
 }
 
 .font-testimonial-serif {
-  font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, 'Times New Roman', 'Hind Siliguri', serif;
+  font-family: 'BanglaNumerals', 'Playfair Display', 'Cormorant Garamond', Georgia, 'Times New Roman', 'Hind Siliguri', serif;
 }
 
 .glass-nav {

@@ -148,7 +148,7 @@ export function generateOmrSheetSvg(options: OmrSheetRenderOptions): string {
   const parts: string[] = [];
 
   parts.push(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${preset.pageWidthMm} ${preset.pageHeightMm}" width="${preset.pageWidthMm}mm" height="${preset.pageHeightMm}mm" style="background:#ffffff;display:block;font-family:'Hind Siliguri','Noto Sans Bengali','Segoe UI',Arial,sans-serif;">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${preset.pageWidthMm} ${preset.pageHeightMm}" width="${preset.pageWidthMm}mm" height="${preset.pageHeightMm}mm" style="background:#ffffff;display:block;font-family:'BanglaNumerals','Noto Sans Bengali','Hind Siliguri','Segoe UI',Arial,sans-serif;">`,
   );
 
   // Solid white paper background
@@ -727,7 +727,7 @@ export function generateLegalTwoUpPrintSvg(leftSheetSvg: string, rightSheetSvg?:
   const cx = LEGAL_HALF_WIDTH_MM; // 177.8mm
 
   return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LEGAL_LANDSCAPE_WIDTH_MM} ${LEGAL_LANDSCAPE_HEIGHT_MM}" width="${LEGAL_LANDSCAPE_WIDTH_MM}mm" height="${LEGAL_LANDSCAPE_HEIGHT_MM}mm" style="background:#ffffff;display:block;font-family:'Hind Siliguri','Noto Sans Bengali','Segoe UI',Arial,sans-serif;">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LEGAL_LANDSCAPE_WIDTH_MM} ${LEGAL_LANDSCAPE_HEIGHT_MM}" width="${LEGAL_LANDSCAPE_WIDTH_MM}mm" height="${LEGAL_LANDSCAPE_HEIGHT_MM}mm" style="background:#ffffff;display:block;font-family:'BanglaNumerals','Noto Sans Bengali','Hind Siliguri','Segoe UI',Arial,sans-serif;">`,
     `<rect x="0" y="0" width="${LEGAL_LANDSCAPE_WIDTH_MM}" height="${LEGAL_LANDSCAPE_HEIGHT_MM}" fill="#ffffff" />`,
     `<g data-slot="left" transform="translate(0, 0)">${leftInner}</g>`,
     rightInner

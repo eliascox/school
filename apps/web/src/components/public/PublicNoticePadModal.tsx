@@ -274,11 +274,19 @@ export default function PublicNoticePadModal({
   <title>${safeTitle} — ${safeSchool}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    @font-face {
+      font-family: 'BanglaNumerals';
+      font-style: normal;
+      font-weight: 400 900;
+      font-display: swap;
+      src: url('/fonts/noto-sans-bengali-numerals.woff2') format('woff2');
+      unicode-range: U+09E6-09EF, U+09F3;
+    }
     @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-    body { margin: 0; padding: 0; background: #ffffff; font-family: 'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', Arial, sans-serif; color: #0f172a; }
+    body { margin: 0; padding: 0; background: #ffffff; font-family: 'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', Arial, sans-serif; color: #0f172a; }
     .sheet { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; background: #ffffff; overflow: hidden; }
     .content { position: relative; z-index: 10; ${contentPaddingStyle} display: flex; flex-direction: column; min-height: 297mm; }
     .watermark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 2; opacity: 0.05; }
@@ -447,7 +455,7 @@ export default function PublicNoticePadModal({
                 width: '794px',
                 minHeight: '1123px',
                 transform: `scale(${scale})`,
-                fontFamily: "'Hind Siliguri', 'Kalpurush', 'SolaimanLipi', serif",
+                fontFamily: "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', serif",
               }}
             >
               {/* Layer 1: Uploaded School Pad Background (When Configured in Settings) */}
