@@ -33,6 +33,56 @@ export type PadMargins = {
   bottom: number; // inches, default 0.5
 };
 
+export interface AutoPadDesignConfig {
+  titleText?: string;
+  titleColor: string;
+  titleSizePx: number;
+  addressLine?: string;
+  schoolCode?: string;
+  eiinText?: string;
+  estdText?: string;
+  emailText?: string;
+  phoneText?: string;
+  refLabel: string;
+  dateLabel: string;
+  showDateBoxes: boolean;
+  refDateFillMode: 'auto' | 'manual_blank';
+  showLogo: boolean;
+  logoSizeMm: number;
+  logoLeftMm: number;
+  logoTopMm: number;
+  showDoubleRule: boolean;
+  ruleFullBleed: boolean;
+  showWatermark: boolean;
+  watermarkSizeMm: number;
+  watermarkOpacity: number;
+}
+
+export const DEFAULT_AUTO_PAD_CONFIG: AutoPadDesignConfig = {
+  titleText: '',
+  titleColor: '#0E5CAD',
+  titleSizePx: 26,
+  addressLine: '',
+  schoolCode: '',
+  eiinText: '',
+  estdText: '',
+  emailText: '',
+  phoneText: '',
+  refLabel: 'সূত্র:',
+  dateLabel: 'তারিখ:',
+  showDateBoxes: true,
+  refDateFillMode: 'auto',
+  showLogo: true,
+  logoSizeMm: 23,
+  logoLeftMm: 28,
+  logoTopMm: 10,
+  showDoubleRule: true,
+  ruleFullBleed: true,
+  showWatermark: true,
+  watermarkSizeMm: 112,
+  watermarkOpacity: 0.07,
+};
+
 export type SchoolSettings = {
   schoolName: string;
   schoolNameEn?: string;
@@ -43,6 +93,7 @@ export type SchoolSettings = {
   selectedBorderId?: string;
   address: string;
   addressEn?: string;
+  schoolCode?: string;
   eiin: string;
   estdYear: string;
   principalName: string;
@@ -66,13 +117,14 @@ export type SchoolSettings = {
   theme?: 'light' | 'dark';
   onlineAdmissionEnabled?: boolean;
 
-  // 📜 Official School Pad Template (Uploaded PDF or Image)
+  // 📜 Official School Pad Template (Auto Vector, Uploaded PDF/Image, or Pre-printed)
   uploadedPadTemplateUrl?: string;
   uploadedPadType?: 'image' | 'pdf';
   uploadedPadFileName?: string;
   uploadedPadFileSize?: number;
   uploadedPadUpdatedAt?: number;
-  activePadMode?: 'uploaded' | 'preprinted';
+  activePadMode?: 'auto' | 'uploaded' | 'preprinted';
+  autoPadConfig?: Partial<AutoPadDesignConfig>;
   padMargins?: PadMargins;
   padHeaderFields?: PadHeaderFieldsConfig;
   padFontSize?: number;
@@ -151,11 +203,13 @@ const DEFAULT_SETTINGS: SchoolSettings = {
   onlineAdmissionEnabled: true,
 
   // 📜 Default School Pad Values
+  schoolCode: '',
   uploadedPadTemplateUrl: '',
   uploadedPadType: 'image',
   uploadedPadFileName: '',
   uploadedPadFileSize: 0,
-  activePadMode: 'uploaded',
+  activePadMode: 'auto',
+  autoPadConfig: DEFAULT_AUTO_PAD_CONFIG,
   padMargins: DEFAULT_PAD_MARGINS,
   padHeaderFields: DEFAULT_PAD_HEADER_FIELDS,
   padFontSize: 14,

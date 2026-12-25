@@ -59,8 +59,30 @@ function CertificatesPageContent() {
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<MainTab>('create');
   const [padCanvasMode, setPadCanvasMode] = useState<PadCanvasChoice>('uploaded_pad');
+  const [certPadSource, setCertPadSource] = useState<'auto' | 'uploaded' | 'preprinted'>(() => {
+    const init = settingsService.getSettings();
+    if (init.activePadMode === 'preprinted') return 'preprinted';
+    if (init.activePadMode === 'uploaded' && init.uploadedPadTemplateUrl?.trim()) return 'uploaded';
+    return 'auto';
+  });
+  const [certFillMode, setCertFillMode] = useState<'auto' | 'manual_blank'>(() =>
+    settingsService.getSettings().autoPadConfig?.refDateFillMode === 'manual_blank'
+      ? 'manual_blank'
+      : 'auto',
+  );
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(() =>
     settingsService.getSettings(),
+  );
+  const effectiveStudioSettings: SchoolSettings = React.useMemo(
+    () => ({
+      ...schoolSettings,
+      activePadMode: certPadSource,
+      autoPadConfig: {
+        ...(schoolSettings.autoPadConfig || {}),
+        refDateFillMode: certFillMode,
+      },
+    }),
+    [schoolSettings, certPadSource, certFillMode],
   );
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
 
@@ -265,39 +287,84 @@ function CertificatesPageContent() {
           })}
         </div>
 
-        {/* Right: Clean Pad Mode (Uploaded Pad | Pre-printed Pad) */}
+        {/* Right: Clean Pad Mode (Auto Pad | Uploaded Pad | Pre-printed Pad + Auto/Manual Boxes) */}
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold">
             <button
               type="button"
-              onClick={() => setPadCanvasMode('uploaded_pad')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-                padCanvasMode === 'uploaded_pad'
-                  ? 'bg-indigo-600 text-white shadow-xs'
+              onClick={() => {
+                setCertPadSource('auto');
+                setPadCanvasMode('uploaded_pad');
+              }}
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                certPadSource === 'auto'
+                  ? 'bg-[#0B5D3B] text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
-              title="আপলোডকৃত স্কুল প্যাডের ওপর প্রিন্ট হবে"
+              title="সেটিংস অনুযায়ী অটো-জেনারেটেড অফিশিয়াল প্যাড সহ প্রিন্ট হবে"
             >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  hasUploadedPad ? 'bg-emerald-400' : 'bg-amber-400'
-                }`}
-              />
-              নিজস্ব প্যাড
+              অটো প্যাড
             </button>
+            {hasUploadedPad && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCertPadSource('uploaded');
+                  setPadCanvasMode('uploaded_pad');
+                }}
+                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                  certPadSource === 'uploaded'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+                title="আপলোডকৃত স্কুল প্যাডের ওপর প্রিন্ট হবে"
+              >
+                আপলোড প্যাড
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setPadCanvasMode('preprinted_pad')}
-              className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                padCanvasMode === 'preprinted_pad'
+              onClick={() => {
+                setCertPadSource('preprinted');
+                setPadCanvasMode('preprinted_pad');
+              }}
+              className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer ${
+                certPadSource === 'preprinted'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="প্রিন্টারে আগে থেকেই ছাপা প্যাড থাকলে শুধু লেখা প্রিন্ট হবে"
             >
-              ছাপা প্যাড
+              ছাপা প্যাড (ম্যানুয়াল)
             </button>
           </div>
+
+          {certPadSource !== 'preprinted' && (
+            <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => setCertFillMode('auto')}
+                className={`px-2 py-1.5 rounded-lg transition cursor-pointer ${
+                  certFillMode === 'auto'
+                    ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs font-black'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                সূত্র/তারিখ: অটো
+              </button>
+              <button
+                type="button"
+                onClick={() => setCertFillMode('manual_blank')}
+                className={`px-2 py-1.5 rounded-lg transition cursor-pointer ${
+                  certFillMode === 'manual_blank'
+                    ? 'bg-white dark:bg-slate-800 text-amber-700 dark:text-amber-300 shadow-2xs font-black'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                ফাঁকা বক্স
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -333,7 +400,7 @@ function CertificatesPageContent() {
         <CertificateStudioWorkspace
           students={students}
           alumniList={alumniList}
-          schoolSettings={schoolSettings}
+          schoolSettings={effectiveStudioSettings}
           padCanvasMode={padCanvasMode}
           createdByName={creatorLabel}
           initialStudentId={studioStudentId}
@@ -353,7 +420,7 @@ function CertificatesPageContent() {
           students={students}
           initialSelectedIds={batchStudentIds}
           initialCertType={batchCertType}
-          schoolSettings={schoolSettings}
+          schoolSettings={effectiveStudioSettings}
           padCanvasMode={padCanvasMode}
           createdByName={creatorLabel}
           onBatchSaved={() => loadData()}
@@ -649,7 +716,7 @@ function CertificatesPageContent() {
               <OfficialCertificateDoc
                 sheetRef={modalSheetRef}
                 cert={showPrintModal}
-                settings={schoolSettings}
+                settings={effectiveStudioSettings}
                 canvasMode={modalPadMode}
                 onOpenSettings={() => {
                   setShowPrintModal(null);

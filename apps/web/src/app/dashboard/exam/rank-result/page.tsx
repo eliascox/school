@@ -117,7 +117,8 @@ export default function FreshRankBasedResultPage() {
   });
 
   // Logical Print Controls
-  const [printMode, setPrintMode] = useState<RankPrintPaperMode>('standard');
+  const [printMode, setPrintMode] = useState<RankPrintPaperMode>('auto_pad');
+  const [padFillMode, setPadFillMode] = useState<'auto' | 'manual_blank'>('auto');
   const [printOrientation, setPrintOrientation] = useState<RankPrintOrientation>('portrait');
   const [officeCopyMode, setOfficeCopyMode] = useState<boolean>(false);
   const [split910ByGroup, setSplit910ByGroup] = useState<boolean>(false);
@@ -1040,6 +1041,8 @@ export default function FreshRankBasedResultPage() {
             onDocLangChange={setDocLang}
             printMode={printMode}
             onPrintModeChange={setPrintMode}
+            padFillMode={padFillMode}
+            onPadFillModeChange={setPadFillMode}
             printOrientation={printOrientation}
             onPrintOrientationChange={setPrintOrientation}
             officeCopyMode={officeCopyMode}
@@ -1068,6 +1071,7 @@ export default function FreshRankBasedResultPage() {
           activeMainTab={activeMainTab}
           docLang={docLang}
           printMode={printMode}
+          padFillMode={padFillMode}
           schoolSettings={schoolSettings}
           selectedExam={selectedExam}
           selectedGrade={selectedGrade}

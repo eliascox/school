@@ -56,6 +56,15 @@ export function IdentitySettingsTab({ formData, handleChange }: IdentitySettings
             hint="ইংরেজি ডকুমেন্ট ও ট্রান্সক্রিপ্ট হেডারে দেখাবে।"
           />
           <FormInput
+            id="field-schoolCode"
+            label="বিদ্যালয় কোড (School Code)"
+            value={formData.schoolCode || ''}
+            onChange={(v) => handleChange('schoolCode', v)}
+            placeholder="যেমন: ৪৩৩২"
+            hint="অফিশিয়াল প্যাড ও সনদে প্রদর্শিত বিদ্যালয় কোড।"
+            mono
+          />
+          <FormInput
             id="field-eiin"
             label="EIIN নম্বর"
             value={formData.eiin}

@@ -15,12 +15,15 @@ import {
   RotateCcw,
   Save,
   Sliders,
+  Sparkles,
   Trash2,
   Type,
   Upload,
   X,
 } from 'lucide-react';
 import {
+  AutoPadDesignConfig,
+  DEFAULT_AUTO_PAD_CONFIG,
   DEFAULT_PAD_HEADER_FIELDS,
   DEFAULT_PAD_MARGINS,
   PadHeaderFieldsConfig,
@@ -43,7 +46,7 @@ interface PadSettingsPanelProps {
   compactLayout?: boolean;
 }
 
-type InspectorTab = 'upload' | 'margins' | 'header_boxes';
+type InspectorTab = 'auto_design' | 'upload' | 'margins' | 'header_boxes';
 
 const SAMPLE_CERT_TYPES: Array<{ id: CertificateType; label: string }> = [
   { id: 'current_student', label: 'প্রত্যয়ন' },
@@ -62,11 +65,12 @@ export default function PadSettingsPanel({
   const [settings, setSettings] = useState<SchoolSettings>(() =>
     initialSettings || settingsService.getSettings(),
   );
-  const [activeTab, setActiveTab] = useState<InspectorTab>(() =>
-    (initialSettings || settingsService.getSettings()).uploadedPadTemplateUrl
+  const [activeTab, setActiveTab] = useState<InspectorTab>(() => {
+    const init = initialSettings || settingsService.getSettings();
+    return init.activePadMode === 'uploaded' && init.uploadedPadTemplateUrl
       ? 'margins'
-      : 'upload',
-  );
+      : 'auto_design';
+  });
   const [sampleType, setSampleType] = useState<CertificateType>('current_student');
   const [showGuides, setShowGuides] = useState<boolean>(true);
   const [zoom, setZoom] = useState<number>(compactLayout ? 0.46 : 0.54);
@@ -94,11 +98,30 @@ export default function PadSettingsPanel({
     ...DEFAULT_PAD_HEADER_FIELDS,
     ...(settings.padHeaderFields || {}),
   };
-  const activeMode = previewMode
+  const autoPad: AutoPadDesignConfig = {
+    ...DEFAULT_AUTO_PAD_CONFIG,
+    ...(settings.autoPadConfig || {}),
+  };
+  const updateAutoPad = <K extends keyof AutoPadDesignConfig>(
+    key: K,
+    value: AutoPadDesignConfig[K],
+  ) => {
+    setSettings((prev) => ({
+      ...prev,
+      autoPadConfig: {
+        ...DEFAULT_AUTO_PAD_CONFIG,
+        ...(prev.autoPadConfig || {}),
+        [key]: value,
+      },
+    }));
+  };
+  const activeMode: 'auto' | 'uploaded' | 'preprinted' = previewMode
     ? previewMode === 'preprinted_pad'
       ? 'preprinted'
-      : 'uploaded'
-    : settings.activePadMode || (settings.uploadedPadTemplateUrl ? 'uploaded' : 'preprinted');
+      : settings.activePadMode === 'uploaded' && settings.uploadedPadTemplateUrl?.trim()
+        ? 'uploaded'
+        : 'auto'
+    : settings.activePadMode || 'auto';
   const hasUploadedPad = Boolean(settings.uploadedPadTemplateUrl?.trim());
 
   const processSelectedFile = async (file: File) => {
@@ -288,13 +311,17 @@ export default function PadSettingsPanel({
   const handleResetDefaults = () => {
     setSettings((prev) => ({
       ...prev,
+      autoPadConfig: {
+        ...DEFAULT_AUTO_PAD_CONFIG,
+        schoolCode: prev.autoPadConfig?.schoolCode || prev.schoolCode || '',
+      },
       padMargins: { ...DEFAULT_PAD_MARGINS },
       padHeaderFields: { ...DEFAULT_PAD_HEADER_FIELDS },
       padFontSize: 14,
       padLineHeight: 2.1,
       padSignatureGap: 2.5,
     }));
-    setAlertMsg({ type: 'success', text: 'মার্জিন ও সূত্র/তারিখ বক্স আদর্শ ডিফল্টে রিসেট করা হয়েছে। সংরক্ষণ করুন।' });
+    setAlertMsg({ type: 'success', text: 'অটো প্যাড, মার্জিন ও সূত্র/তারিখ বক্স আদর্শ ডিফল্টে রিসেট করা হয়েছে। সংরক্ষণ করুন।' });
   };
 
   const handleSave = () => {
@@ -412,32 +439,45 @@ export default function PadSettingsPanel({
               প্যাড ও মার্জিন ক্যালিব্রেশন
             </h2>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {hasUploadedPad
-                ? `সক্রিয় প্যাড: ${settings.uploadedPadFileName || 'অফিশিয়াল প্যাড'}`
-                : 'আপনার প্রতিষ্ঠানের PDF বা ছবির প্যাড আপলোড ও মার্জিন সেট করুন'}
+              {activeMode === 'auto'
+                ? 'সক্রিয় মোড: অটো-জেনারেটেড অফিশিয়াল প্যাড (সকল তথ্য ও মার্জিন কাস্টমাইজযোগ্য)'
+                : activeMode === 'uploaded' && hasUploadedPad
+                  ? `সক্রিয় প্যাড ফাইল: ${settings.uploadedPadFileName || 'অফিশিয়াল প্যাড'}`
+                  : 'সক্রিয় মোড: ছাপা প্যাড পেপার (ম্যানুয়াল)'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Show internal mode toggle only when opened standalone/modal (inline tab uses page top bar) */}
+          {/* 3-Way Pad Source Switcher: Auto | Uploaded | Pre-printed */}
           {!previewMode && (
             <div className="flex items-center bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] font-bold">
               <button
                 type="button"
+                onClick={() => setSettings((p) => ({ ...p, activePadMode: 'auto' }))}
+                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                  activeMode === 'auto'
+                    ? 'bg-[#0B5D3B] text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Sparkles size={12} /> অটো প্যাড
+              </button>
+              <button
+                type="button"
                 onClick={() => setSettings((p) => ({ ...p, activePadMode: 'uploaded' }))}
-                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
                   activeMode === 'uploaded'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Upload size={12} /> নিজস্ব প্যাড
+                <Upload size={12} /> আপলোড প্যাড
               </button>
               <button
                 type="button"
                 onClick={() => setSettings((p) => ({ ...p, activePadMode: 'preprinted' }))}
-                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
                   activeMode === 'preprinted'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -512,12 +552,13 @@ export default function PadSettingsPanel({
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
         {/* ─── LEFT INSPECTOR (5 Cols, Independent Scroll) ─── */}
         <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col min-h-0 bg-white dark:bg-slate-900">
-          {/* 3 Clean Inspector Tabs */}
-          <div className="p-2 border-b border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-1 bg-slate-50/70 dark:bg-slate-950/50 shrink-0">
+          {/* 4 Clean Inspector Tabs */}
+          <div className="p-2 border-b border-slate-100 dark:border-slate-800 grid grid-cols-4 gap-1 bg-slate-50/70 dark:bg-slate-950/50 shrink-0">
             {[
-              { id: 'upload' as const, label: compactLayout ? 'প্যাড ফাইল' : 'প্যাড ফাইল', shortLabel: 'প্যাড', icon: Upload },
-              { id: 'margins' as const, label: compactLayout ? 'মার্জিন' : 'মার্জিন ও ফন্ট', shortLabel: 'মার্জিন', icon: Sliders },
-              { id: 'header_boxes' as const, label: compactLayout ? 'সূত্র/তারিখ' : 'সূত্র ও তারিখ', shortLabel: 'সূত্র/তারিখ', icon: Calendar },
+              { id: 'auto_design' as const, label: 'অটো প্যাড তথ্য', shortLabel: 'অটো প্যাড', icon: Sparkles },
+              { id: 'margins' as const, label: 'মার্জিন ও ফন্ট', shortLabel: 'মার্জিন', icon: Sliders },
+              { id: 'header_boxes' as const, label: 'সূত্র ও তারিখ', shortLabel: 'সূত্র/তারিখ', icon: Calendar },
+              { id: 'upload' as const, label: 'প্যাড ফাইল', shortLabel: 'আপলোড', icon: Upload },
             ].map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -541,6 +582,333 @@ export default function PadSettingsPanel({
 
           {/* Scrollable Tab Content */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            {/* ═════ TAB 0: AUTO OFFICIAL PAD DESIGN & TEXT CUSTOMIZER ═════ */}
+            {activeTab === 'auto_design' && (
+              <div className="space-y-3.5">
+                {/* Auto vs Manual Ref/Date Fill Switch */}
+                <div className="p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/70 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-[11.5px] text-emerald-950 dark:text-emerald-200">
+                      সূত্র ও তারিখ পূরণ মোড (অটো / ম্যানুয়াল)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSettings((p) => ({ ...p, activePadMode: 'auto' }))}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-black cursor-pointer ${
+                        activeMode === 'auto'
+                          ? 'bg-[#0B5D3B] text-white'
+                          : 'bg-white dark:bg-slate-900 text-[#0B5D3B] border border-emerald-300'
+                      }`}
+                    >
+                      {activeMode === 'auto' ? '✓ অটো প্যাড সক্রিয়' : 'অটো প্যাড চালু করুন'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-emerald-200/80 dark:border-emerald-800">
+                    <button
+                      type="button"
+                      onClick={() => updateAutoPad('refDateFillMode', 'auto')}
+                      className={`py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition ${
+                        autoPad.refDateFillMode !== 'manual_blank'
+                          ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      অটো পূরণ (স্মারক ও তারিখ)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateAutoPad('refDateFillMode', 'manual_blank')}
+                      className={`py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition ${
+                        autoPad.refDateFillMode === 'manual_blank'
+                          ? 'bg-amber-600 text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      ম্যানুয়াল (ফাঁকা বক্স)
+                    </button>
+                  </div>
+                </div>
+
+                {/* Institution Title, Color & Font Size */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <span className="font-black text-[11.5px] text-slate-800 dark:text-slate-100 block">
+                    ১. প্রতিষ্ঠানের শিরোনাম ও রং
+                  </span>
+                  <input
+                    type="text"
+                    value={autoPad.titleText ?? ''}
+                    onChange={(e) => updateAutoPad('titleText', e.target.value)}
+                    placeholder={settings.schoolName || 'বরইতলী উচ্চ বিদ্যালয় (ফাঁকা রাখলে মূল সেটিংস থেকে নেবে)'}
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                  />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <span className="text-[10.5px] font-bold text-slate-500 block mb-1">শিরোনামের রং</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          value={autoPad.titleColor || '#0E5CAD'}
+                          onChange={(e) => updateAutoPad('titleColor', e.target.value)}
+                          className="w-8 h-8 rounded-lg border border-slate-300 cursor-pointer p-0.5 bg-white"
+                        />
+                        {[
+                          { label: 'নীল', hex: '#0E5CAD' },
+                          { label: 'সবুজ', hex: '#0B5D3B' },
+                          { label: 'কালো', hex: '#0F172A' },
+                        ].map((c) => (
+                          <button
+                            key={c.hex}
+                            type="button"
+                            onClick={() => updateAutoPad('titleColor', c.hex)}
+                            className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-bold cursor-pointer"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex justify-between text-[10.5px] font-bold text-slate-500 mb-1">
+                        <span>শিরোনাম ফন্ট</span>
+                        <span className="font-mono text-indigo-600">{autoPad.titleSizePx}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={34}
+                        step={1}
+                        value={autoPad.titleSizePx}
+                        onChange={(e) => updateAutoPad('titleSizePx', Number(e.target.value))}
+                        className="w-full accent-indigo-600 cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Address, School Code (4332), EIIN, Estd, Email, Mobile */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <span className="font-black text-[11.5px] text-slate-800 dark:text-slate-100 block">
+                    ২. ঠিকানা, বিদ্যালয় কোড, EIIN, ইমেইল ও মোবাইল
+                  </span>
+
+                  <div>
+                    <span className="text-[10.5px] font-bold text-slate-500 block mb-0.5">ঠিকানা লাইন (ডাকঘর, উপজেলা, জেলা)</span>
+                    <input
+                      type="text"
+                      value={autoPad.addressLine ?? ''}
+                      onChange={(e) => updateAutoPad('addressLine', e.target.value)}
+                      placeholder={settings.address || 'ডাকঘর: বরইতলী, উপজেলা: চকরিয়া, জেলা: কক্সবাজার।'}
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">বিদ্যালয় কোড</span>
+                      <input
+                        type="text"
+                        value={autoPad.schoolCode ?? settings.schoolCode ?? ''}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setSettings((prev) => ({
+                            ...prev,
+                            schoolCode: v,
+                            autoPadConfig: {
+                              ...DEFAULT_AUTO_PAD_CONFIG,
+                              ...(prev.autoPadConfig || {}),
+                              schoolCode: v,
+                            },
+                          }));
+                        }}
+                        placeholder="৪৩৩২"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">EIIN</span>
+                      <input
+                        type="text"
+                        value={autoPad.eiinText ?? ''}
+                        onChange={(e) => updateAutoPad('eiinText', e.target.value)}
+                        placeholder={settings.eiin || '106184'}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">স্থাপিত সাল</span>
+                      <input
+                        type="text"
+                        value={autoPad.estdText ?? ''}
+                        onChange={(e) => updateAutoPad('estdText', e.target.value)}
+                        placeholder={settings.estdYear || '১৯৬৯'}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">ইমেইল লাইন</span>
+                      <input
+                        type="text"
+                        value={autoPad.emailText ?? ''}
+                        onChange={(e) => updateAutoPad('emailText', e.target.value)}
+                        placeholder={settings.email || 'baraitalischool@gmail.com'}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">মোবাইল লাইন</span>
+                      <input
+                        type="text"
+                        value={autoPad.phoneText ?? ''}
+                        onChange={(e) => updateAutoPad('phoneText', e.target.value)}
+                        placeholder={settings.phone || '০১৮১৪-৩৩১৬৮৫'}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">সূত্র লেবেল</span>
+                      <input
+                        type="text"
+                        value={autoPad.refLabel}
+                        onChange={(e) => updateAutoPad('refLabel', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">তারিখ লেবেল</span>
+                      <input
+                        type="text"
+                        value={autoPad.dateLabel}
+                        onChange={(e) => updateAutoPad('dateLabel', e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Logo, Double Rule & Watermark Controls */}
+                <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                  <span className="font-black text-[11.5px] text-slate-800 dark:text-slate-100 block">
+                    ৩. লোগো, ডাবল লাইন ও জলছাপ নিয়ন্ত্রণ
+                  </span>
+
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoPad.showLogo}
+                        onChange={(e) => updateAutoPad('showLogo', e.target.checked)}
+                        className="accent-[#0B5D3B]"
+                      />
+                      <span>বাম পাশে লোগো</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoPad.showDateBoxes}
+                        onChange={(e) => updateAutoPad('showDateBoxes', e.target.checked)}
+                        className="accent-[#0B5D3B]"
+                      />
+                      <span>তারিখের ৩টি বক্স</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoPad.showDoubleRule}
+                        onChange={(e) => updateAutoPad('showDoubleRule', e.target.checked)}
+                        className="accent-[#0B5D3B]"
+                      />
+                      <span>ডাবল বর্ডার লাইন</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={autoPad.showWatermark}
+                        onChange={(e) => updateAutoPad('showWatermark', e.target.checked)}
+                        className="accent-[#0B5D3B]"
+                      />
+                      <span>মাঝখানে লোগো জলছাপ</span>
+                    </label>
+                  </div>
+
+                  {autoPad.showLogo && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                          <span>লোগো সাইজ</span>
+                          <span className="font-mono">{autoPad.logoSizeMm}mm</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={16}
+                          max={34}
+                          step={1}
+                          value={autoPad.logoSizeMm}
+                          onChange={(e) => updateAutoPad('logoSizeMm', Number(e.target.value))}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                          <span>লোগো বাম দূরত্ব</span>
+                          <span className="font-mono">{autoPad.logoLeftMm}mm</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={10}
+                          max={48}
+                          step={1}
+                          value={autoPad.logoLeftMm}
+                          onChange={(e) => updateAutoPad('logoLeftMm', Number(e.target.value))}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {autoPad.showWatermark && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                          <span>জলছাপ সাইজ</span>
+                          <span className="font-mono">{autoPad.watermarkSizeMm}mm</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={70}
+                          max={150}
+                          step={2}
+                          value={autoPad.watermarkSizeMm}
+                          onChange={(e) => updateAutoPad('watermarkSizeMm', Number(e.target.value))}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+                      <div>
+                        <div className="flex justify-between text-[10px] font-bold text-slate-500">
+                          <span>জলছাপ ঘনত্ব</span>
+                          <span className="font-mono">{Math.round(autoPad.watermarkOpacity * 100)}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0.03}
+                          max={0.18}
+                          step={0.01}
+                          value={autoPad.watermarkOpacity}
+                          onChange={(e) => updateAutoPad('watermarkOpacity', Number(e.target.value))}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* ═════ TAB 1: UPLOAD & ACTIVE PAD ═════ */}
             {activeTab === 'upload' && (
               <div className="space-y-4">
@@ -1123,6 +1491,8 @@ export default function PadSettingsPanel({
                   cert={sampleCert}
                   settings={settings}
                   canvasMode={activeMode === 'preprinted' ? 'preprinted_pad' : 'uploaded_pad'}
+                  mode={activeMode === 'auto' ? 'auto_pad' : 'full_pad'}
+                  fillMode={autoPad.refDateFillMode}
                   hideHeaderActions={true}
                 />
 

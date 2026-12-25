@@ -102,6 +102,8 @@ export interface RankResultSettingsPopoverProps {
   onDocLangChange: (l: RankDocLang) => void;
   printMode: RankPrintPaperMode;
   onPrintModeChange: (m: RankPrintPaperMode) => void;
+  padFillMode?: 'auto' | 'manual_blank';
+  onPadFillModeChange?: (f: 'auto' | 'manual_blank') => void;
   printOrientation: RankPrintOrientation;
   onPrintOrientationChange: (o: RankPrintOrientation) => void;
   officeCopyMode: boolean;
@@ -161,6 +163,8 @@ export function RankResultSettingsPopover({
   onDocLangChange,
   printMode,
   onPrintModeChange,
+  padFillMode = 'auto',
+  onPadFillModeChange,
   printOrientation,
   onPrintOrientationChange,
   officeCopyMode,
@@ -860,30 +864,68 @@ export function RankResultSettingsPopover({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                    <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
+                      <button
+                        type="button"
+                        onClick={() => onPrintModeChange('auto_pad')}
+                        className={`h-8 rounded-lg text-[10.5px] font-bold cursor-pointer ${
+                          printMode === 'auto_pad'
+                            ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
+                            : 'text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        অটো প্যাড
+                      </button>
                       <button
                         type="button"
                         onClick={() => onPrintModeChange('standard')}
-                        className={`h-8 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        className={`h-8 rounded-lg text-[10.5px] font-bold cursor-pointer ${
                           printMode === 'standard'
                             ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        স্ট্যান্ডার্ড A4
+                        সাধারণ A4
                       </button>
                       <button
                         type="button"
                         onClick={() => onPrintModeChange('preprinted_pad')}
-                        className={`h-8 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        className={`h-8 rounded-lg text-[10.5px] font-bold cursor-pointer ${
                           printMode === 'preprinted_pad'
                             ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
                             : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
-                        প্রি-প্রিন্টেড প্যাড
+                        ছাপা প্যাড
                       </button>
                     </div>
+
+                    {printMode === 'auto_pad' && onPadFillModeChange && (
+                      <div className="grid grid-cols-2 gap-1 bg-emerald-50/70 dark:bg-emerald-950/35 p-0.5 rounded-xl border border-emerald-200/80 dark:border-emerald-800">
+                        <button
+                          type="button"
+                          onClick={() => onPadFillModeChange('auto')}
+                          className={`h-7.5 rounded-lg text-[10.5px] font-extrabold cursor-pointer ${
+                            padFillMode === 'auto'
+                              ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          সূত্র/তারিখ: অটো
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onPadFillModeChange('manual_blank')}
+                          className={`h-7.5 rounded-lg text-[10.5px] font-extrabold cursor-pointer ${
+                            padFillMode === 'manual_blank'
+                              ? 'bg-amber-600 text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          ফাঁকা বক্স (ম্যানুয়াল)
+                        </button>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-800">
                       <button

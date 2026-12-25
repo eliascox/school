@@ -1,4 +1,11 @@
 import { toBanglaDigits, toEnglishDigits } from '@/lib/certificateEngine';
+import {
+  AutoPadDesignConfig,
+  DEFAULT_AUTO_PAD_CONFIG,
+  DEFAULT_PAD_HEADER_FIELDS,
+  PadHeaderFieldsConfig,
+  SchoolSettings,
+} from '@/services/settingsService';
 
 export interface ParsedPadDateBoxes {
   day: string;
@@ -276,4 +283,200 @@ export function buildPadHeaderPrintHtml(
     .join('');
 
   return `<div class="pad-header-boxes-overlay" style="position:absolute;inset:0;pointer-events:none;z-index:18;">${refBlock}${dateCells}</div>`;
+}
+
+export type EffectivePadSource = 'auto' | 'uploaded' | 'preprinted';
+
+export function getMergedAutoPadConfig(settings?: SchoolSettings | null): AutoPadDesignConfig {
+  return {
+    ...DEFAULT_AUTO_PAD_CONFIG,
+    ...(settings?.autoPadConfig || {}),
+  };
+}
+
+/**
+ * Resolves which pad source should render on an A4 sheet:
+ * - Explicit `'preprinted'` -> `'preprinted'` (blank header/watermark for physical pad paper)
+ * - Explicit `'auto'` -> `'auto'` (vector-generated institutional letterhead)
+ * - `'uploaded'` with valid `uploadedPadTemplateUrl` -> `'uploaded'`
+ * - Fallback when no image/PDF pad is uploaded -> `'auto'` (never shows broken/missing pad banner!)
+ */
+export function resolveEffectivePadSource(
+  settings?: SchoolSettings | null,
+  overrideMode?: 'auto_pad' | 'full_pad' | 'preprinted' | 'blank_pad',
+  hasValidUploadedImage?: boolean,
+): EffectivePadSource {
+  if (overrideMode === 'preprinted') return 'preprinted';
+  if (overrideMode === 'auto_pad') return 'auto';
+  const uploadedReady =
+    hasValidUploadedImage !== undefined
+      ? hasValidUploadedImage
+      : Boolean(settings?.uploadedPadTemplateUrl?.trim());
+
+  const pref = settings?.activePadMode;
+  if (pref === 'preprinted' && overrideMode !== 'blank_pad' && overrideMode !== 'full_pad') {
+    return 'preprinted';
+  }
+  if (pref === 'auto') {
+    return 'auto';
+  }
+  if (pref === 'uploaded' && uploadedReady) {
+    return 'uploaded';
+  }
+  return uploadedReady ? 'uploaded' : 'auto';
+}
+
+export interface ResolvedAutoPadStrings {
+  title: string;
+  addressLine: string;
+  codeLine: string;
+  emailLine: string;
+  phoneLine: string;
+  refLabel: string;
+  dateLabel: string;
+}
+
+export function resolveAutoPadStrings(
+  settings?: SchoolSettings | null,
+  fallbackSchoolName = 'বরইতলী উচ্চ বিদ্যালয়',
+): ResolvedAutoPadStrings {
+  const cfg = getMergedAutoPadConfig(settings);
+  const title =
+    cfg.titleText?.trim() ||
+    settings?.schoolName?.trim() ||
+    fallbackSchoolName;
+
+  const rawAddr = cfg.addressLine?.trim() || settings?.address?.trim() || '';
+  const addressLine = rawAddr;
+
+  const codeRaw = cfg.schoolCode?.trim() || settings?.schoolCode?.trim() || '';
+  const eiinRaw = cfg.eiinText?.trim() || settings?.eiin?.trim() || '';
+  const estdRaw = cfg.estdText?.trim() || settings?.estdYear?.trim() || '';
+
+  const codeParts: string[] = [];
+  if (codeRaw) {
+    codeParts.push(
+      codeRaw.includes('কোড') ? codeRaw : `বিদ্যালয় কোড: ${toBanglaDigits(codeRaw)}`,
+    );
+  }
+  if (eiinRaw) {
+    codeParts.push(
+      /eiin/i.test(eiinRaw) ? eiinRaw : `EIIN:${toEnglishDigits(eiinRaw)}`,
+    );
+  }
+  if (estdRaw) {
+    const cleanEstd = toBanglaDigits(estdRaw);
+    codeParts.push(
+      cleanEstd.includes('স্থাপিত')
+        ? cleanEstd
+        : `স্থাপিত: ${cleanEstd}${cleanEstd.includes('খ্রি') ? '' : ' খ্রি:'}`,
+    );
+  }
+
+  const emailRaw = cfg.emailText?.trim() || settings?.email?.trim() || '';
+  const emailLine = emailRaw
+    ? /^e-?mail/i.test(emailRaw) || emailRaw.includes('ইমেইল')
+      ? emailRaw
+      : `E-mail: ${emailRaw}`
+    : '';
+
+  const phoneRaw = cfg.phoneText?.trim() || settings?.phone?.trim() || '';
+  const phoneLine = phoneRaw
+    ? phoneRaw.includes('মোবাইল') || /phone|mobile/i.test(phoneRaw)
+      ? phoneRaw
+      : `মোবাইল: ${toBanglaDigits(phoneRaw)}`
+    : '';
+
+  return {
+    title,
+    addressLine,
+    codeLine: codeParts.join(', '),
+    emailLine,
+    phoneLine,
+    refLabel: cfg.refLabel?.trim() || 'সূত্র:',
+    dateLabel: cfg.dateLabel?.trim() || 'তারিখ:',
+  };
+}
+
+/**
+ * Generates pure HTML string for the vector Auto Official Pad background (header + double rule +
+ * সূত্র: + তারিখ: 3 rounded boxes + centered watermark) for popup print windows.
+ */
+export function buildAutoPadBackgroundPrintHtml(
+  settings?: SchoolSettings | null,
+  headerConfig?: PadHeaderFieldsConfig,
+  safeLogoSrc = '',
+  fallbackSchoolName = 'বরইতলী উচ্চ বিদ্যালয়',
+): string {
+  const cfg = getMergedAutoPadConfig(settings);
+  const hf = { ...DEFAULT_PAD_HEADER_FIELDS, ...(headerConfig || settings?.padHeaderFields || {}) };
+  const text = resolveAutoPadStrings(settings, fallbackSchoolName);
+
+  const dayLeftMm = hf.dateLeftMm;
+  const monthLeftMm = dayLeftMm + hf.dayWidthMm + hf.boxGapMm;
+  const yearLeftMm = monthLeftMm + hf.monthWidthMm + hf.boxGapMm;
+  const ruleTopMm = Math.max(32, +(hf.dateTopMm - 2.6).toFixed(1));
+  const labelTopMm = hf.dateTopMm;
+  const refLabelLeftMm = Math.max(8, +(hf.refLeftMm - 15).toFixed(1));
+  const dateLabelLeftMm = Math.max(80, +(hf.dateLeftMm - 15.5).toFixed(1));
+
+  const logoHtml =
+    cfg.showLogo && safeLogoSrc
+      ? `<img src="${safeLogoSrc}" alt="" style="position:absolute;top:${cfg.logoTopMm}mm;left:${cfg.logoLeftMm}mm;width:${cfg.logoSizeMm}mm;height:${cfg.logoSizeMm}mm;object-fit:contain;" />`
+      : '';
+
+  const linesHtml = [
+    text.addressLine,
+    text.codeLine,
+    text.emailLine,
+    text.phoneLine,
+  ]
+    .filter(Boolean)
+    .map(
+      (line) =>
+        `<div style="font-size:12.5px;font-weight:600;color:#0f172a;line-height:1.38;">${escapePrintHtml(line)}</div>`,
+    )
+    .join('');
+
+  const ruleInset = cfg.ruleFullBleed ? '0mm' : '12mm';
+  const doubleRuleHtml = cfg.showDoubleRule
+    ? `<div style="position:absolute;top:${ruleTopMm}mm;left:${ruleInset};right:${ruleInset};height:3.2px;border-top:1.5px solid #0f172a;border-bottom:1px solid #0f172a;"></div>`
+    : '';
+
+  const refLabelHtml =
+    hf.placement !== 'hide_ref_date'
+      ? `<div style="position:absolute;top:${labelTopMm}mm;left:${refLabelLeftMm}mm;height:${hf.boxHeightMm}mm;display:flex;align-items:center;font-size:13px;font-weight:700;color:#0f172a;">${escapePrintHtml(text.refLabel)}</div>`
+      : '';
+
+  const dateBoxesHtml =
+    hf.placement !== 'hide_ref_date' && cfg.showDateBoxes
+      ? `<div style="position:absolute;top:${labelTopMm}mm;left:${dateLabelLeftMm}mm;height:${hf.boxHeightMm}mm;display:flex;align-items:center;font-size:13px;font-weight:700;color:#0f172a;">${escapePrintHtml(text.dateLabel)}</div>` +
+        [
+          { left: dayLeftMm, width: hf.dayWidthMm },
+          { left: monthLeftMm, width: hf.monthWidthMm },
+          { left: yearLeftMm, width: hf.yearWidthMm },
+        ]
+          .map(
+            (b) =>
+              `<div style="position:absolute;top:${hf.dateTopMm}mm;left:${b.left}mm;width:${b.width}mm;height:${hf.boxHeightMm}mm;border:1.15px solid #1e293b;border-radius:2.5px;background:transparent;"></div>`,
+          )
+          .join('')
+      : '';
+
+  const watermarkHtml =
+    cfg.showWatermark && safeLogoSrc
+      ? `<div style="position:absolute;top:54%;left:50%;transform:translate(-50%,-50%);width:${cfg.watermarkSizeMm}mm;height:${cfg.watermarkSizeMm}mm;opacity:${cfg.watermarkOpacity};pointer-events:none;z-index:1;"><img src="${safeLogoSrc}" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`
+      : '';
+
+  return `<div class="auto-official-pad-bg" style="position:absolute;inset:0;pointer-events:none;z-index:1;font-family:'BanglaNumerals','Hind Siliguri','Noto Sans Bengali',serif;">
+    ${logoHtml}
+    <div style="position:absolute;top:8.5mm;left:18mm;right:18mm;text-align:center;">
+      <div style="font-size:${cfg.titleSizePx}px;font-weight:900;color:${escapePrintHtml(cfg.titleColor)};line-height:1.18;letter-spacing:-0.01em;">${escapePrintHtml(text.title)}</div>
+      <div style="margin-top:2px;">${linesHtml}</div>
+    </div>
+    ${doubleRuleHtml}
+    ${refLabelHtml}
+    ${dateBoxesHtml}
+    ${watermarkHtml}
+  </div>`;
 }

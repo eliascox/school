@@ -14,7 +14,7 @@ import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import type { EvaluatedRankStudent } from '@/lib/rankResultUtils';
 
 export type RankMainTab = 'class_rank' | 'school_champions';
-export type RankPrintPaperMode = 'standard' | 'preprinted_pad';
+export type RankPrintPaperMode = 'standard' | 'auto_pad' | 'preprinted_pad';
 export type RankPrintOrientation = 'portrait' | 'landscape';
 export type RankGradeId = '6th' | '7th' | '8th' | '9th' | '10th';
 export type RankGroupBn = 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা';

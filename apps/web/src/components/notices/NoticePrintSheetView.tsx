@@ -39,6 +39,9 @@ export default function NoticePrintSheetView({
   onPrint,
 }: NoticePrintSheetViewProps) {
   const padTopIn = schoolSettings?.padMargins?.top ?? 2.4;
+  const [fillMode, setFillMode] = React.useState<'auto' | 'manual_blank'>(() =>
+    schoolSettings?.autoPadConfig?.refDateFillMode === 'manual_blank' ? 'manual_blank' : 'auto',
+  );
 
   return (
     <div className="space-y-5">
@@ -63,7 +66,7 @@ export default function NoticePrintSheetView({
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <School size={13} /> ফুল হেডারসহ
+                <School size={13} /> অটো অফিশিয়াল প্যাড
               </button>
               <button
                 type="button"
@@ -73,9 +76,34 @@ export default function NoticePrintSheetView({
                     ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-2xs font-black'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
-                title={`বিদ্যালয়ের নিজস্ব প্যাডে প্রিন্ট (উপরে ${padTopIn}" মার্জিন ও সূত্র/তারিখ বক্স)`}
+                title={`ছাপা প্যাড কাগজে প্রিন্ট (উপরে ${padTopIn}" মার্জিন, হেডার ফাঁকা)`}
               >
-                <FileText size={13} /> প্যাডে প্রিন্ট ({padTopIn}&quot;)
+                <FileText size={13} /> ছাপা প্যাড ({padTopIn}&quot;)
+              </button>
+            </div>
+
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() => setFillMode('auto')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  fillMode === 'auto'
+                    ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 font-black shadow-2xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                সূত্র/তারিখ: অটো
+              </button>
+              <button
+                type="button"
+                onClick={() => setFillMode('manual_blank')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  fillMode === 'manual_blank'
+                    ? 'bg-white dark:bg-slate-900 text-amber-700 dark:text-amber-300 font-black shadow-2xs'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                ফাঁকা বক্স (ম্যানুয়াল)
               </button>
             </div>
 
@@ -149,6 +177,8 @@ export default function NoticePrintSheetView({
           <SchoolPadWrapper
             settings={schoolSettings}
             mode={printMode === 'pad' ? 'preprinted' : 'full_pad'}
+            fillMode={fillMode}
+            showWatermark={showWatermark}
             refNo={notice.refNo ? `স্মারক নং: ${notice.refNo}` : undefined}
             date={printMode === 'pad' ? notice.publishedAt : formatNoticeDate(notice.publishedAt)}
             dateLang="bn"
