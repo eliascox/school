@@ -1,472 +1,841 @@
 'use client';
 
-import React, { useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useState } from 'react';
 import {
+  ArrowRight,
   Award,
   Bell,
-  BookOpen,
+  CalendarCheck2,
   CalendarDays,
   CheckCircle2,
-  ExternalLink,
-  GraduationCap,
-  Home,
-  Lock,
-  LogOut,
-  ShieldCheck,
-  User,
+  Wallet,
 } from 'lucide-react';
 import { buildApiUrl } from '@/lib/apiOrigin';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
+import { useSyncedAppLanguage } from '@/lib/useSyncedAppLanguage';
+import { type AppLanguage, languageService } from '@/services/languageService';
 import { studentService } from '@/services/studentService';
 import { examService } from '@/services/examService';
 import { noticeService } from '@/services/noticeService';
 import { settingsService } from '@/services/settingsService';
+import { financeService } from '@/services/financeService';
+import { routineService } from '@/services/routineService';
+import { certificateService } from '@/services/certificateService';
+import { resultService } from '@/services/resultService';
 import { getStoredExamRoutine } from '@/lib/examRoutineUtils';
+import { computeUnifiedMeritRanking } from '@/lib/meritRankingUtils';
+import { getStudentReligion } from '@/lib/religionUtils';
 import {
-  type PortalStudentProfile,
+  type PortalCertificateItem,
+  type PortalDashboardPayload,
+  type PortalExamResultSummary,
+  type PortalSchoolInfo,
+  type RawAttendanceStorageEntry,
+  buildStudentAttendanceReport,
+  sanitizeCertificateForPortal,
+  sanitizeClassRoutineForPortal,
+  sanitizeFeeSummaryForPortal,
   sanitizeStudentForPortal,
   toAsciiClean,
   verifyStudentPortalPasscode,
 } from '@/lib/studentPortalUtils';
+import { StudentPortalLoginCard } from '@/components/student-portal/StudentPortalLoginCard';
+import {
+  StudentPortalHeader,
+  type StudentPortalTabKey,
+} from '@/components/student-portal/StudentPortalHeader';
+import { StudentAttendanceTab } from '@/components/student-portal/StudentAttendanceTab';
+import { StudentResultsTab } from '@/components/student-portal/StudentResultsTab';
+import { StudentFeesTab } from '@/components/student-portal/StudentFeesTab';
+import {
+  StudentNoticesTab,
+  StudentProfileCertsTab,
+  StudentRoutineTab,
+} from '@/components/student-portal/StudentInfoTabs';
 
-const GRADES = [
-  { id: '6th', labelBn: '৬ষ্ঠ শ্রেণি' },
-  { id: '7th', labelBn: '৭ম শ্রেণি' },
-  { id: '8th', labelBn: '৮ম শ্রেণি' },
-  { id: '9th', labelBn: '৯ম শ্রেণি' },
-  { id: '10th', labelBn: '১০ম শ্রেণি' },
-];
+const PORTAL_SESSION_KEY = 'sms_student_portal_session_v1';
 
-type PortalTab = 'profile' | 'exams' | 'routine' | 'notices';
+function collectLocalAttendanceEntries(grade: string): RawAttendanceStorageEntry[] {
+  if (typeof window === 'undefined') return [];
+  const entries: RawAttendanceStorageEntry[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('sms_attendance_')) continue;
+      if (!k.includes(`_${grade}-`) && !k.includes(`_${grade}_`)) continue;
+      const raw = localStorage.getItem(k);
+      if (!raw || !raw.trim().startsWith('[')) continue;
+      entries.push({
+        storageKey: k,
+        value: raw,
+      });
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return entries;
+}
+
+function buildOfflineDashboardPayload(
+  localMatch: ReturnType<typeof studentService.getStudentsByFilter>[number],
+): PortalDashboardPayload {
+  const localSettings = settingsService.getSettings();
+  const school: PortalSchoolInfo = {
+    schoolName: localSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
+    schoolNameEn: localSettings.schoolNameEn || 'Baraitali High School',
+    eiin: localSettings.eiin || '106184',
+    address: localSettings.address || '',
+    logoUrl: localSettings.schoolLogo || '',
+  };
+
+  const student = sanitizeStudentForPortal(localMatch as unknown as Record<string, unknown>);
+  const grade = localMatch.grade || '6th';
+  const section = String(localMatch.section || localMatch.branch || 'A').trim().toUpperCase();
+  const isUpper = grade === '9th' || grade === '10th';
+  const groupBn = isUpper ? String(localMatch.group || 'বিজ্ঞান') : 'সাধারণ';
+  const canonicalBranch = isUpper
+    ? groupBn.includes('মানবিক')
+      ? 'Humanities'
+      : groupBn.includes('ব্যবস')
+        ? 'Commerce'
+        : 'Science'
+    : section;
+
+  const attendance = buildStudentAttendanceReport(
+    collectLocalAttendanceEntries(grade),
+    {
+      id: localMatch.id,
+      roll: localMatch.roll,
+      grade,
+      section,
+      group: groupBn,
+    },
+    { fallbackPct: student.attendancePct },
+  );
+  if (attendance.attendancePct !== null) {
+    student.attendancePct = attendance.attendancePct;
+  }
+
+  const publishedExams = examService
+    .getExams()
+    .filter((ex) => examService.isExamResultPublished(ex.id));
+
+  const cohort = studentService.getStudentsByFilter(
+    grade,
+    isUpper ? undefined : section,
+    isUpper ? groupBn : undefined,
+  );
+  const scopeSelector = { grade, branchOrSection: canonicalBranch, group: groupBn };
+
+  const examResults: PortalExamResultSummary[] = publishedExams.map((ex) => {
+    const showOnlineMarksheet = Boolean(ex.showOnlineMarksheet);
+    const maxFail = examService.getExamPublishMaxFailCount(ex.title || ex.id, scopeSelector);
+    const specialIds = examService.getSpecialConsideredIds(
+      ex.title || ex.id,
+      grade,
+      canonicalBranch,
+      groupBn,
+    );
+
+    const evals = cohort.map((st) => {
+      const res = resultService.calculateStudentResult({
+        examId: ex.title || ex.id,
+        student: {
+          id: st.id,
+          roll: st.roll,
+          name: st.name,
+          group: groupBn,
+          optionalSubject: st.optionalSubject,
+          religion: getStudentReligion(st),
+        },
+        grade,
+        branch: canonicalBranch,
+        group: groupBn,
+      });
+      return { st, res };
+    });
+
+    const hasMissing = evals.some((e) => Boolean(e.res?.hasMissingMarks));
+    const targetEval = evals.find((e) => e.st.id === localMatch.id)?.res;
+    if (hasMissing || !targetEval) {
+      return {
+        examId: ex.id,
+        examTitle: ex.title,
+        date: ex.date,
+        isPublished: false,
+        isWithheld: true,
+        showMarksheet: false,
+        isPassed: false,
+        failedCount: 0,
+        totalObtained: 0,
+        totalFull: 0,
+        percentage: 0,
+        gpa: 0,
+        gpaWithout4th: 0,
+        letterGrade: '-',
+        meritPosition: null,
+        totalCohort: cohort.length,
+        meritTier: 'withheld',
+      };
+    }
+
+    const ranked = computeUnifiedMeritRanking(
+      evals.map(({ st, res }) => ({
+        id: st.id,
+        roll: st.roll,
+        hasFailed: res ? !res.isPassed : true,
+        failedCount: res?.failedCount ?? 0,
+        finalGPA: res?.gpa ?? 0,
+        gpaWithout4th: res?.gpaWithout4th ?? 0,
+        totalObtained: res?.totalObtainedMarks ?? 0,
+        totalFull: res?.totalFullMarks ?? 0,
+        obtainedPercentage: res?.obtainedPercentage ?? 0,
+      })),
+      { publishMaxFailCount: maxFail, specialConsideredIds: specialIds },
+    );
+
+    const tier = ranked.tierById.get(localMatch.id) ?? 'withheld';
+    const isWithheld = tier === 'withheld';
+    const meritPos = isWithheld ? null : ranked.meritById.get(localMatch.id) ?? null;
+
+    const subjectRows = Object.values(targetEval.subjectMarks || {}).map((s) => ({
+      code: String(s.subjectCode || ''),
+      subjectName: String(s.subjectName || ''),
+      fullMarks: Number(s.fullMarks) || 100,
+      cq: s.cqStatus === 'A' ? 'A' : s.cq ?? '-',
+      mcq: s.mcqStatus === 'A' ? 'A' : s.mcq ?? '-',
+      practical: s.practicalStatus === 'A' ? 'A' : s.practical ?? '-',
+      total: Number(s.totalMarks) || 0,
+      grade: String(s.letterGrade || 'F'),
+      point: Number(s.gradePoint) || 0,
+      isOptional: Boolean(s.isOptional),
+      isAbsent: Boolean(s.hasAbsent),
+    }));
+
+    return {
+      examId: ex.id,
+      examTitle: ex.title,
+      date: ex.date,
+      isPublished: true,
+      isWithheld,
+      showMarksheet: !isWithheld && showOnlineMarksheet,
+      isPassed: isWithheld ? false : targetEval.isPassed,
+      failedCount: isWithheld ? 0 : targetEval.failedCount,
+      totalObtained: isWithheld ? 0 : targetEval.totalObtainedMarks,
+      totalFull: isWithheld ? 0 : targetEval.totalFullMarks,
+      percentage: isWithheld
+        ? 0
+        : Math.round(
+            (targetEval.obtainedPercentage ??
+              (targetEval.totalFullMarks > 0
+                ? (targetEval.totalObtainedMarks / targetEval.totalFullMarks) * 100
+                : 0)) * 10,
+          ) / 10,
+      gpa: isWithheld ? 0 : targetEval.gpa,
+      gpaWithout4th: isWithheld ? 0 : targetEval.gpaWithout4th,
+      letterGrade: isWithheld ? '-' : targetEval.letterGrade,
+      meritPosition: meritPos,
+      totalCohort: cohort.length,
+      meritTier: tier,
+      ...(!isWithheld && showOnlineMarksheet ? { subjects: subjectRows } : {}),
+    };
+  });
+
+  const invoices = financeService.getInvoices({ studentId: localMatch.id }) as unknown as Array<Record<string, unknown>>;
+  const payments = financeService
+    .getPaymentHistory()
+    .filter((p) => p.studentId === localMatch.id) as unknown as Array<Record<string, unknown>>;
+  const fees = sanitizeFeeSummaryForPortal(invoices, [], payments, localMatch.id);
+
+  const classRoutine = sanitizeClassRoutineForPortal(
+    routineService.getRoutines() as unknown as Array<Record<string, unknown>>,
+    grade,
+    section,
+    groupBn,
+  );
+
+  const examRoutine = getStoredExamRoutine(
+    publishedExams[0]?.title || 'বার্ষিক পরীক্ষা ২০২৬',
+    grade,
+  ).map((r) => ({
+    id: r.id,
+    subjectName: r.subjectName,
+    examDate: r.examDate,
+    dayLabelBn: r.dayLabelBn,
+    startTime: r.startTime,
+    endTime: r.endTime,
+  }));
+
+  const notices = noticeService
+    .getNotices()
+    .slice(0, 12)
+    .map((n) => ({
+      id: n.id,
+      title: n.title,
+      date: n.publishedAt,
+      category: n.category || 'সাধারণ',
+      body: n.content || '',
+    }));
+
+  const certificates: PortalCertificateItem[] = certificateService
+    .getCertificatesByStudentId(localMatch.id)
+    .map((c) => sanitizeCertificateForPortal(c as unknown as Record<string, unknown>, localMatch.id))
+    .filter((c): c is PortalCertificateItem => c !== null);
+
+  return {
+    school,
+    student,
+    attendance,
+    examResults,
+    fees,
+    classRoutine,
+    examRoutine,
+    notices,
+    certificates,
+    fetchedAt: new Date().toISOString(),
+  };
+}
 
 export default function StudentGuardianPortalPage() {
+  const [lang, setLang] = useSyncedAppLanguage();
+  const isEn = lang === 'en';
+  const fmtNum = (val: number | string) => (isEn ? String(val) : toBanglaDigits(val));
+
   const [grade, setGrade] = useState('6th');
   const [group, setGroup] = useState('বিজ্ঞান');
   const [roll, setRoll] = useState('');
   const [passcode, setPasscode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [activeTab, setActiveTab] = useState<StudentPortalTabKey>('overview');
 
-  const [activeTab, setActiveTab] = useState<PortalTab>('profile');
-  const [schoolInfo, setSchoolInfo] = useState({
+  const [defaultSchool, setDefaultSchool] = useState<PortalSchoolInfo>({
     schoolName: 'বরইতলী উচ্চ বিদ্যালয়',
+    schoolNameEn: 'Baraitali High School',
     eiin: '106184',
     address: '',
+    logoUrl: '',
   });
-  const [student, setStudent] = useState<PortalStudentProfile | null>(null);
-  const [publishedExams, setPublishedExams] = useState<
-    Array<{ id: string; title: string; date: string }>
-  >([]);
-  const [notices, setNotices] = useState<
-    Array<{ id: string; title: string; date: string; category: string }>
-  >([]);
+  const [payload, setPayload] = useState<PortalDashboardPayload | null>(null);
+  const [lastCredentials, setLastCredentials] = useState<{
+    grade: string;
+    group: string;
+    roll: string;
+    passcode: string;
+  } | null>(null);
 
-  const isUpper = grade === '9th' || grade === '10th';
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
-    if (!roll.trim() || passcode.trim().length < 4) {
-      setErrorMsg('রোল নম্বর এবং নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ) দিন।');
-      return;
+  // Hydrate school branding & optional tab-scoped sessionStorage state
+  useEffect(() => {
+    try {
+      const s = settingsService.getSettings();
+      setDefaultSchool({
+        schoolName: s.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
+        schoolNameEn: s.schoolNameEn || 'Baraitali High School',
+        eiin: s.eiin || '106184',
+        address: s.address || '',
+        logoUrl: s.schoolLogo || '',
+      });
+    } catch {
+      // Keep default branding
     }
+    try {
+      const cached = sessionStorage.getItem(PORTAL_SESSION_KEY);
+      if (cached) {
+        const parsed = JSON.parse(cached) as PortalDashboardPayload;
+        if (parsed && parsed.student && parsed.student.id) {
+          setPayload(parsed);
+        }
+      }
+    } catch {
+      // Ignore corrupt sessionStorage
+    }
+  }, []);
 
-    setLoading(true);
+  const handleToggleLang = (next: AppLanguage) => {
+    setLang(next);
+    languageService.setLanguage(next);
+  };
+
+  const performLoginFetch = async (
+    creds: { grade: string; group: string; roll: string; passcode: string },
+    isRefresh = false,
+  ) => {
+    const isUpper = creds.grade === '9th' || creds.grade === '10th';
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    setErrorMsg('');
+
     try {
       const res = await fetch(buildApiUrl('/api/public/student-portal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          grade,
-          roll: roll.trim(),
-          group: isUpper ? group : 'সাধারণ',
-          passcode: passcode.trim(),
+          grade: creds.grade,
+          roll: creds.roll.trim(),
+          group: isUpper ? creds.group : 'সাধারণ',
+          passcode: creds.passcode.trim(),
         }),
       });
 
       if (res.status !== 503) {
-        const data = (await res.json()) as {
+        const data = (await res.json()) as Partial<PortalDashboardPayload> & {
           success?: boolean;
           error?: string;
-          school?: { schoolName: string; eiin: string; address: string };
-          student?: PortalStudentProfile;
-          publishedExams?: Array<{ id: string; title: string; date: string }>;
-          notices?: Array<{ id: string; title: string; date: string; category: string }>;
         };
         if (!res.ok || !data.success || !data.student) {
-          setErrorMsg(data.error || 'তথ্য মেলেনি। আবার যাচাই করুন।');
+          setErrorMsg(
+            data.error ||
+              (isEn
+                ? 'Information did not match. Please verify your details.'
+                : 'তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।'),
+          );
           return;
         }
-        if (data.school) setSchoolInfo(data.school);
-        setStudent(data.student);
-        setPublishedExams(data.publishedExams || []);
-        setNotices(data.notices || []);
-        setActiveTab('profile');
+
+        const localExamRoutine = getStoredExamRoutine(
+          data.examResults?.[0]?.examTitle || 'বার্ষিক পরীক্ষা ২০২৬',
+          data.student.grade,
+        ).map((r) => ({
+          id: r.id,
+          subjectName: r.subjectName,
+          examDate: r.examDate,
+          dayLabelBn: r.dayLabelBn,
+          startTime: r.startTime,
+          endTime: r.endTime,
+        }));
+
+        const nextPayload: PortalDashboardPayload = {
+          school: data.school || defaultSchool,
+          student: data.student,
+          attendance: data.attendance || {
+            totalDays: 0,
+            presentDays: 0,
+            absentDays: 0,
+            leaveDays: 0,
+            attendancePct: data.student.attendancePct ?? null,
+            monthlyBreakdown: [],
+            recentDays: [],
+          },
+          examResults: data.examResults || [],
+          fees: data.fees || {
+            totalBilled: 0,
+            totalPaid: 0,
+            totalDue: 0,
+            pendingCount: 0,
+            invoices: [],
+            recentPayments: [],
+          },
+          classRoutine: data.classRoutine || [],
+          examRoutine:
+            data.examRoutine && data.examRoutine.length > 0 ? data.examRoutine : localExamRoutine,
+          notices: data.notices || [],
+          certificates: data.certificates || [],
+          fetchedAt: data.fetchedAt || new Date().toISOString(),
+        };
+
+        setPayload(nextPayload);
+        setLastCredentials(creds);
+        if (!isRefresh) setActiveTab('overview');
+        try {
+          sessionStorage.setItem(PORTAL_SESSION_KEY, JSON.stringify(nextPayload));
+        } catch {
+          // Ignore quota errors
+        }
         return;
       }
 
-      // Offline / Local dev fallback when server service role key is absent in .env.local
-      const rollNorm = toAsciiClean(roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
+      // Offline / local dev fallback when server service role key is absent
+      const rollNorm = toAsciiClean(creds.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
       const candidates = studentService.getStudentsByFilter(
-        grade,
+        creds.grade,
         undefined,
-        isUpper ? group : undefined,
+        isUpper ? creds.group : undefined,
       );
       const localMatch = candidates.find(
         (s) => (toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0') === rollNorm,
       );
-
       if (!localMatch) {
-        setErrorMsg('তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।');
+        setErrorMsg(
+          isEn
+            ? 'Information did not match. Please verify class, roll & mobile.'
+            : 'তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
+        );
         return;
       }
 
       const check = verifyStudentPortalPasscode(
         localMatch as unknown as Record<string, unknown>,
-        passcode,
+        creds.passcode,
       );
       if (!check.verified) {
         setErrorMsg(
           check.reason === 'no_verifier_on_record'
-            ? 'এই শিক্ষার্থীর প্রোফাইলে মোবাইল বা জন্মতারিখ যুক্ত নেই।'
-            : 'তথ্য মেলেনি। নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
+            ? isEn
+              ? 'No guardian mobile or DOB is on record for this student.'
+              : 'এই শিক্ষার্থীর প্রোফাইলে মোবাইল বা জন্মতারিখ যুক্ত নেই।'
+            : isEn
+              ? 'Information did not match. Verify last 4 digits of guardian mobile.'
+              : 'তথ্য মেলেনি। নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
         );
         return;
       }
 
-      const localSettings = settingsService.getSettings();
-      setSchoolInfo({
-        schoolName: localSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
-        eiin: localSettings.eiin || '106184',
-        address: localSettings.address || '',
-      });
-      setStudent(sanitizeStudentForPortal(localMatch as unknown as Record<string, unknown>));
-      setPublishedExams(
-        examService
-          .getExams()
-          .filter((ex) => examService.isExamResultPublished(ex.id))
-          .map((ex) => ({ id: ex.id, title: ex.title, date: ex.date })),
-      );
-      setNotices(
-        noticeService
-          .getNotices()
-          .slice(0, 8)
-          .map((n) => ({
-            id: n.id,
-            title: n.title,
-            date: n.publishedAt,
-            category: n.category || 'সাধারণ',
-          })),
-      );
-      setActiveTab('profile');
+      const offlinePayload = buildOfflineDashboardPayload(localMatch);
+      setPayload(offlinePayload);
+      setLastCredentials(creds);
+      if (!isRefresh) setActiveTab('overview');
+      try {
+        sessionStorage.setItem(PORTAL_SESSION_KEY, JSON.stringify(offlinePayload));
+      } catch {
+        // Ignore
+      }
     } catch {
-      setErrorMsg('সংযোগ স্থাপন করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+      setErrorMsg(
+        isEn
+          ? 'Could not connect. Please check your internet connection.'
+          : 'সংযোগ স্থাপন করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।',
+      );
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
-  const activeRoutine = student
-    ? getStoredExamRoutine(publishedExams[0]?.title || 'বার্ষিক পরীক্ষা ২০২৬', student.grade)
-    : [];
+  const handleLoginSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!roll.trim() || passcode.trim().length < 4) {
+      setErrorMsg(
+        isEn
+          ? 'Please enter roll number and last 4 digits of registered mobile.'
+          : 'রোল নম্বর এবং নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ) দিন।',
+      );
+      return;
+    }
+    void performLoginFetch({ grade, group, roll, passcode });
+  };
+
+  const handleLogout = () => {
+    setPayload(null);
+    setPasscode('');
+    setLastCredentials(null);
+    setErrorMsg('');
+    try {
+      sessionStorage.removeItem(PORTAL_SESSION_KEY);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleRefresh = () => {
+    if (lastCredentials) {
+      void performLoginFetch(lastCredentials, true);
+    } else {
+      handleLogout();
+    }
+  };
+
+  if (!payload) {
+    return (
+      <StudentPortalLoginCard
+        school={defaultSchool}
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        grade={grade}
+        setGrade={setGrade}
+        group={group}
+        setGroup={setGroup}
+        roll={roll}
+        setRoll={setRoll}
+        passcode={passcode}
+        setPasscode={setPasscode}
+        loading={loading}
+        errorMsg={errorMsg}
+        onSubmit={handleLoginSubmit}
+      />
+    );
+  }
+
+  const latestExam =
+    payload.examResults.find((e) => !e.isWithheld && e.meritTier !== 'pending') ||
+    payload.examResults[0] ||
+    null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Top Institutional Header */}
-      <header className="h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-[#0B5D3B] text-white flex items-center justify-center shrink-0">
-            <GraduationCap className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xs sm:text-sm font-black truncate">{schoolInfo.schoolName}</h1>
-            <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-              শিক্ষার্থী ও অভিভাবক পোর্টাল
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-10">
+      <StudentPortalHeader
+        school={payload.school}
+        student={payload.student}
+        lang={lang}
+        onToggleLang={handleToggleLang}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onRefresh={handleRefresh}
+        refreshing={refreshing}
+        onLogout={handleLogout}
+      />
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/"
-            className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">হোমপেজ</span>
-          </Link>
-          {student && (
-            <button
-              type="button"
-              onClick={() => {
-                setStudent(null);
-                setPasscode('');
-              }}
-              className="h-8 px-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>লগআউট</span>
-            </button>
-          )}
-        </div>
-      </header>
-
-      <main className="max-w-3xl mx-auto p-4 sm:p-6">
-        {!student ? (
-          <div className="max-w-md mx-auto mt-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-black">নিরাপদ শিক্ষার্থী লগইন</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  রোল ও অভিভাবকের নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট দিয়ে প্রবেশ করুন
-                </p>
-              </div>
-            </div>
-
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-800 dark:text-rose-200">
-                {errorMsg}
-              </div>
-            )}
-
-            <form onSubmit={handleLogin} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1 block">
-                  <span className="font-bold text-slate-600 dark:text-slate-300">শ্রেণি</span>
-                  <select
-                    value={grade}
-                    onChange={(e) => setGrade(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
-                  >
-                    {GRADES.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.labelBn}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label className="space-y-1 block">
-                  <span className="font-bold text-slate-600 dark:text-slate-300">রোল নম্বর</span>
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    value={roll}
-                    onChange={(e) => setRoll(e.target.value)}
-                    placeholder="যেমন: 01"
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
-                  />
-                </label>
-              </div>
-
-              {isUpper && (
-                <label className="space-y-1 block">
-                  <span className="font-bold text-slate-600 dark:text-slate-300">বিভাগ</span>
-                  <select
-                    value={group}
-                    onChange={(e) => setGroup(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
-                  >
-                    <option value="বিজ্ঞান">বিজ্ঞান</option>
-                    <option value="মানবিক">মানবিক</option>
-                    <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
-                  </select>
-                </label>
-              )}
-
-              <label className="space-y-1 block">
-                <span className="font-bold text-slate-600 dark:text-slate-300">
-                  মোবাইলের শেষ ৪ ডিজিট / জন্মসনদ শেষ ৪ ডিজিট / জন্মতারিখ
-                </span>
-                <div className="relative">
-                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="password"
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                    placeholder="যেমন: 5678 অথবা 2012-05-14"
-                    className="w-full h-10 pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
-                  />
+      <main className="max-w-5xl mx-auto px-3 sm:px-6 pt-4">
+        {activeTab === 'overview' && (
+          <div className="space-y-4">
+            {/* Overview KPI Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab('attendance')}
+                className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0B5D3B]/40 transition cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400">
+                  <span className="text-[11px] font-extrabold">
+                    {isEn ? 'Attendance Rate' : 'উপস্থিতির হার'}
+                  </span>
+                  <CalendarCheck2 className="w-4 h-4" />
                 </div>
-              </label>
+                <strong className="text-2xl font-black block mt-1.5">
+                  {payload.attendance.attendancePct !== null
+                    ? `${fmtNum(payload.attendance.attendancePct)}%`
+                    : '—'}
+                </strong>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  {isEn
+                    ? `${payload.attendance.presentDays}/${payload.attendance.totalDays} days`
+                    : `${fmtNum(payload.attendance.presentDays)}/${fmtNum(payload.attendance.totalDays)} দিন উপস্থিত`}
+                </span>
+              </button>
 
               <button
-                type="submit"
-                disabled={loading}
-                className="w-full h-10 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] disabled:opacity-50 text-white font-extrabold text-xs transition cursor-pointer"
+                type="button"
+                onClick={() => setActiveTab('results')}
+                className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0B5D3B]/40 transition cursor-pointer"
               >
-                {loading ? 'যাচাই করা হচ্ছে...' : 'পোর্টালে প্রবেশ করুন'}
-              </button>
-            </form>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Student Summary Card */}
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[10.5px] font-extrabold border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle2 className="w-3 h-3" /> যাচাইকৃত শিক্ষার্থী প্রোফাইল
+                <div className="flex items-center justify-between text-amber-700 dark:text-amber-400">
+                  <span className="text-[11px] font-extrabold">
+                    {isEn ? 'Latest GPA' : 'সর্বশেষ জিপিএ'}
+                  </span>
+                  <Award className="w-4 h-4" />
+                </div>
+                <strong className="text-2xl font-black block mt-1.5">
+                  {latestExam && !latestExam.isWithheld && latestExam.meritTier !== 'pending'
+                    ? fmtNum(latestExam.gpa.toFixed(2))
+                    : '—'}
+                </strong>
+                <span className="text-[11px] text-slate-500 block mt-0.5 truncate">
+                  {latestExam
+                    ? latestExam.isWithheld
+                      ? isEn
+                        ? 'Withheld'
+                        : 'স্থগিত'
+                      : latestExam.examTitle
+                    : isEn
+                      ? 'No published exam'
+                      : 'প্রকাশিত পরীক্ষা নেই'}
                 </span>
-                <h2 className="text-lg font-black">{student.name}</h2>
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                  রোল: {toBanglaDigits(student.roll)} · শ্রেণি: {student.grade} · শাখা: {student.section} · বিভাগ: {student.group} · সেশন: {student.session}
-                </p>
-              </div>
+              </button>
 
-              <Link
-                href="/result"
-                className="h-9 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-xs font-extrabold inline-flex items-center gap-1.5"
+              <button
+                type="button"
+                onClick={() => setActiveTab('fees')}
+                className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0B5D3B]/40 transition cursor-pointer"
               >
-                <Award className="w-3.5 h-3.5" />
-                <span>অনলাইন ফলাফল দেখুন</span>
-                <ExternalLink className="w-3 h-3" />
-              </Link>
+                <div className="flex items-center justify-between text-rose-700 dark:text-rose-400">
+                  <span className="text-[11px] font-extrabold">
+                    {isEn ? 'Pending Due' : 'বকেয়া ফি'}
+                  </span>
+                  <Wallet className="w-4 h-4" />
+                </div>
+                <strong className="text-2xl font-black block mt-1.5">
+                  {isEn
+                    ? `৳${payload.fees.totalDue.toLocaleString('en-US')}`
+                    : `৳${toBanglaDigits(payload.fees.totalDue.toLocaleString('en-US'))}`}
+                </strong>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  {isEn
+                    ? `${payload.fees.pendingCount} unpaid invoice(s)`
+                    : `${fmtNum(payload.fees.pendingCount)} টি বকেয়া ইনভয়েস`}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="text-left rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 hover:border-[#0B5D3B]/40 transition cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-[#0B5D3B] dark:text-emerald-400">
+                  <span className="text-[11px] font-extrabold">
+                    {isEn ? 'Stipend Status' : 'উপবৃত্তি স্থিতি'}
+                  </span>
+                  <CheckCircle2 className="w-4 h-4" />
+                </div>
+                <strong className="text-lg font-black block mt-2">
+                  {payload.student.isStipend
+                    ? isEn
+                      ? 'Active'
+                      : 'সক্রিয়'
+                    : isEn
+                      ? 'General'
+                      : 'সাধারণ'}
+                </strong>
+                <span className="text-[11px] text-slate-500 block mt-0.5 truncate">
+                  {payload.student.isStipend
+                    ? payload.student.stipendCategory || (isEn ? 'Stipend Student' : 'উপবৃত্তিপ্রাপ্ত')
+                    : isEn
+                      ? 'No active stipend'
+                      : 'কোনো উপবৃত্তি নেই'}
+                </span>
+              </button>
             </div>
 
-            {/* Tabs */}
-            <div className="grid grid-cols-4 gap-1 bg-slate-200/70 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold">
-              {(
-                [
-                  { id: 'profile', label: 'প্রোফাইল', icon: User },
-                  { id: 'exams', label: 'ফলাফল', icon: Award },
-                  { id: 'routine', label: 'রুটিন', icon: CalendarDays },
-                  { id: 'notices', label: 'নোটিশ', icon: Bell },
-                ] as const
-              ).map((t) => {
-                const Icon = t.icon;
-                return (
+            {/* Quick Summary Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Attendance Snapshot */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black flex items-center gap-1.5">
+                    <CalendarCheck2 className="w-4 h-4 text-[#0B5D3B]" />
+                    <span>{isEn ? 'Recent Attendance' : 'সাম্প্রতিক উপস্থিতি'}</span>
+                  </h3>
                   <button
-                    key={t.id}
                     type="button"
-                    onClick={() => setActiveTab(t.id)}
-                    className={`h-9 rounded-lg inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                      activeTab === t.id
-                        ? 'bg-white dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
+                    onClick={() => setActiveTab('attendance')}
+                    className="text-xs font-extrabold text-[#0B5D3B] dark:text-emerald-400 inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{t.label}</span>
+                    <span>{isEn ? 'Full Report' : 'পূর্ণ রিপোর্ট'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                );
-              })}
-            </div>
-
-            {/* Tab Panels */}
-            {activeTab === 'profile' && (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-                <div>
-                  <span className="text-slate-500 block">পিতার নাম</span>
-                  <strong className="text-sm font-bold">{student.fatherName || '—'}</strong>
                 </div>
-                <div>
-                  <span className="text-slate-500 block">মাতার নাম</span>
-                  <strong className="text-sm font-bold">{student.motherName || '—'}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">নিবন্ধিত মোবাইল</span>
-                  <strong className="text-sm font-mono">{student.maskedMobile || '—'}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">ঐচ্ছিক বিষয়</span>
-                  <strong className="text-sm font-bold">{student.optionalSubject || 'প্রযোজ্য নয়'}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">উপবৃত্তি স্থিতি</span>
-                  <strong className="text-sm font-bold">
-                    {student.isStipend ? `সক্রিয় (${student.stipendCategory || 'উপবৃত্তি'})` : 'সাধারণ'}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">উপস্থিতির হার</span>
-                  <strong className="text-sm font-bold">
-                    {student.attendancePct !== null ? `${toBanglaDigits(student.attendancePct)}%` : 'ডিজিটাল রেজিস্টারে সংরক্ষিত'}
-                  </strong>
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'exams' && (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs">
-                <h3 className="font-black text-sm flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-[#0B5D3B]" />
-                  প্রকাশিত পরীক্ষাসমূহ
-                </h3>
-                {publishedExams.length === 0 ? (
-                  <p className="text-slate-500 py-4">বর্তমানে কোনো প্রকাশিত পরীক্ষার ফলাফল নেই।</p>
+                {payload.attendance.recentDays.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4">
+                    {isEn
+                      ? 'No attendance entries recorded yet.'
+                      : 'এখনো কোনো ডিজিটাল হাজিরা রেকর্ড পাওয়া যায়নি।'}
+                  </p>
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {publishedExams.map((ex) => (
-                      <div key={ex.id} className="py-2.5 flex items-center justify-between gap-2">
-                        <div>
-                          <strong className="font-bold block">{ex.title}</strong>
-                          <span className="text-[11px] text-slate-500">{ex.date}</span>
-                        </div>
-                        <Link
-                          href="/result"
-                          className="h-8 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-extrabold inline-flex items-center gap-1"
-                        >
-                          <span>মার্কশিট / ফলাফল</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </Link>
-                      </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {payload.attendance.recentDays.slice(0, 14).map((d) => (
+                      <span
+                        key={d.date}
+                        title={`${d.date}: ${d.status}`}
+                        className={`px-2.5 py-1 rounded-lg text-[10.5px] font-mono font-black border ${
+                          d.status === 'Present'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
+                            : d.status === 'Absent'
+                              ? 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800'
+                              : 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800'
+                        }`}
+                      >
+                        {d.date.slice(5)} · {d.status[0]}
+                      </span>
                     ))}
                   </div>
                 )}
               </div>
-            )}
 
-            {activeTab === 'routine' && (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs">
-                <h3 className="font-black text-sm">পরীক্ষার সময়সূচি</h3>
-                {activeRoutine.length === 0 ? (
-                  <p className="text-slate-500 py-4">এই শ্রেণির পরীক্ষার সময়সূচি এখনো প্রকাশিত হয়নি।</p>
+              {/* Latest Notices Snapshot */}
+              <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-black flex items-center gap-1.5">
+                    <Bell className="w-4 h-4 text-[#0B5D3B]" />
+                    <span>{isEn ? 'Latest Notices' : 'সর্বশেষ নোটিশ'}</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('notices')}
+                    className="text-xs font-extrabold text-[#0B5D3B] dark:text-emerald-400 inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>{isEn ? 'View All' : 'সব দেখুন'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                {payload.notices.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4">
+                    {isEn ? 'No notices right now.' : 'বর্তমানে কোনো নতুন নোটিশ নেই।'}
+                  </p>
                 ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {activeRoutine.map((r) => (
-                      <div key={r.id} className="py-2 flex items-center justify-between gap-2">
-                        <span className="font-bold">{r.subjectName}</span>
-                        <span className="font-mono text-slate-600 dark:text-slate-300">
-                          {r.examDate} ({r.dayLabelBn}) · {r.startTime}–{r.endTime}
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                    {payload.notices.slice(0, 3).map((n) => (
+                      <div key={n.id} className="py-2">
+                        <strong className="font-bold block truncate">{n.title}</strong>
+                        <span className="text-[10.5px] text-slate-500">
+                          {n.category} · {n.date}
                         </span>
                       </div>
                     ))}
                   </div>
                 )}
               </div>
-            )}
+            </div>
 
-            {activeTab === 'notices' && (
-              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 text-xs">
-                <h3 className="font-black text-sm">বিদ্যালয়ের সাম্প্রতিক নোটিশ</h3>
-                {notices.length === 0 ? (
-                  <p className="text-slate-500 py-4">কোনো নতুন নোটিশ নেই।</p>
-                ) : (
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {notices.map((n) => (
-                      <div key={n.id} className="py-2.5 flex items-center justify-between gap-2">
-                        <div>
-                          <strong className="font-bold block">{n.title}</strong>
-                          <span className="text-[11px] text-slate-500">
-                            {n.category} · {n.date}
-                          </span>
-                        </div>
-                        <Link
-                          href="/notices"
-                          className="text-[#0B5D3B] dark:text-emerald-300 font-bold hover:underline shrink-0"
-                        >
-                          বিস্তারিত
-                        </Link>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Quick Action Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs font-extrabold">
+              <button
+                type="button"
+                onClick={() => setActiveTab('attendance')}
+                className="h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 inline-flex items-center justify-center gap-1.5 hover:border-[#0B5D3B]/40 cursor-pointer"
+              >
+                <CalendarCheck2 className="w-4 h-4 text-[#0B5D3B]" />
+                <span>{isEn ? 'Attendance' : 'উপস্থিতি রিপোর্ট'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('results')}
+                className="h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 inline-flex items-center justify-center gap-1.5 hover:border-[#0B5D3B]/40 cursor-pointer"
+              >
+                <Award className="w-4 h-4 text-amber-600" />
+                <span>{isEn ? 'Results' : 'ফলাফল ও মার্কশিট'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('routine')}
+                className="h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 inline-flex items-center justify-center gap-1.5 hover:border-[#0B5D3B]/40 cursor-pointer"
+              >
+                <CalendarDays className="w-4 h-4 text-sky-600" />
+                <span>{isEn ? 'Routine' : 'ক্লাস ও পরীক্ষার রুটিন'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('fees')}
+                className="h-11 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 inline-flex items-center justify-center gap-1.5 hover:border-[#0B5D3B]/40 cursor-pointer"
+              >
+                <Wallet className="w-4 h-4 text-rose-600" />
+                <span>{isEn ? 'Fees' : 'ফি ও রসিদ'}</span>
+              </button>
+            </div>
           </div>
+        )}
+
+        {activeTab === 'attendance' && (
+          <StudentAttendanceTab
+            school={payload.school}
+            student={payload.student}
+            attendance={payload.attendance}
+            lang={lang}
+          />
+        )}
+
+        {activeTab === 'results' && (
+          <StudentResultsTab examResults={payload.examResults} lang={lang} />
+        )}
+
+        {activeTab === 'fees' && (
+          <StudentFeesTab student={payload.student} fees={payload.fees} lang={lang} />
+        )}
+
+        {activeTab === 'routine' && (
+          <StudentRoutineTab
+            classRoutine={payload.classRoutine}
+            examRoutine={payload.examRoutine}
+            lang={lang}
+          />
+        )}
+
+        {activeTab === 'notices' && <StudentNoticesTab notices={payload.notices} lang={lang} />}
+
+        {activeTab === 'profile' && (
+          <StudentProfileCertsTab
+            student={payload.student}
+            certificates={payload.certificates}
+            lang={lang}
+          />
         )}
       </main>
     </div>

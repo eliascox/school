@@ -1082,6 +1082,78 @@ export async function listExamMarksByGradeAdmin(
   return decoded;
 }
 
+export async function listAttendanceRecordsByGradeAdmin(
+  gradeKey: string
+): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const client = getSupabaseAdminClient();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('attendance_records')
+    .select('*')
+    .in('grade_key', [gradeKey, ''])
+    .order('record_date', { ascending: false })
+    .limit(500);
+
+  if (error || !data) return [];
+  return (data as Array<Record<string, unknown>>).map(decodeRowToDocument);
+}
+
+export async function listStudentFeeBundleAdmin(studentId: string): Promise<{
+  invoices: Array<Record<string, unknown> & { id: string }>;
+  ledgers: Array<Record<string, unknown> & { id: string }>;
+  transactions: Array<Record<string, unknown> & { id: string }>;
+}> {
+  const client = getSupabaseAdminClient();
+  const cleanId = String(studentId || '').trim();
+  if (!client || !cleanId) return { invoices: [], ledgers: [], transactions: [] };
+
+  const [invRes, ledRes, txRes] = await Promise.all([
+    client.from('fee_invoices').select('*').eq('student_id', cleanId).limit(100),
+    client.from('fee_ledgers').select('*').eq('student_id', cleanId).limit(20),
+    client.from('fee_payment_transactions').select('*').eq('student_id', cleanId).limit(100),
+  ]);
+
+  return {
+    invoices: (invRes.data as Array<Record<string, unknown>> | null)?.map(decodeRowToDocument) || [],
+    ledgers: (ledRes.data as Array<Record<string, unknown>> | null)?.map(decodeRowToDocument) || [],
+    transactions: (txRes.data as Array<Record<string, unknown>> | null)?.map(decodeRowToDocument) || [],
+  };
+}
+
+export async function listStudentCertificatesAdmin(
+  studentId: string
+): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const client = getSupabaseAdminClient();
+  const cleanId = String(studentId || '').trim();
+  if (!client || !cleanId) return [];
+
+  const { data, error } = await client
+    .from('certificates')
+    .select('*')
+    .eq('student_id', cleanId)
+    .limit(50);
+
+  if (error || !data) return [];
+  return (data as Array<Record<string, unknown>>).map(decodeRowToDocument);
+}
+
+export async function listClassRoutinesByGradeAdmin(
+  gradeKey: string
+): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const client = getSupabaseAdminClient();
+  if (!client) return [];
+
+  const { data, error } = await client
+    .from('class_routines')
+    .select('*')
+    .in('grade_key', [gradeKey, ''])
+    .limit(300);
+
+  if (error || !data) return [];
+  return (data as Array<Record<string, unknown>>).map(decodeRowToDocument);
+}
+
 export async function getPublicStudentCountsAdmin(): Promise<{
   totalStudents: number;
   countsByGrade: Record<'6th' | '7th' | '8th' | '9th' | '10th', number>;

@@ -239,3 +239,536 @@ export function validateQrJoinSubmission(
     },
   };
 }
+
+// ─── Full Student & Guardian Portal Dashboard Contracts & Pure Aggregators ───
+
+export interface PortalSchoolInfo {
+  schoolName: string;
+  schoolNameEn?: string;
+  eiin: string;
+  address: string;
+  addressEn?: string;
+  logoUrl?: string;
+}
+
+export interface PortalAttendanceDayLog {
+  date: string; // YYYY-MM-DD
+  status: 'Present' | 'Absent' | 'Leave';
+  checkInTime?: string;
+  checkOutTime?: string;
+  reason?: string;
+  verificationMethod?: string;
+}
+
+export interface PortalAttendanceMonthSummary {
+  monthKey: string; // YYYY-MM
+  totalDays: number;
+  presentDays: number;
+  absentDays: number;
+  leaveDays: number;
+  attendancePct: number;
+}
+
+export interface PortalAttendanceReport {
+  totalDays: number;
+  presentDays: number;
+  absentDays: number;
+  leaveDays: number;
+  attendancePct: number | null;
+  monthlyBreakdown: PortalAttendanceMonthSummary[];
+  recentDays: PortalAttendanceDayLog[];
+}
+
+export interface PortalSubjectMarkRow {
+  code: string;
+  subjectName: string;
+  fullMarks: number;
+  cq: number | string;
+  mcq: number | string;
+  practical: number | string;
+  total: number;
+  grade: string;
+  point: number;
+  isCombinedParent?: boolean;
+  isOptional?: boolean;
+  isAbsent?: boolean;
+}
+
+export interface PortalExamResultSummary {
+  examId: string;
+  examTitle: string;
+  date: string;
+  isPublished: boolean;
+  isWithheld: boolean;
+  showMarksheet: boolean;
+  isPassed: boolean;
+  failedCount: number;
+  totalObtained: number;
+  totalFull: number;
+  percentage: number;
+  gpa: number;
+  gpaWithout4th: number;
+  letterGrade: string;
+  meritPosition: number | null;
+  totalCohort: number;
+  meritTier: string; // 'passed' | 'fail_1' | 'fail_2' | 'fail_other' | 'special_approved' | 'withheld'
+  subjects?: PortalSubjectMarkRow[];
+}
+
+export interface PortalFeeInvoiceItem {
+  id: string;
+  invoiceNo: string;
+  month: string;
+  year: number;
+  dueDate: string;
+  totalPayable: number;
+  totalPaid: number;
+  dueAmount: number;
+  status: string;
+}
+
+export interface PortalFeePaymentItem {
+  receiptId: string;
+  date: string;
+  paidAmount: number;
+  paymentMethod: string;
+  trxId?: string;
+  itemsSummary: string;
+}
+
+export interface PortalFeeSummary {
+  totalBilled: number;
+  totalPaid: number;
+  totalDue: number;
+  pendingCount: number;
+  invoices: PortalFeeInvoiceItem[];
+  recentPayments: PortalFeePaymentItem[];
+}
+
+export interface PortalClassRoutineSlot {
+  id: string;
+  day: string;
+  dayBn: string;
+  periodNo: number;
+  subject: string;
+  teacherName: string;
+  roomNo: string;
+  grade: string;
+  branch: string;
+}
+
+export interface PortalExamRoutineRow {
+  id: string;
+  examTitle?: string;
+  subjectName: string;
+  examDate: string;
+  dayLabelBn: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface PortalNoticeItem {
+  id: string;
+  title: string;
+  date: string;
+  category: string;
+  body?: string;
+}
+
+export interface PortalCertificateItem {
+  id: string;
+  type: string;
+  title: string;
+  refNo: string;
+  issuedAt: string;
+  status: string;
+  verificationCode: string;
+}
+
+export interface PortalDashboardPayload {
+  school: PortalSchoolInfo;
+  student: PortalStudentProfile;
+  attendance: PortalAttendanceReport;
+  examResults: PortalExamResultSummary[];
+  fees: PortalFeeSummary;
+  classRoutine: PortalClassRoutineSlot[];
+  examRoutine: PortalExamRoutineRow[];
+  notices: PortalNoticeItem[];
+  certificates: PortalCertificateItem[];
+  fetchedAt: string;
+}
+
+export interface RawAttendanceStorageEntry {
+  storageKey?: string;
+  recordDate?: string;
+  date?: string;
+  grade?: string;
+  grade_key?: string;
+  section?: string;
+  section_norm?: string;
+  value?: unknown;
+  records?: unknown;
+}
+
+function normalizeSimpleGradeKey(raw: unknown): string {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s) return '';
+  if (s.includes('10') || s.includes('১০') || s.includes('দশম') || s.includes('ten') || s.includes('ssc')) return '10th';
+  if (s.includes('9') || s.includes('৯') || s.includes('নবম') || s.includes('nine')) return '9th';
+  if (s.includes('8') || s.includes('৮') || s.includes('অষ্টম') || s.includes('eight')) return '8th';
+  if (s.includes('7') || s.includes('৭') || s.includes('সপ্তম') || s.includes('seven')) return '7th';
+  if (s.includes('6') || s.includes('৬') || s.includes('ষষ্ঠ') || s.includes('six')) return '6th';
+  return s;
+}
+
+function normalizeSimpleRoll(raw: unknown): string {
+  return toAsciiClean(raw).replace(/\D/g, '').replace(/^0+/, '') || '0';
+}
+
+function normalizeSimpleGroupKey(raw: unknown): string {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (!s || s === 'all' || s === 'general' || s === 'সাধারণ') return 'general';
+  if (s.includes('sci') || s.includes('বিজ্ঞান')) return 'science';
+  if (s.includes('hum') || s.includes('arts') || s.includes('মানবিক')) return 'humanities';
+  if (s.includes('bus') || s.includes('com') || s.includes('ব্যবস')) return 'business';
+  return s;
+}
+
+function parseAttendanceDate(entry: RawAttendanceStorageEntry): string {
+  const direct = toAsciiClean(entry.recordDate || entry.date || '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(direct)) return direct;
+  const key = String(entry.storageKey || '');
+  const m = key.match(/(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : '';
+}
+
+function parseAttendanceGrade(entry: RawAttendanceStorageEntry): string {
+  const direct = normalizeSimpleGradeKey(entry.grade || entry.grade_key || '');
+  if (direct) return direct;
+  const key = String(entry.storageKey || '');
+  const m = key.match(/_(6th|7th|8th|9th|10th)(?:[-_]|$)/i);
+  return m ? normalizeSimpleGradeKey(m[1]) : '';
+}
+
+function parseAttendanceRows(entry: RawAttendanceStorageEntry): Array<Record<string, unknown>> {
+  if (Array.isArray(entry.records)) {
+    return entry.records as Array<Record<string, unknown>>;
+  }
+  if (Array.isArray(entry.value)) {
+    return entry.value as Array<Record<string, unknown>>;
+  }
+  if (typeof entry.value === 'string' && entry.value.trim().startsWith('[')) {
+    try {
+      const parsed = JSON.parse(entry.value);
+      return Array.isArray(parsed) ? (parsed as Array<Record<string, unknown>>) : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Pure aggregator that safely extracts ONLY the target student's own attendance history,
+ * deduplicating multiple saves on the same calendar date and strictly enforcing class/ID/roll isolation.
+ */
+export function buildStudentAttendanceReport(
+  entries: RawAttendanceStorageEntry[],
+  targetStudent: {
+    id?: unknown;
+    roll?: unknown;
+    grade?: unknown;
+    section?: unknown;
+    branch?: unknown;
+    group?: unknown;
+  },
+  options?: { fallbackPct?: number | null; maxRecentDays?: number },
+): PortalAttendanceReport {
+  const targetId = String(targetStudent.id || '').trim();
+  const targetRoll = normalizeSimpleRoll(targetStudent.roll);
+  const targetGrade = normalizeSimpleGradeKey(targetStudent.grade);
+  const targetSection = String(targetStudent.section || targetStudent.branch || '').trim().toUpperCase();
+  const targetGroup = normalizeSimpleGroupKey(targetStudent.group);
+  const isUpper = targetGrade === '9th' || targetGrade === '10th';
+  const maxRecentDays = options?.maxRecentDays ?? 60;
+
+  const byDate = new Map<string, PortalAttendanceDayLog>();
+
+  for (const entry of entries || []) {
+    const entryGrade = parseAttendanceGrade(entry);
+    if (targetGrade && entryGrade && entryGrade !== targetGrade) {
+      continue;
+    }
+    const dateStr = parseAttendanceDate(entry);
+    if (!dateStr) continue;
+
+    const entrySecRaw = String(entry.section || entry.section_norm || '').trim();
+    const entryGroup = normalizeSimpleGroupKey(entrySecRaw);
+    const entrySecUpper = entrySecRaw.toUpperCase();
+
+    const rows = parseAttendanceRows(entry);
+    for (const row of rows) {
+      const rowId = String(row?.id || row?.studentId || '').trim();
+      const rowGrade = normalizeSimpleGradeKey(row?.grade || entryGrade);
+      if (targetGrade && rowGrade && rowGrade !== targetGrade) continue;
+
+      let matched = false;
+      if (targetId && rowId && rowId === targetId) {
+        matched = true;
+      } else if (!rowId || rowId !== targetId) {
+        // Strict fallback when ID isn't present in an older attendance row
+        if (rowId && targetId && rowId !== targetId) continue;
+        const rowRoll = normalizeSimpleRoll(row?.roll);
+        if (rowRoll === '0' || rowRoll !== targetRoll) continue;
+        if (isUpper && targetGroup !== 'general') {
+          const rowGroup = normalizeSimpleGroupKey(row?.branch || row?.group || entryGroup);
+          if (rowGroup !== 'general' && rowGroup !== targetGroup) continue;
+        } else if (targetSection && entrySecUpper && !['A', 'B', 'C'].includes(targetSection)) {
+          // Non-standard section fallback allowed only if identical
+          if (entrySecUpper !== targetSection) continue;
+        } else if (targetSection && ['A', 'B', 'C'].includes(targetSection) && ['A', 'B', 'C'].includes(entrySecUpper)) {
+          if (entrySecUpper !== targetSection) continue;
+        }
+        matched = true;
+      }
+
+      if (!matched) continue;
+
+      const rawStatus = String(row?.status || '').trim();
+      const status: 'Present' | 'Absent' | 'Leave' =
+        rawStatus === 'Absent' ? 'Absent' : rawStatus === 'Leave' ? 'Leave' : 'Present';
+
+      const prev = byDate.get(dateStr);
+      // Prefer exact ID match if collision ever happens on the same date
+      if (!prev || (targetId && rowId === targetId)) {
+        byDate.set(dateStr, {
+          date: dateStr,
+          status,
+          ...(row?.checkInTime ? { checkInTime: String(row.checkInTime).slice(0, 16) } : {}),
+          ...(row?.checkOutTime ? { checkOutTime: String(row.checkOutTime).slice(0, 16) } : {}),
+          ...(row?.reason ? { reason: String(row.reason).trim().slice(0, 160) } : {}),
+          ...(row?.verificationMethod
+            ? { verificationMethod: String(row.verificationMethod).slice(0, 20) }
+            : {}),
+        });
+      }
+    }
+  }
+
+  const allDays = Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
+  let presentDays = 0;
+  let absentDays = 0;
+  let leaveDays = 0;
+
+  const monthMap = new Map<string, { present: number; absent: number; leave: number }>();
+  for (const day of allDays) {
+    if (day.status === 'Present') presentDays += 1;
+    else if (day.status === 'Absent') absentDays += 1;
+    else leaveDays += 1;
+
+    const mk = day.date.slice(0, 7);
+    const cur = monthMap.get(mk) || { present: 0, absent: 0, leave: 0 };
+    if (day.status === 'Present') cur.present += 1;
+    else if (day.status === 'Absent') cur.absent += 1;
+    else cur.leave += 1;
+    monthMap.set(mk, cur);
+  }
+
+  const totalDays = allDays.length;
+  const computedPct =
+    totalDays > 0 ? Math.round((presentDays / totalDays) * 1000) / 10 : null;
+  const attendancePct =
+    computedPct !== null
+      ? computedPct
+      : typeof options?.fallbackPct === 'number' && Number.isFinite(options.fallbackPct) && options.fallbackPct > 0
+        ? options.fallbackPct
+        : null;
+
+  const monthlyBreakdown: PortalAttendanceMonthSummary[] = Array.from(monthMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 12)
+    .map(([monthKey, m]) => {
+      const mTotal = m.present + m.absent + m.leave;
+      return {
+        monthKey,
+        totalDays: mTotal,
+        presentDays: m.present,
+        absentDays: m.absent,
+        leaveDays: m.leave,
+        attendancePct: mTotal > 0 ? Math.round((m.present / mTotal) * 1000) / 10 : 0,
+      };
+    });
+
+  return {
+    totalDays,
+    presentDays,
+    absentDays,
+    leaveDays,
+    attendancePct,
+    monthlyBreakdown,
+    recentDays: allDays.slice(0, maxRecentDays),
+  };
+}
+
+function toFiniteMoney(val: unknown): number {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+}
+
+/**
+ * Sanitizes student fee invoices, optional ledger summary, and payment receipts
+ * so NO mobile numbers, staff credentials, or peer data are leaked.
+ */
+export function sanitizeFeeSummaryForPortal(
+  invoicesRaw: Array<Record<string, unknown>>,
+  ledgersRaw: Array<Record<string, unknown>>,
+  transactionsRaw: Array<Record<string, unknown>>,
+  targetStudentId: string,
+): PortalFeeSummary {
+  const sid = String(targetStudentId || '').trim();
+  const safeFilter = (row: Record<string, unknown>) => {
+    if (!sid) return false;
+    return String(row.studentId || row.student_id || '').trim() === sid;
+  };
+
+  const invoices: PortalFeeInvoiceItem[] = (invoicesRaw || [])
+    .filter(safeFilter)
+    .filter((inv) => String(inv.status || '').toLowerCase() !== 'cancelled')
+    .map((inv) => {
+      const payable = toFiniteMoney(inv.totalPayable ?? inv.netPayable ?? inv.totalAmount ?? inv.subtotal);
+      const paid = toFiniteMoney(inv.totalPaid ?? inv.paidAmount);
+      const due = toFiniteMoney(inv.dueAmount ?? Math.max(0, payable - paid));
+      return {
+        id: String(inv.id || inv.invoiceNo || ''),
+        invoiceNo: String(inv.invoiceNo || inv.invoiceId || inv.id || ''),
+        month: String(inv.month || inv.monthKey || ''),
+        year: Number(inv.year) || new Date().getFullYear(),
+        dueDate: String(inv.dueDate || inv.issueDate || ''),
+        totalPayable: payable,
+        totalPaid: paid,
+        dueAmount: due,
+        status: String(inv.status || (due <= 0 ? 'paid' : paid > 0 ? 'partial' : 'unpaid')).toLowerCase(),
+      };
+    })
+    .sort((a, b) => `${b.year}-${b.dueDate}`.localeCompare(`${a.year}-${a.dueDate}`))
+    .slice(0, 24);
+
+  const recentPayments: PortalFeePaymentItem[] = (transactionsRaw || [])
+    .filter(safeFilter)
+    .filter((tx) => String(tx.status || 'completed').toLowerCase() !== 'cancelled')
+    .map((tx) => {
+      const rawItems = Array.isArray(tx.feeItems)
+        ? (tx.feeItems as Array<Record<string, unknown>>)
+            .map((it) => String(it?.name || '').trim())
+            .filter(Boolean)
+            .slice(0, 4)
+            .join(', ')
+        : String(tx.description || tx.purpose || 'বিদ্যালয় ফি');
+      return {
+        receiptId: String(tx.receiptId || tx.id || ''),
+        date: String(tx.date || tx.paidAt || ''),
+        paidAmount: toFiniteMoney(tx.paidAmount ?? tx.amount),
+        paymentMethod: String(tx.paymentMethod || tx.method || 'Cash'),
+        ...(tx.trxId ? { trxId: String(tx.trxId).slice(0, 64) } : {}),
+        itemsSummary: rawItems.slice(0, 120),
+      };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 15);
+
+  let totalBilled = invoices.reduce((s, i) => s + i.totalPayable, 0);
+  let totalPaid = invoices.reduce((s, i) => s + i.totalPaid, 0);
+  let totalDue = invoices.reduce((s, i) => s + i.dueAmount, 0);
+
+  if (invoices.length === 0) {
+    const ledger = (ledgersRaw || []).find(safeFilter);
+    if (ledger) {
+      totalBilled = toFiniteMoney(ledger.totalDue ?? ledger.totalPayable ?? ledger.annualFee);
+      totalPaid = toFiniteMoney(ledger.totalPaid ?? ledger.paidAmount);
+      totalDue = toFiniteMoney(ledger.balance ?? ledger.outstandingDue ?? Math.max(0, totalBilled - totalPaid));
+    } else if (recentPayments.length > 0) {
+      totalPaid = recentPayments.reduce((s, p) => s + p.paidAmount, 0);
+      totalBilled = totalPaid;
+      totalDue = 0;
+    }
+  }
+
+  return {
+    totalBilled: toFiniteMoney(totalBilled),
+    totalPaid: toFiniteMoney(totalPaid),
+    totalDue: toFiniteMoney(totalDue),
+    pendingCount: invoices.filter((i) => i.dueAmount > 0 || i.status === 'unpaid' || i.status === 'partial').length,
+    invoices,
+    recentPayments,
+  };
+}
+
+const DAY_ORDER: Record<string, number> = {
+  Saturday: 0,
+  Sunday: 1,
+  Monday: 2,
+  Tuesday: 3,
+  Wednesday: 4,
+  Thursday: 5,
+  Friday: 6,
+};
+
+export function sanitizeClassRoutineForPortal(
+  slotsRaw: Array<Record<string, unknown>>,
+  grade: string,
+  section: string,
+  group: string,
+): PortalClassRoutineSlot[] {
+  const gKey = normalizeSimpleGradeKey(grade);
+  const isUpper = gKey === '9th' || gKey === '10th';
+  const secUpper = String(section || 'A').trim().toUpperCase();
+  const grpKey = normalizeSimpleGroupKey(group);
+
+  return (slotsRaw || [])
+    .filter((s) => {
+      if (normalizeSimpleGradeKey(s.grade || s.className) !== gKey) return false;
+      const bRaw = String(s.branch || s.section || '').trim();
+      if (!bRaw) return true;
+      if (isUpper && grpKey !== 'general') {
+        const bGroup = normalizeSimpleGroupKey(bRaw);
+        return bGroup === 'general' || bGroup === grpKey || bRaw.toUpperCase() === secUpper;
+      }
+      return bRaw.toUpperCase() === secUpper || bRaw.toUpperCase() === 'ALL';
+    })
+    .map((s) => ({
+      id: String(s.id || `${s.day}-${s.periodNo}-${s.subject}`),
+      day: String(s.day || ''),
+      dayBn: String(s.dayBn || s.day || ''),
+      periodNo: Number(s.periodNo) || 0,
+      subject: String(s.subject || ''),
+      teacherName: String(s.teacherName || ''),
+      roomNo: String(s.roomNo || ''),
+      grade: gKey,
+      branch: String(s.branch || secUpper),
+    }))
+    .sort((a, b) => {
+      const da = DAY_ORDER[a.day] ?? 99;
+      const db = DAY_ORDER[b.day] ?? 99;
+      if (da !== db) return da - db;
+      return a.periodNo - b.periodNo;
+    });
+}
+
+export function sanitizeCertificateForPortal(
+  cert: Record<string, unknown>,
+  targetStudentId: string,
+): PortalCertificateItem | null {
+  const sid = String(targetStudentId || '').trim();
+  const certSid = String(cert.studentId || cert.student_id || '').trim();
+  if (!sid || certSid !== sid) return null;
+
+  return {
+    id: String(cert.id || ''),
+    type: String(cert.type || cert.certType || 'certificate'),
+    title: String(cert.title || cert.achievementTitle || cert.type || 'সনদপত্র'),
+    refNo: String(cert.refNo || ''),
+    issuedAt: String(cert.issueDate || cert.issuedAt || ''),
+    status: String(cert.status || 'valid').toLowerCase(),
+    verificationCode: String(cert.verificationCode || cert.id || ''),
+  };
+}
