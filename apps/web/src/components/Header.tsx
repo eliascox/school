@@ -200,6 +200,18 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   }
 
   // 6. Examination Submodules
+  if (pathname.includes('/exam/combined-result')) {
+    return {
+      title: lang === 'en' ? 'Combined Multi-Exam Result' : 'সমন্বিত বহু-পরীক্ষা ফলাফল',
+      icon: <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B] dark:text-emerald-400" />
+    };
+  }
+  if (pathname.includes('/exam/attendance-sheets')) {
+    return {
+      title: lang === 'en' ? 'Exam Attendance & Signature Sheets' : 'পরীক্ষার হাজিরা ও স্বাক্ষর শীট',
+      icon: <ClipboardList className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B] dark:text-emerald-400" />
+    };
+  }
   if (pathname.includes('/exam/results')) {
     return {
       title: lang === 'en' ? 'Result Analytics Studio' : 'সমন্বিত ফলাফল স্টুডিও',
@@ -667,13 +679,21 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
           }`}
           title={
-            !syncStatus.isOnline
-              ? `অফলাইন মোড: ${syncStatus.pendingCount}টি পরিবর্তন অফলাইনে সংরক্ষিত`
-              : syncStatus.isSyncing || cloudPullingNow
-              ? 'ফায়ারবেস ক্লাউড থেকে সিঙ্ক হচ্ছে...'
-              : cloudLiveActive
-              ? 'ফায়ারবেস ক্লাউড রিয়েল-টাইম সিঙ্ক সচল (ক্লিক করে এখনই রিফ্রেশ করুন)'
-              : 'সেন্ট্রাল সার্ভারের সাথে ডেটা সিঙ্ক সচল (ক্লিক করে এখনই সিঙ্ক করুন)'
+            currentLang === 'en'
+              ? !syncStatus.isOnline
+                ? `Offline Mode: ${syncStatus.pendingCount} pending changes saved locally`
+                : syncStatus.isSyncing || cloudPullingNow
+                  ? 'Syncing with cloud...'
+                  : cloudLiveActive
+                    ? 'Cloud real-time sync active (click to refresh now)'
+                    : 'Central server sync active (click to sync now)'
+              : !syncStatus.isOnline
+                ? `অফলাইন মোড: ${syncStatus.pendingCount}টি পরিবর্তন অফলাইনে সংরক্ষিত`
+                : syncStatus.isSyncing || cloudPullingNow
+                  ? 'ক্লাউড থেকে সিঙ্ক হচ্ছে...'
+                  : cloudLiveActive
+                    ? 'ক্লাউড রিয়েল-টাইম সিঙ্ক সচল (ক্লিক করে এখনই রিফ্রেশ করুন)'
+                    : 'সেন্ট্রাল সার্ভারের সাথে ডেটা সিঙ্ক সচল (ক্লিক করে এখনই সিঙ্ক করুন)'
           }
         >
           {syncStatus.isSyncing || cloudPullingNow ? (
@@ -684,15 +704,25 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
             <Cloud className="w-3.5 h-3.5 text-emerald-500" />
           )}
           <span className="hidden md:inline text-[11px]">
-            {syncStatus.isSyncing || cloudPullingNow
-              ? 'সিঙ্ক হচ্ছে...'
-              : !syncStatus.isOnline
-              ? `অফলাইন (${syncStatus.pendingCount})`
-              : syncStatus.pendingCount > 0
-              ? `পেন্ডিং (${syncStatus.pendingCount})`
-              : cloudLiveActive
-              ? 'ক্লাউড লাইভ'
-              : 'সিঙ্ক সচল'}
+            {currentLang === 'en'
+              ? syncStatus.isSyncing || cloudPullingNow
+                ? 'Syncing...'
+                : !syncStatus.isOnline
+                  ? `Offline (${syncStatus.pendingCount})`
+                  : syncStatus.pendingCount > 0
+                    ? `Pending (${syncStatus.pendingCount})`
+                    : cloudLiveActive
+                      ? 'Cloud Live'
+                      : 'Synced'
+              : syncStatus.isSyncing || cloudPullingNow
+                ? 'সিঙ্ক হচ্ছে...'
+                : !syncStatus.isOnline
+                  ? `অফলাইন (${syncStatus.pendingCount})`
+                  : syncStatus.pendingCount > 0
+                    ? `পেন্ডিং (${syncStatus.pendingCount})`
+                    : cloudLiveActive
+                      ? 'ক্লাউড লাইভ'
+                      : 'সিঙ্ক সচল'}
           </span>
         </button>
 

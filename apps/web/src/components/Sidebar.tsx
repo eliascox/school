@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { languageService, AppLanguage } from '@/services/languageService';
-import { settingsService, SchoolSettings } from '@/services/settingsService';
+import {
+  settingsService,
+  SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
 import { leaveService } from '@/services/leaveService';
 import { studentService } from '@/services/studentService';
 import { teacherRBACService } from '@/services/teacherRBACService';
@@ -242,7 +247,11 @@ function SidebarContent({
           href="/"
           onClick={handleLinkClick}
           className="flex items-center gap-2.5 hover:opacity-95 transition-opacity min-w-0 group"
-          title={schoolSettings?.schoolName || 'মূল হোমপেজে যান'}
+          title={
+            currentLang === 'en'
+              ? getEnglishSchoolName(schoolSettings, 'Go to Home')
+              : schoolSettings?.schoolName || 'মূল হোমপেজে যান'
+          }
         >
           <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0B5D3B] via-emerald-600 to-[#F4B400] p-[2px] shadow-sm shadow-[#0B5D3B]/20 shrink-0 group-hover:scale-105 transition-transform">
             <div className="w-full h-full bg-white dark:bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden">
@@ -258,15 +267,22 @@ function SidebarContent({
           {!isCollapsed && (
             <div className="overflow-hidden min-w-0">
               <span className="block font-bold text-slate-900 dark:text-white text-[13.5px] tracking-tight leading-tight truncate group-hover:text-[#0B5D3B] dark:group-hover:text-emerald-400 transition-colors">
-                {schoolSettings?.schoolName || 'স্মার্ট স্কুল ম্যানেজমেন্ট'}
+                {currentLang === 'en'
+                  ? getEnglishSchoolName(schoolSettings, 'Smart School Management')
+                  : schoolSettings?.schoolName || 'স্মার্ট স্কুল ম্যানেজমেন্ট'}
               </span>
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 truncate">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
                 <span className="truncate">
                   EIIN: {schoolSettings?.eiin || '---'}
-                  {schoolSettings?.address
-                    ? ` • ${schoolSettings.address.split(',')[1]?.trim() || schoolSettings.address}`
-                    : ''}
+                  {(() => {
+                    const addr =
+                      currentLang === 'en'
+                        ? getEnglishAddress(schoolSettings, '')
+                        : schoolSettings?.address || '';
+                    if (!addr) return '';
+                    return ` • ${addr.split(',')[1]?.trim() || addr}`;
+                  })()}
                 </span>
               </p>
             </div>
@@ -280,7 +296,7 @@ function SidebarContent({
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition lg:hidden shrink-0 cursor-pointer"
             aria-label="Close menu"
-            title="মেনু বন্ধ করুন"
+            title={currentLang === 'en' ? 'Close menu' : 'মেনু বন্ধ করুন'}
           >
             <X className="w-5 h-5" />
           </button>

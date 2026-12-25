@@ -12,6 +12,7 @@ import {
   formatExamScopeLabelBn,
 } from '@/services/examService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { getStudentReligion } from '@/lib/religionUtils';
 import { resultService } from '@/services/resultService';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
@@ -110,7 +111,7 @@ export default function FreshRankBasedResultPage() {
   const [topN, setTopN] = useState<RankTopNLimit>('all');
   const [sortMode, setSortMode] = useState<RankSortMode>('merit');
   const [tieBreaker, setTieBreaker] = useState<RankTieBreakerMode>('gpa_first');
-  const [docLang, setDocLang] = useState<RankDocLang>('bn');
+  const [docLang, setDocLang] = useState<RankDocLang>(() => languageService.getLanguage());
   const [columns, setColumns] = useState<RankColumnConfig>({
     showMarks: true,
     showSecondaryMetric: true,
@@ -130,10 +131,14 @@ export default function FreshRankBasedResultPage() {
   const [showBlankPadModal, setShowBlankPadModal] = useState<boolean>(false);
   const autoPickedScopeRef = useRef(false);
 
-  // Boot live settings, exams & students subscriptions
+  // Boot live settings, exams, language & students subscriptions
   useEffect(() => {
     setMounted(true);
     setSchoolSettings(settingsService.getSettings());
+    setDocLang(languageService.getLanguage());
+    const unsubLang = languageService.subscribe((nextLang) => {
+      setDocLang(nextLang);
+    });
     const syncExam = () => {
       const snap = getSyncedExamSetup();
       setSelectedExam((prev) =>
@@ -174,6 +179,7 @@ export default function FreshRankBasedResultPage() {
       unsubExams();
       unsubSettings();
       unsubStudents();
+      unsubLang();
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('sms_workspace_synced', onWorkspaceSynced);
     };
@@ -1099,7 +1105,7 @@ export default function FreshRankBasedResultPage() {
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 print:hidden">
               <h3 className="font-extrabold text-slate-900 dark:text-white text-sm flex items-center gap-2">
                 <Printer className="text-[#0B5D3B] dark:text-emerald-400 w-4 h-4" />
-                ফাঁকা স্কুল প্যাড প্রিন্ট প্রিভিউ
+                {docLang === 'en' ? 'Blank Official School Pad Preview' : 'ফাঁকা স্কুল প্যাড প্রিন্ট প্রিভিউ'}
               </h3>
               <div className="flex items-center gap-2">
                 <button
@@ -1107,7 +1113,7 @@ export default function FreshRankBasedResultPage() {
                   onClick={() => window.print()}
                   className="h-9 px-4 bg-[#0B5D3B] hover:bg-[#094a2f] text-white font-bold text-xs rounded-xl shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Printer className="w-3.5 h-3.5" /> প্রিন্ট করুন (A4)
+                  <Printer className="w-3.5 h-3.5" /> {docLang === 'en' ? 'Print (A4)' : 'প্রিন্ট করুন (A4)'}
                 </button>
                 <button
                   type="button"
@@ -1123,17 +1129,9 @@ export default function FreshRankBasedResultPage() {
               <SchoolPadWrapper
                 settings={schoolSettings || undefined}
                 mode="blank_pad"
+                lang={docLang}
                 title=""
                 hideHeaderActions={true}
-                signatures={[
-                  {
-                    title: schoolSettings?.principalName || 'প্রধান শিক্ষক',
-                    designation: schoolSettings?.principalTitle || 'প্রধান শিক্ষক',
-                    institution: schoolSettings?.schoolName || 'শিক্ষা প্রতিষ্ঠান',
-                    address: schoolSettings?.address || '',
-                    rightAligned: true,
-                  },
-                ]}
               />
             </div>
           </div>

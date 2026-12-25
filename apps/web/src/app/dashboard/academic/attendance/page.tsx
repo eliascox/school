@@ -18,6 +18,7 @@ import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService, ClassTeacherAssignment } from '@/services/teacherRBACService';
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
 import { QrAndBiometricAttendancePanel } from '@/components/attendance/QrAndBiometricAttendancePanel';
 import { localDateKey } from '@/lib/dateUtils';
@@ -53,7 +54,7 @@ export default function AttendancePage() {
   // Print Settings States (now inline inside tab)
   const [printScope, setPrintScope] = useState<'single' | 'all'>('single');
   const [printReportType, setPrintReportType] = useState<'all' | 'present' | 'absent'>('absent');
-  const [printLang, setPrintLang] = useState<AttendancePrintLang>('bn');
+  const [printLang, setPrintLang] = useState<AttendancePrintLang>(() => languageService.getLanguage());
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings>(() =>
     settingsService.getSettings(),
   );
@@ -150,7 +151,11 @@ export default function AttendancePage() {
     const unsubSettings = settingsService.subscribe((next) => {
       if (next) setSchoolSettings(next);
     });
-    return () => unsubSettings();
+    const unsubLang = languageService.subscribe((next) => setPrintLang(next));
+    return () => {
+      unsubSettings();
+      unsubLang();
+    };
   }, [loadAttendanceStudents]);
 
   // Save current class attendance

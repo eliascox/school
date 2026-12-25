@@ -100,8 +100,8 @@ export default function DynamicTabulationSheetPage() {
 
   // Print & Display Controls
   const [paperSize, setPaperSize] = useState<TabulationPaperSize>('a4');
-  const [docLang, setDocLang] = useState<TabulationDocLang>('bn');
-  const [uiLang, setUiLang] = useState<AppLanguage>('bn');
+  const [docLang, setDocLang] = useState<TabulationDocLang>(() => languageService.getLanguage());
+  const [uiLang, setUiLang] = useState<AppLanguage>(() => languageService.getLanguage());
   const [passMode, setPassMode] = useState<PassEvaluationMode>('curriculum');
   const [hideHeader, setHideHeader] = useState(false);
   const [tieBreakers, setTieBreakers] = useState<TieBreakerRule[]>(DEFAULT_TIE_BREAKER_RULES);
@@ -121,7 +121,9 @@ export default function DynamicTabulationSheetPage() {
 
   useEffect(() => {
     setMounted(true);
-    setUiLang(languageService.getLanguage());
+    const initialLang = languageService.getLanguage();
+    setUiLang(initialLang);
+    setDocLang(initialLang);
     setTieBreakers(loadTieBreakerRules());
 
     const initialStudents = studentService.getAllStudents();
@@ -175,7 +177,10 @@ export default function DynamicTabulationSheetPage() {
     const onWorkspaceSynced = () => setExamSetupVersion((v) => v + 1);
     window.addEventListener('storage', onStorage);
     window.addEventListener('sms_workspace_synced', onWorkspaceSynced);
-    const unsubLang = languageService.subscribe((next) => setUiLang(next));
+    const unsubLang = languageService.subscribe((next) => {
+      setUiLang(next);
+      setDocLang(next);
+    });
 
     return () => {
       unsubStudents();

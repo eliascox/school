@@ -136,7 +136,11 @@ export function RankResultDocumentSheet({
       {printMode === 'auto_pad' ? (
         <AutoPadFlowLetterhead
           settings={schoolSettings}
-          refNo={`${schoolSettings?.padRefPrefix || 'ব.উ.বি/ফলাফল/'}${toBanglaDigits(new Date().getFullYear())}`}
+          refNo={
+            isEn
+              ? `BHS/RESULT/${new Date().getFullYear()}`
+              : `${schoolSettings?.padRefPrefix || 'ব.উ.বি/ফলাফল/'}${toBanglaDigits(new Date().getFullYear())}`
+          }
           date={new Date().toISOString().slice(0, 10)}
           lang={docLang}
           fillMode={padFillMode}

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { examService } from '@/services/examService';
 import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
 import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
@@ -67,7 +68,7 @@ export default function ProfessionalAdmitCardPage() {
 
   // Studio Controls
   const [layoutId, setLayoutId] = useState<AdmitCardLayoutId>('a5_two_per_a4');
-  const [docLang, setDocLang] = useState<AdmitDocLang>('bn');
+  const [docLang, setDocLang] = useState<AdmitDocLang>(() => languageService.getLanguage());
   const [design, setDesign] = useState<AdmitCardDesignOptions>(DEFAULT_ADMIT_DESIGN_OPTIONS);
   const [selectionMode, setSelectionMode] = useState<'all' | 'specific'>('all');
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(new Set());
@@ -153,6 +154,7 @@ export default function ProfessionalAdmitCardPage() {
       if (next) setSchoolSettings(next);
     });
     const unsubExams = examService.subscribe(() => syncExams());
+    const unsubLang = languageService.subscribe((next) => setDocLang(next));
     const onStorage = () => syncPhotosFromStorage();
     window.addEventListener('storage', onStorage);
 
@@ -160,6 +162,7 @@ export default function ProfessionalAdmitCardPage() {
       unsubStudents();
       unsubSettings();
       unsubExams();
+      unsubLang();
       window.removeEventListener('storage', onStorage);
     };
   }, [syncPhotosFromStorage]);

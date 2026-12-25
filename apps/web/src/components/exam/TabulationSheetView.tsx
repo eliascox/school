@@ -245,7 +245,9 @@ export function TabulationSheetView({
             </div>
             <div className="space-y-1">
               <p className="text-sm font-black text-slate-900">
-                এই শ্রেণি বা বিভাগে কোনো শিক্ষার্থী পাওয়া যায়নি
+                {docLang === 'en'
+                  ? 'No students found in this class or group'
+                  : 'এই শ্রেণি বা বিভাগে কোনো শিক্ষার্থী পাওয়া যায়নি'}
               </p>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
                 বাম পাশ থেকে অন্য শ্রেণি/বিভাগ নির্বাচন করুন অথবা নতুন CQ/MCQ ফেল-হাইলাইটসহ টেবুলেশন শিট দেখতে নমুনা প্রিভিউ চালু করুন।

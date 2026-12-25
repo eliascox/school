@@ -3,7 +3,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardCheck, Printer } from 'lucide-react';
 import { studentService } from '@/services/studentService';
-import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import {
+  settingsService,
+  type SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
+import { formatAdmitExamTitle } from '@/lib/admitCardStudioUtils';
 import { getSyncedExamSetup, useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
@@ -32,6 +39,8 @@ export default function ExamAttendanceSheetsPage() {
   const [examDateOverride, setExamDateOverride] = useState('');
   const [roomLabel, setRoomLabel] = useState('');
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
+  const [appLang, setAppLang] = useState<'bn' | 'en'>(() => languageService.getLanguage());
+  const isEn = appLang === 'en';
 
   const { examOptions, defaultActiveExam, sectionsForGrade } = useAcademicSetupSync(selectedGrade);
   const [selectedExam, setSelectedExam] = useState(() => getSyncedExamSetup().defaultActiveExam);
@@ -39,6 +48,7 @@ export default function ExamAttendanceSheetsPage() {
   useEffect(() => {
     setMounted(true);
     setSchoolSettings(settingsService.getSettings());
+    return languageService.subscribe((next) => setAppLang(next));
   }, []);
 
   useEffect(() => {
@@ -233,25 +243,40 @@ export default function ExamAttendanceSheetsPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs print:shadow-none print:border-none print:p-0 space-y-4 text-slate-900 dark:text-white print:text-black">
           <div className="text-center border-b-2 border-slate-900 pb-3 space-y-1">
             <h1 className="text-xl font-black">
-              {schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
+              {isEn
+                ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+                : schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
             </h1>
-            {schoolSettings?.address && (
+            {(isEn ? getEnglishAddress(schoolSettings, '') : schoolSettings?.address) && (
               <p className="text-xs font-semibold text-slate-600 print:text-black">
-                {schoolSettings.address}
+                {isEn ? getEnglishAddress(schoolSettings, '') : schoolSettings?.address}
               </p>
             )}
             <p className="text-xs font-extrabold pt-0.5">
-              {selectedExam} —{' '}
+              {formatAdmitExamTitle(selectedExam, appLang)} —{' '}
               {format === 'by_subject_a4'
-                ? 'পরীক্ষার্থীর উপস্থিতি ও উত্তরপত্র স্বাক্ষর শীট'
-                : 'সকল বিষয়ের সম্মিলিত পরীক্ষার হাজিরা রেজিস্টার'}
+                ? isEn
+                  ? 'Examinee Attendance & Script Signature Sheet'
+                  : 'পরীক্ষার্থীর উপস্থিতি ও উত্তরপত্র স্বাক্ষর শীট'
+                : isEn
+                  ? 'All-Subjects Combined Exam Attendance Register'
+                  : 'সকল বিষয়ের সম্মিলিত পরীক্ষার হাজিরা রেজিস্টার'}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-4 text-[11.5px] font-bold pt-1">
-              <span>শ্রেণি: {gradeLabel}</span>
-              <span>{isUpper ? `বিভাগ: ${selectedGroup}` : `শাখা: ${selectedSection}`}</span>
+              <span>{isEn ? `Class: ${selectedGrade}` : `শ্রেণি: ${gradeLabel}`}</span>
+              <span>
+                {isUpper
+                  ? isEn
+                    ? `Group: ${selectedGroup}`
+                    : `বিভাগ: ${selectedGroup}`
+                  : isEn
+                    ? `Section: ${selectedSection}`
+                    : `শাখা: ${selectedSection}`}
+              </span>
               {format === 'by_subject_a4' && activeSubject && (
                 <span>
-                  বিষয়: {activeSubject.name} ({toBanglaDigits(activeSubject.code)})
+                  {isEn ? 'Subject:' : 'বিষয়:'} {activeSubject.name} (
+                  {isEn ? activeSubject.code : toBanglaDigits(activeSubject.code)})
                 </span>
               )}
               {format === 'by_subject_a4' && effectiveDate && <span>তারিখ: {effectiveDate}</span>}

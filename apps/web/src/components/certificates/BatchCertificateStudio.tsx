@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Student } from '@/services/studentService';
 import { SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import {
   CertificateInput,
   CertificateRecord,
@@ -56,7 +57,13 @@ export default function BatchCertificateStudio({
   const [sectionFilter, setSectionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [certType, setCertType] = useState<CertificateType>(initialCertType);
-  const [language, setLanguage] = useState<CertificateLanguage>('bn');
+  const [language, setLanguage] = useState<CertificateLanguage>(() =>
+    languageService.getLanguage(),
+  );
+
+  React.useEffect(() => {
+    return languageService.subscribe((next) => setLanguage(next));
+  }, []);
   const [issueDate, setIssueDate] = useState<string>(new Date().toISOString().split('T')[0]);
   const [showQrCode, setShowQrCode] = useState<boolean>(true);
   const [showPhotoBox, setShowPhotoBox] = useState<boolean>(false);

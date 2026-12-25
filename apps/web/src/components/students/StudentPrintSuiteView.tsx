@@ -150,6 +150,10 @@ export function StudentPrintSuiteView({
     setSavedTemplates(loadSavedTableTemplates());
   }, []);
 
+  useEffect(() => {
+    setDocLang(currentLang === 'en' ? 'en' : 'bn');
+  }, [currentLang]);
+
   // Ensure default rowsPerPage is 0 (Zero-Gap Continuous Flow) on entry
   useEffect(() => {
     if (printRowsPerPage !== 0) {

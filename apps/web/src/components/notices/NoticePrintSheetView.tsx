@@ -3,7 +3,14 @@
 import React from 'react';
 import { ArrowLeft, Copy, Edit3, FileText, Printer, School } from 'lucide-react';
 import { Notice } from '@/services/noticeService';
-import { SchoolSettings } from '@/services/settingsService';
+import {
+  SchoolSettings,
+  getEnglishAddress,
+  getEnglishPrincipalNameFromSettings,
+  getEnglishPrincipalTitleFromSettings,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import SchoolPadWrapper from '@/components/SchoolPadWrapper';
 import { formatNoticeDate } from './noticeHelpers';
 
@@ -42,6 +49,21 @@ export default function NoticePrintSheetView({
   const [fillMode, setFillMode] = React.useState<'auto' | 'manual_blank'>(() =>
     schoolSettings?.autoPadConfig?.refDateFillMode === 'manual_blank' ? 'manual_blank' : 'auto',
   );
+  const [appLang, setAppLang] = React.useState<'bn' | 'en'>(() => languageService.getLanguage());
+  React.useEffect(() => languageService.subscribe((next) => setAppLang(next)), []);
+  const isEn = appLang === 'en';
+  const schoolNameDisplay = isEn
+    ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+    : schoolSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
+  const schoolAddrDisplay = isEn
+    ? getEnglishAddress(schoolSettings, "Baraitali, Chakaria, Cox's Bazar")
+    : schoolSettings.address || 'বরইতলী, চকরিয়া, কক্সবাজার।';
+  const principalNameDisplay = isEn
+    ? getEnglishPrincipalNameFromSettings(schoolSettings, 'Headmaster')
+    : notice.publisherName || schoolSettings.principalName || 'মোহাম্মদ রফিকুল ইসলাম';
+  const principalRoleDisplay = isEn
+    ? getEnglishPrincipalTitleFromSettings(schoolSettings, 'Headmaster')
+    : notice.publisherRole || schoolSettings.principalTitle || 'প্রধান শিক্ষক';
 
   return (
     <div className="space-y-5">
@@ -179,17 +201,24 @@ export default function NoticePrintSheetView({
             mode={printMode === 'pad' ? 'preprinted' : 'full_pad'}
             fillMode={fillMode}
             showWatermark={showWatermark}
-            refNo={notice.refNo ? `স্মারক নং: ${notice.refNo}` : undefined}
-            date={printMode === 'pad' ? notice.publishedAt : formatNoticeDate(notice.publishedAt)}
-            dateLang="bn"
-            title="বিজ্ঞপ্তি / নোটিশ"
+            refNo={notice.refNo ? (isEn ? notice.refNo : `স্মারক নং: ${notice.refNo}`) : undefined}
+            date={
+              isEn
+                ? notice.publishedAt
+                : printMode === 'pad'
+                  ? notice.publishedAt
+                  : formatNoticeDate(notice.publishedAt)
+            }
+            dateLang={appLang}
+            lang={appLang}
+            title={isEn ? 'OFFICIAL NOTICE' : 'বিজ্ঞপ্তি / নোটিশ'}
             hideHeaderActions={true}
             signatures={[
               {
-                title: notice.publisherName || schoolSettings.principalName || 'মোহাম্মদ রফিকুল ইসলাম',
-                designation: notice.publisherRole || schoolSettings.principalTitle || 'প্রধান শিক্ষক',
-                institution: schoolSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
-                address: schoolSettings.address || 'বরইতলী, চকরিয়া, কক্সবাজার।',
+                title: principalNameDisplay,
+                designation: principalRoleDisplay,
+                institution: schoolNameDisplay,
+                address: schoolAddrDisplay,
                 rightAligned: true,
               },
             ]}
@@ -207,10 +236,23 @@ export default function NoticePrintSheetView({
               </div>
 
               <div className="pt-4 text-[10.5px] text-slate-700 space-y-0.5 font-normal">
-                <p className="font-bold text-slate-900 underline">অনুলিপি (সদয় অবগতির জন্য প্রেরিত হলো):</p>
-                <p>১. নোটিশ বোর্ড / প্রাতিষ্ঠানিক ডিজিটাল পোর্টাল</p>
-                <p>২. শিক্ষক মিলনায়তন ও সংশ্লিষ্ট বিভাগ</p>
-                <p>৩. অফিস সংরক্ষণ নথি</p>
+                {isEn ? (
+                  <>
+                    <p className="font-bold text-slate-900 underline">
+                      Copy forwarded for kind information & necessary action:
+                    </p>
+                    <p>1. School Notice Board & Official Digital Portal</p>
+                    <p>2. Teachers&apos; Common Room & Concerned Departments</p>
+                    <p>3. Office Preservation File</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="font-bold text-slate-900 underline">অনুলিপি (সদয় অবগতির জন্য প্রেরিত হলো):</p>
+                    <p>১. নোটিশ বোর্ড / প্রাতিষ্ঠানিক ডিজিটাল পোর্টাল</p>
+                    <p>২. শিক্ষক মিলনায়তন ও সংশ্লিষ্ট বিভাগ</p>
+                    <p>৩. অফিস সংরক্ষণ নথি</p>
+                  </>
+                )}
               </div>
             </div>
           </SchoolPadWrapper>

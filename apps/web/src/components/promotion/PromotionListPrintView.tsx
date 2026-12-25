@@ -3,8 +3,16 @@
 import React, { useMemo, useState } from 'react';
 import { Printer, X, Filter } from 'lucide-react';
 import type { Student } from '@/services/studentService';
-import { settingsService } from '@/services/settingsService';
+import {
+  settingsService,
+  getEnglishAddress,
+  getEnglishPrincipalNameFromSettings,
+  getEnglishPrincipalTitleFromSettings,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { toBanglaDigits, normalizeRollDigits } from '@/lib/resultPortalUtils';
+import { formatAdmitExamTitle } from '@/lib/admitCardStudioUtils';
 import {
   PROMOTION_TYPE_LABELS_BN,
   normalizeGroupForMatch,
@@ -51,6 +59,11 @@ export function PromotionListPrintView({
   promotedStudents,
 }: PromotionListPrintViewProps) {
   const [scopeFilter, setScopeFilter] = useState<string>('all');
+  const [appLang, setAppLang] = useState<'bn' | 'en'>(() => languageService.getLanguage());
+  React.useEffect(() => languageService.subscribe((next) => setAppLang(next)), []);
+  const isEn = appLang === 'en';
+  const fmt = (val: string | number) =>
+    isEn ? normalizeRollDigits(String(val)) : toBanglaDigits(val);
   const isUpper = targetGradeKey === '9th' || targetGradeKey === '10th';
 
   const settings = useMemo(() => {
@@ -116,18 +129,37 @@ export function PromotionListPrintView({
 
   if (!isOpen) return null;
 
-  const schoolName = settings?.schoolName?.trim() || 'বরইতলী উচ্চ বিদ্যালয়';
-  const schoolAddress = settings?.address?.trim() || '';
+  const schoolName = isEn
+    ? getEnglishSchoolName(settings, 'Baraitali High School')
+    : settings?.schoolName?.trim() || 'বরইতলী উচ্চ বিদ্যালয়';
+  const schoolAddress = isEn
+    ? getEnglishAddress(settings, "Baraitali, Chakaria, Cox's Bazar")
+    : settings?.address?.trim() || '';
   const schoolEiin = settings?.eiin?.trim() || '';
   const schoolLogo = settings?.schoolLogo?.trim() || '';
-  const principalName = settings?.principalName?.trim() || '';
-  const principalTitle = settings?.principalTitle?.trim() || 'প্রধান শিক্ষক';
-  const classTeacherTitle = settings?.classTeacherTitle?.trim() || 'শ্রেণি শিক্ষক';
-  const todayBn = new Date().toLocaleDateString('bn-BD', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  });
+  const principalName = isEn
+    ? getEnglishPrincipalNameFromSettings(settings, '')
+    : settings?.principalName?.trim() || '';
+  const principalTitle = isEn
+    ? getEnglishPrincipalTitleFromSettings(settings, 'Headmaster')
+    : settings?.principalTitle?.trim() || 'প্রধান শিক্ষক';
+  const classTeacherTitle = isEn ? 'Class Teacher' : settings?.classTeacherTitle?.trim() || 'শ্রেণি শিক্ষক';
+  const todayBn = isEn
+    ? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+    : new Date().toLocaleDateString('bn-BD', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      });
+  const displayExam = formatAdmitExamTitle(examTitle, appLang);
+  const gradeShortEn: Record<string, string> = {
+    '6th': 'Class Six',
+    '7th': 'Class Seven',
+    '8th': 'Class Eight',
+    '9th': 'Class Nine',
+    '10th': 'Class Ten',
+  };
+  const targetGradeDisplay = isEn ? gradeShortEn[targetGradeKey] || targetGradeKey : targetGradeLabelBn;
 
   const scopeSubtitle =
     scopeFilter === 'all'
@@ -223,16 +255,18 @@ export function PromotionListPrintView({
               <p className="text-xs font-semibold text-black mt-0.5">
                 {schoolAddress}
                 {schoolAddress && schoolEiin ? ' · ' : ''}
-                {schoolEiin ? `EIIN: ${toBanglaDigits(schoolEiin)}` : ''}
+                {schoolEiin ? `EIIN: ${fmt(schoolEiin)}` : ''}
               </p>
             )}
             <div className="mt-2 inline-block px-4 py-1 rounded-full border border-black text-xs sm:text-[13px] font-extrabold text-black">
-              {toBanglaDigits(targetSession)} শিক্ষাবর্ষের শ্রেণি উন্নয়ন (প্রমোশন) ও নতুন রোল তালিকা
+              {isEn
+                ? `Class Promotion & New Roll Roster — Session ${fmt(targetSession)}`
+                : `${toBanglaDigits(targetSession)} শিক্ষাবর্ষের শ্রেণি উন্নয়ন (প্রমোশন) ও নতুন রোল তালিকা`}
             </div>
           </div>
 
           <div className="w-16 shrink-0 text-right text-[10.5px] font-bold text-black bn-numeral-crisp">
-            <div>তারিখ:</div>
+            <div>{isEn ? 'Date:' : 'তারিখ:'}</div>
             <div>{todayBn}</div>
           </div>
         </header>
@@ -240,15 +274,26 @@ export function PromotionListPrintView({
         {/* Sub-header Metadata Strip */}
         <div className="mb-3 px-3 py-2 rounded-lg border border-slate-400 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-bold text-black bn-numeral-crisp">
           <div>
-            শ্রেণি: <strong>{targetGradeLabelBn}</strong> ({scopeSubtitle}) · উৎস:{' '}
-            {fromGradeLabelBn} ({toBanglaDigits(sourceSession)})
+            {isEn ? 'Class:' : 'শ্রেণি:'} <strong>{targetGradeDisplay}</strong> ({scopeSubtitle}) ·{' '}
+            {isEn ? `From: ${fmt(sourceSession)}` : `উৎস: ${fromGradeLabelBn} (${toBanglaDigits(sourceSession)})`}
           </div>
-          <div>মূল্যায়ন পরীক্ষা: {examTitle}</div>
           <div>
-            মোট: <strong>{toBanglaDigits(summary.total)} জন</strong> (নিয়মিত:{' '}
-            {toBanglaDigits(summary.regular)}
-            {summary.special > 0 ? ` · বিশেষ বিবেচনা: ${toBanglaDigits(summary.special)}` : ''}
-            {summary.application > 0 ? ` · আবেদন: ${toBanglaDigits(summary.application)}` : ''})
+            {isEn ? 'Exam:' : 'মূল্যায়ন পরীক্ষা:'} {displayExam}
+          </div>
+          <div>
+            {isEn ? 'Total:' : 'মোট:'} <strong>{fmt(summary.total)}{isEn ? '' : ' জন'}</strong> (
+            {isEn ? 'Regular:' : 'নিয়মিত:'} {fmt(summary.regular)}
+            {summary.special > 0
+              ? isEn
+                ? ` · Special: ${fmt(summary.special)}`
+                : ` · বিশেষ বিবেচনা: ${toBanglaDigits(summary.special)}`
+              : ''}
+            {summary.application > 0
+              ? isEn
+                ? ` · Application: ${fmt(summary.application)}`
+                : ` · আবেদন: ${toBanglaDigits(summary.application)}`
+              : ''}
+            )
           </div>
         </div>
 

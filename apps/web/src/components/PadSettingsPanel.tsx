@@ -72,6 +72,13 @@ export default function PadSettingsPanel({
       : 'auto_design';
   });
   const [sampleType, setSampleType] = useState<CertificateType>('current_student');
+  const [previewLang, setPreviewLang] = useState<'bn' | 'en'>(() => {
+    try {
+      return initialSettings?.language === 'en' ? 'en' : 'bn';
+    } catch {
+      return 'bn';
+    }
+  });
   const [showGuides, setShowGuides] = useState<boolean>(true);
   const [zoom, setZoom] = useState<number>(compactLayout ? 0.46 : 0.54);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -373,7 +380,7 @@ export default function PadSettingsPanel({
       id: 'SAMPLE-PREVIEW',
       verificationCode: 'VERIFY-DEMO',
       type: sampleType,
-      title: getDefaultCertificateTitle(sampleType, 'bn'),
+      title: getDefaultCertificateTitle(sampleType, previewLang),
       refNo: buildDefaultRefNo(settings),
       issueDate: todayIso,
       status: 'valid',
@@ -381,8 +388,11 @@ export default function PadSettingsPanel({
       layoutStyle: 'pad',
       studentId: sampleDraft.studentId,
       studentName: sampleDraft.studentName,
+      studentNameEn: 'Tasnim Ahmed Rafi',
       fatherName: sampleDraft.fatherName,
+      fatherNameEn: 'Mohammad Abul Kalam',
       motherName: sampleDraft.motherName,
+      motherNameEn: 'Ayesha Begum',
       roll: sampleDraft.roll,
       grade: sampleDraft.grade,
       section: sampleDraft.section,
@@ -396,13 +406,18 @@ export default function PadSettingsPanel({
       district: sampleDraft.district,
       customBody: composeCertificateBody({
         type: sampleType,
-        language: 'bn',
-        draft: sampleDraft,
+        language: previewLang,
+        draft: {
+          ...sampleDraft,
+          studentNameEn: 'Tasnim Ahmed Rafi',
+          fatherNameEn: 'Mohammad Abul Kalam',
+          motherNameEn: 'Ayesha Begum',
+        },
         schoolSettings: settings,
         selectedTraits: ['meritorious', 'regular', 'disciplined'],
         purposeId: 'general',
       }),
-      language: 'bn',
+      language: previewLang,
       orientation: 'portrait',
       titleVariant: 'boxed',
       borderPreset: 'no_border_pad',
@@ -411,7 +426,7 @@ export default function PadSettingsPanel({
       fontSize: settings.padFontSize || 14.5,
       createdDate: todayIso,
     };
-  }, [sampleType, settings, activeMode]);
+  }, [sampleType, previewLang, settings, activeMode]);
 
   // Alignment Guide Coordinates (A4 210 x 297 mm)
   const dayLeftMm = headerFields.dateLeftMm;
@@ -631,15 +646,44 @@ export default function PadSettingsPanel({
 
                 {/* Institution Title, Color & Font Size */}
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <span className="font-black text-[11.5px] text-slate-800 dark:text-slate-100 block">
-                    ১. প্রতিষ্ঠানের শিরোনাম ও রং
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-black text-[11.5px] text-slate-800 dark:text-slate-100 block">
+                      ১. প্রতিষ্ঠানের শিরোনাম ও রং
+                    </span>
+                    <div className="inline-flex bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-black">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewLang('bn')}
+                        className={`px-2 py-0.5 rounded cursor-pointer ${
+                          previewLang === 'bn' ? 'bg-[#0B5D3B] text-white' : 'text-slate-500'
+                        }`}
+                      >
+                        বাংলা প্রিভিউ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewLang('en')}
+                        className={`px-2 py-0.5 rounded cursor-pointer ${
+                          previewLang === 'en' ? 'bg-[#0B5D3B] text-white' : 'text-slate-500'
+                        }`}
+                      >
+                        EN Preview
+                      </button>
+                    </div>
+                  </div>
                   <input
                     type="text"
                     value={autoPad.titleText ?? ''}
                     onChange={(e) => updateAutoPad('titleText', e.target.value)}
                     placeholder={settings.schoolName || 'বরইতলী উচ্চ বিদ্যালয় (ফাঁকা রাখলে মূল সেটিংস থেকে নেবে)'}
                     className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={autoPad.titleTextEn ?? ''}
+                    onChange={(e) => updateAutoPad('titleTextEn', e.target.value)}
+                    placeholder={settings.schoolNameEn || 'English Pad Title (e.g. Baraitali High School)'}
+                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
                   />
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
@@ -692,12 +736,22 @@ export default function PadSettingsPanel({
                   </span>
 
                   <div>
-                    <span className="text-[10.5px] font-bold text-slate-500 block mb-0.5">ঠিকানা লাইন (ডাকঘর, উপজেলা, জেলা)</span>
+                    <span className="text-[10.5px] font-bold text-slate-500 block mb-0.5">ঠিকানা লাইন (বাংলা)</span>
                     <input
                       type="text"
                       value={autoPad.addressLine ?? ''}
                       onChange={(e) => updateAutoPad('addressLine', e.target.value)}
                       placeholder={settings.address || 'ডাকঘর: বরইতলী, উপজেলা: চকরিয়া, জেলা: কক্সবাজার।'}
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[10.5px] font-bold text-slate-500 block mb-0.5">Address Line (English Mode)</span>
+                    <input
+                      type="text"
+                      value={autoPad.addressLineEn ?? ''}
+                      onChange={(e) => updateAutoPad('addressLineEn', e.target.value)}
+                      placeholder={settings.addressEn || "Baraitali, Chakaria, Cox's Bazar"}
                       className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
                     />
                   </div>

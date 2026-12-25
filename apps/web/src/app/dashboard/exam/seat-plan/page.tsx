@@ -29,6 +29,7 @@ import { studentService, Student } from '@/services/studentService';
 import { classSectionService, ClassItem } from '@/services/classSectionService';
 import { teacherRBACService, TeacherRecord } from '@/services/teacherRBACService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import {
   examSeatPlanService,
   ExamHallRoom,
@@ -146,7 +147,7 @@ export default function ExamSeatPlanPage() {
   const [stickerMode, setStickerMode] = useState<'per_bench' | 'per_seat'>('per_bench');
   const [stickerCols, setStickerCols] = useState<2 | 3>(3);
   const [stickerDensity, setStickerDensity] = useState<StickerDensityId>('medium_18');
-  const [printLang, setPrintLang] = useState<SeatPrintLang>('bn');
+  const [printLang, setPrintLang] = useState<SeatPrintLang>(() => languageService.getLanguage());
 
   // Invigilator controls
   const [dutyDate, setDutyDate] = useState<string>(() => localDateKey());
@@ -168,6 +169,10 @@ export default function ExamSeatPlanPage() {
     'female',
   ]);
   const [modalRoomGender, setModalRoomGender] = useState<ColumnGenderRule>('any');
+
+  useEffect(() => {
+    return languageService.subscribe((next) => setPrintLang(next));
+  }, []);
 
   const loadData = useCallback(() => {
     const orderedExams = examService.getOrderedExams();

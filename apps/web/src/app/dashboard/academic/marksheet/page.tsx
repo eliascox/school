@@ -31,6 +31,7 @@ import {
 import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { examService, ExamItem } from '@/services/examService';
 import { studentService } from '@/services/studentService';
+import { languageService } from '@/services/languageService';
 import { invalidateMarkStorageCache } from '@/lib/markStorageUtils';
 import {
   MarksheetSheetCard,
@@ -124,17 +125,22 @@ export default function AcademicMarksheetPage() {
   // Border Preset, Custom PNG Border, Header Language, Watermark & QR Toggles
   const [borderPreset, setBorderPreset] = useState<MarksheetBorderPreset>('emerald_gold');
   const [borderImageUrl, setBorderImageUrl] = useState<string>('');
-  const [headerLang, setHeaderLang] = useState<MarksheetHeaderLang>('bn');
+  const [headerLang, setHeaderLang] = useState<MarksheetHeaderLang>(() =>
+    languageService.getLanguage(),
+  );
   const [showWatermark, setShowWatermark] = useState<boolean>(true);
   const [showQrCode, setShowQrCode] = useState<boolean>(true);
 
   const borderFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Boot live settings, exams & persisted design preferences
+  // Boot live settings, exams, language & persisted design preferences
   useEffect(() => {
     setMounted(true);
     const initialSettings = settingsService.getSettings();
     setSettings(initialSettings);
+    const unsubGlobalLang = languageService.subscribe((nextLang) => {
+      setHeaderLang(nextLang);
+    });
 
     const syncExam = () => {
       const snap = getSyncedExamSetup();
@@ -178,7 +184,10 @@ export default function AcademicMarksheetPage() {
       }
 
       const savedHeaderLang = localStorage.getItem(HEADER_LANG_KEY);
-      if (savedHeaderLang === 'bn' || savedHeaderLang === 'en') {
+      const activeGlobalLang = languageService.getLanguage();
+      if (activeGlobalLang === 'en' || activeGlobalLang === 'bn') {
+        setHeaderLang(activeGlobalLang);
+      } else if (savedHeaderLang === 'bn' || savedHeaderLang === 'en') {
         setHeaderLang(savedHeaderLang);
       }
     }
@@ -238,6 +247,7 @@ export default function AcademicMarksheetPage() {
     window.addEventListener('storage', onWorkspaceOrMarksSync);
     return () => {
       active = false;
+      unsubGlobalLang();
       unsubSettings();
       unsubStudents();
       unsubExams();

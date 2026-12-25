@@ -5,6 +5,9 @@ import {
   DEFAULT_PAD_HEADER_FIELDS,
   PadHeaderFieldsConfig,
   SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+  transliterateBnInstitutionTextToEn,
 } from '@/services/settingsService';
 
 export interface ParsedPadDateBoxes {
@@ -58,13 +61,27 @@ const MONTH_NAME_MAP: Record<string, number> = {
 
 /**
  * Remove leading "স্মারক নং:", "সূত্র:", or "Ref No:" prefixes when placing the
- * reference code right next to a pre-printed "সূত্র:" label on an official pad.
+ * reference code right next to a pre-printed "সূত্র:" / "Ref:" label on an official pad.
+ * When `lang === 'en'`, also normalizes common Bengali institutional prefixes & digits to English.
  */
-export function cleanRefNoForPad(rawRef?: string): string {
+export function cleanRefNoForPad(rawRef?: string, lang: 'bn' | 'en' = 'bn'): string {
   if (!rawRef) return '';
-  return rawRef
-    .replace(/^(?:স্মারক\s*নং|সূত্র|নং|ref\.?\s*no\.?|sl\.?\s*no\.?|memo\s*no\.?)\s*[:ঃ._-]*\s*/i, '')
+  let cleaned = rawRef
+    .replace(/^(?:স্মারক\s*নং|সূত্র|নং|ref\.?\s*no\.?|ref\.?|sl\.?\s*no\.?|memo\s*no\.?)\s*[:ঃ._-]*\s*/i, '')
     .trim();
+
+  if (lang === 'en') {
+    cleaned = toEnglishDigits(cleaned)
+      .replace(/ব\.?\s*উ\.?\s*বি\.?/g, 'BHS')
+      .replace(/নোটিশ/g, 'NOTICE')
+      .replace(/ফলাফল/g, 'RESULT')
+      .replace(/সনদ|প্রত্যয়ন|প্রত্যয়ন/g, 'CERT')
+      .replace(/প্রশংসাপত্র/g, 'TESTIMONIAL');
+    if (/[\u0980-\u09FF]/.test(cleaned)) {
+      cleaned = transliterateBnInstitutionTextToEn(cleaned, cleaned).toUpperCase();
+    }
+  }
+  return cleaned;
 }
 
 /**
@@ -259,7 +276,7 @@ export function buildPadHeaderPrintHtml(
   rawDate?: string,
   lang: 'bn' | 'en' = 'bn',
 ): string {
-  const cleanRef = cleanRefNoForPad(refNo);
+  const cleanRef = cleanRefNoForPad(refNo, lang);
   const { day, month, year } = parsePadDateBoxes(rawDate, lang);
 
   const dayLeftMm = config.dateLeftMm;
@@ -298,6 +315,8 @@ export function getMergedAutoPadConfig(settings?: SchoolSettings | null): AutoPa
  * Resolves which pad source should render on an A4 sheet:
  * - Explicit `'preprinted'` -> `'preprinted'` (blank header/watermark for physical pad paper)
  * - Explicit `'auto'` -> `'auto'` (vector-generated institutional letterhead)
+ * - In `'en'` mode, if only a Bengali scanned pad image is uploaded (no `uploadedPadTemplateUrlEn`),
+ *   automatically switches to `'auto'` so the pad letterhead renders cleanly in English!
  * - `'uploaded'` with valid `uploadedPadTemplateUrl` -> `'uploaded'`
  * - Fallback when no image/PDF pad is uploaded -> `'auto'` (never shows broken/missing pad banner!)
  */
@@ -305,13 +324,28 @@ export function resolveEffectivePadSource(
   settings?: SchoolSettings | null,
   overrideMode?: 'auto_pad' | 'full_pad' | 'preprinted' | 'blank_pad',
   hasValidUploadedImage?: boolean,
+  lang: 'bn' | 'en' = 'bn',
 ): EffectivePadSource {
   if (overrideMode === 'preprinted') return 'preprinted';
   if (overrideMode === 'auto_pad') return 'auto';
+
+  const hasDedicatedEnUpload = Boolean(settings?.uploadedPadTemplateUrlEn?.trim());
+  if (lang === 'en' && !hasDedicatedEnUpload) {
+    const prefEn = settings?.activePadMode;
+    if (prefEn === 'preprinted' && overrideMode !== 'blank_pad' && overrideMode !== 'full_pad') {
+      return 'preprinted';
+    }
+    return 'auto';
+  }
+
   const uploadedReady =
     hasValidUploadedImage !== undefined
       ? hasValidUploadedImage
-      : Boolean(settings?.uploadedPadTemplateUrl?.trim());
+      : Boolean(
+          (lang === 'en'
+            ? settings?.uploadedPadTemplateUrlEn?.trim()
+            : settings?.uploadedPadTemplateUrl?.trim()),
+        );
 
   const pref = settings?.activePadMode;
   if (pref === 'preprinted' && overrideMode !== 'blank_pad' && overrideMode !== 'full_pad') {
@@ -339,8 +373,96 @@ export interface ResolvedAutoPadStrings {
 export function resolveAutoPadStrings(
   settings?: SchoolSettings | null,
   fallbackSchoolName = 'বরইতলী উচ্চ বিদ্যালয়',
+  lang: 'bn' | 'en' = 'bn',
 ): ResolvedAutoPadStrings {
   const cfg = getMergedAutoPadConfig(settings);
+
+  if (lang === 'en') {
+    const fallbackEn = /[\u0980-\u09FF]/.test(fallbackSchoolName)
+      ? transliterateBnInstitutionTextToEn(fallbackSchoolName, 'Baraitali High School')
+      : fallbackSchoolName || 'Baraitali High School';
+
+    const customEnTitle =
+      cfg.titleTextEn?.trim() ||
+      (cfg.titleText?.trim() && !/[\u0980-\u09FF]/.test(cfg.titleText)
+        ? cfg.titleText.trim()
+        : '');
+    const title = customEnTitle || getEnglishSchoolName(settings, fallbackEn);
+
+    const customEnAddr =
+      cfg.addressLineEn?.trim() ||
+      (cfg.addressLine?.trim() && !/[\u0980-\u09FF]/.test(cfg.addressLine)
+        ? cfg.addressLine.trim()
+        : '');
+    const addressLine =
+      customEnAddr ||
+      getEnglishAddress(
+        settings,
+        cfg.addressLine?.trim()
+          ? transliterateBnInstitutionTextToEn(cfg.addressLine, '')
+          : '',
+      );
+
+    const codeRaw = toEnglishDigits(
+      (cfg.schoolCode?.trim() || settings?.schoolCode?.trim() || '').replace(/বিদ্যাল[য়য়]\s*কোড\s*[:ঃ-]?\s*/g, ''),
+    ).trim();
+    const eiinRaw = toEnglishDigits(
+      (cfg.eiinText?.trim() || settings?.eiin?.trim() || '').replace(/^(?:ইআইআইএন|eiin)\s*[:ঃ-]?\s*/i, ''),
+    ).trim();
+    const estdRaw = toEnglishDigits(
+      (cfg.estdText?.trim() || settings?.estdYear?.trim() || '')
+        .replace(/^(?:স্থাপিত|estd\.?)\s*[:ঃ-]?\s*/i, '')
+        .replace(/খ্রি[:ঃ.]?/g, ''),
+    ).trim();
+
+    const codePartsEn: string[] = [];
+    if (codeRaw) {
+      codePartsEn.push(/^school\s*code/i.test(codeRaw) ? codeRaw : `School Code: ${codeRaw}`);
+    }
+    if (eiinRaw) {
+      codePartsEn.push(/^eiin/i.test(eiinRaw) ? eiinRaw : `EIIN: ${eiinRaw}`);
+    }
+    if (estdRaw) {
+      codePartsEn.push(/^estd/i.test(estdRaw) ? estdRaw : `Estd: ${estdRaw}`);
+    }
+
+    const emailRaw = (cfg.emailText?.trim() || settings?.email?.trim() || '')
+      .replace(/^ইমেইল\s*[:ঃ-]?\s*/g, '')
+      .trim();
+    const emailLine = emailRaw
+      ? /^e-?mail/i.test(emailRaw)
+        ? emailRaw
+        : `E-mail: ${emailRaw}`
+      : '';
+
+    const phoneRaw = toEnglishDigits(
+      (cfg.phoneText?.trim() || settings?.phone?.trim() || '').replace(/^(?:মোবাইল|ফোন)\s*[:ঃ-]?\s*/g, ''),
+    ).trim();
+    const phoneLine = phoneRaw
+      ? /^(?:phone|mobile|cell|tel)/i.test(phoneRaw)
+        ? phoneRaw
+        : `Mobile: ${phoneRaw}`
+      : '';
+
+    const rawRefEn = cfg.refLabelEn?.trim() || cfg.refLabel?.trim() || '';
+    const refLabel =
+      rawRefEn && !/[\u0980-\u09FF]/.test(rawRefEn) ? rawRefEn : 'Ref:';
+
+    const rawDateEn = cfg.dateLabelEn?.trim() || cfg.dateLabel?.trim() || '';
+    const dateLabel =
+      rawDateEn && !/[\u0980-\u09FF]/.test(rawDateEn) ? rawDateEn : 'Date:';
+
+    return {
+      title,
+      addressLine,
+      codeLine: codePartsEn.join(', '),
+      emailLine,
+      phoneLine,
+      refLabel,
+      dateLabel,
+    };
+  }
+
   const title =
     cfg.titleText?.trim() ||
     settings?.schoolName?.trim() ||
@@ -400,17 +522,18 @@ export function resolveAutoPadStrings(
 
 /**
  * Generates pure HTML string for the vector Auto Official Pad background (header + double rule +
- * সূত্র: + তারিখ: 3 rounded boxes + centered watermark) for popup print windows.
+ * সূত্র:/Ref: + তারিখ:/Date: 3 rounded boxes + centered watermark) for popup print windows.
  */
 export function buildAutoPadBackgroundPrintHtml(
   settings?: SchoolSettings | null,
   headerConfig?: PadHeaderFieldsConfig,
   safeLogoSrc = '',
   fallbackSchoolName = 'বরইতলী উচ্চ বিদ্যালয়',
+  lang: 'bn' | 'en' = 'bn',
 ): string {
   const cfg = getMergedAutoPadConfig(settings);
   const hf = { ...DEFAULT_PAD_HEADER_FIELDS, ...(headerConfig || settings?.padHeaderFields || {}) };
-  const text = resolveAutoPadStrings(settings, fallbackSchoolName);
+  const text = resolveAutoPadStrings(settings, fallbackSchoolName, lang);
 
   const dayLeftMm = hf.dateLeftMm;
   const monthLeftMm = dayLeftMm + hf.dayWidthMm + hf.boxGapMm;
@@ -468,7 +591,12 @@ export function buildAutoPadBackgroundPrintHtml(
       ? `<div style="position:absolute;top:54%;left:50%;transform:translate(-50%,-50%);width:${cfg.watermarkSizeMm}mm;height:${cfg.watermarkSizeMm}mm;opacity:${cfg.watermarkOpacity};pointer-events:none;z-index:1;"><img src="${safeLogoSrc}" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>`
       : '';
 
-  return `<div class="auto-official-pad-bg" style="position:absolute;inset:0;pointer-events:none;z-index:1;font-family:'BanglaNumerals','Hind Siliguri','Noto Sans Bengali',serif;">
+  const padFontFamily =
+    lang === 'en'
+      ? "'Plus Jakarta Sans', 'Georgia', 'Times New Roman', serif"
+      : "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', serif";
+
+  return `<div class="auto-official-pad-bg" style="position:absolute;inset:0;pointer-events:none;z-index:1;font-family:${padFontFamily};">
     ${logoHtml}
     <div style="position:absolute;top:8.5mm;left:18mm;right:18mm;text-align:center;">
       <div style="font-size:${cfg.titleSizePx}px;font-weight:900;color:${escapePrintHtml(cfg.titleColor)};line-height:1.18;letter-spacing:-0.01em;">${escapePrintHtml(text.title)}</div>

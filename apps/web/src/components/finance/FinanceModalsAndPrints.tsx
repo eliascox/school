@@ -14,6 +14,7 @@ import {
   financeService,
 } from '@/services/financeService';
 import { AppLanguage } from '@/services/languageService';
+import { transliterateBnInstitutionTextToEn } from '@/services/settingsService';
 import { showToast } from '@/components/ui/ToastProvider';
 import { PaymentRecord, SchoolInfoState } from './financeShared';
 
@@ -66,6 +67,13 @@ export function FinanceModalsAndPrints({
   const [voucherFormRows, setVoucherFormRows] = useState<JournalLine[]>(DEFAULT_VOUCHER_ROWS);
   const [receiptMode, setReceiptMode] = useState<'a4' | 'pos80'>('a4');
   const [receiptQrUrl, setReceiptQrUrl] = useState<string>('');
+  const isEn = currentLang === 'en';
+  const displaySchoolName = isEn
+    ? transliterateBnInstitutionTextToEn(schoolInfo.nameBn, 'Baraitali High School')
+    : schoolInfo.nameBn;
+  const displaySchoolAddr = isEn
+    ? transliterateBnInstitutionTextToEn(schoolInfo.address, '')
+    : schoolInfo.address;
 
   useEffect(() => {
     if (!printReceiptData) {
@@ -386,10 +394,14 @@ export function FinanceModalsAndPrints({
                 <CheckCircle2 className="w-5 h-5 text-emerald-600" />
                 <div>
                   <h2 className="text-sm font-black text-slate-900">
-                    {schoolInfo.nameBn} —{' '}
+                    {displaySchoolName} —{' '}
                     {receiptMode === 'pos80'
-                      ? '80mm থার্মাল POS রসিদ'
-                      : '৩-কপি মানি রিসিট প্রিভিউ (A4 Landscape)'}
+                      ? isEn
+                        ? '80mm Thermal POS Receipt'
+                        : '80mm থার্মাল POS রসিদ'
+                      : isEn
+                        ? '3-Copy Money Receipt Preview (A4 Landscape)'
+                        : '৩-কপি মানি রিসিট প্রিভিউ (A4 Landscape)'}
                   </h2>
                   <p className="text-xs text-slate-500">
                     রসিদ নং: {printReceiptData.receiptId} • শিক্ষার্থী: {printReceiptData.studentName}
@@ -446,8 +458,8 @@ export function FinanceModalsAndPrints({
             {receiptMode === 'pos80' ? (
               <div className="w-[76mm] mx-auto border border-dashed border-slate-400 p-3 font-mono text-[10px] space-y-2 text-black bg-white">
                 <div className="text-center border-b border-dashed border-black pb-2">
-                  <h3 className="font-bold text-xs">{schoolInfo.nameBn}</h3>
-                  <p className="text-[9px]">{schoolInfo.address}</p>
+                  <h3 className="font-bold text-xs">{displaySchoolName}</h3>
+                  <p className="text-[9px]">{displaySchoolAddr}</p>
                   <p className="text-[8.5px]">
                     EIIN: {schoolInfo.eiin}
                     {schoolInfo.phone ? ` • ${schoolInfo.phone}` : schoolInfo.session ? ` • ${schoolInfo.session}` : ''}
@@ -507,20 +519,24 @@ export function FinanceModalsAndPrints({
               </div>
             ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 print:grid-cols-3 gap-3 border-t-2 border-black pt-2 text-[10px]">
-              {[
-                'শিক্ষার্থী কপি (Student Copy)',
-                'অফিস কপি (Office Copy)',
-                'হিসাব শাখা কপি (Accounts Copy)',
-              ].map((copyName, i) => (
+              {(isEn
+                ? ['Student Copy', 'Office Copy', 'Accounts Copy']
+                : [
+                    'শিক্ষার্থী কপি (Student Copy)',
+                    'অফিস কপি (Office Copy)',
+                    'হিসাব শাখা কপি (Accounts Copy)',
+                  ]
+              ).map((copyName, i) => (
                 <div
                   key={i}
                   className="border border-dashed border-gray-400 p-3 relative flex flex-col justify-between min-h-[340px]"
                 >
                   <div>
                     <div className="text-center border-b border-gray-300 pb-1.5">
-                      <h3 className="font-bold text-[13px] tracking-tight">{schoolInfo.nameBn}</h3>
+                      <h3 className="font-bold text-[13px] tracking-tight">{displaySchoolName}</h3>
                       <p className="text-[8.5px] text-gray-700">
-                        {schoolInfo.address} • EIIN: {schoolInfo.eiin} • স্থাপিত: {schoolInfo.established}
+                        {displaySchoolAddr} • EIIN: {schoolInfo.eiin} •{' '}
+                        {isEn ? 'Estd:' : 'স্থাপিত:'} {schoolInfo.established}
                       </p>
                       <span className="inline-block bg-gray-200 px-2 py-0.5 rounded text-[8px] font-bold mt-1 uppercase tracking-wider">
                         {copyName}
@@ -637,7 +653,9 @@ export function FinanceModalsAndPrints({
 
             <div className="text-center border-b pb-2">
               <h2 className="text-base font-bold">{schoolInfo.nameBn}</h2>
-              <p className="text-xs">{schoolInfo.address} • বিদ্যালয় ব্যয় ভাউচার স্লিপ</p>
+              <p className="text-xs">
+                {displaySchoolAddr} • {isEn ? 'School Expense Voucher Slip' : 'বিদ্যালয় ব্যয় ভাউচার স্লিপ'}
+              </p>
             </div>
             <div className="my-3 text-xs space-y-1">
               <p>
@@ -711,8 +729,10 @@ export function FinanceModalsAndPrints({
             </div>
 
             <div className="text-center border-b pb-2">
-              <h2 className="text-base font-bold">{schoolInfo.nameBn}</h2>
-              <p className="text-xs">{schoolInfo.address} • অফিশিয়াল স্যালারি ভাউচার স্লিপ</p>
+              <h2 className="text-base font-bold">{displaySchoolName}</h2>
+              <p className="text-xs">
+                {displaySchoolAddr} • {isEn ? 'Official Salary Voucher Slip' : 'অফিশিয়াল স্যালারি ভাউচার স্লিপ'}
+              </p>
             </div>
             <div className="my-3 text-xs space-y-1">
               <p>

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import { normalizeRankGrade } from '@/lib/rankResultUtils';
@@ -64,7 +65,7 @@ function PrintPageContent() {
   const [orientation, setOrientation] = useState<TableOrientation>('portrait');
   const [marginPreset, setMarginPreset] = useState<TableMarginPreset>('normal');
   const [rowsPerPage, setRowsPerPage] = useState<number>(0); // 0 = Zero-Gap Continuous Native Flow
-  const [docLang, setDocLang] = useState<TablePrintLang>('bn');
+  const [docLang, setDocLang] = useState<TablePrintLang>(() => languageService.getLanguage());
   const [year, setYear] = useState('2026');
 
   const [columnOrder, setColumnOrder] = useState<string[]>(DEFAULT_COLUMN_ORDER);
@@ -104,6 +105,7 @@ function PrintPageContent() {
     const unsubSettings = settingsService.subscribe((s) => {
       if (s) setSettings(s);
     });
+    const unsubLang = languageService.subscribe((next) => setDocLang(next));
 
     const tabParam = searchParams?.get('tab');
     const typeParam = searchParams?.get('type');
@@ -156,6 +158,7 @@ function PrintPageContent() {
     return () => {
       unsubStudents();
       unsubSettings();
+      unsubLang();
     };
   }, [searchParams]);
 

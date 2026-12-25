@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import {
@@ -91,7 +92,7 @@ export default function StudentIdCardStudioPage() {
   const didAutoPickGradeRef = useRef(false);
 
   // Design & Custom Templates (Local IndexedDB only — 0 server bytes!)
-  const [docLang, setDocLang] = useState<IdCardDocLang>('bn');
+  const [docLang, setDocLang] = useState<IdCardDocLang>(() => languageService.getLanguage());
   const [customTemplates, setCustomTemplates] = useState<IdCardTemplateConfig[]>([]);
   const [activeTemplateId, setActiveTemplateId] = useState<string>(BUILT_IN_ID_CARD_TEMPLATES[0].id);
   const [editingTemplate, setEditingTemplate] = useState<IdCardTemplateConfig | null>(null);
@@ -150,9 +151,11 @@ export default function StudentIdCardStudioPage() {
 
     const unsubStudents = studentService.subscribe(() => refreshStudents());
     const unsubSettings = settingsService.subscribe((updated) => setSettings({ ...updated }));
+    const unsubLang = languageService.subscribe((next) => setDocLang(next));
     return () => {
       unsubStudents();
       unsubSettings();
+      unsubLang();
     };
   }, [refreshStudents]);
 

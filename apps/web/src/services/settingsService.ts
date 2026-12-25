@@ -35,16 +35,20 @@ export type PadMargins = {
 
 export interface AutoPadDesignConfig {
   titleText?: string;
+  titleTextEn?: string;
   titleColor: string;
   titleSizePx: number;
   addressLine?: string;
+  addressLineEn?: string;
   schoolCode?: string;
   eiinText?: string;
   estdText?: string;
   emailText?: string;
   phoneText?: string;
   refLabel: string;
+  refLabelEn?: string;
   dateLabel: string;
+  dateLabelEn?: string;
   showDateBoxes: boolean;
   refDateFillMode: 'auto' | 'manual_blank';
   showLogo: boolean;
@@ -60,16 +64,20 @@ export interface AutoPadDesignConfig {
 
 export const DEFAULT_AUTO_PAD_CONFIG: AutoPadDesignConfig = {
   titleText: '',
+  titleTextEn: '',
   titleColor: '#0E5CAD',
   titleSizePx: 26,
   addressLine: '',
+  addressLineEn: '',
   schoolCode: '',
   eiinText: '',
   estdText: '',
   emailText: '',
   phoneText: '',
   refLabel: 'সূত্র:',
+  refLabelEn: 'Ref:',
   dateLabel: 'তারিখ:',
+  dateLabelEn: 'Date:',
   showDateBoxes: true,
   refDateFillMode: 'auto',
   showLogo: true,
@@ -101,7 +109,9 @@ export type SchoolSettings = {
   principalTitle: string;
   principalTitleEn?: string;
   classTeacherTitle: string;
+  classTeacherTitleEn?: string;
   guardianTitle: string;
+  guardianTitleEn?: string;
   clientUpdatedAt?: number;
   showWatermark: boolean;
   watermarkText: string;
@@ -119,6 +129,7 @@ export type SchoolSettings = {
 
   // 📜 Official School Pad Template (Auto Vector, Uploaded PDF/Image, or Pre-printed)
   uploadedPadTemplateUrl?: string;
+  uploadedPadTemplateUrlEn?: string;
   uploadedPadType?: 'image' | 'pdf';
   uploadedPadFileName?: string;
   uploadedPadFileSize?: number;
@@ -734,65 +745,210 @@ export const settingsService = {
   },
 };
 
+const BN_DIGIT_CHARS = '০১২৩৪৫৬৭৮৯';
+
+function toAsciiDigitsLocal(input: string): string {
+  return input.replace(/[০-৯]/g, (d) => String(BN_DIGIT_CHARS.indexOf(d)));
+}
+
+const BN_TO_EN_PHRASE_MAP: Array<[RegExp, string]> = [
+  [/বরইতলী\s*উচ্চ\s*বিদ্যাল[য়য়]/g, 'Baraitali High School'],
+  [/ব[ড়ড়]াইতলী\s*উচ্চ\s*বিদ্যাল[য়য়]/g, 'Baraitali High School'],
+  [/উচ্চ\s*মাধ্যমিক\s*বিদ্যাল[য়য়]/g, 'Higher Secondary School'],
+  [/উচ্চ\s*বিদ্যাল[য়য়]/g, 'High School'],
+  [/মাধ্যমিক\s*বিদ্যাল[য়য়]/g, 'Secondary School'],
+  [/বালিকা\s*বিদ্যাল[য়য়]/g, 'Girls School'],
+  [/আদর্শ\s*বিদ্যাল[য়য়]/g, 'Model School'],
+  [/মডেল\s*স্কুল/g, 'Model School'],
+  [/স্কুল\s*অ্যান্ড\s*কলেজ|স্কুল\s*এন্ড\s*কলেজ/g, 'School & College'],
+  [/কলেজ/g, 'College'],
+  [/মাদ্রাসা|মাদরাসা/g, 'Madrasah'],
+  [/সরকারি/g, 'Govt.'],
+  [/বেসরকারি/g, 'Non-Govt.'],
+  [/বিদ্যাল[য়য়]/g, 'School'],
+  [/ডাকঘর\s*[:ঃ-]?\s*/g, 'P.O.: '],
+  [/পোস্ট\s*[:ঃ-]?\s*|পোঃ\s*/g, 'P.O.: '],
+  [/গ্রাম\s*[:ঃ-]?\s*/g, 'Vill.: '],
+  [/উপজেলা\s*[:ঃ-]?\s*/g, 'Upazila: '],
+  [/থানা\s*[:ঃ-]?\s*/g, 'P.S.: '],
+  [/জেলা\s*[:ঃ-]?\s*/g, 'Dist.: '],
+  [/সড়ক|সড়ক/g, 'Road'],
+  [/ওয়ার্ড|ওয়ার্ড/g, 'Ward'],
+  [/ইউনিয়ন|ইউনিয়ন/g, 'Union'],
+  [/পৌরসভা/g, 'Municipality'],
+  [/বরইতলী|ব[ড়ড়]াইতলী/g, 'Baraitali'],
+  [/চকরি[য়য়]া/g, 'Chakaria'],
+  [/কক্সবাজার/g, "Cox's Bazar"],
+  [/চট্টগ্রাম/g, 'Chattogram'],
+  [/ঢাকা/g, 'Dhaka'],
+  [/রাজশাহী/g, 'Rajshahi'],
+  [/খুলনা/g, 'Khulna'],
+  [/সিলেট/g, 'Sylhet'],
+  [/বরিশাল/g, 'Barishal'],
+  [/রংপুর/g, 'Rangpur'],
+  [/ময়মনসিংহ|ময়মনসিংহ/g, 'Mymensingh'],
+  [/কুমিল্লা/g, 'Cumilla'],
+  [/বাংলাদেশ/g, 'Bangladesh'],
+  [/মোহাম্মদ|মুহাম্মদ/g, 'Mohammad'],
+  [/মোঃ|মো\./g, 'Md.'],
+  [/রফিকুল/g, 'Rafiqul'],
+  [/ইসলাম/g, 'Islam'],
+  [/দিদারুল/g, 'Didarul'],
+  [/কবির/g, 'Kabir'],
+  [/আবদুল|আব্দুল/g, 'Abdul'],
+  [/করিম/g, 'Karim'],
+  [/রহমান/g, 'Rahman'],
+  [/হোসেন/g, 'Hossain'],
+  [/আহমেদ|আহমদ/g, 'Ahmed'],
+  [/উদ্দিন|উদ্দীন/g, 'Uddin'],
+  [/আলম/g, 'Alam'],
+  [/প্রধান\s*শিক্ষক\s*\(ভারপ্রাপ্ত\)/g, 'Headmaster (Acting)'],
+  [/ভারপ্রাপ্ত\s*প্রধান\s*শিক্ষক/g, 'Acting Headmaster'],
+  [/সহকারী\s*প্রধান\s*শিক্ষক/g, 'Assistant Headmaster'],
+  [/প্রধান\s*শিক্ষক/g, 'Headmaster'],
+  [/অধ্যক্ষ/g, 'Principal'],
+  [/সহকারী\s*শিক্ষক/g, 'Assistant Teacher'],
+  [/শ্রেণি\s*শিক্ষকের\s*স্বাক্ষর|শ্রেণি\s*শিক্ষক/g, 'Class Teacher'],
+  [/অভিভাবকের\s*স্বাক্ষর|অভিভাবক/g, 'Guardian'],
+  [/খ্রি\.|খ্রিঃ|খ্রি:/g, ''],
+  [/।/g, ''],
+];
+
+const BN_CONSONANTS: Record<string, string> = {
+  ক: 'k', খ: 'kh', গ: 'g', ঘ: 'gh', ঙ: 'ng',
+  চ: 'ch', ছ: 'chh', জ: 'j', ঝ: 'jh', ঞ: 'n',
+  ট: 't', ঠ: 'th', ড: 'd', ঢ: 'dh', ণ: 'n',
+  ত: 't', থ: 'th', দ: 'd', ধ: 'dh', ন: 'n',
+  প: 'p', ফ: 'f', ব: 'b', ভ: 'bh', ম: 'm',
+  য: 'j', র: 'r', ল: 'l', শ: 'sh', ষ: 'sh', স: 's', হ: 'h',
+  ড়: 'r', ঢ়: 'rh', য়: 'y', ৎ: 't',
+};
+
+const BN_INDEPENDENT_VOWELS: Record<string, string> = {
+  অ: 'a', আ: 'a', ই: 'i', ঈ: 'ee', উ: 'u', ঊ: 'oo', ঋ: 'ri',
+  এ: 'e', ঐ: 'oi', ও: 'o', ঔ: 'ou',
+};
+
+const BN_VOWEL_SIGNS: Record<string, string> = {
+  'া': 'a', 'ি': 'i', 'ী': 'ee', 'ু': 'u', 'ূ': 'oo', 'ৃ': 'ri',
+  'ে': 'e', 'ৈ': 'oi', 'ো': 'o', 'ৌ': 'ou',
+};
+
+function phoneticTransliterateRemainingBn(input: string): string {
+  if (!/[\u0980-\u09FF]/.test(input)) return input;
+  return input.replace(/[\u0980-\u09FF]+/g, (word) => {
+    let out = '';
+    const chars = Array.from(word);
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const next = chars[i + 1];
+      if (BN_INDEPENDENT_VOWELS[ch]) {
+        out += BN_INDEPENDENT_VOWELS[ch];
+      } else if (BN_CONSONANTS[ch]) {
+        out += BN_CONSONANTS[ch];
+        if (next === '্') {
+          i++; // Virama suppresses inherent vowel
+        } else if (next && BN_VOWEL_SIGNS[next]) {
+          out += BN_VOWEL_SIGNS[next];
+          i++;
+        } else if (i < chars.length - 1) {
+          out += 'a';
+        }
+      } else if (BN_VOWEL_SIGNS[ch]) {
+        out += BN_VOWEL_SIGNS[ch];
+      } else if (ch === 'ং') {
+        out += 'ng';
+      } else if (ch === 'ঁ' || ch === 'ঃ' || ch === '্') {
+        // skip
+      }
+    }
+    if (!out) return '';
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  });
+}
+
 /**
- * Resolves the English display name of the school from settings without assuming a single hardcoded school.
+ * Converts institutional Bengali names/addresses/titles into clean English text
+ * when explicit `*En` settings fields are not yet populated, ensuring 0 residual Bengali glyphs in EN mode.
+ */
+export function transliterateBnInstitutionTextToEn(raw?: string | null, fallback = ''): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return fallback;
+  let working = toAsciiDigitsLocal(trimmed);
+  for (const [pattern, replacement] of BN_TO_EN_PHRASE_MAP) {
+    working = working.replace(pattern, replacement);
+  }
+  working = phoneticTransliterateRemainingBn(working)
+    .replace(/\s+,/g, ',')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return working || fallback;
+}
+
+/**
+ * Resolves the English display name of the school from settings without leaving Bengali text in EN mode.
  */
 export const getEnglishSchoolName = (
   settings?: Partial<SchoolSettings> | null,
   fallback: string = 'Smart School Management'
 ): string => {
-  if (settings?.schoolNameEn?.trim()) return settings.schoolNameEn.trim();
+  if (settings?.schoolNameEn?.trim() && !/[\u0980-\u09FF]/.test(settings.schoolNameEn)) {
+    return settings.schoolNameEn.trim();
+  }
   const bn = settings?.schoolName?.trim() || '';
   if (!bn) return fallback;
-  if (bn.includes('বরইতলী') || bn.includes('বড়াইতলী')) return 'Baraitali High School';
-  if (/[\u0980-\u09FF]/.test(bn)) {
-    return bn
-      .replace(/উচ্চ\s*বিদ্যালয়|উচ্চ\s*বিদ্যালয়/g, 'High School')
-      .replace(/মাধ্যমিক\s*বিদ্যালয়|মাধ্যমিক\s*বিদ্যালয়/g, 'Secondary School')
-      .replace(/মডেল\s*স্কুল/g, 'Model School')
-      .replace(/কলেজ/g, 'College')
-      .replace(/মাদ্রাসা|মাদরাসা/g, 'Madrasah')
-      .replace(/সরকারি/g, 'Govt.')
-      .trim();
+  if (bn.includes('বরইতলী') || bn.includes('বড়াইতলী') || bn.includes('বড়াইতলী')) {
+    return 'Baraitali High School';
   }
-  return bn;
+  return transliterateBnInstitutionTextToEn(bn, fallback);
 };
 
 /**
- * Resolves the English display address of the school from settings.
+ * Resolves the English display address of the school from settings without leaving Bengali text in EN mode.
  */
 export const getEnglishAddress = (
   settings?: Partial<SchoolSettings> | null,
   fallback: string = ''
 ): string => {
-  if (settings?.addressEn?.trim()) return settings.addressEn.trim();
+  if (settings?.addressEn?.trim() && !/[\u0980-\u09FF]/.test(settings.addressEn)) {
+    return settings.addressEn.trim();
+  }
   const bn = settings?.address?.trim() || '';
   if (!bn) return fallback;
-  if (bn.includes('বরইতলী') && (bn.includes('চকরিয়া') || bn.includes('চকরিয়া') || bn.includes('কক্সবাজার'))) {
-    return "Baraitoli, Chakaria, Cox's Bazar";
+  if (
+    (bn.includes('বরইতলী') || bn.includes('বড়াইতলী')) &&
+    (bn.includes('চকরিয়া') || bn.includes('চকরিয়া') || bn.includes('কক্সবাজার')) &&
+    !bn.includes('ডাকঘর') &&
+    !bn.includes('গ্রাম')
+  ) {
+    return "Baraitali, Chakaria, Cox's Bazar";
   }
-  return bn;
+  return transliterateBnInstitutionTextToEn(bn, fallback);
 };
 
 export const getEnglishPrincipalNameFromSettings = (
   settings?: Partial<SchoolSettings> | null,
   fallback: string = 'Headmaster'
 ): string => {
-  if (settings?.principalNameEn?.trim()) return settings.principalNameEn.trim();
+  if (settings?.principalNameEn?.trim() && !/[\u0980-\u09FF]/.test(settings.principalNameEn)) {
+    return settings.principalNameEn.trim();
+  }
   const bn = settings?.principalName?.trim() || '';
   if (!bn) return fallback;
-  return bn;
+  return transliterateBnInstitutionTextToEn(bn, fallback);
 };
 
 export const getEnglishPrincipalTitleFromSettings = (
   settings?: Partial<SchoolSettings> | null,
   fallback: string = 'Headmaster'
 ): string => {
-  if (settings?.principalTitleEn?.trim()) return settings.principalTitleEn.trim();
+  if (settings?.principalTitleEn?.trim() && !/[\u0980-\u09FF]/.test(settings.principalTitleEn)) {
+    return settings.principalTitleEn.trim();
+  }
   const bn = settings?.principalTitle?.trim() || '';
-  if (!bn || bn.includes('প্রধান শিক্ষক')) return fallback;
+  if (!bn || bn === 'প্রধান শিক্ষক') return fallback;
   if (bn.includes('অধ্যক্ষ')) return 'Principal';
-  return bn;
+  return transliterateBnInstitutionTextToEn(bn, fallback);
 };
 
 /**

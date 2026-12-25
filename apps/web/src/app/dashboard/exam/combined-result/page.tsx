@@ -10,7 +10,14 @@ import {
 } from 'lucide-react';
 import { studentService } from '@/services/studentService';
 import { resultService } from '@/services/resultService';
-import { settingsService, type SchoolSettings } from '@/services/settingsService';
+import {
+  settingsService,
+  type SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
+import { formatAdmitExamTitle } from '@/lib/admitCardStudioUtils';
 import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { toBanglaDigits } from '@/lib/omr/omrTemplates';
 import { getStudentReligion } from '@/lib/religionUtils';
@@ -38,6 +45,8 @@ export default function CombinedMultiExamResultPage() {
   const [selectedGroup, setSelectedGroup] = useState('বিজ্ঞান');
   const [maxFailAllowed, setMaxFailAllowed] = useState<number | null>(0);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
+  const [appLang, setAppLang] = useState<'bn' | 'en'>(() => languageService.getLanguage());
+  const isEn = appLang === 'en';
 
   const { examOptions, sectionsForGrade } = useAcademicSetupSync(selectedGrade);
 
@@ -49,6 +58,7 @@ export default function CombinedMultiExamResultPage() {
   useEffect(() => {
     setMounted(true);
     setSchoolSettings(settingsService.getSettings());
+    return languageService.subscribe((next) => setAppLang(next));
   }, []);
 
   useEffect(() => {
@@ -336,25 +346,33 @@ export default function CombinedMultiExamResultPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-xs print:shadow-none print:border-none print:p-0 space-y-4">
           <div className="text-center border-b-2 border-slate-900 dark:border-slate-700 pb-3 space-y-1">
             <h1 className="text-xl font-black text-slate-900 dark:text-white">
-              {schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
+              {isEn
+                ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+                : schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
             </h1>
-            {schoolSettings?.address && (
-              <p className="text-xs font-semibold text-slate-500">{schoolSettings.address}</p>
+            {(isEn ? getEnglishAddress(schoolSettings, '') : schoolSettings?.address) && (
+              <p className="text-xs font-semibold text-slate-500">
+                {isEn ? getEnglishAddress(schoolSettings, '') : schoolSettings?.address}
+              </p>
             )}
             <div className="pt-1">
               <span className="inline-block px-4 py-1 rounded-full bg-[#0B5D3B] text-white text-xs font-extrabold">
-                সমন্বিত বহু-পরীক্ষা চূড়ান্ত ফলাফল ও মেধা তালিকা ({gradeLabel} —{' '}
-                {isUpper ? selectedGroup : `শাখা ${selectedSection}`})
+                {isEn
+                  ? `Combined Multi-Exam Final Result & Merit List (Class ${selectedGrade} — ${isUpper ? selectedGroup : `Section ${selectedSection}`})`
+                  : `সমন্বিত বহু-পরীক্ষা চূড়ান্ত ফলাফল ও মেধা তালিকা (${gradeLabel} — ${isUpper ? selectedGroup : `শাখা ${selectedSection}`})`}
               </span>
             </div>
             <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 pt-1">
-              সমন্বয়কৃত পরীক্ষাসমূহ:{' '}
+              {isEn ? 'Combined Exams: ' : 'সমন্বয়কৃত পরীক্ষাসমূহ: '}
               {combined.normalizedTerms
-                .map((t) => `${t.examTitle} (${toBanglaDigits(t.weightPct)}%)`)
+                .map(
+                  (t) =>
+                    `${formatAdmitExamTitle(t.examTitle, appLang)} (${isEn ? t.weightPct : toBanglaDigits(t.weightPct)}%)`,
+                )
                 .join(' + ')}{' '}
-              · মোট পরীক্ষার্থী: {toBanglaDigits(combined.rows.length)} · উত্তীর্ণ:{' '}
-              {toBanglaDigits(combined.passedCount)} · অকৃতকার্য:{' '}
-              {toBanglaDigits(combined.failedCount)}
+              {isEn
+                ? `· Total: ${combined.rows.length} · Passed: ${combined.passedCount} · Failed: ${combined.failedCount}`
+                : `· মোট পরীক্ষার্থী: ${toBanglaDigits(combined.rows.length)} · উত্তীর্ণ: ${toBanglaDigits(combined.passedCount)} · অকৃতকার্য: ${toBanglaDigits(combined.failedCount)}`}
             </p>
           </div>
 

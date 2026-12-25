@@ -34,7 +34,13 @@ import {
   getEligibleStudentsForSession,
   normalizeSubjectCode3Digit,
 } from '@/services/omrService';
-import type { SchoolSettings } from '@/services/settingsService';
+import {
+  type SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
+import { formatAdmitExamTitle } from '@/lib/admitCardStudioUtils';
 import { showToast } from '@/components/ui/ToastProvider';
 
 interface OmrSheetStudioTabProps {
@@ -76,6 +82,12 @@ export default function OmrSheetStudioTab({
   const [preFillIdentityBubbles, setPreFillIdentityBubbles] = useState(true);
   const [embedIdentityQr, setEmbedIdentityQr] = useState(true);
   const [previewStudentId, setPreviewStudentId] = useState<string>('');
+  const [appLang, setAppLang] = useState<'bn' | 'en'>(() => languageService.getLanguage());
+  const isEn = appLang === 'en';
+
+  useEffect(() => {
+    return languageService.subscribe((next) => setAppLang(next));
+  }, []);
 
   useEffect(() => {
     setQuestionInput(String(session.questionCount));
@@ -108,21 +120,29 @@ export default function OmrSheetStudioTab({
 
   const headerMeta: OmrSheetHeaderMeta = useMemo(
     () => ({
-      schoolName: schoolSettings?.schoolName || 'শিক্ষা প্রতিষ্ঠান',
-      schoolAddress: schoolSettings?.address || '',
+      schoolName: isEn
+        ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+        : schoolSettings?.schoolName || 'শিক্ষা প্রতিষ্ঠান',
+      schoolAddress: isEn
+        ? getEnglishAddress(schoolSettings, '')
+        : schoolSettings?.address || '',
       eiin: schoolSettings?.eiin || '',
       schoolLogo: schoolSettings?.schoolLogo || '',
-      examTitle: session.examTitle,
-      classLabel: classLabelBn,
+      examTitle: formatAdmitExamTitle(session.examTitle, appLang),
+      classLabel: isEn ? `Class ${session.grade}` : classLabelBn,
       sectionOrGroupLabel:
         session.grade === '9th' || session.grade === '10th'
           ? session.group
-          : `শাখা: ${session.branch}`,
+          : isEn
+            ? `Section: ${session.branch}`
+            : `শাখা: ${session.branch}`,
       subjectLabel: session.subjectName,
       subjectCode: normalizedSubCode || session.subjectCode,
-      examDate: new Date().toLocaleDateString('bn-BD'),
+      examDate: isEn
+        ? new Date().toLocaleDateString('en-GB')
+        : new Date().toLocaleDateString('bn-BD'),
     }),
-    [schoolSettings, session, classLabelBn, normalizedSubCode],
+    [schoolSettings, session, classLabelBn, normalizedSubCode, isEn, appLang],
   );
 
   const commitQuestionCount = (rawVal: string | number) => {

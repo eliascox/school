@@ -6,7 +6,12 @@ import {
   DEFAULT_PAD_MARGINS,
   DEFAULT_PAD_HEADER_FIELDS,
   PadHeaderFieldsConfig,
+  getEnglishAddress,
+  getEnglishPrincipalNameFromSettings,
+  getEnglishPrincipalTitleFromSettings,
+  getEnglishSchoolName,
 } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import {
   cleanRefNoForPad,
   getMergedAutoPadConfig,
@@ -27,7 +32,7 @@ export function PadHeaderFieldsOverlay({
   lang?: 'bn' | 'en';
   config?: PadHeaderFieldsConfig;
 }) {
-  const cleanRef = cleanRefNoForPad(refNo);
+  const cleanRef = cleanRefNoForPad(refNo, lang);
   const { day, month, year } = parsePadDateBoxes(date, lang);
 
   const toLeftPct = (mm: number) => `${((mm / 210) * 100).toFixed(4)}%`;
@@ -115,6 +120,7 @@ export interface SchoolPadWrapperProps {
   date?: string;
   dateLabel?: string;
   dateLang?: 'bn' | 'en';
+  lang?: 'bn' | 'en';
   institutionName?: string;
   institutionAddress?: string;
   mode?: 'auto_pad' | 'full_pad' | 'preprinted' | 'blank_pad';
@@ -137,7 +143,8 @@ export default function SchoolPadWrapper({
   refNo,
   date,
   dateLabel,
-  dateLang = 'bn',
+  dateLang,
+  lang,
   mode = 'full_pad',
   fillMode,
   showWatermark,
@@ -151,7 +158,19 @@ export default function SchoolPadWrapper({
   onOpenSettings,
 }: SchoolPadWrapperProps) {
   const [imgLoadError, setImgLoadError] = useState(false);
-  const rawPadUrl = settings?.uploadedPadTemplateUrl?.trim() || '';
+  const [globalLang, setGlobalLang] = useState<'bn' | 'en'>(() => languageService.getLanguage());
+  useEffect(() => {
+    if (lang || dateLang) return;
+    setGlobalLang(languageService.getLanguage());
+    return languageService.subscribe((next) => setGlobalLang(next));
+  }, [lang, dateLang]);
+  const effectiveLang: 'bn' | 'en' = lang || dateLang || globalLang;
+  const isEn = effectiveLang === 'en';
+  const rawPadUrl = (
+    isEn && settings?.uploadedPadTemplateUrlEn?.trim()
+      ? settings.uploadedPadTemplateUrlEn.trim()
+      : settings?.uploadedPadTemplateUrl?.trim() || ''
+  );
   const padUrl = imgLoadError ? '' : rawPadUrl;
 
   const padMargins = settings?.padMargins || DEFAULT_PAD_MARGINS;
@@ -169,8 +188,13 @@ export default function SchoolPadWrapper({
     setAutoSerial(String(Math.floor(100 + Math.random() * 900)));
   }, []);
 
-  const formattedDate = date || new Date().toLocaleDateString('bn-BD');
-  const formattedRef = refNo || `${settings?.padRefPrefix || 'স্মারক নং: '}২০২৬/${autoSerial}`;
+  const formattedDate =
+    date ||
+    (isEn
+      ? new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      : new Date().toLocaleDateString('bn-BD'));
+  const defaultRefPrefix = isEn ? 'BHS/' : settings?.padRefPrefix || 'স্মারক নং: ';
+  const formattedRef = refNo || `${defaultRefPrefix}${new Date().getFullYear()}/${autoSerial}`;
 
   const handlePrint = () => {
     if (onPrint) {
@@ -182,7 +206,7 @@ export default function SchoolPadWrapper({
 
   const [localFillMode, setLocalFillMode] = useState<'auto' | 'manual_blank' | null>(null);
   const hasValidUploaded = Boolean(padUrl && !imgLoadError);
-  const padSource = resolveEffectivePadSource(settings, mode, hasValidUploaded);
+  const padSource = resolveEffectivePadSource(settings, mode, hasValidUploaded, effectiveLang);
   const isUploadedPadActive = padSource === 'uploaded';
   const isAutoPadActive = padSource === 'auto';
   const hasPadPaper = isUploadedPadActive || isAutoPadActive || mode === 'preprinted';
@@ -213,7 +237,7 @@ export default function SchoolPadWrapper({
         <div className="mb-4 bg-slate-900 text-white p-3 rounded-2xl flex flex-wrap items-center justify-between gap-3 shadow-md print:hidden">
           <div className="flex items-center gap-2">
             <span className="px-2.5 py-1 bg-indigo-600 text-white text-xs font-black rounded-lg flex items-center gap-1.5">
-              <FileText size={14} /> লেটারহেড প্যাড
+              <FileText size={14} /> {isEn ? 'Letterhead Pad' : 'লেটারহেড প্যাড'}
             </span>
 
             {/* Mode Switcher */}
@@ -224,9 +248,20 @@ export default function SchoolPadWrapper({
                 className={`px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   mode !== 'preprinted' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'
                 }`}
-                title="অটো-জেনারেটেড অথবা আপলোডকৃত প্রাতিষ্ঠানিক লেটারহেড প্যাড সহ প্রিন্ট"
+                title={
+                  isEn
+                    ? 'Print with auto-generated or uploaded institutional letterhead pad'
+                    : 'অটো-জেনারেটেড অথবা আপলোডকৃত প্রাতিষ্ঠানিক লেটারহেড প্যাড সহ প্রিন্ট'
+                }
               >
-                <Sparkles size={12} /> {isUploadedPadActive ? 'আপলোডকৃত প্যাড' : 'অটো অফিশিয়াল প্যাড'}
+                <Sparkles size={12} />{' '}
+                {isUploadedPadActive
+                  ? isEn
+                    ? 'Uploaded Pad'
+                    : 'আপলোডকৃত প্যাড'
+                  : isEn
+                    ? 'Auto Official Pad'
+                    : 'অটো অফিশিয়াল প্যাড'}
               </button>
               <button
                 type="button"
@@ -234,9 +269,13 @@ export default function SchoolPadWrapper({
                 className={`px-3 py-1 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
                   mode === 'preprinted' ? 'bg-indigo-600 text-white shadow' : 'text-slate-300 hover:text-white'
                 }`}
-                title="প্রিন্টারে আগে থেকেই ছাপানো প্যাড পেপার থাকলে এই মোড ব্যবহার করুন (হেডার ও জলছাপ ফাঁকা থাকবে)"
+                title={
+                  isEn
+                    ? 'Use this mode when printing on physical pre-printed letterhead paper'
+                    : 'প্রিন্টারে আগে থেকেই ছাপানো প্যাড পেপার থাকলে এই মোড ব্যবহার করুন (হেডার ও জলছাপ ফাঁকা থাকবে)'
+                }
               >
-                ছাপা প্যাড (ম্যানুয়াল)
+                {isEn ? 'Pre-printed Pad' : 'ছাপা প্যাড (ম্যানুয়াল)'}
               </button>
             </div>
 
@@ -251,7 +290,7 @@ export default function SchoolPadWrapper({
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  সূত্র/তারিখ: অটো
+                  {isEn ? 'Ref/Date: Auto' : 'সূত্র/তারিখ: অটো'}
                 </button>
                 <button
                   type="button"
@@ -262,7 +301,7 @@ export default function SchoolPadWrapper({
                       : 'text-slate-300 hover:text-white'
                   }`}
                 >
-                  ফাঁকা বক্স
+                  {isEn ? 'Blank Boxes' : 'ফাঁকা বক্স'}
                 </button>
               </div>
             )}
@@ -270,7 +309,7 @@ export default function SchoolPadWrapper({
 
           <div className="flex items-center gap-2.5">
             <span className="text-[11px] text-slate-300 font-mono hidden md:inline bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
-              মার্জিন: উপরে <strong>{padMargins.top}&quot;</strong> | বামে <strong>{padMargins.left}&quot;</strong> | ডানে <strong>{padMargins.right}&quot;</strong> | নিচে <strong>{padMargins.bottom}&quot;</strong>
+              {isEn ? 'Margins:' : 'মার্জিন:'} {isEn ? 'Top' : 'উপরে'} <strong>{padMargins.top}&quot;</strong> | {isEn ? 'Left' : 'বামে'} <strong>{padMargins.left}&quot;</strong> | {isEn ? 'Right' : 'ডানে'} <strong>{padMargins.right}&quot;</strong> | {isEn ? 'Bottom' : 'নিচে'} <strong>{padMargins.bottom}&quot;</strong>
             </span>
 
             {onOpenSettings && (
@@ -278,9 +317,9 @@ export default function SchoolPadWrapper({
                 type="button"
                 onClick={onOpenSettings}
                 className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs active:scale-95"
-                title="প্যাড আপলোড ও লেখার মার্জিন কাস্টমাইজ প্যানেল"
+                title={isEn ? 'Customize pad upload and margins' : 'প্যাড আপলোড ও লেখার মার্জিন কাস্টমাইজ প্যানেল'}
               >
-                <Sliders size={14} /> প্যাড ও মার্জিন সেটিংস
+                <Sliders size={14} /> {isEn ? 'Pad & Margins' : 'প্যাড ও মার্জিন সেটিংস'}
               </button>
             )}
 
@@ -289,7 +328,7 @@ export default function SchoolPadWrapper({
               onClick={handlePrint}
               className="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl shadow transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
-              <Printer size={15} /> প্রিন্ট করুন
+              <Printer size={15} /> {isEn ? 'Print' : 'প্রিন্ট করুন'}
             </button>
           </div>
         </div>
@@ -304,7 +343,9 @@ export default function SchoolPadWrapper({
           minHeight: '297mm',
           height: '297mm',
           boxSizing: 'border-box',
-          fontFamily: "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif",
+          fontFamily: isEn
+            ? "'Plus Jakarta Sans', 'Georgia', 'Times New Roman', 'Hind Siliguri', serif"
+            : "'BanglaNumerals', 'Hind Siliguri', 'Noto Sans Bengali', 'Kalpurush', 'SolaimanLipi', 'Nikosh', 'Times New Roman', serif",
         }}
       >
         {/* ─── 1. UPLOADED PDF / IMAGE PAD TEMPLATE BACKGROUND ─────────── */}
@@ -328,16 +369,17 @@ export default function SchoolPadWrapper({
           <AutoGeneratedPadLayer
             settings={settings}
             headerConfig={headerFields}
+            lang={effectiveLang}
             showWatermarkOverride={showWatermark}
           />
         )}
 
-        {/* ─── 2b. HEADER BOXES OVERLAY (সূত্র: & তারিখ: [][][]) ───────── */}
+        {/* ─── 2b. HEADER BOXES OVERLAY (সূত্র:/Ref: & তারিখ:/Date: [][][]) ── */}
         {useHeaderBoxesOverlay && (
           <PadHeaderFieldsOverlay
             refNo={formattedRef}
             date={date || formattedDate}
-            lang={dateLang}
+            lang={effectiveLang}
             config={headerFields}
           />
         )}
@@ -358,14 +400,25 @@ export default function SchoolPadWrapper({
           {showInlineRefDate && (
             <div className="flex justify-between items-end text-xs font-bold text-slate-900 mb-4 pb-1 border-b border-dotted border-slate-400">
               <div>
-                <span className="font-bold text-slate-800">স্মারক নং: </span>
-                <span className="font-mono font-bold text-slate-950">{formattedRef}</span>
+                <span className="font-bold text-slate-800">{isEn ? 'Ref No: ' : 'স্মারক নং: '}</span>
+                <span className="font-mono font-bold text-slate-950">
+                  {cleanRefNoForPad(formattedRef, effectiveLang) || formattedRef}
+                </span>
               </div>
               <div>
                 <span className="font-bold text-slate-800">
-                  {dateLabel ? (dateLabel.endsWith(':') ? dateLabel : `${dateLabel}: `) : 'তারিখ: '}
+                  {dateLabel
+                    ? dateLabel.endsWith(':')
+                      ? `${dateLabel} `
+                      : `${dateLabel}: `
+                    : isEn
+                      ? 'Date: '
+                      : 'তারিখ: '}
                 </span>
-                <span className="font-mono font-bold text-slate-950">{formattedDate} খ্রি.</span>
+                <span className="font-mono font-bold text-slate-950">
+                  {formattedDate}
+                  {isEn ? '' : ' খ্রি.'}
+                </span>
               </div>
             </div>
           )}
@@ -414,7 +467,12 @@ export default function SchoolPadWrapper({
                       {sig.institution && <p className="text-[11px] text-slate-700 font-semibold">{sig.institution}</p>}
                       {sig.address && <p className="text-[10px] text-slate-600">{sig.address}</p>}
                       {!sig.designation && sig.subtitle && <p className="text-[11px] text-slate-700 font-bold">{sig.subtitle}</p>}
-                      {sig.date && <p className="text-[10px] text-slate-500 font-normal">তারিখ: {sig.date}</p>}
+                      {sig.date && (
+                        <p className="text-[10px] text-slate-500 font-normal">
+                          {isEn ? 'Date: ' : 'তারিখ: '}
+                          {sig.date}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -423,17 +481,23 @@ export default function SchoolPadWrapper({
                   <div className="space-y-0.5 ml-auto text-center min-w-[210px]">
                     <div className="w-52 border-b-2 border-slate-900 mx-auto mb-1.5"></div>
                     <p className="font-black text-slate-950 text-xs sm:text-sm">
-                      {settings?.principalName || 'প্রধান শিক্ষক'}
+                      {isEn
+                        ? getEnglishPrincipalNameFromSettings(settings, 'Headmaster')
+                        : settings?.principalName || 'প্রধান শিক্ষক'}
                     </p>
                     <p className="text-[11px] text-slate-800 font-bold">
-                      {settings?.principalTitle || 'প্রধান শিক্ষক'}
+                      {isEn
+                        ? getEnglishPrincipalTitleFromSettings(settings, 'Headmaster')
+                        : settings?.principalTitle || 'প্রধান শিক্ষক'}
                     </p>
                     <p className="text-[11px] text-slate-700 font-semibold">
-                      {settings?.schoolName || 'স্মার্ট স্কুল'}
+                      {isEn
+                        ? getEnglishSchoolName(settings, 'Smart School')
+                        : settings?.schoolName || 'স্মার্ট স্কুল'}
                     </p>
-                    {settings?.address && (
+                    {(isEn ? getEnglishAddress(settings, '') : settings?.address) && (
                       <p className="text-[10px] text-slate-600">
-                        {settings.address}
+                        {isEn ? getEnglishAddress(settings, '') : settings?.address}
                       </p>
                     )}
                   </div>

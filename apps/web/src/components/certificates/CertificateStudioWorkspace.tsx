@@ -22,6 +22,7 @@ import {
 import { Student, studentService } from '@/services/studentService';
 import { AlumniRecord } from '@/services/alumniService';
 import { SchoolSettings } from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import {
   CertificateCanvasMode,
   CertificateInput,
@@ -130,9 +131,14 @@ export default function CertificateStudioWorkspace({
   const [certType, setCertType] = useState<CertificateType>(
     initialType || editingCert?.type || 'current_student',
   );
-  const [language, setLanguage] = useState<CertificateLanguage>(
-    editingCert?.language || 'bn',
+  const [language, setLanguage] = useState<CertificateLanguage>(() =>
+    editingCert?.language || languageService.getLanguage(),
   );
+
+  useEffect(() => {
+    if (editingCert) return;
+    return languageService.subscribe((next) => setLanguage(next));
+  }, [editingCert]);
   const [sourceMode, setSourceMode] = useState<'sync' | 'custom'>(
     editingCert && (editingCert.studentId === 'MANUAL' || editingCert.studentId?.startsWith('CUSTOM-'))
       ? 'custom'

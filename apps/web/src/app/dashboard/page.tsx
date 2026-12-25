@@ -22,7 +22,11 @@ import {
   Pin,
 } from 'lucide-react';
 import { studentService, Student } from '@/services/studentService';
-import { settingsService, SchoolSettings } from '@/services/settingsService';
+import {
+  settingsService,
+  SchoolSettings,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
 import { classSectionService } from '@/services/classSectionService';
 import { leaveService, LeaveApplication, LEAVE_TYPE_LABELS } from '@/services/leaveService';
 import { noticeService, Notice } from '@/services/noticeService';
@@ -331,7 +335,10 @@ function UnifiedDashboardContent() {
     });
   }, [notices]);
 
-  const schoolName = schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
+  const schoolName =
+    currentLang === 'en'
+      ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+      : schoolSettings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
   const eiin = schoolSettings?.eiin || '';
   const todayFormatted = useMemo(() => {
     try {

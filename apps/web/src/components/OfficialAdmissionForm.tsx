@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { School, User, Users, Printer, ArrowLeft, BookOpen, MapPin, GraduationCap, X } from 'lucide-react';
-import { SchoolSettings } from '@/services/settingsService';
+import {
+  SchoolSettings,
+  getEnglishAddress,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 
 export interface AdmissionFormData {
   appId?: string;
@@ -70,8 +75,16 @@ export default function OfficialAdmissionForm({
   onClose,
   onPrint,
 }: OfficialAdmissionFormProps) {
-  const schoolName = settings?.schoolName || 'স্মার্ট স্কুল';
-  const schoolAddress = settings?.address || '';
+  const [appLang, setAppLang] = React.useState<'bn' | 'en'>(() => languageService.getLanguage());
+  React.useEffect(() => languageService.subscribe((next) => setAppLang(next)), []);
+  const isEn = appLang === 'en';
+
+  const schoolName = isEn
+    ? getEnglishSchoolName(settings, 'Smart School')
+    : settings?.schoolName || 'স্মার্ট স্কুল';
+  const schoolAddress = isEn
+    ? getEnglishAddress(settings, '')
+    : settings?.address || '';
   const eiin = settings?.eiin || '';
   const estdYear = settings?.estdYear || '';
   const phone = settings?.phone || '';
@@ -184,11 +197,22 @@ export default function OfficialAdmissionForm({
                 {schoolName}
               </h1>
               <p className="text-[11px] font-bold text-slate-700 mt-1">
-                {[schoolAddress, eiin ? `EIIN: ${toBnDigit(eiin)}` : '', estdYear ? `স্থাপিত: ${toBnDigit(estdYear)} খ্রিঃ` : ''].filter(Boolean).join(' | ')}
+                {[
+                  schoolAddress,
+                  eiin ? `EIIN: ${isEn ? eiin : toBnDigit(eiin)}` : '',
+                  estdYear ? (isEn ? `Estd: ${estdYear}` : `স্থাপিত: ${toBnDigit(estdYear)} খ্রিঃ`) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' | ')}
               </p>
               {(phone || email) && (
                 <p className="text-[10px] text-slate-500 font-medium">
-                  {[phone ? `ফোন: ${phone}` : '', email ? `ইমেইল: ${email}` : ''].filter(Boolean).join(' | ')}
+                  {[
+                    phone ? `${isEn ? 'Phone' : 'ফোন'}: ${phone}` : '',
+                    email ? `${isEn ? 'Email' : 'ইমেইল'}: ${email}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')}
                 </p>
               )}
             </div>
@@ -213,7 +237,9 @@ export default function OfficialAdmissionForm({
           {/* Center Pill Banner */}
           <div className="flex justify-center mt-2">
             <span className="inline-block px-8 py-1.5 bg-slate-900 text-white text-xs sm:text-sm font-black rounded-full tracking-wider shadow-xs">
-              অফিশিয়াল শিক্ষার্থী ভর্তি আবেদন ফরম - ২০২৬
+              {isEn
+                ? 'OFFICIAL STUDENT ADMISSION APPLICATION FORM - 2026'
+                : 'অফিশিয়াল শিক্ষার্থী ভর্তি আবেদন ফরম - ২০২৬'}
             </span>
           </div>
         </div>

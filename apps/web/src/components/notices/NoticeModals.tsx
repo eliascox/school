@@ -3,7 +3,12 @@
 import React, { useState } from 'react';
 import { Calendar, Check, Copy, Edit3, FileText, Pin, Printer, X } from 'lucide-react';
 import { Notice } from '@/services/noticeService';
-import { SchoolSettings } from '@/services/settingsService';
+import {
+  SchoolSettings,
+  getEnglishPrincipalTitleFromSettings,
+  getEnglishSchoolName,
+} from '@/services/settingsService';
+import { languageService } from '@/services/languageService';
 import SchoolPadWrapper from '@/components/SchoolPadWrapper';
 import {
   formatNoticeDate,
@@ -176,6 +181,10 @@ export interface BlankPadModalProps {
 }
 
 export function BlankPadModal({ open, schoolSettings, onClose }: BlankPadModalProps) {
+  const [appLang, setAppLang] = React.useState<'bn' | 'en'>(() => languageService.getLanguage());
+  React.useEffect(() => languageService.subscribe((next) => setAppLang(next)), []);
+  const isEn = appLang === 'en';
+
   if (!open) return null;
 
   return (
@@ -188,10 +197,12 @@ export function BlankPadModal({ open, schoolSettings, onClose }: BlankPadModalPr
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-sm sm:text-base">
-                ফাঁকা স্কুল প্যাড প্রিন্ট প্রিভিউ
+                {isEn ? 'Blank Official School Pad Preview' : 'ফাঁকা স্কুল প্যাড প্রিন্ট প্রিভিউ'}
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                মার্জিন: উপরে {schoolSettings?.padMargins?.top ?? 2.4}&quot; • বামে {schoolSettings?.padMargins?.left ?? 0.75}&quot; • ডানে {schoolSettings?.padMargins?.right ?? 0.75}&quot; • নিচে {schoolSettings?.padMargins?.bottom ?? 0.9}&quot;
+                {isEn
+                  ? `Margins: Top ${schoolSettings?.padMargins?.top ?? 2.4}" • Left ${schoolSettings?.padMargins?.left ?? 0.75}" • Right ${schoolSettings?.padMargins?.right ?? 0.75}" • Bottom ${schoolSettings?.padMargins?.bottom ?? 0.9}"`
+                  : `মার্জিন: উপরে ${schoolSettings?.padMargins?.top ?? 2.4}" • বামে ${schoolSettings?.padMargins?.left ?? 0.75}" • ডানে ${schoolSettings?.padMargins?.right ?? 0.75}" • নিচে ${schoolSettings?.padMargins?.bottom ?? 0.9}"`}
               </p>
             </div>
           </div>
@@ -201,13 +212,13 @@ export function BlankPadModal({ open, schoolSettings, onClose }: BlankPadModalPr
               onClick={() => window.print()}
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-xl shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer size={14} /> প্রিন্ট করুন (A4)
+              <Printer size={14} /> {isEn ? 'Print (A4)' : 'প্রিন্ট করুন (A4)'}
             </button>
             <button
               type="button"
               onClick={onClose}
               className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-xl cursor-pointer"
-              aria-label="বন্ধ করুন"
+              aria-label={isEn ? 'Close' : 'বন্ধ করুন'}
             >
               <X size={18} />
             </button>
@@ -218,12 +229,17 @@ export function BlankPadModal({ open, schoolSettings, onClose }: BlankPadModalPr
           <SchoolPadWrapper
             settings={schoolSettings}
             mode="blank_pad"
+            lang={appLang}
             title=""
             hideHeaderActions={true}
             signatures={[
               {
-                title: 'প্রধান শিক্ষক',
-                subtitle: schoolSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
+                title: isEn
+                  ? getEnglishPrincipalTitleFromSettings(schoolSettings, 'Headmaster')
+                  : 'প্রধান শিক্ষক',
+                subtitle: isEn
+                  ? getEnglishSchoolName(schoolSettings, 'Baraitali High School')
+                  : schoolSettings.schoolName || 'বরইতলী উচ্চ বিদ্যালয়',
                 rightAligned: true,
               },
             ]}
