@@ -4,6 +4,8 @@ import * as schoolDataHandler from '@/lib/apiHandlers/publicSchoolDataHandler';
 import * as resultHandler from '@/lib/apiHandlers/publicResultHandler';
 import * as admissionTrackHandler from '@/lib/apiHandlers/publicAdmissionTrackHandler';
 import * as verifyHandler from '@/lib/apiHandlers/publicVerifyHandler';
+import * as studentPortalHandler from '@/lib/apiHandlers/publicStudentPortalHandler';
+import * as joinHandler from '@/lib/apiHandlers/publicJoinHandler';
 
 type RouteContext = {
   params: Promise<{ endpoint: string }>;
@@ -20,6 +22,10 @@ export async function OPTIONS(req: NextRequest, context: RouteContext) {
       return admissionTrackHandler.OPTIONS(req);
     case 'verify':
       return verifyHandler.OPTIONS(req);
+    case 'student-portal':
+      return studentPortalHandler.OPTIONS(req);
+    case 'join':
+      return joinHandler.OPTIONS(req);
     default:
       return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
   }
@@ -35,7 +41,10 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return resultHandler.GET(req);
     case 'verify':
       return verifyHandler.GET(req);
+    case 'join':
+      return joinHandler.GET(req);
     case 'admission-track':
+    case 'student-portal':
       return NextResponse.json({ success: false, error: 'Method not allowed.' }, { status: 405, headers: cors });
     default:
       return NextResponse.json({ success: false, error: 'Unknown public endpoint.' }, { status: 404, headers: cors });
@@ -50,6 +59,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return resultHandler.POST(req);
     case 'admission-track':
       return admissionTrackHandler.POST(req);
+    case 'student-portal':
+      return studentPortalHandler.POST(req);
+    case 'join':
+      return joinHandler.POST(req);
     case 'school-data':
     case 'verify':
       return NextResponse.json({ success: false, error: 'Method not allowed.' }, { status: 405, headers: cors });

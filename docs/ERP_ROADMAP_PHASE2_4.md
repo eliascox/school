@@ -1,9 +1,10 @@
 # প্রফেশনাল ERP ও `examassist-school-php` তুলনামূলক অডিট ও উন্নয়ন রোডম্যাপ প্ল্যান
 
 > **সর্বশেষ স্থিতি (২৫ ডিসেম্বর ২০২৬):**
-> - ✅ **Phase 1 সম্পন্ন ও পুশ হয়েছে (`2eb2461`):** Sibling SMS Deduplication, Scheduled Result Publish (`publishScheduledAt`), ও Exam Routine Auto-Fill Builder (`ExamRoutineAutoFillModal`).
-> - ✅ **মেধাতালিকা ও প্রমোশন সিঙ্ক সম্পন্ন (`9a7b316`)**, **একক-বার `rank-result` (`b315f79`)**, **অটো-সিঙ্ক ফিক্স (`b78725e`)**।
-> - ⏸️ **পরবর্তী সেশনের জন্য সংরক্ষিত:** **Phase 2** (`student_enrollments`, `student_id`-ভিত্তিক `marks`, ৩১-পারমিশন RBAC), **Phase 3** (`/student/`, `/join/`, Combined Multi-Exam, Seat Labels, ZKTeco UI), এবং **Phase 4** (বড় ফাইল রিফ্যাক্টরিং ও পূর্ণ SQL-First ট্রানজিশন)।
+> - ✅ **Phase 1 সম্পন্ন (`2eb2461`):** Sibling SMS Deduplication, Scheduled Result Publish (`publishScheduledAt`), ও Exam Routine Auto-Fill Builder (`ExamRoutineAutoFillModal`).
+> - ✅ **Phase 3 সম্পন্ন (ZKTeco বাদে ব্যবহারকারীর নির্দেশ অনুযায়ী):** `/student` নিরাপদ শিক্ষার্থী ও অভিভাবক পোর্টাল, `/join` QR দ্রুত নিবন্ধন ও পোস্টার প্রিন্ট (অ্যাডমিন অনুমোদন কিউতে), `/dashboard/exam/combined-result` সমন্বিত বহু-পরীক্ষা ফলাফল স্টুডিও, এবং `/dashboard/exam/attendance-sheets` বিষয়ভিত্তিক A4 ও সকল বিষয়ের Legal পরীক্ষার হাজিরা/স্বাক্ষর শীট।
+> - ✅ **মেধাতালিকা ও প্রমোশন সিঙ্ক সম্পন্ন (`9a7b316`)**, **একক-বার `rank-result` (`b315f79`)**, **অটো-সিঙ্ক ফিক্স (`b78725e`)**, **বাংলা সংখ্যা ফন্ট ফিক্স (`28d5e78`)**।
+> - ⏸️ **পরবর্তী সেশনের জন্য সংরক্ষিত:** **Phase 2** (`student_enrollments`, `student_id`-ভিত্তিক `marks`, ৩১-পারমিশন RBAC) এবং **Phase 4** (বড় ফাইল রিফ্যাক্টরিং ও পূর্ণ SQL-First ট্রানজিশন)।
 
 ## Goal Description
 

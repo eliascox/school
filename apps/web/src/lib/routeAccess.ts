@@ -36,6 +36,7 @@ export const TEACHER_ALLOWED_PREFIXES: readonly string[] = [
   '/dashboard/exam/mark-entry',
   '/dashboard/exam/omr',
   '/dashboard/exam/seat-plan',
+  '/dashboard/exam/attendance-sheets',
   '/dashboard/academic/attendance',
   '/dashboard/routine',
   '/dashboard/notices',

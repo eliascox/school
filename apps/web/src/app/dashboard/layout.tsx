@@ -497,6 +497,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     normalizedPath === '/dashboard/teacher-portal' ||
     normalizedPath === '/dashboard/exam/omr' ||
     normalizedPath === '/dashboard/exam/rank-result' ||
+    normalizedPath === '/dashboard/exam/combined-result' ||
+    normalizedPath === '/dashboard/exam/attendance-sheets' ||
     normalizedPath === '/dashboard/exam/seat-plan' ||
     normalizedPath === '/dashboard/academic/marksheet';
 
