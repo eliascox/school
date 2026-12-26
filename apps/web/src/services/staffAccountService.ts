@@ -17,6 +17,7 @@ export interface StaffAccountPublic {
   role: ManagedStaffRole;
   active: boolean;
   mustChangePassword?: boolean;
+  permissions?: string[];
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string;
@@ -33,6 +34,7 @@ export interface CreateStaffAccountInput {
   mobile: string;
   role: ManagedStaffRole;
   password: string;
+  permissions?: string[];
 }
 
 export interface UpdateStaffAccountInput {
@@ -44,6 +46,7 @@ export interface UpdateStaffAccountInput {
   role?: ManagedStaffRole;
   active?: boolean;
   password?: string;
+  permissions?: string[];
 }
 
 const STORAGE_KEY_STAFF_ACCOUNTS = 'sms_staff_accounts';
@@ -305,6 +308,7 @@ export const staffAccountService = {
             mobile,
             role: input.role,
             password,
+            ...(Array.isArray(input.permissions) ? { permissions: input.permissions } : {}),
           }),
         });
         const data = (await res.json().catch(() => null)) as {
@@ -361,6 +365,7 @@ export const staffAccountService = {
       role: input.role,
       active: true,
       mustChangePassword: false,
+      ...(Array.isArray(input.permissions) ? { permissions: input.permissions } : {}),
       passwordHash,
       createdAt: nowIso,
       updatedAt: nowIso,
@@ -464,6 +469,7 @@ export const staffAccountService = {
       mobile: input.mobile !== undefined ? normalizePhoneNumber(input.mobile) : current.mobile,
       role: nextRole,
       active: nextActive,
+      ...(Array.isArray(input.permissions) ? { permissions: input.permissions } : {}),
       passwordHash:
         input.password && input.password.trim()
           ? await hashPassword(input.password.trim())

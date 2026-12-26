@@ -8,6 +8,7 @@ import {
   patchFirestoreDocumentAdmin,
 } from '@/lib/firebaseServerAdmin';
 import { normalizeBdPhone } from '@/lib/smsGatewayServer';
+import { normalizePermissionList } from '@/lib/granularRbac';
 
 type ManagedStaffRole = 'super_admin' | 'admin' | 'accounts';
 
@@ -29,6 +30,9 @@ function sanitizeAccountForClient(doc: Record<string, unknown> & { id: string })
     role: String(doc.role || 'admin') as ManagedStaffRole,
     active,
     status: (active ? 'active' : 'suspended') as 'active' | 'suspended',
+    ...(Array.isArray(doc.permissions)
+      ? { permissions: normalizePermissionList(doc.permissions) }
+      : {}),
     createdAt: String(doc.createdAt || ''),
     updatedAt: String(doc.updatedAt || ''),
     lastLoginAt: doc.lastLoginAt ? String(doc.lastLoginAt) : undefined,
@@ -109,6 +113,7 @@ export async function POST(req: NextRequest) {
   const designation = String(body.designation || '').trim();
   const role = String(body.role || 'admin').trim() as ManagedStaffRole;
   const password = String(body.password || '').trim();
+  const permissions = normalizePermissionList(body.permissions);
 
   if (!name || !username || username.length < 3) {
     return NextResponse.json(
@@ -156,6 +161,7 @@ export async function POST(req: NextRequest) {
     role,
     active: true,
     status: 'active',
+    ...(permissions ? { permissions } : {}),
     passwordHash,
     createdBy: auth.uid || 'super_admin',
     createdAt: nowIso,
@@ -181,6 +187,7 @@ export async function POST(req: NextRequest) {
         designation,
         role,
         status: 'active',
+        ...(permissions ? { permissions } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
       }),
@@ -262,6 +269,9 @@ export async function PATCH(req: NextRequest) {
   if (typeof body.mobile === 'string') patch.mobile = normalizeBdPhone(body.mobile);
   if (typeof body.email === 'string') patch.email = body.email.trim().toLowerCase();
   if (typeof body.designation === 'string') patch.designation = body.designation.trim();
+  if (Array.isArray(body.permissions)) {
+    patch.permissions = normalizePermissionList(body.permissions) || [];
+  }
   const rawNewPass =
     typeof body.newPassword === 'string' && body.newPassword.trim()
       ? body.newPassword.trim()

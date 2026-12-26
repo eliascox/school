@@ -44,6 +44,7 @@ import {
 import { SystemPurgeReport } from '@/services/systemResetService';
 import { showToast } from '@/components/ui/ToastProvider';
 import { DangerZoneCard, SettingsCard } from './settingsShared';
+import { DbHealthBackupCard } from './DbHealthBackupCard';
 
 interface DataSettingsTabProps {
   sessionRole?: string;
@@ -281,6 +282,7 @@ export function DataSettingsTab({
 
   return (
     <div className="space-y-5">
+      <DbHealthBackupCard />
       {backupAlert && (
         <div
           className={`p-4 rounded-2xl text-xs font-bold flex items-center justify-between border shadow-xs animate-in fade-in ${

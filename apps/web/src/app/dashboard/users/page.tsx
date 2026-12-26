@@ -39,6 +39,12 @@ import {
 } from '@/lib/routeAccess';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
+import { GranularPermissionsMatrix } from '@/components/users/GranularPermissionsMatrix';
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  getEffectivePermissions,
+  TOTAL_PERMISSION_COUNT,
+} from '@/lib/granularRbac';
 
 const ROLE_META: Record<
   ManagedStaffRole,
@@ -137,6 +143,9 @@ export default function UsersRoleManagementPage() {
   const [formUsername, setFormUsername] = useState('');
   const [formMobile, setFormMobile] = useState('');
   const [formRole, setFormRole] = useState<ManagedStaffRole>('admin');
+  const [formPermissions, setFormPermissions] = useState<string[]>([
+    ...DEFAULT_ROLE_PERMISSIONS.admin,
+  ]);
   const [formPassword, setFormPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -222,6 +231,7 @@ export default function UsersRoleManagementPage() {
     setFormUsername(presetRole === 'super_admin' ? 'headmaster' : '');
     setFormMobile('');
     setFormRole(presetRole);
+    setFormPermissions([...(DEFAULT_ROLE_PERMISSIONS[presetRole] || [])]);
     setFormPassword('');
     setFormError(null);
     setModalMode('create');
@@ -234,6 +244,7 @@ export default function UsersRoleManagementPage() {
     setFormUsername(acc.username);
     setFormMobile(acc.mobile);
     setFormRole(acc.role);
+    setFormPermissions(getEffectivePermissions(acc.role, acc.permissions));
     setFormPassword('');
     setFormError(null);
     setModalMode('edit');
@@ -260,6 +271,7 @@ export default function UsersRoleManagementPage() {
           mobile: formMobile,
           role: formRole,
           password: formPassword,
+          permissions: formPermissions,
         });
         if (!res.success) {
           setFormError(res.message);
@@ -279,6 +291,7 @@ export default function UsersRoleManagementPage() {
           username: formUsername,
           mobile: formMobile,
           role: formRole,
+          permissions: formPermissions,
         });
         if (!res.success) {
           setFormError(res.message);
@@ -636,6 +649,11 @@ export default function UsersRoleManagementPage() {
                         >
                           {meta.labelBn}
                         </span>
+                        {Array.isArray(acc.permissions) && (
+                          <span className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-1">
+                            কাস্টম: {acc.permissions.length}/{TOTAL_PERMISSION_COUNT}
+                          </span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         {acc.active ? (
@@ -878,7 +896,10 @@ export default function UsersRoleManagementPage() {
                         <button
                           key={r}
                           type="button"
-                          onClick={() => setFormRole(r)}
+                          onClick={() => {
+                            setFormRole(r);
+                            setFormPermissions([...(DEFAULT_ROLE_PERMISSIONS[r] || [])]);
+                          }}
                           className={`py-2.5 px-2 rounded-xl border text-xs font-extrabold transition cursor-pointer ${
                             formRole === r
                               ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-xs'
@@ -893,6 +914,12 @@ export default function UsersRoleManagementPage() {
                       {ROLE_META[formRole].description}
                     </p>
                   </div>
+
+                  <GranularPermissionsMatrix
+                    role={formRole}
+                    selectedPermissions={formPermissions}
+                    onChange={setFormPermissions}
+                  />
                 </>
               )}
 
