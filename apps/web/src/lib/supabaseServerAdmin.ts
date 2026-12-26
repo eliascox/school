@@ -269,6 +269,9 @@ export function buildTableRowForUpsert(
         religion: getStudentReligion(data as { religion?: string; name?: string }),
         mobile_norm: normalizeBdMobileDigits(data.mobile || data.phone || data.guardianPhone),
         is_stipend: Boolean(data.isStipend),
+        ...(data.studentUid
+          ? { student_uid: String(data.studentUid).trim().toUpperCase().replace(/[^A-Z0-9]/g, '') }
+          : {}),
       };
     }
     case 'teachers': {
