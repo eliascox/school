@@ -12,6 +12,7 @@ import {
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
 import {
+  findStudentByUidAdmin,
   findStudentForPublicResultAdmin,
   isSupabaseAdminConfigured,
   listAttendanceRecordsByGradeAdmin,
@@ -33,6 +34,9 @@ import {
   resolveScopedPublishMaxFailCount,
 } from '@/services/examService';
 import { resultService, type StudentExamResult } from '@/services/resultService';
+import {
+  normalizeStudentUid,
+} from '@/lib/studentUidUtils';
 import {
   type PortalCertificateItem,
   type PortalExamResultSummary,
@@ -117,32 +121,44 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as {
+      studentUid?: string;
       grade?: string;
       roll?: string;
       group?: string;
       passcode?: string;
     };
 
-    const gradeKey = normalizeSchoolGradeKey(body.grade || '6th');
+    const requestedUid = normalizeStudentUid(body.studentUid || '');
+    let gradeKey = normalizeSchoolGradeKey(body.grade || '6th');
     const rollNorm = toAsciiClean(body.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
     const groupKey = normalizeSchoolGroupKey(body.group || '');
     const passcode = String(body.passcode || '').trim();
 
-    if (!gradeKey || rollNorm === '0' || passcode.length < 4) {
+    if ((!requestedUid && (!gradeKey || rollNorm === '0')) || passcode.length < 4) {
       return NextResponse.json(
         {
           success: false,
-          error: 'শ্রেণি, রোল নম্বর এবং অভিভাবকের মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ) সঠিকভাবে দিন।',
+          error: 'শ্রেণি ও রোল (অথবা ইউনিক স্টুডেন্ট আইডি) এবং অভিভাবকের মোবাইলের শেষ ৪ ডিজিট সঠিকভাবে দিন।',
         },
         { status: 400, headers: cors },
       );
     }
 
-    const isUpper = gradeKey === '9th' || gradeKey === '10th';
+    let isUpper = gradeKey === '9th' || gradeKey === '10th';
     let matchedStudent: (Record<string, unknown> & { id: string }) | null = null;
     const useSql = isSupabaseAdminConfigured();
 
-    if (useSql) {
+    if (requestedUid) {
+      if (useSql) {
+        matchedStudent = await findStudentByUidAdmin(requestedUid);
+      } else {
+        const all = await listFirestoreCollectionAdmin('students');
+        matchedStudent =
+          (all.find(
+            (s) => normalizeStudentUid(s.studentUid) === requestedUid,
+          ) as (Record<string, unknown> & { id: string }) | undefined) || null;
+      }
+    } else if (useSql) {
       matchedStudent = await findStudentForPublicResultAdmin({
         gradeKey,
         rollNorm,
@@ -162,16 +178,20 @@ export async function POST(req: NextRequest) {
         }) as (Record<string, unknown> & { id: string }) | undefined) || null;
     }
 
-    // Generic 401 prevents roll-enumeration attacks
+    // Generic 401 prevents roll/UID-enumeration attacks
     if (!matchedStudent) {
       return NextResponse.json(
         {
           success: false,
-          error: 'তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
+          error: 'তথ্য মেলেনি। শ্রেণি, রোল / ইউনিক আইডি ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
         },
         { status: 401, headers: cors },
       );
     }
+
+    // Resolve student's CURRENT grade & group from record (essential after promotion when using permanent UID)
+    gradeKey = normalizeSchoolGradeKey(matchedStudent.grade, matchedStudent.gradeBn) || gradeKey;
+    isUpper = gradeKey === '9th' || gradeKey === '10th';
 
     const check = verifyStudentPortalPasscode(matchedStudent, passcode);
     if (!check.verified) {

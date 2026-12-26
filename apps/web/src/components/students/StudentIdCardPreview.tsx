@@ -74,7 +74,8 @@ export function StudentIdCardPreview({
   const isPortrait = orientation === 'portrait';
   const fmt = (val: string | number) => (isEn ? toAsciiDigits(String(val)) : toBanglaDigits(val));
 
-  const payload = `SMS-STU|${student.id}|${student.roll}|${student.grade}`;
+  const displayStudentUid = student.studentUid || student.id;
+  const payload = `SMS-STU|${displayStudentUid}|${student.roll}|${student.grade}`;
   const [qrSvgUri, setQrSvgUri] = useState<string>(() => QR_SVG_URI_CACHE.get(payload) || '');
 
   const needsBack =
@@ -420,7 +421,7 @@ export function StudentIdCardPreview({
             <div className="flex items-center justify-between gap-1">
               <span className="text-slate-500 font-semibold">{isEn ? 'ID No:' : 'আইডি নং:'}</span>
               <span className="font-black text-slate-900 truncate tabular-nums">
-                {fmt(student.id)}
+                {fmt(displayStudentUid)}
               </span>
             </div>
             {activeTemplate.showBloodGroup && (
@@ -504,7 +505,7 @@ export function StudentIdCardPreview({
             )}
             <div className="flex items-center justify-between gap-2 pt-0.5 text-[6.7px] font-bold">
               <span className="text-slate-800 tabular-nums">
-                {isEn ? 'ID:' : 'আইডি:'} {fmt(student.id)}
+                {isEn ? 'ID:' : 'আইডি:'} {fmt(displayStudentUid)}
               </span>
               {activeTemplate.showBloodGroup && (
                 <span className="text-rose-600 inline-flex items-center gap-0.5 shrink-0">
@@ -534,7 +535,7 @@ export function StudentIdCardPreview({
             ? isEn
               ? activeTemplate.validityTextEn
               : activeTemplate.validityTextBn
-            : `${isEn ? 'ID:' : 'আইডি:'} ${fmt(student.id)}`}
+            : `${isEn ? 'ID:' : 'আইডি:'} ${fmt(displayStudentUid)}`}
         </span>
         <div className="text-right pb-0.5 shrink-0">
           {activeTemplate.principalSignatureDataUrl && (

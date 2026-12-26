@@ -96,6 +96,7 @@ export function verifyStudentPortalPasscode(
 
 export interface PortalStudentProfile {
   id: string;
+  studentUid?: string;
   name: string;
   nameEn: string;
   roll: string;
@@ -121,6 +122,7 @@ export function sanitizeStudentForPortal(
   const rawAtt = Number(st.attendance);
   return {
     id: String(st.id || ''),
+    ...(st.studentUid ? { studentUid: String(st.studentUid) } : {}),
     name: String(st.name || ''),
     nameEn: String(st.nameEn || ''),
     roll: String(st.roll || ''),

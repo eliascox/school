@@ -2,9 +2,14 @@ import { auditTrailService } from './auditTrailService';
 import { syncQueueService } from './syncQueueService';
 import { systemResetService, SystemPurgeReport } from './systemResetService';
 import { sortStudentsGroupAndRoll } from './studentBulkImportEngine';
+import {
+  generateNextStudentUid,
+  normalizeStudentUid,
+} from '@/lib/studentUidUtils';
 
 export interface Student {
   id: string;
+  studentUid?: string;  // স্থায়ী ইউনিক স্টুডেন্ট আইডি (যেমন: 2606001) — প্রমোশনেও অপরিবর্তিত
   name: string;
   nameEn?: string;      // ইংরেজি নাম (Certificate & Testimonial Bilingual Sync)
   roll: string;
@@ -358,9 +363,19 @@ export const studentService = {
     delete normalizedAny.motherOccupation;
     const normalizedData = normalizedAny as Partial<Student>;
 
+    const assignedUid =
+      normalizeStudentUid(data.studentUid) ||
+      generateNextStudentUid({
+        session: data.session || '২০২৬',
+        grade: data.grade || '8th',
+        roll: data.roll || '01',
+        existingUids: all.map((s) => s.studentUid || '').filter(Boolean),
+      });
+
     const newStudent: Student = {
       ...normalizedData,
       id: data.id || `STD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      studentUid: assignedUid,
       name: data.name || 'নতুন শিক্ষার্থী',
       roll: data.roll || '01',
       grade: data.grade || '8th',
@@ -567,6 +582,51 @@ export const studentService = {
       firebaseSyncService.syncStudent(updatedStudent).catch(() => {});
     }).catch(() => {});
     return { success: true, message: 'শিক্ষার্থীর মৌলিক তথ্য সফলভাবে আপডেট করা হয়েছে!', student: updatedStudent };
+  },
+
+  // Find student by permanent unique ID (`studentUid`, e.g. `2606001`)
+  findStudentByUid: (rawUid: string): Student | undefined => {
+    const clean = normalizeStudentUid(rawUid);
+    if (!clean) return undefined;
+    return studentService.getAllStudents().find(
+      (s) => normalizeStudentUid(s.studentUid) === clean,
+    );
+  },
+
+  // Bulk apply collision-free `studentUid` assignments (never modifies internal `id` or `roll`)
+  applyStudentUidBackfill: (
+    assignments: Array<{ id: string; studentUid: string }>,
+  ): { updatedCount: number } => {
+    if (typeof window === 'undefined' || assignments.length === 0) {
+      return { updatedCount: 0 };
+    }
+    const map = new Map<string, string>();
+    for (const a of assignments) {
+      const cleanUid = normalizeStudentUid(a.studentUid);
+      if (a.id && cleanUid) map.set(a.id, cleanUid);
+    }
+    const all = studentService.getAllStudents();
+    let updatedCount = 0;
+    const updatedStudents: Student[] = [];
+    const nextList = all.map((st) => {
+      const nextUid = map.get(st.id);
+      if (nextUid && !st.studentUid) {
+        updatedCount += 1;
+        const patched = { ...st, studentUid: nextUid };
+        updatedStudents.push(patched);
+        return patched;
+      }
+      return st;
+    });
+    if (updatedCount > 0) {
+      localStorage.setItem('sms_students', JSON.stringify(nextList));
+      window.dispatchEvent(new Event('storage'));
+      for (const st of updatedStudents) {
+        syncQueueService.enqueue('student', st.id, 'UPDATE', st).catch(() => {});
+      }
+      listeners.forEach((fn) => fn());
+    }
+    return { updatedCount };
   },
 
   // Delete student by ID

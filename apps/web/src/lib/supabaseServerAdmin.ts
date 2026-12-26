@@ -617,6 +617,22 @@ export function decodeRowToDocument(
   if (typeof row.value_text === 'string' && dataObj.value === undefined) {
     dataObj.value = row.value_text;
   }
+  if (typeof row.exam_title === 'string' && row.exam_title && dataObj.examTitle === undefined) {
+    dataObj.examTitle = row.exam_title;
+    if (dataObj.examId === undefined) dataObj.examId = row.exam_title;
+  }
+  if (typeof row.grade_key === 'string' && row.grade_key && dataObj.grade === undefined) {
+    dataObj.grade = row.grade_key;
+  }
+  if (typeof row.section_norm === 'string' && row.section_norm && dataObj.section === undefined) {
+    dataObj.section = row.section_norm;
+  }
+  if (typeof row.subject_name === 'string' && row.subject_name && dataObj.subject === undefined) {
+    dataObj.subject = row.subject_name;
+  }
+  if (typeof row.record_date === 'string' && row.record_date && dataObj.date === undefined) {
+    dataObj.date = row.record_date;
+  }
   if (typeof row.password_hash === 'string' && row.password_hash && !dataObj.passwordHash) {
     dataObj.passwordHash = row.password_hash;
   }
@@ -780,6 +796,12 @@ export async function getDocumentAdmin(
   return decoded;
 }
 
+const EXAM_MARKS_SLIM_SELECT =
+  'id, storage_key, exam_title, grade_key, section_norm, group_key, subject_name, value_text';
+const ATTENDANCE_SLIM_SELECT =
+  'id, storage_key, grade_key, section_norm, record_date, value_text';
+const EXAM_MARKS_GRADE_CACHE_TTL_MS = 5 * 60_000;
+
 export async function listCollectionAdmin(
   collection: string,
   options?: SupabaseReadOptions & { pageSize?: number; maxPages?: number }
@@ -796,6 +818,12 @@ export async function listCollectionAdmin(
     return (options?.staleOnError ?? true) && cached ? cached.data : [];
   }
 
+  const selectCols =
+    table === 'exam_marks'
+      ? EXAM_MARKS_SLIM_SELECT
+      : table === 'attendance_records'
+        ? ATTENDANCE_SLIM_SELECT
+        : '*';
   const pageSize = Math.min(1000, Math.max(100, options?.pageSize ?? 1000));
   const maxPages = Math.max(1, options?.maxPages ?? 10);
   const out: Array<Record<string, unknown> & { id: string }> = [];
@@ -803,12 +831,12 @@ export async function listCollectionAdmin(
   for (let page = 0; page < maxPages; page++) {
     const from = page * pageSize;
     const to = from + pageSize - 1;
-    const { data, error } = await client.from(table).select('*').range(from, to);
+    const { data, error } = await client.from(table).select(selectCols).range(from, to);
     if (error) {
       if ((options?.staleOnError ?? true) && cached) return cached.data;
       break;
     }
-    const rows = (data || []) as Array<Record<string, unknown>>;
+    const rows = (data || []) as unknown as Array<Record<string, unknown>>;
     for (const r of rows) {
       out.push(decodeRowToDocument(r));
     }
@@ -1028,6 +1056,34 @@ export async function findStudentForPublicResultAdmin(params: {
   return decodeRowToDocument(data[0] as Record<string, unknown>);
 }
 
+export async function findStudentByUidAdmin(
+  studentUid: string,
+): Promise<(Record<string, unknown> & { id: string }) | null> {
+  const client = getSupabaseAdminClient();
+  const clean = String(studentUid || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!client || !clean) return null;
+
+  // Prefer JSON data->>studentUid or dedicated student_uid column (backward compatible before SQL migration)
+  const { data: colRows, error: colErr } = await client
+    .from('students')
+    .select('*')
+    .eq('student_uid', clean)
+    .limit(1);
+  if (!colErr && colRows && colRows.length > 0) {
+    return decodeRowToDocument(colRows[0] as Record<string, unknown>);
+  }
+
+  const { data: jsonRows } = await client
+    .from('students')
+    .select('*')
+    .filter('data->>studentUid', 'ilike', clean)
+    .limit(1);
+  if (jsonRows && jsonRows.length > 0) {
+    return decodeRowToDocument(jsonRows[0] as Record<string, unknown>);
+  }
+  return null;
+}
+
 export async function listCohortStudentsAdmin(params: {
   gradeKey: string;
   sectionNorm: string;
@@ -1063,7 +1119,7 @@ export async function listExamMarksByGradeAdmin(
 ): Promise<Array<Record<string, unknown> & { id: string }>> {
   const cacheKey = `exam_marks:grade:${gradeKey}`;
   const cached = colCache.get(cacheKey);
-  if (cached && Date.now() - cached.cachedAtMs < 60_000) {
+  if (cached && Date.now() - cached.cachedAtMs < EXAM_MARKS_GRADE_CACHE_TTL_MS) {
     return cached.data;
   }
 
@@ -1072,12 +1128,12 @@ export async function listExamMarksByGradeAdmin(
 
   const { data, error } = await client
     .from('exam_marks')
-    .select('*')
+    .select(EXAM_MARKS_SLIM_SELECT)
     .in('grade_key', [gradeKey, ''])
     .limit(1000);
 
   if (error || !data) return cached ? cached.data : [];
-  const decoded = (data as Array<Record<string, unknown>>).map(decodeRowToDocument);
+  const decoded = (data as unknown as Array<Record<string, unknown>>).map(decodeRowToDocument);
   putCache(colCache, cacheKey, decoded);
   return decoded;
 }
@@ -1090,7 +1146,7 @@ export async function listAttendanceRecordsByGradeAdmin(
 
   const { data, error } = await client
     .from('attendance_records')
-    .select('*')
+    .select(ATTENDANCE_SLIM_SELECT)
     .in('grade_key', [gradeKey, ''])
     .order('record_date', { ascending: false })
     .limit(500);

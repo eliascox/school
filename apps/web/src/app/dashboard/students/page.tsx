@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef, useMemo, Suspense } from 'react';
 import {
   CheckCircle2,
   AlertCircle,
+  Fingerprint,
 } from 'lucide-react';
 import { confirmDialog } from '@/components/ui/ToastProvider';
 import { useSearchParams } from 'next/navigation';
@@ -22,6 +23,7 @@ import { StudentEditFormView } from '@/components/students/StudentEditFormView';
 import { StudentPrintSuiteView } from '@/components/students/StudentPrintSuiteView';
 import { StudentDirectoryTable, SortStrategy } from '@/components/students/StudentDirectoryTable';
 import { StudentBlankPadModal, StudentBulkPhotoModal } from '@/components/students/StudentModals';
+import { StudentUidBackfillModal } from '@/components/students/StudentUidBackfillModal';
 import {
   StudentRecord,
   matchStudentReligion,
@@ -47,7 +49,7 @@ const studentMatchesSearch = (st: Partial<StudentItem>, rawQuery: string): boole
   const q = normalizeSearchText(rawQuery);
   if (!q) return true;
   const haystack = [
-    st.name, st.nameEn, st.roll, st.id, st.guardian, st.fatherName, st.fatherNameEn,
+    st.name, st.nameEn, st.roll, st.studentUid, st.id, st.guardian, st.fatherName, st.fatherNameEn,
     st.motherName, st.motherNameEn, st.mobile, st.grade, st.branch, st.section, st.group,
     st.birthRegNo, st.registrationNo, st.sscRoll, st.religion, st.gender,
   ]
@@ -116,6 +118,7 @@ function StudentListPageContent() {
   const bulkFileInputRef = useRef<HTMLInputElement>(null);
   const [toastMsg, setToastMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [showBulkPhotoModal, setShowBulkPhotoModal] = useState<boolean>(false);
+  const [showUidBackfillModal, setShowUidBackfillModal] = useState<boolean>(false);
   const [bulkPhotos, setBulkPhotos] = useState<Array<{
     file: File;
     preview: string;
@@ -890,7 +893,28 @@ function StudentListPageContent() {
           )}
 
           {activeView === 'list' && (
-            <StudentDirectoryTable
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 px-4 py-2.5 text-xs">
+                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-bold">
+                  <Fingerprint className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                  <span>
+                    {currentLang === 'en'
+                      ? 'Permanent Unique Student ID (Format: 2606001) — stays unchanged after promotion while Roll updates.'
+                      : 'স্থায়ী ইউনিক স্টুডেন্ট আইডি (ফরম্যাট: 2606001) — রোল পরিবর্তনের পরও আইডি আজীবন একই থাকবে।'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUidBackfillModal(true)}
+                  className="h-8 px-3 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-[11px] font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Fingerprint className="w-3.5 h-3.5" />
+                  <span>
+                    {currentLang === 'en' ? 'Setup Unique IDs' : 'ইউনিক আইডি সেটআপ / ব্যাকফিল'}
+                  </span>
+                </button>
+              </div>
+              <StudentDirectoryTable
               currentLang={currentLang}
               allStudents={students}
               totalStudents={totalStudents}
@@ -931,6 +955,7 @@ function StudentListPageContent() {
               onEditStudent={(st) => switchView('edit', st)}
               onDeleteStudent={handleDelete}
             />
+            </div>
           )}
 
         </>
@@ -994,6 +1019,13 @@ function StudentListPageContent() {
           }}
         />
       )}
+
+      <StudentUidBackfillModal
+        open={showUidBackfillModal}
+        onClose={() => setShowUidBackfillModal(false)}
+        students={students}
+        onSaved={() => setStudents(studentService.getAllStudents())}
+      />
 
     </div>
   );

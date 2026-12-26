@@ -1135,7 +1135,12 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               <span className="inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-mono font-black text-[11px]">
                                 {currentLang === 'en' ? `Roll ${st.roll || '01'}` : `রোল ${toBanglaNumeral(st.roll || '01')}`}
                               </span>
-                              <span className="font-mono text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                              {st.studentUid && (
+                                <span className="inline-flex items-center w-fit px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800 font-mono font-black text-[10px] text-[#0B5D3B] dark:text-emerald-300">
+                                  ID: {st.studentUid}
+                                </span>
+                              )}
+                              <span className="font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">
                                 {st.id}
                               </span>
                             </div>
@@ -1345,12 +1350,21 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               >
                                 {st.name}
                               </button>
-                              <div className="flex items-center gap-1.5 mt-0.5 text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
                                 <span className="font-black text-slate-800 dark:text-slate-200">
                                   রোল {toBanglaNumeral(st.roll || '01')}
                                 </span>
-                                <span>•</span>
-                                <span className="truncate">{st.id}</span>
+                                {st.studentUid && (
+                                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800 font-black text-[#0B5D3B] dark:text-emerald-300">
+                                    ID: {st.studentUid}
+                                  </span>
+                                )}
+                                {!st.studentUid && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="truncate">{st.id}</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>

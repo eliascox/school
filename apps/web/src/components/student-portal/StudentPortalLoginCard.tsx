@@ -34,6 +34,10 @@ interface StudentPortalLoginCardProps {
   school: PortalSchoolInfo;
   lang: AppLanguage;
   onToggleLang: (next: AppLanguage) => void;
+  loginMode: 'roll' | 'uid';
+  setLoginMode: (m: 'roll' | 'uid') => void;
+  studentUid: string;
+  setStudentUid: (v: string) => void;
   grade: string;
   setGrade: (v: string) => void;
   group: string;
@@ -51,6 +55,10 @@ export function StudentPortalLoginCard({
   school,
   lang,
   onToggleLang,
+  loginMode,
+  setLoginMode,
+  studentUid,
+  setStudentUid,
   grade,
   setGrade,
   group,
@@ -156,6 +164,49 @@ export function StudentPortalLoginCard({
               )}
 
               <form onSubmit={onSubmit} className="space-y-4">
+                {/* Dual Login Method Switch: Class+Roll OR Permanent Unique Student ID */}
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-black">
+                  <button
+                    type="button"
+                    onClick={() => setLoginMode('roll')}
+                    className={`h-9 rounded-lg cursor-pointer transition ${
+                      loginMode === 'roll'
+                        ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {isEn ? 'Class & Roll' : 'শ্রেণি ও রোল'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLoginMode('uid')}
+                    className={`h-9 rounded-lg cursor-pointer transition ${
+                      loginMode === 'uid'
+                        ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {isEn ? 'Unique ID' : 'ইউনিক আইডি'}
+                  </button>
+                </div>
+
+                {loginMode === 'uid' ? (
+                  <label className="space-y-1.5 block">
+                    <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                      {isEn ? 'Permanent Unique Student ID' : 'স্থায়ী ইউনিক স্টুডেন্ট আইডি'}
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={studentUid}
+                      onChange={(e) => setStudentUid(e.target.value)}
+                      placeholder={isEn ? 'e.g. 2606001' : 'যেমন: 2606001'}
+                      required
+                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                    />
+                  </label>
+                ) : (
+                  <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <label className="space-y-1.5 block">
                     <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
@@ -207,6 +258,8 @@ export function StudentPortalLoginCard({
                       ))}
                     </select>
                   </label>
+                )}
+                  </>
                 )}
 
                 <label className="space-y-1.5 block">

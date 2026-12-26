@@ -177,6 +177,16 @@ export function StudentPortalHeader({
                   {isEn ? 'Stipend Active' : 'উপবৃত্তি সক্রিয়'}
                 </span>
               )}
+              {student.studentUid && (
+                <div className="px-3 py-1.5 rounded-2xl bg-white/15 border border-white/25 text-center">
+                  <span className="block text-[9.5px] uppercase tracking-wide text-emerald-100 font-bold">
+                    {isEn ? 'Unique ID' : 'ইউনিক আইডি'}
+                  </span>
+                  <span className="text-sm font-mono font-black leading-tight text-[#F4B400]">
+                    {student.studentUid}
+                  </span>
+                </div>
+              )}
               <div className="px-3.5 py-1.5 rounded-2xl bg-white/15 border border-white/25 text-center">
                 <span className="block text-[10px] uppercase tracking-wide text-emerald-100 font-bold">
                   {isEn ? 'Roll' : 'রোল'}

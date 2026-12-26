@@ -26,6 +26,9 @@ import { getStoredExamRoutine } from '@/lib/examRoutineUtils';
 import { computeUnifiedMeritRanking } from '@/lib/meritRankingUtils';
 import { getStudentReligion } from '@/lib/religionUtils';
 import {
+  normalizeStudentUid,
+} from '@/lib/studentUidUtils';
+import {
   type PortalCertificateItem,
   type PortalDashboardPayload,
   type PortalExamResultSummary,
@@ -301,6 +304,8 @@ export default function StudentGuardianPortalPage() {
   const isEn = lang === 'en';
   const fmtNum = (val: number | string) => (isEn ? String(val) : toBanglaDigits(val));
 
+  const [loginMode, setLoginMode] = useState<'roll' | 'uid'>('roll');
+  const [studentUid, setStudentUid] = useState('');
   const [grade, setGrade] = useState('6th');
   const [group, setGroup] = useState('বিজ্ঞান');
   const [roll, setRoll] = useState('');
@@ -319,6 +324,8 @@ export default function StudentGuardianPortalPage() {
   });
   const [payload, setPayload] = useState<PortalDashboardPayload | null>(null);
   const [lastCredentials, setLastCredentials] = useState<{
+    loginMode: 'roll' | 'uid';
+    studentUid: string;
     grade: string;
     group: string;
     roll: string;
@@ -358,7 +365,14 @@ export default function StudentGuardianPortalPage() {
   };
 
   const performLoginFetch = async (
-    creds: { grade: string; group: string; roll: string; passcode: string },
+    creds: {
+      loginMode: 'roll' | 'uid';
+      studentUid: string;
+      grade: string;
+      group: string;
+      roll: string;
+      passcode: string;
+    },
     isRefresh = false,
   ) => {
     const isUpper = creds.grade === '9th' || creds.grade === '10th';
@@ -370,12 +384,19 @@ export default function StudentGuardianPortalPage() {
       const res = await fetch(buildApiUrl('/api/public/student-portal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          grade: creds.grade,
-          roll: creds.roll.trim(),
-          group: isUpper ? creds.group : 'সাধারণ',
-          passcode: creds.passcode.trim(),
-        }),
+        body: JSON.stringify(
+          creds.loginMode === 'uid'
+            ? {
+                studentUid: normalizeStudentUid(creds.studentUid),
+                passcode: creds.passcode.trim(),
+              }
+            : {
+                grade: creds.grade,
+                roll: creds.roll.trim(),
+                group: isUpper ? creds.group : 'সাধারণ',
+                passcode: creds.passcode.trim(),
+              },
+        ),
       });
 
       if (res.status !== 503) {
@@ -446,15 +467,21 @@ export default function StudentGuardianPortalPage() {
       }
 
       // Offline / local dev fallback when server service role key is absent
-      const rollNorm = toAsciiClean(creds.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
-      const candidates = studentService.getStudentsByFilter(
-        creds.grade,
-        undefined,
-        isUpper ? creds.group : undefined,
-      );
-      const localMatch = candidates.find(
-        (s) => (toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0') === rollNorm,
-      );
+      const localMatch =
+        creds.loginMode === 'uid'
+          ? studentService.findStudentByUid(creds.studentUid)
+          : (() => {
+              const rollNorm = toAsciiClean(creds.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
+              const candidates = studentService.getStudentsByFilter(
+                creds.grade,
+                undefined,
+                isUpper ? creds.group : undefined,
+              );
+              return candidates.find(
+                (s) =>
+                  (toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0') === rollNorm,
+              );
+            })();
       if (!localMatch) {
         setErrorMsg(
           isEn
@@ -504,15 +531,18 @@ export default function StudentGuardianPortalPage() {
 
   const handleLoginSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roll.trim() || passcode.trim().length < 4) {
+    if (
+      (loginMode === 'uid' ? !studentUid.trim() : !roll.trim()) ||
+      passcode.trim().length < 4
+    ) {
       setErrorMsg(
         isEn
-          ? 'Please enter roll number and last 4 digits of registered mobile.'
-          : 'রোল নম্বর এবং নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ) দিন।',
+          ? 'Please enter class & roll (or unique student ID) and last 4 digits of registered mobile.'
+          : 'শ্রেণি ও রোল (অথবা ইউনিক স্টুডেন্ট আইডি) এবং নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট দিন।',
       );
       return;
     }
-    void performLoginFetch({ grade, group, roll, passcode });
+    void performLoginFetch({ loginMode, studentUid, grade, group, roll, passcode });
   };
 
   const handleLogout = () => {
@@ -541,6 +571,10 @@ export default function StudentGuardianPortalPage() {
         school={defaultSchool}
         lang={lang}
         onToggleLang={handleToggleLang}
+        loginMode={loginMode}
+        setLoginMode={setLoginMode}
+        studentUid={studentUid}
+        setStudentUid={setStudentUid}
         grade={grade}
         setGrade={setGrade}
         group={group}
