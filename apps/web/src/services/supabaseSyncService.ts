@@ -2171,7 +2171,6 @@ class SupabaseSyncService {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, schedulePullLatest)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, schedulePullLatest)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'academic_data' }, schedulePullLatest)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_marks' }, schedulePullLatest)
       .subscribe();
 
     return () => {
@@ -2801,6 +2800,10 @@ class SupabaseSyncService {
           scheduleDebouncedWorkspaceBootstrap('students');
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_marks' }, (payload) => {
+          const eventType = String((payload as { eventType?: string }).eventType || '').toUpperCase();
+          if (eventType === 'DELETE') {
+            return;
+          }
           const newRow = payload.new && typeof payload.new === 'object'
             ? (payload.new as Record<string, any>)
             : null;
@@ -2814,11 +2817,10 @@ class SupabaseSyncService {
                   window.dispatchEvent(new Event('storage'));
                   window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'exam_marks' } }));
                 } catch {}
-                return;
               }
+              return;
             }
           }
-          scheduleDebouncedWorkspaceBootstrap('exam_marks');
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'academic_data' }, (payload) => {
           const row = payload.new && typeof payload.new === 'object'

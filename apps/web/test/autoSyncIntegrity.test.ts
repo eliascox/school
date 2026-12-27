@@ -30,7 +30,7 @@ describe('End-to-End Auto-Sync Integrity & Cache Invalidation', () => {
     expect(src).toContain('invalidateMarkStorageCache()');
   });
 
-  it('subscribes landing page live channel to exam_marks, academic_data, and students and mounts it lazily on homepage', () => {
+  it('subscribes landing page live channel to academic_data and students (omitting high-churn exam_marks to protect Supabase Egress) and mounts lazily on homepage', () => {
     const syncSrc = fs.readFileSync(
       path.join(SRC_DIR, 'services', 'supabaseSyncService.ts'),
       'utf8',
@@ -38,8 +38,8 @@ describe('End-to-End Auto-Sync Integrity & Cache Invalidation', () => {
     const landingStart = syncSrc.indexOf("channel('sms_landing_public_live')");
     const landingBlock = syncSrc.slice(landingStart, landingStart + 1200);
     expect(landingBlock).toContain("table: 'academic_data'");
-    expect(landingBlock).toContain("table: 'exam_marks'");
     expect(landingBlock).toContain("table: 'students'");
+    expect(landingBlock).not.toContain("table: 'exam_marks'");
 
     const homeSrc = fs.readFileSync(path.join(SRC_DIR, 'app', 'page.tsx'), 'utf8');
     expect(homeSrc).toContain('subscribeLandingPageCloud');

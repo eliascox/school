@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       listFirestoreCollectionAdmin('notices').catch(() => []),
       listFirestoreCollectionAdmin('academic_data').catch(() => []),
       listFirestoreCollectionAdmin('workspace_config').catch(() => []),
-      listFirestoreCollectionAdmin('exam_marks').catch(() => []),
+      isAdmin || isTeacher ? listFirestoreCollectionAdmin('exam_marks').catch(() => []) : Promise.resolve([]),
       listFirestoreCollectionAdmin('attendance_records').catch(() => []),
       listFirestoreCollectionAdmin('class_routines').catch(() => []),
       listFirestoreCollectionAdmin('routine_substitutions').catch(() => []),

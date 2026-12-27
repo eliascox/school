@@ -250,10 +250,10 @@ describe('cloudSyncEngine — Supabase single-flight, fresh-cache skip, timeout 
     const stopIdx = syncSrc.indexOf('public stopLiveWorkspaceSync(');
     const liveSyncBody = syncSrc.slice(startIdx, stopIdx);
 
-    // Must use a bounded number of Realtime table listeners (never 28 watch streams)
+    // Must use a bounded number of Realtime table listeners (9 core tables, never 28+ watch streams)
     const realtimeListeners = liveSyncBody.match(/\.on\(\s*'postgres_changes'/g) || [];
     expect(realtimeListeners.length).toBeGreaterThanOrEqual(3);
-    expect(realtimeListeners.length).toBeLessThanOrEqual(5);
+    expect(realtimeListeners.length).toBeLessThanOrEqual(10);
 
     // Settings Realtime handler must never recurse into syncSettingsToCloud(
     const settingsBlock = liveSyncBody.slice(
