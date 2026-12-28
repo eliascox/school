@@ -177,7 +177,7 @@ function ResultStudioContent() {
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
 
-  const [selectedGrade, setSelectedGrade] = useState<string>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<string>('6th');
   const {
     examOptions,
     defaultActiveExam,

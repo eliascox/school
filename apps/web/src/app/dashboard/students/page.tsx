@@ -428,7 +428,7 @@ function StudentListPageContent() {
         id: s.id || `STD-2026-${4554 + idx}`,
         name: s.name,
         roll: s.roll || String(idx + 1).padStart(2, '0'),
-        grade: s.grade || '8th',
+        grade: s.grade || '6th',
         branch: sec,
         section: sec,
         group: s.group || 'সাধারণ',

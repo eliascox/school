@@ -97,7 +97,7 @@ export default function AcademicMarksheetPage() {
   const [showDesignDrawer, setShowDesignDrawer] = useState(false);
 
   // Scope Filters (Class 9–10 Group <-> Branch strictly auto-synced!)
-  const [selectedGrade, setSelectedGrade] = useState<'6th' | '7th' | '8th' | '9th' | '10th'>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<'6th' | '7th' | '8th' | '9th' | '10th'>('6th');
   const {
     examOptions,
     defaultActiveExam,

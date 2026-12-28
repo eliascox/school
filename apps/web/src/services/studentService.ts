@@ -367,7 +367,7 @@ export const studentService = {
       normalizeStudentUid(data.studentUid) ||
       generateNextStudentUid({
         session: data.session || '২০২৬',
-        grade: data.grade || '8th',
+        grade: data.grade || '6th',
         roll: data.roll || '01',
         existingUids: all.map((s) => s.studentUid || '').filter(Boolean),
       });
@@ -378,7 +378,7 @@ export const studentService = {
       studentUid: assignedUid,
       name: data.name || 'নতুন শিক্ষার্থী',
       roll: data.roll || '01',
-      grade: data.grade || '8th',
+      grade: data.grade || '6th',
       section: data.section || data.branch || 'A',
       branch: data.branch || data.section || 'A',
       group: data.group || 'সাধারণ',

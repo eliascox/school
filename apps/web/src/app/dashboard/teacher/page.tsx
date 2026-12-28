@@ -160,12 +160,12 @@ function TeacherManagementContent() {
 
   // ─── Subject Assignment Form
   const [assignTeacherId, setAssignTeacherId] = useState('');
-  const [assignClassId, setAssignClassId] = useState('8th');
+  const [assignClassId, setAssignClassId] = useState('6th');
   const [assignSubjectId, setAssignSubjectId] = useState('সাধারণ গণিত');
   const [assignGroup, setAssignGroup] = useState<'all' | 'science' | 'humanities' | 'commerce'>('science');
 
   // ─── Class Teacher Form
-  const [ctClassId, setCtClassId] = useState('8th-A');
+  const [ctClassId, setCtClassId] = useState('6th-A');
   const [ctTeacherId, setCtTeacherId] = useState('');
 
   // ─── DATA REFRESH

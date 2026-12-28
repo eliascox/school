@@ -32,7 +32,7 @@ const GRADES: Array<{ id: GradeKey; labelBn: string }> = [
 export default function ExamAttendanceSheetsPage() {
   const [mounted, setMounted] = useState(false);
   const [format, setFormat] = useState<ExamAttendanceSheetFormat>('by_subject_a4');
-  const [selectedGrade, setSelectedGrade] = useState<GradeKey>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<GradeKey>('6th');
   const [selectedSection, setSelectedSection] = useState('A');
   const [selectedGroup, setSelectedGroup] = useState('বিজ্ঞান');
   const [selectedSubjectCode, setSelectedSubjectCode] = useState('');

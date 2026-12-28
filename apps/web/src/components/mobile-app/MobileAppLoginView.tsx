@@ -77,7 +77,7 @@ export default function MobileAppLoginView({
   const [showOtpModal, setShowOtpModal] = useState(false);
 
   // Guardian Verify State
-  const [selectedGrade, setSelectedGrade] = useState('10th');
+  const [selectedGrade, setSelectedGrade] = useState('6th');
   const [verifyRoll, setVerifyRoll] = useState('');
   const [verifyPhone, setVerifyPhone] = useState('');
   const [verifyError, setVerifyError] = useState('');

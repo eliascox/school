@@ -72,7 +72,7 @@ export default function PublicMobileAppPage() {
   const [homeworks, setHomeworks] = useState<HomeworkAssignment[]>([]);
 
   // Admin-only student preview selector (NEVER exposed to regular teachers!)
-  const [previewGrade, setPreviewGrade] = useState<string>('10th');
+  const [previewGrade, setPreviewGrade] = useState<string>('6th');
   const [previewStudentId, setPreviewStudentId] = useState<string>('');
 
   const didInitialCloudPullRef = useRef(false);

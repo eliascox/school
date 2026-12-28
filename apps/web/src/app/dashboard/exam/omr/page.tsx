@@ -58,7 +58,7 @@ export default function OmrStudioAndScannerPage() {
   const [userSession, setUserSession] = useState<UserSession | null>(null);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
   const [activeTab, setActiveTab] = useState<OmrActiveTab>('scanner');
-  const [selectedGrade, setSelectedGrade] = useState<string>('9th');
+  const [selectedGrade, setSelectedGrade] = useState<string>('6th');
   const {
     exams,
     examOptions,
@@ -68,7 +68,7 @@ export default function OmrStudioAndScannerPage() {
     groupsForGrade,
   } = useAcademicSetupSync(selectedGrade);
   const [selectedExamTitle, setSelectedExamTitle] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
-  const [selectedBranch, setSelectedBranch] = useState<string>('Science');
+  const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [selectedGroup, setSelectedGroup] = useState<'science' | 'humanities' | 'commerce'>('science');
   const [selectedSubject, setSelectedSubject] = useState<string>('');
   const userPickedExamRef = useRef(false);

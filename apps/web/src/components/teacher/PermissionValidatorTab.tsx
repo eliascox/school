@@ -43,13 +43,13 @@ export default function PermissionValidatorTab({
   mounted,
 }: PermissionValidatorTabProps) {
   const [testSubjectTeacherId, setTestSubjectTeacherId] = useState('');
-  const [testSubjectClassId, setTestSubjectClassId] = useState('8th');
+  const [testSubjectClassId, setTestSubjectClassId] = useState('6th');
   const [testSubjectId, setTestSubjectId] = useState('সাধারণ গণিত');
   const [testObtainedMarks, setTestObtainedMarks] = useState(85);
   const [testFullMarks, setTestFullMarks] = useState(100);
 
   const [testAttendTeacherId, setTestAttendTeacherId] = useState('');
-  const [testAttendClassId, setTestAttendClassId] = useState('8th-A');
+  const [testAttendClassId, setTestAttendClassId] = useState('6th-A');
 
   const availableSubjects = getDynamicConfiguredSubjects(testSubjectClassId, 'all', mounted);
 

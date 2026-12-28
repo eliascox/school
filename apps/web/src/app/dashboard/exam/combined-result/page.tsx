@@ -41,7 +41,7 @@ const GRADES: Array<{ id: GradeKey; labelBn: string }> = [
 
 export default function CombinedMultiExamResultPage() {
   const [mounted, setMounted] = useState(false);
-  const [selectedGrade, setSelectedGrade] = useState<GradeKey>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<GradeKey>('6th');
   const [selectedSection, setSelectedSection] = useState('A');
   const [selectedGroup, setSelectedGroup] = useState('বিজ্ঞান');
   const [maxFailAllowed, setMaxFailAllowed] = useState<number | null>(0);

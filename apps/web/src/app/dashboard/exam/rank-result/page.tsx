@@ -67,7 +67,7 @@ import { showToast } from '@/components/ui/ToastProvider';
 export default function FreshRankBasedResultPage() {
   const [mounted, setMounted] = useState(false);
   const [activeMainTab, setActiveMainTab] = useState<RankMainTab>('class_rank');
-  const [selectedGrade, setSelectedGrade] = useState<RankGradeId>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<RankGradeId>('6th');
   const {
     examOptions,
     defaultActiveExam,

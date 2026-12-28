@@ -85,7 +85,7 @@ export default function DynamicTabulationSheetPage() {
   const [mounted, setMounted] = useState(false);
   const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [schoolSettings, setSchoolSettings] = useState<SchoolSettings | null>(null);
-  const [selectedGrade, setSelectedGrade] = useState<TabulationGradeId>('8th');
+  const [selectedGrade, setSelectedGrade] = useState<TabulationGradeId>('6th');
   const {
     examOptions,
     defaultActiveExam,
