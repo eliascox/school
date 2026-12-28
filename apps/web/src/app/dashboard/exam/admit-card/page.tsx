@@ -34,6 +34,7 @@ import {
   type AdmitGradeId,
   type AdmitGroupBn,
   type AdmitScheduleEntry,
+  buildAutoFilledAdmitSchedule,
   buildDefaultExamSchedule,
   buildSampleAdmitStudents,
   filterAndNormalizeAdmitStudents,
@@ -209,6 +210,16 @@ export default function ProfessionalAdmitCardPage() {
     saveExamSchedule(selectedExam, selectedGrade, selectedGroup, fresh);
   };
 
+  const handleAutoFillSchedule = (startDateIso: string, examTime: string) => {
+    const fresh = buildAutoFilledAdmitSchedule(
+      curriculumSubjects,
+      startDateIso || '2026-11-15',
+      examTime || '10:00 AM - 01:00 PM',
+    );
+    setSchedule(fresh);
+    saveExamSchedule(selectedExam, selectedGrade, selectedGroup, fresh);
+  };
+
   // Scope counts across all classes
   const scopeSummary = useMemo(() => summarizeAdmitScopes(allStudents), [allStudents]);
 
@@ -278,9 +289,15 @@ export default function ProfessionalAdmitCardPage() {
   const handleLayoutChange = (nextId: AdmitCardLayoutId) => {
     setLayoutId(nextId);
     if (nextId === 'single_full_a4') {
-      setDesign((prev) => ({ ...prev, showRoutine: true }));
+      setDesign((prev) => ({ ...prev, showRoutine: true, frontSubjectMode: 'full_table' }));
     } else if (nextId === 'compact_four_per_a4') {
-      setDesign((prev) => ({ ...prev, showRoutine: false }));
+      setDesign((prev) => ({ ...prev, showRoutine: false, frontSubjectMode: 'none' }));
+    } else {
+      setDesign((prev) => ({
+        ...prev,
+        showRoutine: true,
+        frontSubjectMode: prev.frontSubjectMode === 'none' ? 'compact_two_col' : prev.frontSubjectMode,
+      }));
     }
   };
 
@@ -434,6 +451,7 @@ export default function ProfessionalAdmitCardPage() {
               onClearSelectedStudents={() => setSelectedStudentIds(new Set())}
               schedule={schedule}
               onChangeSchedule={handleScheduleChange}
+              onAutoFillSchedule={handleAutoFillSchedule}
               onResetSchedule={handleResetSchedule}
               onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
             />
@@ -481,6 +499,7 @@ export default function ProfessionalAdmitCardPage() {
               onClearSelectedStudents={() => setSelectedStudentIds(new Set())}
               schedule={schedule}
               onChangeSchedule={handleScheduleChange}
+              onAutoFillSchedule={handleAutoFillSchedule}
               onResetSchedule={handleResetSchedule}
             />
           </div>
@@ -516,13 +535,37 @@ export default function ProfessionalAdmitCardPage() {
                   {formatAdmitSectionOrGroup(selectedGrade, selectedSection, selectedGroup, 'bn')}
                 </span>
                 <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold">
-                  {toBanglaDigits(activeStudents.length)}টি কার্ড • {toBanglaDigits(pages.length)} পাতা ({layoutMeta.labelBn})
+                  {toBanglaDigits(activeStudents.length)}টি কার্ড •{' '}
+                  {design.printSideMode === 'front_and_back'
+                    ? `${toBanglaDigits(pages.length * 2)} পাতা (সামনে+ব্যাক)`
+                    : `${toBanglaDigits(pages.length)} পাতা`}{' '}
+                  ({layoutMeta.labelBn})
                 </span>
               </div>
             </div>
 
-            {/* Right: Pager + Sample Preview + Seat Plan Link + Print Button */}
+            {/* Right: Quick Duplex Switch + Pager + Sample Preview + Seat Plan Link + Print Button */}
             <div className="flex items-center gap-2 flex-wrap">
+              <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700 text-[11px] font-black">
+                {[
+                  { id: 'front_only' as const, label: 'সামনে' },
+                  { id: 'front_and_back' as const, label: 'সামনে+ব্যাক রুটিন' },
+                  { id: 'back_only' as const, label: 'ব্যাক রুটিন' },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleUpdateDesign({ printSideMode: m.id })}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                      design.printSideMode === m.id
+                        ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
               {pages.length > 1 && (
                 <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-1.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
                   <button

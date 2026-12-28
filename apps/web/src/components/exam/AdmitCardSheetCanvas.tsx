@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  BookOpen,
+  Calendar,
   Image as ImageIcon,
   Scissors,
   ShieldCheck,
@@ -14,6 +16,7 @@ import {
   type AdmitCardLayoutId,
   type AdmitCardStudent,
   type AdmitDocLang,
+  type AdmitFrontSubjectMode,
   type AdmitScheduleEntry,
   buildAdmitQrPayload,
   formatAdmitDigits,
@@ -21,8 +24,11 @@ import {
   formatAdmitGradeLabel,
   formatAdmitReligion,
   formatAdmitSectionOrGroup,
+  formatDisplayDateDmy,
   getAdmitDocLabels,
   getAdmitInstitutionHeader,
+  mirrorCardsForDuplexBack,
+  resolveStudentAdmitSchedule,
 } from '@/lib/admitCardStudioUtils';
 
 function AdmitQRCode({ text, sizePx }: { text: string; sizePx: number }) {
@@ -51,7 +57,7 @@ function AdmitQRCode({ text, sizePx }: { text: string; sizePx: number }) {
     return (
       <div
         style={{ width: sizePx, height: sizePx }}
-        className="bg-slate-50 border border-slate-200 rounded flex items-center justify-center text-[7px] text-slate-400 font-bold"
+        className="bg-slate-50 border border-slate-300 rounded flex items-center justify-center text-[7px] text-slate-500 font-bold"
       >
         QR
       </div>
@@ -67,6 +73,20 @@ function AdmitQRCode({ text, sizePx }: { text: string; sizePx: number }) {
       className="object-contain select-none rounded-[2px]"
     />
   );
+}
+
+function resolveEffectiveFrontSubjectMode(
+  design: AdmitCardDesignOptions,
+  layoutId: AdmitCardLayoutId,
+): AdmitFrontSubjectMode {
+  if (layoutId === 'compact_four_per_a4') return 'none';
+  if (!design.showRoutine || design.frontSubjectMode === 'none') return 'none';
+  return design.frontSubjectMode || (layoutId === 'single_full_a4' ? 'full_table' : 'compact_two_col');
+}
+
+function shortenDateForCompact(dmy: string): string {
+  // Turns "15/11/2026" -> "15/11/26" for ultra-clean compact 2-column fit
+  return dmy.replace(/\/20(\d{2})$/, '/$1');
 }
 
 interface SingleAdmitCardProps {
@@ -108,15 +128,20 @@ function SingleAdmitCard({
   );
   const displayName = docLang === 'en' ? student.nameEn || student.name : student.name;
   const rollText = formatAdmitDigits(student.roll, docLang);
-  const regText = formatAdmitDigits(student.regNo, docLang);
+  const regText = formatAdmitDigits(student.studentUid || student.regNo, docLang);
   const sessionText = formatAdmitDigits(design.sessionYear || '2026', docLang);
   const religionText = formatAdmitReligion(student.religion, docLang);
+
+  const studentSchedule = useMemo(
+    () => resolveStudentAdmitSchedule(student, schedule),
+    [student, schedule],
+  );
 
   const isCompact4 = layoutId === 'compact_four_per_a4';
   const isFullA4 = layoutId === 'single_full_a4';
   const isTwoCol = layoutId === 'two_col_grid';
-  const showRoutineTable =
-    design.showRoutine && !isCompact4 && schedule.length > 0;
+  const frontMode = resolveEffectiveFrontSubjectMode(design, layoutId);
+  const hasFrontSubjects = frontMode !== 'none' && studentSchedule.length > 0;
 
   const gradeNorm = student.gradeKey.toLowerCase().replace(/[^a-z0-9]/g, '');
   const photoSrc =
@@ -134,24 +159,63 @@ function SingleAdmitCard({
     lang: docLang,
   });
 
-  const brandColor = design.inkSaver ? '#000000' : '#006a4e';
+  const brandColor = design.inkSaver ? '#000000' : '#0B5D3B';
   const badgeBg = design.inkSaver
     ? '#111827'
-    : 'linear-gradient(135deg, #0f5132 0%, #198754 100%)';
-  const accentText = design.inkSaver ? '#000000' : '#1e1b4b';
+    : 'linear-gradient(135deg, #0B5D3B 0%, #117A4E 100%)';
   const labelBg = design.inkSaver ? '#ffffff' : '#f8fafc';
 
-  const qrSize = isCompact4 ? 46 : isFullA4 ? 76 : isTwoCol ? 58 : 66;
-  const photoW = isCompact4 ? 52 : isFullA4 ? 86 : isTwoCol ? 64 : 74;
-  const photoH = isCompact4 ? 62 : isFullA4 ? 102 : isTwoCol ? 76 : 86;
+  const qrSize = isCompact4 ? 44 : isFullA4 ? 76 : isTwoCol ? 56 : hasFrontSubjects ? 56 : 64;
+  const photoW = isCompact4 ? 50 : isFullA4 ? 86 : isTwoCol ? 62 : hasFrontSubjects ? 64 : 72;
+  const photoH = isCompact4 ? 60 : isFullA4 ? 102 : isTwoCol ? 74 : hasFrontSubjects ? 76 : 84;
+
+  const examTitleEl = (
+    <div
+      className={`font-black text-black tracking-tight leading-snug ${
+        isCompact4
+          ? 'text-[8.5px]'
+          : isFullA4
+          ? 'text-[14px]'
+          : isTwoCol
+          ? 'text-[10.5px]'
+          : 'text-[11.5px]'
+      }`}
+    >
+      {examTitle}
+    </div>
+  );
+
+  const admitBadgeEl = (
+    <div className="flex items-center justify-center">
+      <span
+        className={`inline-flex items-center justify-center font-black text-white uppercase ${
+          docLang === 'en' ? 'tracking-[0.16em]' : 'tracking-wider'
+        } ${
+          isCompact4
+            ? 'px-3 py-0.5 text-[7.5px]'
+            : isFullA4
+            ? 'px-7 py-1 text-[12px]'
+            : 'px-5 py-0.5 text-[9.5px]'
+        }`}
+        style={{
+          background: badgeBg,
+          borderRadius: '999px',
+          border: '1.25px solid #0f172a',
+          boxShadow: design.inkSaver ? 'none' : '0 1px 2px rgba(15,23,42,0.12)',
+        }}
+      >
+        {labels.badgeTitle}
+      </span>
+    </div>
+  );
 
   return (
     <div
-      className={`admit-card-unit bg-white text-slate-950 relative overflow-hidden flex flex-col justify-between transition-shadow ${
+      className={`admit-card-unit bg-white text-black relative overflow-hidden flex flex-col justify-between transition-shadow ${
         draggingStudentId === student.id ? 'ring-4 ring-indigo-500' : ''
       }`}
       style={{
-        border: design.showBorder ? '2px solid #0f172a' : '1px solid #cbd5e1',
+        border: design.showBorder ? '2px solid #0f172a' : '1px solid #94a3b8',
         borderRadius: design.showBorder ? '6px' : '2px',
         height: '100%',
         boxSizing: 'border-box',
@@ -173,21 +237,21 @@ function SingleAdmitCard({
       {/* Ornamental Corner Brackets */}
       {design.showBorder && (
         <>
-          <div className="absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-slate-900 pointer-events-none z-20" />
-          <div className="absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-slate-900 pointer-events-none z-20" />
-          <div className="absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-slate-900 pointer-events-none z-20" />
-          <div className="absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-slate-900 pointer-events-none z-20" />
+          <div className="absolute top-1 left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-slate-950 pointer-events-none z-20" />
+          <div className="absolute top-1 right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-slate-950 pointer-events-none z-20" />
+          <div className="absolute bottom-1 left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-slate-950 pointer-events-none z-20" />
+          <div className="absolute bottom-1 right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-slate-950 pointer-events-none z-20" />
         </>
       )}
 
       {/* Institutional Watermark */}
       {design.showWatermark && (
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.05] select-none z-0">
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.045] select-none z-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={settings.schoolLogo || '/logo.png'}
             alt=""
-            className={`${isCompact4 ? 'w-28 h-28' : isFullA4 ? 'w-64 h-64' : 'w-44 h-44'} object-contain grayscale`}
+            className={`${isCompact4 ? 'w-24 h-24' : isFullA4 ? 'w-64 h-64' : 'w-40 h-40'} object-contain grayscale`}
           />
         </div>
       )}
@@ -196,26 +260,32 @@ function SingleAdmitCard({
       <div
         className="relative z-10 flex flex-col h-full justify-between"
         style={{
-          border: design.showBorder ? '1px solid #94a3b8' : 'none',
+          border: design.showBorder ? '1px solid #475569' : 'none',
           margin: design.showBorder ? '3px' : '0px',
           background: 'transparent',
         }}
       >
-        {/* ── 1. TOP INSTITUTIONAL LETTERHEAD (<div>, NEVER <header>) ── */}
+        {/* ── 1. BOARD-STYLE INSTITUTIONAL LETTERHEAD ── */}
         <div
-          className={`border-b border-slate-800 ${
-            isCompact4 ? 'px-2 py-1.5' : isFullA4 ? 'px-5 py-3.5' : 'px-3 py-2'
+          className={`border-b-[1.5px] border-slate-900 ${
+            isCompact4
+              ? 'px-2 py-1'
+              : isFullA4
+              ? 'px-5 py-3'
+              : hasFrontSubjects
+              ? 'px-3 py-1.5'
+              : 'px-3 py-2'
           }`}
-          style={{ background: design.inkSaver ? '#ffffff' : 'linear-gradient(180deg,#f8fafc,#ffffff)' }}
+          style={{ background: design.inkSaver ? '#ffffff' : 'linear-gradient(180deg,#f8fafc 0%,#ffffff 100%)' }}
         >
           <div className="flex items-center justify-between gap-2">
-            {/* LEFT: QR Box */}
+            {/* LEFT: QR Verification Box */}
             {design.showQr ? (
-              <div className="shrink-0 flex flex-col items-center justify-center p-1 bg-white border border-slate-300 rounded">
+              <div className="shrink-0 flex flex-col items-center justify-center p-1 bg-white border border-slate-400 rounded-[4px]">
                 {!isCompact4 && (
                   <div className="w-full text-center pb-0.5 mb-0.5 border-b border-slate-200 flex items-center justify-center gap-0.5">
-                    <ShieldCheck size={8} className={design.inkSaver ? 'text-black' : 'text-indigo-700'} />
-                    <span className="text-[6.5px] font-black text-slate-900 tracking-tight">
+                    <ShieldCheck size={8} className={design.inkSaver ? 'text-black' : 'text-[#0B5D3B]'} />
+                    <span className="text-[6px] font-black text-black tracking-tight">
                       {labels.qrLabel}
                     </span>
                   </div>
@@ -223,40 +293,50 @@ function SingleAdmitCard({
                 <AdmitQRCode text={qrText} sizePx={qrSize} />
               </div>
             ) : (
-              <div className="w-2 shrink-0" />
+              <div style={{ width: photoW }} className="shrink-0 hidden sm:block" />
             )}
 
-            {/* CENTER: School Crest + Name + Address + Admit Badge + Exam Name */}
-            <div className="flex-1 min-w-0 text-center flex flex-col items-center justify-center">
-              <div className="flex items-center justify-center gap-2">
+            {/* CENTER: Balanced Crest + Institutional Title + Vertically Stacked Exam & Admit Ribbon */}
+            <div className="flex-1 min-w-0 text-center flex flex-col items-center justify-center px-1">
+              <div className="inline-flex items-center justify-center gap-2 max-w-full">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={settings.schoolLogo || '/logo.png'}
-                  alt="School Logo"
+                  alt="Logo"
                   className={`${
-                    isCompact4 ? 'w-8 h-8' : isFullA4 ? 'w-14 h-14' : 'w-11 h-11'
+                    isCompact4
+                      ? 'w-7 h-7'
+                      : isFullA4
+                      ? 'w-13 h-13'
+                      : hasFrontSubjects
+                      ? 'w-9 h-9'
+                      : 'w-10 h-10'
                   } object-contain shrink-0 ${design.inkSaver ? 'grayscale' : ''}`}
                 />
                 <div className="min-w-0 text-center">
                   <div
                     className={`${
                       isCompact4
-                        ? 'text-[13px]'
+                        ? 'text-[11.5px]'
                         : isFullA4
-                        ? 'text-[24px]'
+                        ? 'text-[22px]'
                         : isTwoCol
+                        ? 'text-[14.5px]'
+                        : hasFrontSubjects
                         ? 'text-[16px]'
-                        : 'text-[19px]'
-                    } font-black tracking-tight leading-tight`}
-                    style={{ color: brandColor, fontFamily: 'serif' }}
+                        : 'text-[17.5px]'
+                    } font-black leading-tight ${
+                      docLang === 'en' ? 'uppercase tracking-[0.03em]' : 'tracking-tight'
+                    }`}
+                    style={{ color: brandColor }}
                   >
                     {header.schoolName}
                   </div>
                   {header.address && (
                     <div
                       className={`${
-                        isCompact4 ? 'text-[7.5px]' : isFullA4 ? 'text-[11px]' : 'text-[9.5px]'
-                      } font-bold text-slate-900 leading-tight mt-0.5`}
+                        isCompact4 ? 'text-[7px]' : isFullA4 ? 'text-[10.5px]' : 'text-[8.8px]'
+                      } font-bold text-black leading-tight mt-0.5`}
                     >
                       {header.address}
                     </div>
@@ -264,8 +344,8 @@ function SingleAdmitCard({
                   {header.metaLine && (
                     <div
                       className={`${
-                        isCompact4 ? 'text-[7px]' : isFullA4 ? 'text-[10px]' : 'text-[8.5px]'
-                      } font-bold text-slate-800 leading-tight`}
+                        isCompact4 ? 'text-[6.5px]' : isFullA4 ? 'text-[9.5px]' : 'text-[8px]'
+                      } font-bold text-slate-900 leading-tight`}
                     >
                       {header.metaLine}
                     </div>
@@ -273,35 +353,32 @@ function SingleAdmitCard({
                 </div>
               </div>
 
-              <div className={`flex flex-wrap items-center justify-center gap-1.5 ${isCompact4 ? 'mt-1' : 'mt-1.5'}`}>
-                <span
-                  className={`inline-flex items-center font-black text-white tracking-widest ${
-                    isCompact4 ? 'px-2.5 py-0.5 text-[8px]' : isFullA4 ? 'px-6 py-1 text-[12px]' : 'px-4 py-0.5 text-[10px]'
-                  }`}
-                  style={{
-                    background: badgeBg,
-                    borderRadius: '999px',
-                    border: '1px solid #0f172a',
-                  }}
-                >
-                  {labels.badgeTitle}
-                </span>
-                <span
-                  className={`inline-block font-black text-black bg-white rounded border border-slate-900 ${
-                    isCompact4 ? 'px-2 py-0.5 text-[8.5px]' : isFullA4 ? 'px-4 py-1 text-[13px]' : 'px-3 py-0.5 text-[11px]'
-                  }`}
-                >
-                  {examTitle}
-                </span>
+              {/* Vertically Stacked Exam Title & Admit Card Badge (Per User Red-Arrow Spec) */}
+              <div
+                className={`w-full flex flex-col items-center justify-center ${
+                  isCompact4 ? 'gap-0.5 mt-0.5' : 'gap-1 mt-1'
+                } pt-1 border-t border-dashed border-slate-300`}
+              >
+                {design.badgeOrder === 'badge_above_exam' ? (
+                  <>
+                    {admitBadgeEl}
+                    {examTitleEl}
+                  </>
+                ) : (
+                  <>
+                    {examTitleEl}
+                    {admitBadgeEl}
+                  </>
+                )}
               </div>
             </div>
 
-            {/* RIGHT: Passport Photo Box (Interactive Click + Drag & Drop) */}
-            <div className="shrink-0 flex flex-col items-center justify-center p-1 bg-white border border-slate-300 rounded">
+            {/* RIGHT: Passport Photo Frame */}
+            <div className="shrink-0 flex flex-col items-center justify-center p-1 bg-white border border-slate-400 rounded-[4px]">
               {!isCompact4 && (
                 <div className="w-full text-center pb-0.5 mb-0.5 border-b border-slate-200 flex items-center justify-center gap-0.5">
-                  <User size={8} className={design.inkSaver ? 'text-black' : 'text-indigo-700'} />
-                  <span className="text-[6.5px] font-black text-slate-800 tracking-tight">
+                  <User size={8} className={design.inkSaver ? 'text-black' : 'text-[#0B5D3B]'} />
+                  <span className="text-[6px] font-black text-black tracking-tight">
                     {labels.photoLabel}
                   </span>
                 </div>
@@ -313,7 +390,7 @@ function SingleAdmitCard({
                 style={{
                   width: photoW,
                   height: photoH,
-                  border: photoSrc ? '1.5px solid #0f172a' : '1.5px dashed #94a3b8',
+                  border: photoSrc ? '1.5px solid #0f172a' : '1px dashed #64748b',
                   background: photoSrc ? 'transparent' : '#f8fafc',
                   borderRadius: '2px',
                 }}
@@ -322,9 +399,9 @@ function SingleAdmitCard({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={photoSrc} alt={displayName} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="p-1 text-center space-y-0.5">
-                    <ImageIcon className={`${isCompact4 ? 'w-3.5 h-3.5' : 'w-5 h-5'} text-slate-400 mx-auto`} />
-                    <span className="text-[6.5px] font-bold text-slate-500 block leading-tight">
+                  <div className="p-1 text-center space-y-0.5 print:opacity-75">
+                    <ImageIcon className={`${isCompact4 ? 'w-3 h-3' : 'w-4 h-4'} text-slate-400 mx-auto print:hidden`} />
+                    <span className="text-[6px] font-bold text-slate-500 block leading-tight">
                       {labels.uploadPhotoHint}
                     </span>
                   </div>
@@ -350,137 +427,207 @@ function SingleAdmitCard({
           </div>
         </div>
 
-        {/* ── 2. STUDENT DETAILS TABLE ── */}
-        <div className={isCompact4 ? 'px-2 pt-1.5 pb-1' : isFullA4 ? 'px-5 pt-3.5 pb-2' : 'px-3 pt-2 pb-1'}>
+        {/* ── 2. STUDENT IDENTITY TABLE (100% Crisp Black Ink) ── */}
+        <div
+          className={
+            isCompact4
+              ? 'px-2 pt-1 pb-0.5'
+              : isFullA4
+              ? 'px-5 pt-3 pb-1.5'
+              : hasFrontSubjects
+              ? 'px-3 pt-1.5 pb-1'
+              : 'px-3 pt-2 pb-1'
+          }
+        >
           <table
-            className={`w-full border border-slate-900 ${
-              isCompact4 ? 'text-[8.5px]' : isFullA4 ? 'text-[12.5px]' : isTwoCol ? 'text-[10px]' : 'text-[11px]'
+            className={`w-full border border-slate-950 text-black ${
+              isCompact4
+                ? 'text-[8px]'
+                : isFullA4
+                ? 'text-[12px]'
+                : isTwoCol
+                ? 'text-[9.5px]'
+                : hasFrontSubjects
+                ? 'text-[9.8px]'
+                : 'text-[10.8px]'
             }`}
             style={{ borderCollapse: 'collapse' }}
           >
             <tbody>
-              <tr className="border-b border-slate-900">
+              <tr className="border-b border-slate-950">
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '6px 10px' : '3px 7px', width: '26%', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '5px 9px' : hasFrontSubjects ? '2px 6px' : '3px 7px',
+                    width: '23%',
+                    background: labelBg,
+                  }}
                 >
                   {labels.studentName}
                 </td>
                 <td
                   colSpan={3}
-                  className={`font-black ${isCompact4 ? 'text-[9.5px]' : isFullA4 ? 'text-[15px]' : 'text-[12.5px]'}`}
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '6px 10px' : '3px 7px', color: accentText }}
+                  className={`font-black text-black ${
+                    isCompact4 ? 'text-[9px]' : isFullA4 ? 'text-[14.5px]' : hasFrontSubjects ? 'text-[11px]' : 'text-[12px]'
+                  }`}
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '5px 9px' : hasFrontSubjects ? '2px 6px' : '3px 7px',
+                  }}
                 >
                   {displayName}
                 </td>
               </tr>
-              <tr className="border-b border-slate-900">
+              <tr className="border-b border-slate-950">
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.fatherName}
                 </td>
                 <td
                   colSpan={isCompact4 ? 3 : 1}
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {student.fatherName}
                 </td>
                 {!isCompact4 && (
                   <>
                     <td
-                      className="font-bold text-slate-900 border-r border-slate-900"
-                      style={{ padding: isFullA4 ? '5px 10px' : '2.5px 7px', width: '21%', background: labelBg }}
+                      className="font-bold text-black border-r border-slate-950"
+                      style={{
+                        padding: isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                        width: '21%',
+                        background: labelBg,
+                      }}
                     >
                       {labels.motherName}
                     </td>
                     <td
-                      className="font-bold text-slate-900"
-                      style={{ padding: isFullA4 ? '5px 10px' : '2.5px 7px', width: '27%' }}
+                      className="font-bold text-black"
+                      style={{
+                        padding: isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                        width: '28%',
+                      }}
                     >
                       {student.motherName}
                     </td>
                   </>
                 )}
               </tr>
-              <tr className="border-b border-slate-900">
+              <tr className="border-b border-slate-950">
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.classLabel}
                 </td>
                 <td
-                  className="font-black text-slate-950 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-black text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {gradeLabel}
                 </td>
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', width: '21%', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    width: '21%',
+                    background: labelBg,
+                  }}
                 >
                   {labels.sectionOrGroup}
                 </td>
                 <td
-                  className="font-black text-slate-950"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-black text-black"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {secGroupLabel}
                 </td>
               </tr>
-              <tr className="border-b border-slate-900">
+              <tr className="border-b border-slate-950">
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.rollNo}
                 </td>
                 <td
-                  className={`font-mono font-black border-r border-slate-900 ${
-                    isCompact4 ? 'text-[10.5px]' : isFullA4 ? 'text-[16px]' : 'text-[13px]'
+                  className={`font-mono font-black border-r border-slate-950 ${
+                    isCompact4 ? 'text-[10px]' : isFullA4 ? 'text-[15px]' : hasFrontSubjects ? 'text-[11.5px]' : 'text-[12.5px]'
                   }`}
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', color: brandColor }}
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    color: brandColor,
+                  }}
                 >
                   {rollText}
                 </td>
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.regNo}
                 </td>
                 <td
-                  className="font-mono font-bold text-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-mono font-black text-black"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {regText}
                 </td>
               </tr>
               <tr>
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.religion}
                 </td>
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {religionText}
                 </td>
                 <td
-                  className="font-bold text-slate-900 border-r border-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px', background: labelBg }}
+                  className="font-bold text-black border-r border-slate-950"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                    background: labelBg,
+                  }}
                 >
                   {labels.session}
                 </td>
                 <td
-                  className="font-mono font-bold text-slate-900"
-                  style={{ padding: isCompact4 ? '2px 5px' : isFullA4 ? '5px 10px' : '2.5px 7px' }}
+                  className="font-mono font-bold text-black"
+                  style={{
+                    padding: isCompact4 ? '1.5px 5px' : isFullA4 ? '4.5px 9px' : hasFrontSubjects ? '1.8px 6px' : '2.5px 7px',
+                  }}
                 >
                   {sessionText}
                 </td>
@@ -489,67 +636,140 @@ function SingleAdmitCard({
           </table>
         </div>
 
-        {/* ── 3. OPTIONAL EXAM ROUTINE SCHEDULE TABLE ── */}
-        {showRoutineTable && (
+        {/* ── 3. PER-STUDENT SUBJECTS & ROUTINE ON FRONT CARD ── */}
+        {hasFrontSubjects && frontMode === 'compact_two_col' && (
+          <div className={isFullA4 ? 'px-5 py-1.5 flex-1' : 'px-3 py-0.5'}>
+            <div className="flex items-center justify-between mb-0.5">
+              <span
+                className={`font-black text-black uppercase tracking-wide flex items-center gap-1 ${
+                  isFullA4 ? 'text-[10px]' : 'text-[7.5px]'
+                }`}
+              >
+                <BookOpen size={isFullA4 ? 11 : 9} />
+                {labels.subjectsHeading} ({formatAdmitDigits(studentSchedule.length, docLang)})
+              </span>
+              {studentSchedule[0]?.examTime && (
+                <span className={`font-mono font-bold text-black ${isFullA4 ? 'text-[9.5px]' : 'text-[7.2px]'}`}>
+                  {labels.colTime}: {formatAdmitDigits(studentSchedule[0].examTime, docLang)}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 border-t border-l border-slate-950">
+              {studentSchedule.slice(0, 12).map((row, idx) => {
+                const subName = docLang === 'en' ? row.subjectNameEn : row.subjectNameBn;
+                const dmyShort = shortenDateForCompact(formatDisplayDateDmy(row.examDate));
+                return (
+                  <div
+                    key={row.id}
+                    className={`flex items-center justify-between gap-1 border-r border-b border-slate-950 ${
+                      isFullA4 ? 'px-2 py-1 text-[10px]' : 'px-1.5 py-[1.5px] text-[7.6px]'
+                    }`}
+                  >
+                    <span className="min-w-0 truncate font-bold text-black">
+                      <span className="font-mono font-black mr-1">
+                        {formatAdmitDigits(String(idx + 1).padStart(2, '0'), docLang)}.
+                      </span>
+                      <span className="font-mono text-slate-800 mr-1">
+                        [{formatAdmitDigits(row.subjectCode, docLang)}]
+                      </span>
+                      <span>{subName}</span>
+                      {row.isOptional && (
+                        <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.5px] font-black">
+                          {labels.optionalTag}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 font-mono font-black text-black">
+                      {formatAdmitDigits(dmyShort, docLang)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {hasFrontSubjects && frontMode === 'full_table' && (
           <div className={isFullA4 ? 'px-5 py-2 flex-1' : 'px-3 py-1'}>
             <div
-              className={`font-black text-slate-950 tracking-wide mb-1 ${
-                isFullA4 ? 'text-[11px]' : 'text-[8.5px]'
+              className={`font-black text-black tracking-wide mb-0.5 flex items-center gap-1 ${
+                isFullA4 ? 'text-[10.5px]' : 'text-[8px]'
               }`}
             >
-              {labels.routineHeading}
+              <Calendar size={isFullA4 ? 11 : 9} />
+              {labels.subjectsHeading}
             </div>
             <table
-              className={`w-full border border-slate-900 ${
-                isFullA4 ? 'text-[11px]' : 'text-[8px]'
+              className={`w-full border border-slate-950 text-black ${
+                isFullA4 ? 'text-[10.5px]' : 'text-[7.5px]'
               }`}
               style={{ borderCollapse: 'collapse' }}
             >
               <thead>
                 <tr
-                  className="border-b border-slate-900 font-black text-slate-950"
+                  className="border-b border-slate-950 font-black text-black"
                   style={{ background: design.inkSaver ? '#f3f4f6' : '#f1f5f9' }}
                 >
-                  <th className="border-r border-slate-900 px-1.5 py-0.5 text-center w-20">{labels.colDate}</th>
-                  <th className="border-r border-slate-900 px-1.5 py-0.5 text-center w-12">{labels.colCode}</th>
-                  <th className="border-r border-slate-900 px-1.5 py-0.5 text-left">{labels.colSubject}</th>
-                  <th className="px-1.5 py-0.5 text-center w-24">{labels.colTime}</th>
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDate}</th>
+                  {design.showDayColumn && isFullA4 && (
+                    <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDay}</th>
+                  )}
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-12">{labels.colCode}</th>
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-left">{labels.colSubject}</th>
+                  <th className="px-1.5 py-0.5 text-center w-28">{labels.colTime}</th>
                 </tr>
               </thead>
               <tbody>
-                {(isFullA4 ? schedule : schedule.slice(0, 6)).map((row) => (
-                  <tr key={row.id} className="border-b border-slate-800 last:border-b-0">
-                    <td className="border-r border-slate-900 px-1.5 py-0.5 text-center font-mono font-bold">
-                      {formatAdmitDigits(row.examDate, docLang)}
-                    </td>
-                    <td className="border-r border-slate-900 px-1.5 py-0.5 text-center font-mono font-bold">
-                      {formatAdmitDigits(row.subjectCode, docLang)}
-                    </td>
-                    <td className="border-r border-slate-900 px-1.5 py-0.5 font-bold">
-                      {docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
-                    </td>
-                    <td className="px-1.5 py-0.5 text-center font-mono font-semibold">
-                      {formatAdmitDigits(row.examTime, docLang)}
-                    </td>
-                  </tr>
-                ))}
+                {(isFullA4 ? studentSchedule : studentSchedule.slice(0, 10)).map((row) => {
+                  const dayLabel = docLang === 'en' ? row.dayEn : row.dayBn;
+                  return (
+                    <tr key={row.id} className="border-b border-slate-900 last:border-b-0">
+                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold">
+                        {formatAdmitDigits(formatDisplayDateDmy(row.examDate), docLang)}
+                      </td>
+                      {design.showDayColumn && isFullA4 && (
+                        <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-semibold">
+                          {dayLabel || '—'}
+                        </td>
+                      )}
+                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold">
+                        {formatAdmitDigits(row.subjectCode, docLang)}
+                      </td>
+                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] font-bold">
+                        {docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
+                        {row.isOptional && (
+                          <span className="ml-1.5 px-1 py-0.2 rounded bg-slate-100 border border-slate-400 text-[7px] font-black">
+                            {labels.optionalTag}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-1.5 py-[1.5px] text-center font-mono font-semibold">
+                        {formatAdmitDigits(row.examTime, docLang)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
 
-        {/* ── 4. OPTIONAL INSTRUCTIONS STRIP (Strict Single-Language) ── */}
+        {/* ── 4. OPTIONAL INSTRUCTIONS STRIP ── */}
         {design.showInstructions && !isCompact4 && (
           <div
-            className={`border-t border-slate-800 ${
-              isFullA4 ? 'px-5 py-2.5 text-[10.5px]' : 'px-3 py-1.5 text-[8px]'
-            } text-slate-900 font-semibold`}
+            className={`border-t border-slate-900 ${
+              isFullA4
+                ? 'px-5 py-2 text-[10px]'
+                : hasFrontSubjects
+                ? 'px-3 py-1 text-[7.3px]'
+                : 'px-3 py-1.5 text-[7.8px]'
+            } text-black font-semibold`}
             style={{ background: design.inkSaver ? '#ffffff' : '#f8fafc' }}
           >
-            <div className={`font-black text-slate-950 mb-0.5 ${isFullA4 ? 'text-[11px]' : 'text-[8px]'}`}>
+            <div className={`font-black text-black mb-0.5 ${isFullA4 ? 'text-[10.5px]' : 'text-[7.6px]'}`}>
               {labels.instructionsHeading}:
             </div>
-            <div className={`grid ${isFullA4 ? 'grid-cols-1 gap-y-1' : 'grid-cols-2 gap-x-3 gap-y-0.5'} leading-snug`}>
+            <div className={`grid ${isFullA4 ? 'grid-cols-2 gap-x-4 gap-y-0.5' : 'grid-cols-2 gap-x-2.5 gap-y-0.5'} leading-tight`}>
               {labels.instructions.map((line, i) => (
                 <span key={i}>{line}</span>
               ))}
@@ -557,40 +777,246 @@ function SingleAdmitCard({
           </div>
         )}
 
-        {/* ── 5. OFFICIAL SIGNATURE FOOTER (Strict Single-Language, Atomic) ── */}
+        {/* ── 5. OFFICIAL SIGNATURE FOOTER ── */}
         <div
-          className={`flex items-end justify-between text-center border-t border-slate-800 bg-white mt-auto ${
-            isCompact4 ? 'px-3 pt-4 pb-1.5' : isFullA4 ? 'px-10 pt-14 pb-4' : 'px-5 pt-6 pb-2'
+          className={`flex items-end justify-between text-center border-t border-slate-900 bg-white mt-auto ${
+            isCompact4
+              ? 'px-3 pt-3.5 pb-1'
+              : isFullA4
+              ? 'px-10 pt-12 pb-3.5'
+              : hasFrontSubjects
+              ? 'px-5 pt-4 pb-1.5'
+              : 'px-5 pt-6 pb-2'
           }`}
         >
           <div>
             <div
-              className="mx-auto border-b border-dashed border-slate-700"
-              style={{ width: isCompact4 ? '68px' : isFullA4 ? '130px' : '95px' }}
+              className="mx-auto border-b border-dashed border-slate-900"
+              style={{ width: isCompact4 ? '66px' : isFullA4 ? '130px' : '95px' }}
             />
-            <p className={`${isCompact4 ? 'text-[7px]' : isFullA4 ? 'text-[11px]' : 'text-[8.5px]'} font-bold text-slate-900 mt-1`}>
+            <p className={`${isCompact4 ? 'text-[7px]' : isFullA4 ? 'text-[11px]' : 'text-[8.2px]'} font-bold text-black mt-0.5`}>
               {labels.sigExaminee}
             </p>
           </div>
           {!isCompact4 && (
             <div>
               <div
-                className="mx-auto border-b border-dashed border-slate-700"
+                className="mx-auto border-b border-dashed border-slate-900"
                 style={{ width: isFullA4 ? '130px' : '100px' }}
               />
-              <p className={`${isFullA4 ? 'text-[11px]' : 'text-[8.5px]'} font-bold text-slate-900 mt-1`}>
+              <p className={`${isFullA4 ? 'text-[11px]' : 'text-[8.2px]'} font-bold text-black mt-0.5`}>
                 {header.classTeacherTitle}
               </p>
             </div>
           )}
           <div>
             <div
-              className="mx-auto border-b border-dashed border-slate-700"
-              style={{ width: isCompact4 ? '76px' : isFullA4 ? '145px' : '110px' }}
+              className="mx-auto border-b border-dashed border-slate-900"
+              style={{ width: isCompact4 ? '74px' : isFullA4 ? '145px' : '110px' }}
             />
-            <p className={`${isCompact4 ? 'text-[7.5px]' : isFullA4 ? 'text-[11.5px]' : 'text-[9px]'} font-black text-slate-950 mt-1`}>
+            <p className={`${isCompact4 ? 'text-[7.2px]' : isFullA4 ? 'text-[11.5px]' : 'text-[8.5px]'} font-black text-black mt-0.5`}>
               {header.principalTitle}
             </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Back-Part Duplex Routine Card — matches exact card outer dimensions of Front Admit Card
+ * so printing duplex (or flipping paper manually) places each student's full Exam Routine
+ * & Invigilator Signature sheet directly behind their Admit Card!
+ */
+function SingleAdmitBackRoutineCard({
+  student,
+  settings,
+  selectedExam,
+  docLang,
+  layoutId,
+  design,
+  schedule,
+}: {
+  student: AdmitCardStudent;
+  settings: SchoolSettings;
+  selectedExam: string;
+  docLang: AdmitDocLang;
+  layoutId: AdmitCardLayoutId;
+  design: AdmitCardDesignOptions;
+  schedule: AdmitScheduleEntry[];
+}) {
+  const header = getAdmitInstitutionHeader(settings, docLang);
+  const labels = getAdmitDocLabels(docLang);
+  const examTitle = formatAdmitExamTitle(selectedExam, docLang);
+  const gradeLabel = formatAdmitGradeLabel(student.gradeKey, docLang);
+  const secGroupLabel = formatAdmitSectionOrGroup(
+    student.gradeKey,
+    student.section,
+    student.groupBn,
+    docLang,
+  );
+  const displayName = docLang === 'en' ? student.nameEn || student.name : student.name;
+  const rollText = formatAdmitDigits(student.roll, docLang);
+  const regText = formatAdmitDigits(student.studentUid || student.regNo, docLang);
+
+  const studentSchedule = useMemo(
+    () => resolveStudentAdmitSchedule(student, schedule),
+    [student, schedule],
+  );
+
+  const isCompact4 = layoutId === 'compact_four_per_a4';
+  const isFullA4 = layoutId === 'single_full_a4';
+  const brandColor = design.inkSaver ? '#000000' : '#0B5D3B';
+
+  return (
+    <div
+      className="admit-card-unit bg-white text-black relative overflow-hidden flex flex-col justify-between"
+      style={{
+        border: design.showBorder ? '2px solid #0f172a' : '1px solid #94a3b8',
+        borderRadius: design.showBorder ? '6px' : '2px',
+        height: '100%',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        className="relative z-10 flex flex-col h-full justify-between"
+        style={{
+          border: design.showBorder ? '1px solid #475569' : 'none',
+          margin: design.showBorder ? '3px' : '0px',
+        }}
+      >
+        {/* 1. Compact Back-Part Header */}
+        <div
+          className={`border-b-[1.5px] border-slate-900 text-center ${
+            isCompact4 ? 'px-2 py-1' : isFullA4 ? 'px-5 py-3' : 'px-3 py-1.5'
+          }`}
+          style={{ background: design.inkSaver ? '#ffffff' : '#f8fafc' }}
+        >
+          <div className="flex items-center justify-center gap-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={settings.schoolLogo || '/logo.png'}
+              alt=""
+              className={`${isCompact4 ? 'w-5 h-5' : isFullA4 ? 'w-9 h-9' : 'w-6 h-6'} object-contain ${
+                design.inkSaver ? 'grayscale' : ''
+              }`}
+            />
+            <span
+              className={`font-black ${
+                docLang === 'en' ? 'uppercase tracking-wide' : ''
+              } ${isCompact4 ? 'text-[9.5px]' : isFullA4 ? 'text-[17px]' : 'text-[12.5px]'}`}
+              style={{ color: brandColor }}
+            >
+              {header.schoolName}
+            </span>
+          </div>
+          <div className={`font-bold text-black ${isCompact4 ? 'text-[7.5px]' : isFullA4 ? 'text-[12px]' : 'text-[9.5px]'}`}>
+            {examTitle} — <span className="font-black underline">{labels.backBadgeTitle}</span>
+          </div>
+
+          {/* Student Matching Identity Strip */}
+          <div
+            className={`mt-1 px-2 py-0.5 rounded border border-slate-800 bg-white flex flex-wrap items-center justify-between gap-1 font-bold text-black ${
+              isCompact4 ? 'text-[7px]' : isFullA4 ? 'text-[11px]' : 'text-[8.5px]'
+            }`}
+          >
+            <span className="truncate font-black">{displayName}</span>
+            <span>
+              {gradeLabel} ({secGroupLabel}) • {labels.rollNo} <strong className="font-mono">{rollText}</strong> • ID:{' '}
+              <strong className="font-mono">{regText}</strong>
+            </span>
+          </div>
+        </div>
+
+        {/* 2. Full Personalized Chronological Routine Table */}
+        <div className={`flex-1 ${isCompact4 ? 'px-2 py-1' : isFullA4 ? 'px-5 py-3' : 'px-3 py-1.5'}`}>
+          <table
+            className={`w-full border border-slate-950 text-black ${
+              isCompact4 ? 'text-[7.2px]' : isFullA4 ? 'text-[11.5px]' : 'text-[8.6px]'
+            }`}
+            style={{ borderCollapse: 'collapse' }}
+          >
+            <thead>
+              <tr
+                className="border-b border-slate-950 font-black text-black"
+                style={{ background: design.inkSaver ? '#f3f4f6' : '#f1f5f9' }}
+              >
+                <th className="border-r border-slate-950 px-1 py-0.5 text-center w-7">{labels.colSl}</th>
+                <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDate}</th>
+                {design.showDayColumn && !isCompact4 && (
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-16">{labels.colDay}</th>
+                )}
+                <th className="border-r border-slate-950 px-1 py-0.5 text-center w-11">{labels.colCode}</th>
+                <th className="border-r border-slate-950 px-1.5 py-0.5 text-left">{labels.colSubject}</th>
+                <th
+                  className={`${
+                    design.showInvigilatorSignOnBack && !isCompact4 ? 'border-r border-slate-950' : ''
+                  } px-1.5 py-0.5 text-center w-24`}
+                >
+                  {labels.colTime}
+                </th>
+                {design.showInvigilatorSignOnBack && !isCompact4 && (
+                  <th className="px-1.5 py-0.5 text-center w-24">{labels.colInvigilator}</th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {(isCompact4 ? studentSchedule.slice(0, 10) : studentSchedule).map((row, idx) => {
+                const dayLabel = docLang === 'en' ? row.dayEn : row.dayBn;
+                return (
+                  <tr key={row.id} className="border-b border-slate-900 last:border-b-0">
+                    <td className="border-r border-slate-950 px-1 py-[2px] text-center font-mono font-bold">
+                      {formatAdmitDigits(idx + 1, docLang)}
+                    </td>
+                    <td className="border-r border-slate-950 px-1.5 py-[2px] text-center font-mono font-bold">
+                      {formatAdmitDigits(formatDisplayDateDmy(row.examDate), docLang)}
+                    </td>
+                    {design.showDayColumn && !isCompact4 && (
+                      <td className="border-r border-slate-950 px-1.5 py-[2px] text-center font-semibold">
+                        {dayLabel || '—'}
+                      </td>
+                    )}
+                    <td className="border-r border-slate-950 px-1 py-[2px] text-center font-mono font-bold">
+                      {formatAdmitDigits(row.subjectCode, docLang)}
+                    </td>
+                    <td className="border-r border-slate-950 px-1.5 py-[2px] font-bold">
+                      {docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
+                      {row.isOptional && (
+                        <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.8px] font-black">
+                          {labels.optionalTag}
+                        </span>
+                      )}
+                    </td>
+                    <td
+                      className={`${
+                        design.showInvigilatorSignOnBack && !isCompact4 ? 'border-r border-slate-950' : ''
+                      } px-1.5 py-[2px] text-center font-mono font-semibold`}
+                    >
+                      {formatAdmitDigits(row.examTime, docLang)}
+                    </td>
+                    {design.showInvigilatorSignOnBack && !isCompact4 && (
+                      <td className="px-1.5 py-[2px]" />
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 3. Back-Part Hall Rules & Authority Footer */}
+        <div
+          className={`border-t border-slate-900 ${
+            isCompact4 ? 'px-2 py-1 text-[6.8px]' : isFullA4 ? 'px-5 py-2.5 text-[10.5px]' : 'px-3 py-1.5 text-[7.8px]'
+          } text-black font-semibold`}
+          style={{ background: design.inkSaver ? '#ffffff' : '#f8fafc' }}
+        >
+          <div className="font-black text-black mb-0.5">{labels.instructionsHeading}:</div>
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-0.5 leading-tight">
+            {labels.instructions.map((line, i) => (
+              <span key={i}>{line}</span>
+            ))}
           </div>
         </div>
       </div>
@@ -614,6 +1040,13 @@ export interface AdmitCardSheetCanvasProps {
   onUploadPhoto: (studentId: string, file: File) => void;
 }
 
+interface PhysicalSheetDescriptor {
+  key: string;
+  logicalPageNum: number;
+  side: 'front' | 'back';
+  cards: Array<AdmitCardStudent | null>;
+}
+
 export function AdmitCardSheetCanvas({
   pages,
   viewAllPages,
@@ -634,138 +1067,165 @@ export function AdmitCardSheetCanvas({
   const isCompact4 = layoutId === 'compact_four_per_a4';
   const isFullA4 = layoutId === 'single_full_a4';
 
+  const physicalSheets = useMemo<PhysicalSheetDescriptor[]>(() => {
+    const out: PhysicalSheetDescriptor[] = [];
+    const sideMode = design.printSideMode || 'front_only';
+
+    pages.forEach((pageCards, idx) => {
+      const logicalPageNum = idx + 1;
+      if (sideMode === 'front_only' || sideMode === 'front_and_back') {
+        out.push({
+          key: `admit-sheet-${logicalPageNum}-front`,
+          logicalPageNum,
+          side: 'front',
+          cards: pageCards,
+        });
+      }
+      if (sideMode === 'back_only' || sideMode === 'front_and_back') {
+        out.push({
+          key: `admit-sheet-${logicalPageNum}-back`,
+          logicalPageNum,
+          side: 'back',
+          cards: mirrorCardsForDuplexBack(pageCards, layoutId, design.duplexMirrorHorizontal),
+        });
+      }
+    });
+    return out;
+  }, [pages, design.printSideMode, design.duplexMirrorHorizontal, layoutId]);
+
+  const renderCardSlot = (st: AdmitCardStudent | null, side: 'front' | 'back') => {
+    if (!st) {
+      return <div className="h-full w-full" />;
+    }
+    if (side === 'back') {
+      return (
+        <SingleAdmitBackRoutineCard
+          student={st}
+          settings={settings}
+          selectedExam={selectedExam}
+          docLang={docLang}
+          layoutId={layoutId}
+          design={design}
+          schedule={schedule}
+        />
+      );
+    }
+    return (
+      <SingleAdmitCard
+        student={st}
+        settings={settings}
+        selectedExam={selectedExam}
+        docLang={docLang}
+        layoutId={layoutId}
+        design={design}
+        schedule={schedule}
+        photoMap={photoMap}
+        draggingStudentId={draggingStudentId}
+        onDragStudentChange={onDragStudentChange}
+        onUploadPhoto={onUploadPhoto}
+      />
+    );
+  };
+
   return (
     <div className="space-y-6 print:space-y-0">
-      {pages.map((pageCards, pageIdx) => {
-        const pageNum = pageIdx + 1;
-        const isLastPage = pageIdx === pages.length - 1;
-        const hiddenOnScreen = !viewAllPages && currentPage !== pageNum;
+      {physicalSheets.map((sheet, sheetIdx) => {
+        const isLastPhysical = sheetIdx === physicalSheets.length - 1;
+        const hiddenOnScreen = !viewAllPages && currentPage !== sheet.logicalPageNum;
 
         return (
-          <div
-            key={`admit-sheet-${pageNum}`}
-            style={hiddenOnScreen ? { display: 'none' } : undefined}
-            className={`admit-a4-sheet mx-auto bg-white shadow-md dark:shadow-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl print:shadow-none print:border-0 print:rounded-none ${
-              !isLastPage ? 'admit-page-break' : ''
-            } ${
-              isLandscape
-                ? 'w-full max-w-[1060px] p-4 sm:p-5 print:w-[297mm] print:h-[209mm] print:p-[6mm]'
-                : 'w-full max-w-[780px] p-4 sm:p-5 print:w-[210mm] print:h-[296mm] print:p-[6mm]'
-            }`}
-          >
-            {/* 1 PER A4 (Full Page Board-Style) */}
-            {isFullA4 && (
-              <div className="min-h-[820px] print:h-full">
-                {pageCards[0] && (
-                  <SingleAdmitCard
-                    student={pageCards[0]}
-                    settings={settings}
-                    selectedExam={selectedExam}
-                    docLang={docLang}
-                    layoutId={layoutId}
-                    design={design}
-                    schedule={schedule}
-                    photoMap={photoMap}
-                    draggingStudentId={draggingStudentId}
-                    onDragStudentChange={onDragStudentChange}
-                    onUploadPhoto={onUploadPhoto}
-                  />
+          <React.Fragment key={sheet.key}>
+            {/* Screen-Only Sheet Label when Duplex / Back mode is active */}
+            {!hiddenOnScreen && design.printSideMode !== 'front_only' && (
+              <div className="max-w-[780px] mx-auto flex items-center justify-between px-2 -mb-4 text-[11px] font-black text-slate-600 dark:text-slate-300 print:hidden">
+                <span>
+                  {docLang === 'en' ? `Sheet ${sheet.logicalPageNum}` : `পাতা ${formatAdmitDigits(sheet.logicalPageNum, 'bn')}`} —{' '}
+                  <span className={sheet.side === 'back' ? 'text-indigo-600 dark:text-indigo-400' : 'text-[#0B5D3B] dark:text-emerald-400'}>
+                    {sheet.side === 'back' ? labels.backPageTag : labels.frontPageTag}
+                  </span>
+                </span>
+                {sheet.side === 'back' && (isLandscape || isCompact4) && design.duplexMirrorHorizontal && (
+                  <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                    ⇄ ডুপ্লেক্স মিরর অ্যালাইনড
+                  </span>
                 )}
               </div>
             )}
 
-            {/* 2 PER A4 PORTRAIT (A5 x 2 Stacked) */}
-            {layoutId === 'a5_two_per_a4' && (
-              <div className="flex flex-col justify-between gap-4 print:gap-0 print:h-full">
-                {pageCards.map((st, cardIdx) => (
-                  <React.Fragment key={st.id}>
-                    <div className="print:h-[138mm]">
-                      <SingleAdmitCard
-                        student={st}
-                        settings={settings}
-                        selectedExam={selectedExam}
-                        docLang={docLang}
-                        layoutId={layoutId}
-                        design={design}
-                        schedule={schedule}
-                        photoMap={photoMap}
-                        draggingStudentId={draggingStudentId}
-                        onDragStudentChange={onDragStudentChange}
-                        onUploadPhoto={onUploadPhoto}
-                      />
-                    </div>
-                    {cardIdx === 0 && pageCards.length > 1 && design.showCutGuide && (
-                      <div className="flex items-center justify-center gap-2 py-0.5 print:py-1">
-                        <div className="flex-1 border-b border-dashed border-slate-400" />
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[8.5px] font-bold border border-slate-300">
-                          <Scissors size={9} /> {labels.cutGuideText}
-                        </span>
-                        <div className="flex-1 border-b border-dashed border-slate-400" />
+            <div
+              style={hiddenOnScreen ? { display: 'none' } : undefined}
+              className={`admit-a4-sheet mx-auto bg-white shadow-md dark:shadow-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl print:shadow-none print:border-0 print:rounded-none ${
+                !isLastPhysical ? 'admit-page-break' : ''
+              } ${
+                isLandscape
+                  ? 'w-full max-w-[1060px] p-4 sm:p-5 print:w-[297mm] print:h-[209mm] print:p-[6mm]'
+                  : 'w-full max-w-[780px] p-4 sm:p-5 print:w-[210mm] print:h-[296mm] print:p-[6mm]'
+              }`}
+            >
+              {/* 1 PER A4 (Full Page Board-Style) */}
+              {isFullA4 && (
+                <div className="min-h-[820px] print:h-full">
+                  {renderCardSlot(sheet.cards[0] ?? null, sheet.side)}
+                </div>
+              )}
+
+              {/* 2 PER A4 PORTRAIT (A5 x 2 Stacked) */}
+              {layoutId === 'a5_two_per_a4' && (
+                <div className="flex flex-col justify-between gap-4 print:gap-0 print:h-full">
+                  {sheet.cards.map((st, cardIdx) => (
+                    <React.Fragment key={st?.id || `empty-${cardIdx}`}>
+                      <div className="print:h-[138mm]">
+                        {renderCardSlot(st, sheet.side)}
                       </div>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
+                      {cardIdx === 0 && sheet.cards.length > 1 && design.showCutGuide && (
+                        <div className="flex items-center justify-center gap-2 py-0.5 print:py-1">
+                          <div className="flex-1 border-b border-dashed border-slate-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[8px] font-bold border border-slate-300">
+                            <Scissors size={9} /> {labels.cutGuideText}
+                          </span>
+                          <div className="flex-1 border-b border-dashed border-slate-400" />
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
 
-            {/* 4 PER A4 PORTRAIT (2x2 Eco Compact Grid) */}
-            {isCompact4 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-3 print:h-full">
-                {pageCards.map((st) => (
-                  <div
-                    key={st.id}
-                    className={`min-h-[300px] print:h-[139mm] ${
-                      design.showCutGuide ? 'p-0.5 border border-dashed border-slate-300 rounded-md' : ''
-                    }`}
-                  >
-                    <SingleAdmitCard
-                      student={st}
-                      settings={settings}
-                      selectedExam={selectedExam}
-                      docLang={docLang}
-                      layoutId={layoutId}
-                      design={design}
-                      schedule={schedule}
-                      photoMap={photoMap}
-                      draggingStudentId={draggingStudentId}
-                      onDragStudentChange={onDragStudentChange}
-                      onUploadPhoto={onUploadPhoto}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
+              {/* 4 PER A4 PORTRAIT (2x2 Eco Compact Grid) */}
+              {isCompact4 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-3 print:h-full">
+                  {sheet.cards.map((st, cardIdx) => (
+                    <div
+                      key={st?.id || `empty4-${cardIdx}`}
+                      className={`min-h-[300px] print:h-[139mm] ${
+                        design.showCutGuide && st ? 'p-0.5 border border-dashed border-slate-300 rounded-md' : ''
+                      }`}
+                    >
+                      {renderCardSlot(st, sheet.side)}
+                    </div>
+                  ))}
+                </div>
+              )}
 
-            {/* 2-COLUMN A4 LANDSCAPE SIDE-BY-SIDE */}
-            {isLandscape && (
-              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-4 print:h-full">
-                {pageCards.map((st, idx) => (
-                  <div
-                    key={st.id}
-                    className={`min-h-[500px] print:h-full ${
-                      design.showCutGuide && idx === 0
-                        ? 'md:border-r md:border-dashed md:border-slate-400 md:pr-4 print:border-r print:border-dashed print:border-slate-500 print:pr-4'
-                        : ''
-                    }`}
-                  >
-                    <SingleAdmitCard
-                      student={st}
-                      settings={settings}
-                      selectedExam={selectedExam}
-                      docLang={docLang}
-                      layoutId={layoutId}
-                      design={design}
-                      schedule={schedule}
-                      photoMap={photoMap}
-                      draggingStudentId={draggingStudentId}
-                      onDragStudentChange={onDragStudentChange}
-                      onUploadPhoto={onUploadPhoto}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+              {/* 2-COLUMN A4 LANDSCAPE SIDE-BY-SIDE */}
+              {isLandscape && (
+                <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-4 print:h-full">
+                  {sheet.cards.map((st, idx) => (
+                    <div
+                      key={st?.id || `emptyL-${idx}`}
+                      className={`min-h-[500px] print:h-full ${
+                        design.showCutGuide && idx === 0
+                          ? 'md:border-r md:border-dashed md:border-slate-400 md:pr-4 print:border-r print:border-dashed print:border-slate-500 print:pr-4'
+                          : ''
+                      }`}
+                    >
+                      {renderCardSlot(st, sheet.side)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </React.Fragment>
         );
       })}
     </div>

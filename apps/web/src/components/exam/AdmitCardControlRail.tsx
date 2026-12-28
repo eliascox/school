@@ -2,16 +2,20 @@
 
 import React, { useState } from 'react';
 import {
+  ArrowUpDown,
+  BookOpen,
   Calendar,
   Check,
   ChevronDown,
   ChevronUp,
+  Copy,
   Globe,
   LayoutGrid,
   Plus,
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Users,
   X,
@@ -24,9 +28,13 @@ import {
   type AdmitCardLayoutId,
   type AdmitCardStudent,
   type AdmitDocLang,
+  type AdmitFrontSubjectMode,
   type AdmitGradeId,
   type AdmitGroupBn,
+  type AdmitPrintSideMode,
   type AdmitScheduleEntry,
+  getWeekdayFromDate,
+  resolveSubjectNames,
 } from '@/lib/admitCardStudioUtils';
 
 const GRADE_OPTIONS: Array<{ id: AdmitGradeId; labelBn: string }> = [
@@ -42,8 +50,6 @@ const GROUP_OPTIONS: Array<{ id: AdmitGroupBn; labelBn: string }> = [
   { id: 'মানবিক', labelBn: 'মানবিক' },
   { id: 'ব্যবসায় শিক্ষা', labelBn: 'ব্যবসায় শিক্ষা' },
 ];
-
-const SECTION_OPTIONS = ['A', 'B', 'C'] as const;
 
 export interface AdmitCardControlRailProps {
   examOptions: string[];
@@ -73,6 +79,7 @@ export interface AdmitCardControlRailProps {
   onClearSelectedStudents: () => void;
   schedule: AdmitScheduleEntry[];
   onChangeSchedule: (next: AdmitScheduleEntry[]) => void;
+  onAutoFillSchedule: (startDateIso: string, examTime: string) => void;
   onResetSchedule: () => void;
   onCloseMobileDrawer?: () => void;
 }
@@ -105,10 +112,14 @@ export function AdmitCardControlRail({
   onClearSelectedStudents,
   schedule,
   onChangeSchedule,
+  onAutoFillSchedule,
   onResetSchedule,
   onCloseMobileDrawer,
 }: AdmitCardControlRailProps) {
   const [routineOpen, setRoutineOpen] = useState(false);
+  const [autoStartDate, setAutoStartDate] = useState('2026-11-15');
+  const [autoExamTime, setAutoExamTime] = useState('10:00 AM - 01:00 PM');
+
   const isClass9or10 = selectedGrade === '9th' || selectedGrade === '10th';
   const currentLayoutMeta = ADMIT_LAYOUT_PRESETS[layoutId];
   const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(selectedGrade);
@@ -133,7 +144,18 @@ export function AdmitCardControlRail({
     field: keyof AdmitScheduleEntry,
     value: string,
   ) => {
-    const next = schedule.map((row, i) => (i === idx ? { ...row, [field]: value } : row));
+    const next = schedule.map((row, i) => {
+      if (i !== idx) return row;
+      if (field === 'subjectNameBn') {
+        const names = resolveSubjectNames(value);
+        return { ...row, subjectNameBn: value, subjectNameEn: names.en };
+      }
+      if (field === 'examDate') {
+        const wd = getWeekdayFromDate(value);
+        return { ...row, examDate: value, dayBn: wd.bn || row.dayBn, dayEn: wd.en || row.dayEn };
+      }
+      return { ...row, [field]: value };
+    });
     onChangeSchedule(next);
   };
 
@@ -144,7 +166,9 @@ export function AdmitCardControlRail({
       subjectNameBn: 'নতুন বিষয়',
       subjectNameEn: 'New Subject',
       examDate: '25/11/2026',
-      examTime: '10:00 AM',
+      examTime: autoExamTime || '10:00 AM - 01:00 PM',
+      dayBn: 'বুধবার',
+      dayEn: 'Wednesday',
     };
     onChangeSchedule([...schedule, nextRow]);
   };
@@ -153,8 +177,19 @@ export function AdmitCardControlRail({
     onChangeSchedule(schedule.filter((_, i) => i !== idx));
   };
 
+  const handleSelectFrontSubjectMode = (mode: AdmitFrontSubjectMode) => {
+    onUpdateDesign({
+      frontSubjectMode: mode,
+      showRoutine: mode !== 'none',
+    });
+  };
+
+  const handleSelectSideMode = (mode: AdmitPrintSideMode) => {
+    onUpdateDesign({ printSideMode: mode });
+  };
+
   return (
-    <aside className="w-full lg:w-[316px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col">
+    <aside className="w-full lg:w-[324px] shrink-0 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col">
       {/* Rail Header */}
       <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-950/60">
         <div className="flex items-center gap-2 min-w-0">
@@ -166,7 +201,7 @@ export function AdmitCardControlRail({
               প্রবেশপত্র কন্ট্রোল স্টুডিও
             </h2>
             <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
-              ফিল্টার, লেআউট, রুটিন ও প্রিন্ট অপশন
+              বিষয়, রুটিন, ডুপ্লেক্স ব্যাকপার্ট ও প্রিন্ট অপশন
             </p>
           </div>
         </div>
@@ -284,8 +319,106 @@ export function AdmitCardControlRail({
           </div>
         </div>
 
-        {/* 4. Search & Student Selection Scope */}
-        <div className="space-y-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+        {/* 4. Print Side Mode (Front / Duplex Front+Back / Back Routine Only) */}
+        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
+            <Copy size={12} className="text-indigo-600" />
+            ৪. প্রিন্ট সাইড ও ব্যাকপার্ট রুটিন
+          </label>
+          <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            {[
+              { id: 'front_only' as const, label: 'শুধু সামনে' },
+              { id: 'front_and_back' as const, label: 'সামনে+ব্যাক' },
+              { id: 'back_only' as const, label: 'শুধু ব্যাক' },
+            ].map((opt) => {
+              const active = design.printSideMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleSelectSideMode(opt.id)}
+                  className={`py-1.5 px-1 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
+                    active
+                      ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {design.printSideMode !== 'front_only' && (
+            <div className="rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/70 p-2.5 space-y-1.5">
+              <p className="text-[10px] font-semibold text-indigo-900 dark:text-indigo-200 leading-snug">
+                ব্যাকপার্টে প্রতিটি শিক্ষার্থীর নিজস্ব বিষয় (ধর্ম ও ৪র্থ বিষয়সহ) এবং কক্ষ পরিদর্শকের স্বাক্ষর ঘর প্রিন্ট হবে।
+              </p>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {(layoutId === 'two_col_grid' || layoutId === 'compact_four_per_a4') && (
+                  <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={design.duplexMirrorHorizontal}
+                      onChange={(e) =>
+                        onUpdateDesign({ duplexMirrorHorizontal: e.target.checked })
+                      }
+                      className="rounded border-slate-300 text-[#0B5D3B]"
+                    />
+                    <span>ডুপ্লেক্স কলাম মিরর (কাগজ উল্টালে মিলবে)</span>
+                  </label>
+                )}
+                <label className="inline-flex items-center gap-1.5 text-[10.5px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={design.showInvigilatorSignOnBack}
+                    onChange={(e) =>
+                      onUpdateDesign({ showInvigilatorSignOnBack: e.target.checked })
+                    }
+                    className="rounded border-slate-300 text-[#0B5D3B]"
+                  />
+                  <span>পরিদর্শকের স্বাক্ষর কলাম</span>
+                </label>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 5. Front Card Subject Display Mode */}
+        {currentLayoutMeta.supportsRoutine && (
+          <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
+              <BookOpen size={12} className="text-[#0B5D3B]" />
+              ৫. সামনের কার্ডে শিক্ষার্থীর বিষয়
+            </label>
+            <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+              {[
+                { id: 'compact_two_col' as const, label: '২-কলাম বিষয়' },
+                { id: 'full_table' as const, label: 'পূর্ণ রুটিন' },
+                { id: 'none' as const, label: 'সামনে বন্ধ' },
+              ].map((m) => {
+                const active =
+                  (design.showRoutine ? design.frontSubjectMode : 'none') === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleSelectFrontSubjectMode(m.id)}
+                    className={`py-1.5 px-1 rounded-lg text-[10.5px] font-black cursor-pointer transition ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 6. Search & Student Selection Scope */}
+        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="relative">
             <Search
               size={14}
@@ -295,7 +428,7 @@ export function AdmitCardControlRail({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="নাম বা রোল নম্বর খুঁজুন..."
+              placeholder="নাম, রোল বা ইউনিক আইডি খুঁজুন..."
               className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500/30"
             />
           </div>
@@ -393,11 +526,11 @@ export function AdmitCardControlRail({
           )}
         </div>
 
-        {/* 5. 4-Preset Page Layout Grid */}
+        {/* 7. 4-Preset Page Layout Grid */}
         <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
             <LayoutGrid size={12} className="text-[#0B5D3B]" />
-            ৪. পেইজ লেআউট (৪টি প্রিসেট)
+            ৬. পেইজ লেআউট (৪টি প্রিসেট)
           </label>
           <div className="grid grid-cols-2 gap-1.5">
             {(Object.keys(ADMIT_LAYOUT_PRESETS) as AdmitCardLayoutId[]).map((id) => {
@@ -430,7 +563,7 @@ export function AdmitCardControlRail({
           </div>
         </div>
 
-        {/* 6. Strict Single-Language Toggle + Session Year */}
+        {/* 8. Strict Single-Language Toggle + Session Year */}
         <div className="grid grid-cols-5 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="col-span-3 space-y-1">
             <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
@@ -475,22 +608,18 @@ export function AdmitCardControlRail({
           </div>
         </div>
 
-        {/* 7. Print & Visual Toggles */}
+        {/* 9. Print & Visual Toggles */}
         <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
-            ৫. কার্ড ও প্রিন্ট অপশন
+            ৭. কার্ড ডিজাইন ও প্রিন্ট অপশন
           </label>
           <div className="flex flex-wrap gap-1.5">
             {[
-              {
-                key: 'showRoutine' as const,
-                label: 'রুটিন টেবিল',
-                disabled: !currentLayoutMeta.supportsRoutine,
-              },
               { key: 'showBorder' as const, label: 'ডিজাইন বর্ডার', disabled: false },
               { key: 'showCutGuide' as const, label: 'কাটিং গাইড', disabled: layoutId === 'single_full_a4' },
               { key: 'showWatermark' as const, label: 'জলছাপ', disabled: false },
               { key: 'showQr' as const, label: 'QR কোড', disabled: false },
+              { key: 'showDayColumn' as const, label: 'বার কলাম', disabled: false },
               { key: 'showInstructions' as const, label: 'নির্দেশাবলী', disabled: layoutId === 'compact_four_per_a4' },
               { key: 'inkSaver' as const, label: 'সাদা-কালো (Ink Saver)', disabled: false },
             ].map((item) => {
@@ -514,10 +643,30 @@ export function AdmitCardControlRail({
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateDesign({
+                  badgeOrder:
+                    design.badgeOrder === 'exam_above_badge'
+                      ? 'badge_above_exam'
+                      : 'exam_above_badge',
+                })
+              }
+              className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-indigo-400 cursor-pointer inline-flex items-center gap-1"
+            >
+              <ArrowUpDown size={11} />
+              <span>
+                {design.badgeOrder === 'exam_above_badge'
+                  ? 'পরীক্ষা উপরে • ব্যাজ নিচে'
+                  : 'ব্যাজ উপরে • পরীক্ষা নিচে'}
+              </span>
+            </button>
           </div>
         </div>
 
-        {/* 8. Collapsible Exam Routine Editor */}
+        {/* 10. Collapsible Exam Routine & Subject Editor */}
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           <button
             type="button"
@@ -526,20 +675,49 @@ export function AdmitCardControlRail({
           >
             <span className="flex items-center gap-1.5">
               <Calendar size={13} className="text-indigo-500" />
-              পরীক্ষার রুটিন এডিট ({toBanglaDigits(schedule.length)} বিষয়)
+              রুটিন ও বিষয় সেটআপ ({toBanglaDigits(schedule.length)} বিষয়)
             </span>
             {routineOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
 
           {routineOpen && (
-            <div className="mt-2 space-y-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+            <div className="mt-2 space-y-2.5 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+              {/* Auto-Fill Routine Bar */}
+              <div className="p-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 space-y-1.5">
+                <span className="text-[10px] font-black text-[#0B5D3B] dark:text-emerald-300 block">
+                  অটো রুটিন জেনারেটর (শুক্র/শনি বাদে)
+                </span>
+                <div className="grid grid-cols-2 gap-1">
+                  <input
+                    type="date"
+                    value={autoStartDate}
+                    onChange={(e) => setAutoStartDate(e.target.value)}
+                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold"
+                  />
+                  <input
+                    type="text"
+                    value={autoExamTime}
+                    onChange={(e) => setAutoExamTime(e.target.value)}
+                    placeholder="10:00 AM - 01:00 PM"
+                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onAutoFillSchedule(autoStartDate, autoExamTime)}
+                  className="w-full py-1.5 rounded-lg bg-[#0B5D3B] hover:bg-[#094a2f] text-white text-[10.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Sparkles size={11} /> অটো তারিখ ও বিষয় সাজান
+                </button>
+              </div>
+
               <div className="flex items-center justify-between">
                 <button
                   type="button"
                   onClick={handleAddScheduleRow}
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black cursor-pointer hover:bg-indigo-700"
                 >
-                  <Plus size={11} /> সারি যোগ
+                  <Plus size={11} /> নতুন বিষয় যোগ
                 </button>
                 <button
                   type="button"
@@ -549,13 +727,21 @@ export function AdmitCardControlRail({
                   <RotateCcw size={10} /> কারিকুলাম রিসেট
                 </button>
               </div>
-              <div className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+
+              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
                 {schedule.map((row, idx) => (
                   <div
                     key={row.id}
                     className="p-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1"
                   >
                     <div className="flex items-center gap-1">
+                      <input
+                        type="text"
+                        value={row.subjectCode}
+                        onChange={(e) => handleScheduleField(idx, 'subjectCode', e.target.value)}
+                        className="w-12 px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-black text-center text-slate-800 dark:text-slate-200"
+                        placeholder="কোড"
+                      />
                       <input
                         type="text"
                         value={docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
@@ -591,7 +777,7 @@ export function AdmitCardControlRail({
                         value={row.examTime}
                         onChange={(e) => handleScheduleField(idx, 'examTime', e.target.value)}
                         className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300"
-                        placeholder="10:00 AM"
+                        placeholder="10:00 AM - 01:00 PM"
                       />
                     </div>
                   </div>
