@@ -28,7 +28,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import QRCode from 'qrcode';
-import { studentService } from '@/services/studentService';
+import { studentService, type Student } from '@/services/studentService';
 import { auditTrailService } from '@/services/auditTrailService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { curriculumService } from '@/services/curriculumService';
@@ -45,6 +45,7 @@ import {
   filterOnlineApplications,
   OnlineApplicationRecord,
 } from '@/lib/admissionUtils';
+import { computeNextSequentialRoll } from '@/lib/promotionUtils';
 import { toBanglaDigits } from '@/lib/resultPortalUtils';
 
 type DashboardAdmissionTab = 'form' | 'applications';
@@ -86,6 +87,9 @@ export default function AdmissionPage() {
   const [appSearchQuery, setAppSearchQuery] = useState<string>('');
 
   // Form Fields
+  const [allStudentsSnapshot, setAllStudentsSnapshot] = useState<Student[]>([]);
+  const [admissionSession, setAdmissionSession] = useState<string>('২০২৭');
+  const [userEditedRoll, setUserEditedRoll] = useState<boolean>(false);
   const [fullName, setFullName] = useState('');
   const [fullNameEn, setFullNameEn] = useState('');
   const [selectedClass, setSelectedClass] = useState('6th');
@@ -157,7 +161,12 @@ export default function AdmissionPage() {
     setShowClassSelection(current.showClassSelection);
     setShowSectionSelection(current.showSectionSelection);
     setShowRollInput(current.showRollInput);
+    setAllStudentsSnapshot(studentService.getAllStudents());
     loadOnlineApps();
+
+    const unsubStudents = studentService.subscribe(() => {
+      setAllStudentsSnapshot(studentService.getAllStudents());
+    });
 
     const unsubSettings = settingsService.subscribe((s) => {
       setSchoolSettings(s);
@@ -178,12 +187,16 @@ export default function AdmissionPage() {
       if (!ev.key || ev.key === 'sms_online_applications') {
         loadOnlineApps();
       }
+      if (!ev.key || ev.key === 'sms_students') {
+        setAllStudentsSnapshot(studentService.getAllStudents());
+      }
     };
 
     window.addEventListener('open_blank_admission_modal', handleOpenBlankModal);
     window.addEventListener('storage', handleStorage);
 
     return () => {
+      unsubStudents();
       unsubSettings();
       unsubLang();
       window.removeEventListener('open_blank_admission_modal', handleOpenBlankModal);
@@ -214,7 +227,22 @@ export default function AdmissionPage() {
     if (selectedClass === '6th' || selectedClass === '7th' || selectedClass === '8th') {
       setGroup('সাধারণ');
     }
+    setUserEditedRoll(false);
   }, [selectedClass]);
+
+  // Shared sequential N+1 auto-roll computation synced with promoted & admitted students in `admissionSession`
+  const autoRollInfo = useMemo(
+    () =>
+      computeNextSequentialRoll(allStudentsSnapshot, {
+        grade: selectedClass,
+        session: admissionSession,
+        section,
+        group,
+      }),
+    [allStudentsSnapshot, selectedClass, admissionSession, section, group],
+  );
+
+  const effectiveRollInput = userEditedRoll ? roll : autoRollInfo.nextRollFormatted;
 
   // Dynamically load optional subjects from Curriculum
   useEffect(() => {
@@ -278,13 +306,17 @@ export default function AdmissionPage() {
       return;
     }
 
+    const normalizedInputRoll = normalizeNumericField(effectiveRollInput);
+    const resolvedRoll = (normalizedInputRoll || autoRollInfo.nextRollFormatted).padStart(2, '0');
+
     const studentData = {
       name: fullName.trim(),
       nameEn: fullNameEn.trim() || undefined,
       grade: selectedClass,
       section,
       branch: section,
-      roll: normalizeNumericField(roll) || '01',
+      session: admissionSession,
+      roll: resolvedRoll,
       group,
       optionalSubject: group === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : optionalSubject,
       dob,
@@ -312,7 +344,16 @@ export default function AdmissionPage() {
       stipendCategory: isStipend ? stipendCategory : undefined,
     };
 
+    const validation = studentService.validateStudent(studentData);
+    if (!validation.isValid) {
+      showToast(validation.error || 'এই রোল নম্বরটি ইতিমধ্যে ব্যবহৃত হয়েছে!', 'warning');
+      scrollToStep('admission-step-1');
+      return;
+    }
+
     const admitted = studentService.addStudent(studentData);
+    setAllStudentsSnapshot(studentService.getAllStudents());
+    setUserEditedRoll(false);
     setAdmittedStudent({
       ...studentData,
       ...admitted,
@@ -325,7 +366,7 @@ export default function AdmissionPage() {
     auditTrailService.addLog({
       action: 'Student Admitted',
       category: 'student',
-      details: `${fullName.trim()} (${selectedClass}, ${gender}, ${religion}) নতুন ভর্তি সম্পন্ন হয়েছে।`,
+      details: `${fullName.trim()} (${selectedClass}, সেশন ${admissionSession}, রোল ${admitted.roll}, ${gender}, ${religion}) নতুন ভর্তি সম্পন্ন হয়েছে।`,
       performedBy: 'Admin',
       status: 'success',
     });
@@ -350,10 +391,112 @@ export default function AdmissionPage() {
     setIsSuccess(true);
   };
 
+  const handleApproveOnlineApplication = (app: OnlineApplicationRecord) => {
+    if (app.status === 'Approved') {
+      showToast(
+        isBn ? 'এই আবেদনটি ইতিমধ্যে অনুমোদিত ও ভর্তি করা হয়েছে।' : 'This application is already approved.',
+        'info',
+      );
+      return;
+    }
+
+    const appGrade = app.grade || '6th';
+    const appSection = app.section || app.branch || 'A';
+    const appGroup =
+      appGrade === '9th' || appGrade === '10th' ? app.group || 'সাধারণ' : 'সাধারণ';
+    const nextRoll = computeNextSequentialRoll(studentService.getAllStudents(), {
+      grade: appGrade,
+      session: admissionSession,
+      section: appSection,
+      group: appGroup,
+    });
+
+    const newStudentPayload = {
+      name: (app.name || '').trim() || 'নতুন শিক্ষার্থী',
+      nameEn: app.nameEn?.trim() || undefined,
+      grade: appGrade,
+      section: appSection,
+      branch: appSection,
+      session: admissionSession,
+      roll: nextRoll.nextRollFormatted,
+      group: appGroup,
+      optionalSubject: app.optionalSubject || (appGroup === 'বিজ্ঞান' ? 'উচ্চতর গণিত' : 'কৃষি শিক্ষা'),
+      dob: app.dob || '',
+      gender: app.gender || 'পুরুষ',
+      religion: app.religion || 'ইসলাম',
+      bloodGroup: app.bloodGroup || '',
+      fatherName: app.fatherName || '',
+      fatherNid: app.fatherNid || '',
+      fatherOccupation: app.fatherOccupation || app.fatherOcc || '',
+      motherName: app.motherName || '',
+      motherNid: app.motherNid || '',
+      motherOccupation: app.motherOccupation || app.motherOcc || '',
+      guardian: app.guardian || app.fatherName || app.motherName || 'অভিভাবক',
+      mobile: normalizeNumericField(app.mobile) || app.mobile || '',
+      birthRegNo: normalizeNumericField(app.birthRegNo) || app.birthRegNo || '',
+      currentAddress: app.currentAddress || '',
+      permanentAddress: app.permanentAddress || app.currentAddress || '',
+      remarks: app.prevSchoolName
+        ? `অনলাইন ভর্তি (${app.appId || ''}) · পূর্বতন প্রতিষ্ঠান: ${app.prevSchoolName} (GPA: ${app.prevGpa || 'N/A'})`
+        : `অনলাইন ভর্তি (${app.appId || ''})`,
+      photo: app.photo || '',
+      isStipend: Boolean(app.isStipend),
+      stipendCategory: app.isStipend ? app.stipendCategory || 'সাধারণ উপবৃত্তি' : undefined,
+    };
+
+    const created = studentService.addStudent(newStudentPayload);
+    const appKey = app.appId || app.id;
+    const updatedApps = onlineApps.map((item) => {
+      const itemKey = item.appId || item.id;
+      if ((appKey && itemKey === appKey) || item === app) {
+        return {
+          ...item,
+          status: 'Approved',
+          roll: created.roll,
+        };
+      }
+      return item;
+    });
+    setOnlineApps(updatedApps);
+    try {
+      localStorage.setItem('sms_online_applications', JSON.stringify(updatedApps));
+    } catch {
+      // Ignore storage quota errors
+    }
+    setAllStudentsSnapshot(studentService.getAllStudents());
+
+    auditTrailService.addLog({
+      action: 'ONLINE_ADMISSION_APPROVED',
+      category: 'student',
+      details: `অনলাইন ভর্তি অনুমোদন: ${created.name} (${appGrade}, সেশন ${admissionSession}, অটো রোল ${created.roll})।`,
+      performedBy: 'Admin',
+      status: 'success',
+    });
+
+    if (created.mobile) {
+      smsService
+        .sendAdmissionConfirmationSMS({
+          name: created.name,
+          appId: created.id,
+          grade: created.grade,
+          mobile: created.mobile,
+          schoolName: schoolSettings?.schoolName,
+        })
+        .catch(() => {});
+    }
+
+    showToast(
+      isBn
+        ? `${created.name}-কে সেশন ${admissionSession}-এ রোল ${toBanglaDigits(created.roll)} বরাদ্দ দিয়ে ভর্তি নিশ্চিত করা হয়েছে!`
+        : `${created.name} admitted in session ${admissionSession} with Auto Roll ${created.roll}!`,
+      'success',
+    );
+  };
+
   const handleReset = () => {
     setFullName('');
     setFullNameEn('');
-    setRoll('');
+    setUserEditedRoll(false);
     setSection('A');
     setGroup('সাধারণ');
     setOptionalSubject('কৃষি শিক্ষা');
@@ -615,10 +758,15 @@ export default function AdmissionPage() {
                   </div>
 
                   <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                      {isBn
+                        ? `সেশন ${admissionSession} • পরবর্তী অটো রোল: ${toBanglaDigits(autoRollInfo.nextRollFormatted)}`
+                        : `Session ${normalizeNumericField(admissionSession) || admissionSession} • Next Auto Roll: ${autoRollInfo.nextRollFormatted}`}
+                    </span>
                     <span>
                       {isBn
-                        ? `সেশন ২০২৬ • ${toBanglaDigits(stepStatus.completedCount)}/৪ ধাপ প্রস্তুত`
-                        : `Session 2026 • ${stepStatus.completedCount}/4 sections ready`}
+                        ? `${toBanglaDigits(stepStatus.completedCount)}/৪ ধাপ প্রস্তুত`
+                        : `${stepStatus.completedCount}/4 sections ready`}
                     </span>
                   </div>
                 </>
@@ -655,6 +803,23 @@ export default function AdmissionPage() {
                       <option value="মানবিক">{isBn ? 'মানবিক' : 'Humanities'}</option>
                       <option value="ব্যবসায় শিক্ষা">{isBn ? 'ব্যবসায় শিক্ষা' : 'Business Studies'}</option>
                     </select>
+
+                    <div className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-emerald-50/80 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300">
+                      <span>{isBn ? 'ভর্তির সেশন:' : 'Session:'}</span>
+                      <select
+                        value={admissionSession}
+                        onChange={(e) => {
+                          setAdmissionSession(e.target.value);
+                          setUserEditedRoll(false);
+                        }}
+                        aria-label="অনলাইন আবেদন অনুমোদনের শিক্ষাবর্ষ"
+                        className="bg-transparent font-extrabold outline-none cursor-pointer"
+                      >
+                        <option value="২০২৭">{isBn ? '২০২৭' : '2027'}</option>
+                        <option value="২০২৬">{isBn ? '২০২৬' : '2026'}</option>
+                        <option value="২০২৮">{isBn ? '২০২৮' : '2028'}</option>
+                      </select>
+                    </div>
 
                     {(appGradeFilter !== 'all' || appGroupFilter !== 'all' || appSearchQuery) && (
                       <button
@@ -844,6 +1009,16 @@ export default function AdmissionPage() {
                       const appliedDate = app.appliedAt
                         ? new Date(app.appliedAt).toLocaleDateString(isBn ? 'bn-BD' : 'en-GB')
                         : '—';
+                      const isAppApproved = app.status === 'Approved';
+                      const appNextRoll = computeNextSequentialRoll(allStudentsSnapshot, {
+                        grade: app.grade || '6th',
+                        session: admissionSession,
+                        section: app.section || app.branch || 'A',
+                        group:
+                          app.grade === '9th' || app.grade === '10th'
+                            ? app.group || 'সাধারণ'
+                            : 'সাধারণ',
+                      });
                       return (
                         <tr
                           key={app.appId || app.id || `${app.name}-${idx}`}
@@ -893,14 +1068,45 @@ export default function AdmissionPage() {
                             {appliedDate}
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewApplication(app)}
-                              className="h-8 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
-                            >
-                              <Eye size={13} />
-                              <span>{isBn ? 'A4 ফরম / প্রিন্ট' : 'A4 Form'}</span>
-                            </button>
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {isAppApproved ? (
+                                <span className="h-8 px-2.5 rounded-lg bg-emerald-100/80 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-extrabold inline-flex items-center gap-1">
+                                  <CheckCircle2 size={13} />
+                                  <span>
+                                    {isBn
+                                      ? `ভর্তিকৃত${app.roll ? ` (রোল ${toBanglaDigits(app.roll)})` : ''}`
+                                      : `Admitted${app.roll ? ` (Roll ${app.roll})` : ''}`}
+                                  </span>
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => handleApproveOnlineApplication(app)}
+                                  className="h-8 px-3 rounded-lg bg-[#0B5D3B] hover:bg-emerald-800 text-white text-xs font-extrabold inline-flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                  title={
+                                    isBn
+                                      ? `সেশন ${admissionSession}-এ প্রমোশনপ্রাপ্তদের পরের অটো রোল (${toBanglaDigits(appNextRoll.nextRollFormatted)}) দিয়ে ভর্তি নিশ্চিত করুন`
+                                      : `Approve & admit in session ${admissionSession} at next auto roll ${appNextRoll.nextRollFormatted}`
+                                  }
+                                >
+                                  <CheckCircle2 size={13} />
+                                  <span>
+                                    {isBn
+                                      ? `ভর্তি নিশ্চিত (রোল ${toBanglaDigits(appNextRoll.nextRollFormatted)})`
+                                      : `Admit (Roll ${appNextRoll.nextRollFormatted})`}
+                                  </span>
+                                </button>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={() => setPreviewApplication(app)}
+                                className="h-8 px-3 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer"
+                              >
+                                <Eye size={13} />
+                                <span>{isBn ? 'A4 ফরম / প্রিন্ট' : 'A4 Form'}</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -939,7 +1145,25 @@ export default function AdmissionPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+                <div>
+                  <label className={labelClass}>
+                    {isBn ? 'ভর্তির শিক্ষাবর্ষ' : 'Session'} <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={admissionSession}
+                    onChange={(e) => {
+                      setAdmissionSession(e.target.value);
+                      setUserEditedRoll(false);
+                    }}
+                    className={selectClass}
+                  >
+                    <option value="২০২৭">{isBn ? '২০২৭ (নতুন শিক্ষাবর্ষ)' : '2027 (Upcoming)'}</option>
+                    <option value="২০২৬">{isBn ? '২০২৬ (চলমান শিক্ষাবর্ষ)' : '2026 (Current)'}</option>
+                    <option value="২০২৮">{isBn ? '২০২৮ শিক্ষাবর্ষ' : '2028 Session'}</option>
+                  </select>
+                </div>
+
                 {showClassSelection && (
                   <div>
                     <label className={labelClass}>
@@ -947,7 +1171,10 @@ export default function AdmissionPage() {
                     </label>
                     <select
                       value={selectedClass}
-                      onChange={(e) => setSelectedClass(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedClass(e.target.value);
+                        setUserEditedRoll(false);
+                      }}
                       className={selectClass}
                     >
                       <option value="6th">{isBn ? '৬ষ্ঠ শ্রেণি (Class 6)' : 'Class 6'}</option>
@@ -961,17 +1188,45 @@ export default function AdmissionPage() {
 
                 {showRollInput && (
                   <div>
-                    <label className={labelClass}>
-                      {isBn ? 'শ্রেণি রোল নম্বর' : 'Class Roll'} <span className="text-rose-500">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-1 mb-1.5">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {isBn ? 'শ্রেণি রোল নম্বর' : 'Class Roll'} <span className="text-rose-500">*</span>
+                      </label>
+                      {userEditedRoll && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserEditedRoll(false);
+                            setRoll(autoRollInfo.nextRollFormatted);
+                          }}
+                          className="text-[10.5px] font-extrabold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+                        >
+                          {isBn
+                            ? `অটো (${toBanglaDigits(autoRollInfo.nextRollFormatted)})`
+                            : `Auto (${autoRollInfo.nextRollFormatted})`}
+                        </button>
+                      )}
+                    </div>
                     <input
                       type="text"
                       inputMode="numeric"
-                      value={roll}
-                      onChange={(e) => setRoll(e.target.value)}
-                      placeholder={isBn ? 'যেমন: ০১ বা 01' : 'e.g. 01'}
+                      value={effectiveRollInput}
+                      onChange={(e) => {
+                        setUserEditedRoll(true);
+                        setRoll(e.target.value);
+                      }}
+                      placeholder={isBn ? 'যেমন: ৪২ বা 42' : 'e.g. 42'}
                       className={`${inputClass} font-mono`}
                     />
+                    <p className="mt-1 text-[10.5px] font-semibold text-[#0B5D3B] dark:text-emerald-400 leading-tight">
+                      {autoRollInfo.maxRoll > 0
+                        ? isBn
+                          ? `${admissionSession} সেশনে সর্বশেষ রোল ${toBanglaDigits(String(autoRollInfo.maxRoll).padStart(2, '0'))} • পরবর্তী অটো রোল ${toBanglaDigits(autoRollInfo.nextRollFormatted)}`
+                          : `Last roll in ${normalizeNumericField(admissionSession)}: ${autoRollInfo.maxRoll} • Next auto: ${autoRollInfo.nextRollFormatted}`
+                        : isBn
+                          ? `${admissionSession} সেশনে নতুন তালিকা • প্রথম অটো রোল ${toBanglaDigits(autoRollInfo.nextRollFormatted)}`
+                          : `New roster in ${normalizeNumericField(admissionSession)} • First auto roll: ${autoRollInfo.nextRollFormatted}`}
+                    </p>
                   </div>
                 )}
 
@@ -982,7 +1237,10 @@ export default function AdmissionPage() {
                     </label>
                     <select
                       value={section}
-                      onChange={(e) => setSection(e.target.value)}
+                      onChange={(e) => {
+                        setSection(e.target.value);
+                        setUserEditedRoll(false);
+                      }}
                       className={selectClass}
                     >
                       <option value="A">{isBn ? 'শাখা ক (Section A)' : 'Section A'}</option>
@@ -998,13 +1256,20 @@ export default function AdmissionPage() {
                   </label>
                   <select
                     value={group}
-                    onChange={(e) =>
-                      setGroup(e.target.value as 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা')
-                    }
+                    onChange={(e) => {
+                      setGroup(e.target.value as 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা');
+                      setUserEditedRoll(false);
+                    }}
                     disabled={isGroupDisabled}
                     className={isGroupDisabled ? disabledClass : selectClass}
                   >
-                    <option value="সাধারণ">{isBn ? 'সাধারণ' : 'General'}</option>
+                    <option value="সাধারণ">
+                      {isBn
+                        ? selectedClass === '9th'
+                          ? 'সাধারণ (পরে বিভাগ নির্ধারণ)'
+                          : 'সাধারণ'
+                        : 'General'}
+                    </option>
                     <option value="বিজ্ঞান">{isBn ? 'বিজ্ঞান (Science)' : 'Science'}</option>
                     <option value="মানবিক">{isBn ? 'মানবিক (Humanities)' : 'Humanities'}</option>
                     <option value="ব্যবসায় শিক্ষা">

@@ -3,12 +3,19 @@ import { normalizeRollDigits } from '@/lib/resultPortalUtils';
 export type PromotionGradeKey = '6th' | '7th' | '8th' | '9th' | '10th';
 export type PromotionRollMode = 'keep' | 'merit';
 export type PromotionStatusFilter = 'all' | 'Pass' | 'Fail' | 'Pending' | 'selected';
-export type PromotionType = 'regular' | 'special_consideration' | 'application';
+export type PromotionType =
+  | 'regular'
+  | 'special_consideration'
+  | 'application'
+  | 'repeat_same_class'
+  | 'group_split';
 
 export const PROMOTION_TYPE_LABELS_BN: Record<PromotionType, string> = {
   regular: 'নিয়মিত (মেধাতালিকা)',
   special_consideration: 'বিশেষ বিবেচনা',
   application: 'আবেদনের ভিত্তিতে',
+  repeat_same_class: 'একই শ্রেণিতে পুনঃভর্তি',
+  group_split: '৯ম শ্রেণি বিভাগ বিভাজন',
 };
 
 export type PromotionMeritTier =
@@ -70,6 +77,8 @@ export interface StagedPromotionBatch {
 export interface TargetClassCollisionResult {
   hasCollision: boolean;
   blockingCount: number;
+  deferredSourceSessionCount: number;
+  isTargetMainPromotionCompleted: boolean;
   sameTargetSessionCount: number;
   targetGradeKey: string;
   targetGradeLabelBn: string;
@@ -345,19 +354,32 @@ function normalizeGradeToken(grade?: string | null): string {
 /**
  * Checks whether promoting from `sourceGrade` into `targetGradeKey` would collide with
  * active students from `sourceSession` still sitting inside `targetGradeKey`.
+ * Once `targetGradeKey` has completed its own main promotion for `targetSession` (or remaining
+ * failed/uncertain students are explicitly deferred in `sourceSession`), remaining `sourceSession`
+ * students are reported as `deferredSourceSessionCount` and do NOT block `sourceGrade -> targetGradeKey`.
  */
 export function detectTargetClassCollision(
-  allStudents: Array<{ grade?: string; gradeBn?: string; session?: string }>,
+  allStudents: Array<
+    ExistingTargetStudentLike & {
+      prevGrade?: string;
+    }
+  >,
   sourceGrade: PromotionGradeKey,
   targetGradeKey: string,
   sourceSession: string,
   targetSession: string,
+  options?: {
+    completedSourceGradesInTargetSession?: string[];
+    forceDeferRemaining?: boolean;
+  },
 ): TargetClassCollisionResult {
   const step = getPromotionStep(sourceGrade);
   if (targetGradeKey === 'Alumni') {
     return {
       hasCollision: false,
       blockingCount: 0,
+      deferredSourceSessionCount: 0,
+      isTargetMainPromotionCompleted: true,
       sameTargetSessionCount: 0,
       targetGradeKey,
       targetGradeLabelBn: step.toShortBn,
@@ -368,21 +390,46 @@ export function detectTargetClassCollision(
 
   const srcYear = normalizePromotionSessionYear(sourceSession);
   const tgtYear = normalizePromotionSessionYear(targetSession);
+  const normSource = normalizeGradeToken(sourceGrade);
   const normTarget = normalizeGradeToken(targetGradeKey);
 
-  let blockingCount = 0;
+  let rawSourceSessionCount = 0;
   let sameTargetSessionCount = 0;
+  let hasPromotedOutFromTargetToNext = false;
+  let hasPromotedFromSourceIntoTarget = false;
 
   for (const st of allStudents) {
     const g = normalizeGradeToken(st.grade || st.gradeBn);
-    if (g !== normTarget) continue;
+    const prevG = normalizeGradeToken(st.prevGrade);
     const stYear = normalizePromotionSessionYear(st.session);
+
+    if (tgtYear && stYear === tgtYear && prevG === normTarget && g !== normTarget) {
+      hasPromotedOutFromTargetToNext = true;
+    }
+
+    if (g !== normTarget) continue;
+
     if (tgtYear && stYear === tgtYear) {
       sameTargetSessionCount++;
+      if (prevG === normSource) {
+        hasPromotedFromSourceIntoTarget = true;
+      }
     } else if (!srcYear || !stYear || stYear === srcYear || stYear !== tgtYear) {
-      blockingCount++;
+      rawSourceSessionCount++;
     }
   }
+
+  const completedSet = new Set(
+    (options?.completedSourceGradesInTargetSession || []).map((g) => normalizeGradeToken(g)),
+  );
+  const isTargetMainPromotionCompleted =
+    Boolean(options?.forceDeferRemaining) ||
+    completedSet.has(normTarget) ||
+    hasPromotedOutFromTargetToNext ||
+    hasPromotedFromSourceIntoTarget;
+
+  const blockingCount = isTargetMainPromotionCompleted ? 0 : rawSourceSessionCount;
+  const deferredSourceSessionCount = isTargetMainPromotionCompleted ? rawSourceSessionCount : 0;
 
   const recommendedPrev =
     TOP_DOWN_PROMOTION_ORDER.includes(normTarget as PromotionGradeKey)
@@ -393,6 +440,8 @@ export function detectTargetClassCollision(
   return {
     hasCollision: blockingCount > 0,
     blockingCount,
+    deferredSourceSessionCount,
+    isTargetMainPromotionCompleted,
     sameTargetSessionCount,
     targetGradeKey,
     targetGradeLabelBn: step.toShortBn,
@@ -486,6 +535,190 @@ export function findMaxRollInTargetScope(
     if (r > maxRoll) maxRoll = r;
   }
   return maxRoll;
+}
+
+export interface NextSequentialRollResult {
+  maxRoll: number;
+  nextRollNumber: number;
+  nextRollFormatted: string;
+  existingCount: number;
+  scopeLabelBn: string;
+}
+
+/**
+ * Shared single-source-of-truth `N + 1` sequential roll engine used by BOTH
+ * Student Promotion (late/special/repeater) AND Admission (`/dashboard/admission`).
+ * First-come-first-served: if 41 students exist in `session` for that class + section/group,
+ * returns `nextRollFormatted: '42'`; once 42 is saved, the very next call returns `'43'`.
+ */
+export function computeNextSequentialRoll(
+  allStudents: ExistingTargetStudentLike[],
+  params: {
+    grade: string;
+    session: string;
+    section?: string;
+    group?: string;
+  },
+  excludeIds?: Set<string>,
+): NextSequentialRollResult {
+  const normGrade = normalizeGradeToken(params.grade) || '6th';
+  const tgtYear = normalizePromotionSessionYear(params.session);
+  const isUpper = normGrade === '9th' || normGrade === '10th';
+  const normGroup = normalizeGroupForMatch(params.group);
+  const normSec = String(params.section || 'A').trim().toUpperCase();
+  const scope = isUpper ? { group: normGroup } : { section: normSec };
+
+  let existingCount = 0;
+  if (normGrade !== 'Alumni' && tgtYear) {
+    for (const st of allStudents) {
+      if (st.id && excludeIds?.has(st.id)) continue;
+      if (normalizeGradeToken(st.grade || st.gradeBn) !== normGrade) continue;
+      if (normalizePromotionSessionYear(st.session) !== tgtYear) continue;
+      if (!matchesTargetScope(st, isUpper, scope)) continue;
+      existingCount++;
+    }
+  }
+
+  const maxRoll = findMaxRollInTargetScope(
+    allStudents,
+    normGrade,
+    params.session,
+    scope,
+    excludeIds,
+  );
+  const nextRollNumber = maxRoll + 1;
+
+  return {
+    maxRoll,
+    nextRollNumber,
+    nextRollFormatted: formatPaddedRoll(nextRollNumber),
+    existingCount,
+    scopeLabelBn: isUpper ? normGroup : `শাখা ${normSec}`,
+  };
+}
+
+export type NinthGroupSplitRollStrategy = 'group_sequential' | 'keep_current';
+
+export interface NinthGroupSplitAssignmentInput {
+  targetGroup: string;
+  optionalSubject?: string;
+  section?: string;
+}
+
+export interface NinthGroupSplitPlanEntry {
+  studentId: string;
+  name?: string;
+  oldRoll: string;
+  newRoll: string;
+  oldGroup: string;
+  newGroup: string;
+  newSection: string;
+  optionalSubject?: string;
+  hasConflict: boolean;
+}
+
+/**
+ * Computes the department assignment & roll sequencing plan when 9th-grade students
+ * initially promoted into `'সাধারণ'` group are split into `'বিজ্ঞান'`, `'মানবিক'`, or `'ব্যবসায় শিক্ষা'`.
+ */
+export function computeNinthGradeGroupSplitPlan(
+  studentsInGeneral: Array<
+    ExistingTargetStudentLike & { name?: string; optionalSubject?: string }
+  >,
+  assignments: Record<string, NinthGroupSplitAssignmentInput | undefined>,
+  allStudents: ExistingTargetStudentLike[],
+  session: string,
+  rollStrategy: NinthGroupSplitRollStrategy = 'group_sequential',
+): NinthGroupSplitPlanEntry[] {
+  const candidates = studentsInGeneral.filter((st) => {
+    if (!st.id) return false;
+    const assign = assignments[st.id];
+    if (!assign || !assign.targetGroup) return false;
+    return normalizeGroupForMatch(assign.targetGroup) !== 'সাধারণ';
+  });
+
+  if (candidates.length === 0) return [];
+
+  // Sort ascending by current 9th (সাধারণ) merit roll so 01, 02... within each department preserves merit order
+  const sorted = [...candidates].sort(
+    (a, b) => parseRollNumber(String(a.roll || '')) - parseRollNumber(String(b.roll || '')),
+  );
+  const movingIds = new Set(sorted.map((s) => String(s.id)));
+
+  const buckets = new Map<string, typeof sorted>();
+  for (const st of sorted) {
+    const assign = assignments[st.id!]!;
+    const grp = normalizeGroupForMatch(assign.targetGroup);
+    const list = buckets.get(grp);
+    if (list) list.push(st);
+    else buckets.set(grp, [st]);
+  }
+
+  const planById = new Map<string, NinthGroupSplitPlanEntry>();
+
+  for (const [grp, groupStudents] of buckets) {
+    const existingUsed = collectExistingTargetRollsInScope(
+      allStudents,
+      '9th',
+      session,
+      { group: grp },
+      movingIds,
+    );
+    let maxExisting = 0;
+    for (const r of existingUsed) {
+      if (r > maxExisting) maxExisting = r;
+    }
+
+    const batchUsed = new Set<number>();
+
+    groupStudents.forEach((st, idx) => {
+      const id = st.id!;
+      const assign = assignments[id]!;
+      const oldRollRaw = String(st.roll || '').trim();
+      const parsedOld = parseRollNumber(oldRollRaw);
+      const formattedOld =
+        parsedOld !== Number.MAX_SAFE_INTEGER ? formatPaddedRoll(parsedOld) : oldRollRaw || '01';
+      const newSection = String(assign.section || st.section || st.branch || 'A')
+        .trim()
+        .toUpperCase();
+
+      if (rollStrategy === 'keep_current') {
+        const hasConflict =
+          parsedOld !== Number.MAX_SAFE_INTEGER &&
+          (existingUsed.has(parsedOld) || batchUsed.has(parsedOld));
+        if (parsedOld !== Number.MAX_SAFE_INTEGER && !hasConflict) {
+          batchUsed.add(parsedOld);
+        }
+        planById.set(id, {
+          studentId: id,
+          name: st.name,
+          oldRoll: formattedOld,
+          newRoll: formattedOld,
+          oldGroup: st.group || 'সাধারণ',
+          newGroup: grp,
+          newSection,
+          optionalSubject: assign.optionalSubject ?? st.optionalSubject,
+          hasConflict,
+        });
+      } else {
+        const seqNum = maxExisting + idx + 1;
+        batchUsed.add(seqNum);
+        planById.set(id, {
+          studentId: id,
+          name: st.name,
+          oldRoll: formattedOld,
+          newRoll: formatPaddedRoll(seqNum),
+          oldGroup: st.group || 'সাধারণ',
+          newGroup: grp,
+          newSection,
+          optionalSubject: assign.optionalSubject ?? st.optionalSubject,
+          hasConflict: false,
+        });
+      }
+    });
+  }
+
+  return sorted.map((st) => planById.get(st.id!)!).filter(Boolean);
 }
 
 /**

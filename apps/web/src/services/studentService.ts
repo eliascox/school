@@ -53,7 +53,7 @@ export interface Student {
   prevSection?: string;         // প্রমোশনের আগের শাখা (Undo / historical lookup)
   prevGroup?: string;           // প্রমোশনের আগের বিভাগ (Undo / historical lookup)
   prevSession?: string;         // প্রমোশনের আগের সেশন (Undo / historical lookup)
-  promotionType?: 'regular' | 'special_consideration' | 'application'; // প্রমোশনের ধরন
+  promotionType?: 'regular' | 'special_consideration' | 'application' | 'repeat_same_class' | 'group_split'; // প্রমোশনের ধরন
   promotionReason?: string;     // বিশেষ বিবেচনা / আবেদনের কারণ বা মন্তব্য
   promotionRefNo?: string;      // আবেদন / স্মারক নম্বর
   promotionApprovedBy?: string; // অনুমোদনকারী (যেমন: প্রধান শিক্ষক)
@@ -61,7 +61,7 @@ export interface Student {
 }
 
 export interface PromotionMetadataInput {
-  promotionType?: 'regular' | 'special_consideration' | 'application';
+  promotionType?: 'regular' | 'special_consideration' | 'application' | 'repeat_same_class' | 'group_split';
   promotionReason?: string;
   promotionRefNo?: string;
   promotionApprovedBy?: string;
@@ -76,12 +76,13 @@ export interface PromotionRollbackSnapshot {
   branch?: string;
   group: string;
   session: string;
+  optionalSubject?: string;
   prevRoll?: string;
   prevGrade?: string;
   prevSection?: string;
   prevGroup?: string;
   prevSession?: string;
-  prevPromotionType?: 'regular' | 'special_consideration' | 'application';
+  prevPromotionType?: 'regular' | 'special_consideration' | 'application' | 'repeat_same_class' | 'group_split';
   prevPromotionReason?: string;
   prevPromotionRefNo?: string;
   prevPromotionApprovedBy?: string;
@@ -322,9 +323,13 @@ export const studentService = {
     const all = studentService.getAllStudents();
     const isClass9or10 = grade.includes('9') || grade.includes('10') || grade.includes('nine') || grade.includes('ten');
     const checkGroup = (student.group || '').toString().toLowerCase().trim();
+    const checkSessionToken = normalizeSessionToken(student.session) || '2026';
 
     const duplicate = all.find(s => {
       if (excludeId && s.id === excludeId) return false;
+      const sSessionToken = normalizeSessionToken(s.session) || '2026';
+      if (sSessionToken !== checkSessionToken) return false;
+
       const sGrade = (s.grade || s.gradeBn || '6th').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
       const sSection = (s.section || s.branch || 'a').toString().toLowerCase().trim();
       const sGroup = (s.group || '').toString().toLowerCase().trim();
@@ -332,7 +337,7 @@ export const studentService = {
       const checkRoll = roll.replace(/^0+/, '');
 
       if (isClass9or10) {
-        // For Class 9 and 10, identical rolls in different groups (Science, Humanities, Business) are valid!
+        // For Class 9 and 10, identical rolls in different groups (Science, Humanities, Business, General) are valid!
         return sGrade === grade && sSection === section && sGroup === checkGroup && sRoll === checkRoll;
       }
       return sGrade === grade && sSection === section && sRoll === checkRoll;
@@ -341,7 +346,7 @@ export const studentService = {
     if (duplicate) {
       return {
         isValid: false,
-        error: `শ্রেণি ${student.grade || '৬ষ্ঠ'}, শাখা ${student.section || 'A'} ${isClass9or10 ? `(${student.group || 'সাধারণ'})` : ''} এ ইতিমধ্যে রোল ${roll} বিশিষ্ট শিক্ষার্থী (${duplicate.name}) বিদ্যমান!`
+        error: `শিক্ষাবর্ষ ${student.session || '২০২৬'}-এ শ্রেণি ${student.grade || '৬ষ্ঠ'}, শাখা ${student.section || 'A'} ${isClass9or10 ? `(${student.group || 'সাধারণ'})` : ''} এ ইতিমধ্যে রোল ${roll} বিশিষ্ট শিক্ষার্থী (${duplicate.name}) বিদ্যমান!`
       };
     }
 
@@ -771,6 +776,7 @@ export const studentService = {
           branch: st.branch || currentSection,
           group: currentGroup,
           session: currentSession,
+          optionalSubject: st.optionalSubject,
           prevRoll: st.prevRoll,
           prevGrade: st.prevGrade,
           prevSection: st.prevSection,
@@ -814,6 +820,10 @@ export const studentService = {
 
         return nextStudent;
       }
+      // Stamp explicit '২০২৬' on any legacy blank-session unpromoted student so 2027 filters never mix cohorts
+      if (!st.session || !st.session.trim()) {
+        return { ...st, session: '২০২৬' };
+      }
       return st;
     });
 
@@ -828,6 +838,190 @@ export const studentService = {
     return {
       success: true,
       message: `${updatedCount} জন শিক্ষার্থীকে সফলভাবে ${targetGrade} (সেশন ${targetSession}) এ প্রমোশন দেওয়া হয়েছে!`,
+      count: updatedCount,
+      rollbackSnapshots,
+    };
+  },
+
+  // Re-admit failed/uncertain students into the SAME class for the new targetSession (at auto-roll N+1), keeping studentUid immutable
+  reAdmitStudentsInSameClass: (
+    studentIds: string[],
+    targetSession: string = '২০২৭',
+    rollOverrides?: Record<string, string>,
+    promotionMeta?: PromotionMetadataInput,
+    extraOverrides?: Record<string, { section?: string; group?: string }>,
+  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+    }
+    const all = studentService.getAllStudents();
+    let updatedCount = 0;
+    const rollbackSnapshots: PromotionRollbackSnapshot[] = [];
+    const effectiveType = promotionMeta?.promotionType || 'repeat_same_class';
+    const effectivePromotedAt = promotionMeta?.promotedAt || new Date().toLocaleString('bn-BD');
+    const cleanReason = promotionMeta?.promotionReason?.trim();
+    const cleanRefNo = promotionMeta?.promotionRefNo?.trim();
+    const cleanApprovedBy = promotionMeta?.promotionApprovedBy?.trim();
+
+    const updatedStudents = all.map((st) => {
+      if (studentIds.includes(st.id)) {
+        updatedCount++;
+        const currentSection = st.section || st.branch || 'A';
+        const currentGroup = st.group || 'সাধারণ';
+        const currentSession = st.session || '২০২৬';
+        rollbackSnapshots.push({
+          studentId: st.id,
+          grade: st.grade,
+          roll: st.roll,
+          section: currentSection,
+          branch: st.branch || currentSection,
+          group: currentGroup,
+          session: currentSession,
+          optionalSubject: st.optionalSubject,
+          prevRoll: st.prevRoll,
+          prevGrade: st.prevGrade,
+          prevSection: st.prevSection,
+          prevGroup: st.prevGroup,
+          prevSession: st.prevSession,
+          prevPromotionType: st.promotionType,
+          prevPromotionReason: st.promotionReason,
+          prevPromotionRefNo: st.promotionRefNo,
+          prevPromotionApprovedBy: st.promotionApprovedBy,
+          prevPromotedAt: st.promotedAt,
+        });
+
+        const nextRoll = rollOverrides?.[st.id];
+        const nextSection = extraOverrides?.[st.id]?.section || currentSection;
+        const nextGroup = extraOverrides?.[st.id]?.group || currentGroup;
+        const nextStudent: Student = {
+          ...st,
+          prevGrade: st.grade,
+          prevRoll: st.roll,
+          prevSection: currentSection,
+          prevGroup: currentGroup,
+          prevSession: currentSession,
+          section: nextSection,
+          branch: nextSection,
+          group: nextGroup,
+          session: targetSession,
+          promotionType: effectiveType,
+          promotedAt: effectivePromotedAt,
+          ...(nextRoll ? { roll: nextRoll } : {}),
+        };
+        if (cleanReason) nextStudent.promotionReason = cleanReason;
+        else delete nextStudent.promotionReason;
+        if (cleanRefNo) nextStudent.promotionRefNo = cleanRefNo;
+        else delete nextStudent.promotionRefNo;
+        if (cleanApprovedBy) nextStudent.promotionApprovedBy = cleanApprovedBy;
+        else delete nextStudent.promotionApprovedBy;
+        return nextStudent;
+      }
+      if (!st.session || !st.session.trim()) {
+        return { ...st, session: '২০২৬' };
+      }
+      return st;
+    });
+
+    localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
+    invalidateStudentCache();
+    window.dispatchEvent(new Event('storage'));
+    listeners.forEach((fn) => fn());
+    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+      firebaseSyncService.uploadAllToCloud().catch(() => {});
+    }).catch(() => {});
+
+    return {
+      success: true,
+      message: `${updatedCount} জন শিক্ষার্থীকে একই শ্রেণিতে (সেশন ${targetSession}) সফলভাবে পুনঃভর্তি ও রোল বরাদ্দ করা হয়েছে!`,
+      count: updatedCount,
+      rollbackSnapshots,
+    };
+  },
+
+  // Batch split 9th-grade 'সাধারণ' students into বিজ্ঞান / মানবিক / ব্যবসায় শিক্ষা with auto-sequenced rolls while preserving studentUid
+  assignDepartmentSplitBatch: (
+    entries: Array<{
+      studentId: string;
+      newGroup: string;
+      newRoll: string;
+      newSection?: string;
+      optionalSubject?: string;
+    }>,
+    session: string = '২০২৭',
+    promotionMeta?: PromotionMetadataInput,
+  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+    }
+    const entryMap = new Map(entries.map((e) => [e.studentId, e]));
+    if (entryMap.size === 0) {
+      return { success: false, message: 'বিভাগ বিভাজনের জন্য কোনো শিক্ষার্থী নির্বাচন করা হয়নি।', count: 0, rollbackSnapshots: [] };
+    }
+
+    const all = studentService.getAllStudents();
+    let updatedCount = 0;
+    const rollbackSnapshots: PromotionRollbackSnapshot[] = [];
+    const effectivePromotedAt = promotionMeta?.promotedAt || new Date().toLocaleString('bn-BD');
+    const cleanReason = promotionMeta?.promotionReason?.trim();
+
+    const updatedStudents = all.map((st) => {
+      const entry = entryMap.get(st.id);
+      if (!entry) return st;
+
+      updatedCount++;
+      const currentSection = st.section || st.branch || 'A';
+      const currentGroup = st.group || 'সাধারণ';
+      const currentSession = st.session || session;
+      rollbackSnapshots.push({
+        studentId: st.id,
+        grade: st.grade,
+        roll: st.roll,
+        section: currentSection,
+        branch: st.branch || currentSection,
+        group: currentGroup,
+        session: currentSession,
+        optionalSubject: st.optionalSubject,
+        prevRoll: st.prevRoll,
+        prevGrade: st.prevGrade,
+        prevSection: st.prevSection,
+        prevGroup: st.prevGroup,
+        prevSession: st.prevSession,
+        prevPromotionType: st.promotionType,
+        prevPromotionReason: st.promotionReason,
+        prevPromotionRefNo: st.promotionRefNo,
+        prevPromotionApprovedBy: st.promotionApprovedBy,
+        prevPromotedAt: st.promotedAt,
+      });
+
+      const nextSection = entry.newSection || currentSection;
+      const nextStudent: Student = {
+        ...st,
+        prevRoll: st.roll,
+        prevGroup: currentGroup,
+        group: entry.newGroup,
+        roll: entry.newRoll || st.roll,
+        section: nextSection,
+        branch: nextSection,
+        session: currentSession,
+        optionalSubject: entry.optionalSubject || st.optionalSubject,
+        promotionType: promotionMeta?.promotionType || 'group_split',
+        promotedAt: effectivePromotedAt,
+      };
+      if (cleanReason) nextStudent.promotionReason = cleanReason;
+      return nextStudent;
+    });
+
+    localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
+    invalidateStudentCache();
+    window.dispatchEvent(new Event('storage'));
+    listeners.forEach((fn) => fn());
+    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+      firebaseSyncService.uploadAllToCloud().catch(() => {});
+    }).catch(() => {});
+
+    return {
+      success: true,
+      message: `${updatedCount} জন ৯ম শ্রেণির শিক্ষার্থীর বিভাগ ও ক্রমিক রোল সফলভাবে নির্ধারণ করা হয়েছে!`,
       count: updatedCount,
       rollbackSnapshots,
     };
@@ -865,6 +1059,7 @@ export const studentService = {
         group: snap.group || st.group || 'সাধারণ',
         session: snap.session || '২০২৬',
       };
+      if (snap.optionalSubject !== undefined) restored.optionalSubject = snap.optionalSubject;
       if (snap.prevRoll !== undefined) restored.prevRoll = snap.prevRoll;
       else delete restored.prevRoll;
 

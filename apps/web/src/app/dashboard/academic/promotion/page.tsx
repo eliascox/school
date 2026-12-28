@@ -28,6 +28,7 @@ import {
   Printer,
   FileText,
   UserPlus,
+  Layers,
 } from 'lucide-react';
 import { studentService, type Student } from '@/services/studentService';
 import { examService, type ExamScopeSelector } from '@/services/examService';
@@ -65,6 +66,9 @@ import {
   type StudentPromotionItem,
 } from '@/lib/promotionUtils';
 import { PromotionListPrintView } from '@/components/promotion/PromotionListPrintView';
+import { NinthGradeGroupSplitModal } from '@/components/promotion/NinthGradeGroupSplitModal';
+
+const DEFERRED_GRADES_STORAGE_KEY = 'sms_deferred_promotion_grades_v1';
 
 const GRADE_SHORT_BN: Record<PromotionGradeKey, string> = {
   '6th': '৬ষ্ঠ',
@@ -86,7 +90,7 @@ export default function StudentPromotionPage() {
   const [fromGrade, setFromGrade] = useState<PromotionGradeKey>('6th');
   const [sourceSession, setSourceSession] = useState<string>('২০২৬');
   const [targetSession, setTargetSession] = useState<string>('২০২৭');
-  const [targetGroup, setTargetGroup] = useState<string>('বিজ্ঞান');
+  const [targetGroup, setTargetGroup] = useState<string>('সাধারণ');
   const [groupFilter, setGroupFilter] = useState<string>('all');
   const { examOptions, defaultActiveExam } = useAcademicSetupSync(fromGrade);
   const [selectedExam, setSelectedExam] = useState<string>(() => getSyncedExamSetup().defaultActiveExam);
@@ -115,9 +119,12 @@ export default function StudentPromotionPage() {
   });
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [showPrintListModal, setShowPrintListModal] = useState<boolean>(false);
+  const [showGroupSplitModal, setShowGroupSplitModal] = useState<boolean>(false);
+  const [deferredGradesMap, setDeferredGradesMap] = useState<Record<string, boolean>>({});
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
-  // Late / Special Consideration / Application-based Promotion Panel state
+  // Late / Special Consideration / Application-based Promotion & Same-Class Re-Admission state
+  const [lateActionMode, setLateActionMode] = useState<'promote_next' | 'repeat_same'>('promote_next');
   const [lateSelectedIds, setLateSelectedIds] = useState<string[]>([]);
   const [latePromotionType, setLatePromotionType] = useState<'special_consideration' | 'application'>(
     'special_consideration',
@@ -426,6 +433,14 @@ export default function StudentPromotionPage() {
   // Initial mount & live cross-module subscriptions
   useEffect(() => {
     setMounted(true);
+    try {
+      const rawDeferred = localStorage.getItem(DEFERRED_GRADES_STORAGE_KEY);
+      if (rawDeferred) {
+        setDeferredGradesMap(JSON.parse(rawDeferred) as Record<string, boolean>);
+      }
+    } catch {
+      // Ignore malformed deferred cache
+    }
     const snap = getSyncedExamSetup();
     setSelectedExam(snap.defaultActiveExam);
     loadLogsAndStaged();
@@ -479,17 +494,18 @@ export default function StudentPromotionPage() {
 
   // Close confirmation & print modals on Escape
   useEffect(() => {
-    if (!showConfirmModal && !showLateConfirmModal && !showPrintListModal) return;
+    if (!showConfirmModal && !showLateConfirmModal && !showPrintListModal && !showGroupSplitModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowConfirmModal(false);
         setShowLateConfirmModal(false);
         setShowPrintListModal(false);
+        setShowGroupSplitModal(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showConfirmModal, showLateConfirmModal, showPrintListModal]);
+  }, [showConfirmModal, showLateConfirmModal, showPrintListModal, showGroupSplitModal]);
 
   const showAlert = (type: 'success' | 'error' | 'info', text: string) => {
     setAlertMsg({ type, text });
@@ -518,6 +534,56 @@ export default function StudentPromotionPage() {
     loadStudents(fromGrade, selectedExam, nextSrc);
   };
 
+  // Source grades whose main promotion for `targetSession` has already run or whose remaining failed students were deferred
+  const completedSourceGradesInTargetSession = useMemo(() => {
+    const tgtYear = normalizePromotionSessionYear(targetSession);
+    const completed = new Set<string>();
+    for (const log of promotionLogs) {
+      if (log.rolledBackAt) continue;
+      if (log.promotionType === 'group_split' || log.promotionType === 'repeat_same_class') continue;
+      if (normalizePromotionSessionYear(log.session) === tgtYear) {
+        if (log.fromGradeKey) completed.add(log.fromGradeKey);
+        if (log.fromGrade) completed.add(log.fromGrade);
+      }
+    }
+    for (const [k, v] of Object.entries(deferredGradesMap)) {
+      if (!v) continue;
+      const [yr, gKey] = k.split('__');
+      if (yr === tgtYear && gKey) completed.add(gKey);
+    }
+    return Array.from(completed);
+  }, [promotionLogs, deferredGradesMap, targetSession]);
+
+  const handleDeferRemainingInTargetClass = (gradeToDefer: string, labelBn: string) => {
+    const tgtYear = normalizePromotionSessionYear(targetSession) || '2027';
+    const nextMap = { ...deferredGradesMap, [`${tgtYear}__${gradeToDefer}`]: true };
+    setDeferredGradesMap(nextMap);
+    try {
+      localStorage.setItem(DEFERRED_GRADES_STORAGE_KEY, JSON.stringify(nextMap));
+    } catch {
+      // Ignore storage quota errors
+    }
+    showAlert(
+      'info',
+      `${labelBn}-এর অবশিষ্ট অকৃতকার্য/অনিশ্চিত শিক্ষার্থীদের ${sourceSession} সেশনে নিরাপদে স্থগিত রাখা হয়েছে। এখন নিচের শ্রেণির ${targetSession} প্রমোশন নির্বিঘ্নে সম্পন্ন করতে পারবেন!`,
+    );
+  };
+
+  // 9th grade students in targetSession currently in temporary 'সাধারণ' group awaiting department split
+  const ninthGeneralTargetStudents = useMemo(() => {
+    const tgtYear = normalizePromotionSessionYear(targetSession);
+    if (!tgtYear) return [];
+    return allStudentsSnapshot.filter((st) => {
+      const g = String(st.grade || st.gradeBn || '').toLowerCase();
+      const isNinth = g === '9th' || g.includes('9') || g.includes('nine') || g.includes('৯');
+      return (
+        isNinth &&
+        normalizePromotionSessionYear(st.session) === tgtYear &&
+        normalizeGroupForMatch(st.group) === 'সাধারণ'
+      );
+    });
+  }, [allStudentsSnapshot, targetSession]);
+
   // Top-down collision overview for all 5 classes
   const pipelineOverview = useMemo(() => {
     return TOP_DOWN_PROMOTION_ORDER.map((gradeKey) => {
@@ -534,11 +600,18 @@ export default function StudentPromotionPage() {
         step.toKey,
         sourceSession,
         targetSession,
+        { completedSourceGradesInTargetSession },
       );
       const staged = stagedBatches.find((b) => b.fromGrade === gradeKey) || null;
       return { gradeKey, step, sourceCount, collision, staged };
     });
-  }, [allStudentsSnapshot, sourceSession, targetSession, stagedBatches]);
+  }, [
+    allStudentsSnapshot,
+    sourceSession,
+    targetSession,
+    stagedBatches,
+    completedSourceGradesInTargetSession,
+  ]);
 
   const activeCollision = useMemo(
     () =>
@@ -548,8 +621,16 @@ export default function StudentPromotionPage() {
         targetGradeKey,
         sourceSession,
         targetSession,
+        { completedSourceGradesInTargetSession },
       ),
-    [allStudentsSnapshot, fromGrade, targetGradeKey, sourceSession, targetSession],
+    [
+      allStudentsSnapshot,
+      fromGrade,
+      targetGradeKey,
+      sourceSession,
+      targetSession,
+      completedSourceGradesInTargetSession,
+    ],
   );
 
   const activeStagedBatch = useMemo(
@@ -649,7 +730,58 @@ export default function StudentPromotionPage() {
       });
   }, [targetGradeKey, targetSessionPromotedStudents, allStudentsSnapshot, targetSession]);
 
-  // Remaining unpromoted students eligible for late / special consideration / application promotion
+  const effectiveLateActionMode: 'promote_next' | 'repeat_same' =
+    targetGradeKey === 'Alumni' ? 'repeat_same' : lateActionMode;
+  const lateDestinationGradeKey =
+    effectiveLateActionMode === 'repeat_same' ? fromGrade : targetGradeKey;
+  const lateDestinationLabelBn =
+    effectiveLateActionMode === 'repeat_same'
+      ? currentStep.fromShortBn
+      : currentStep.toShortBn;
+
+  // Existing max roll per scope in lateDestinationGradeKey + targetSession
+  const lateScopeMaxSummary = useMemo(() => {
+    if (lateDestinationGradeKey === 'Alumni') return [];
+    const wantSession = normalizePromotionSessionYear(targetSession);
+    if (!wantSession) return [];
+    const isUpper = lateDestinationGradeKey === '9th' || lateDestinationGradeKey === '10th';
+    const matching = allStudentsSnapshot.filter((st) => {
+      const g = String(st.grade || st.gradeBn || '').toLowerCase();
+      const matchG =
+        g === lateDestinationGradeKey.toLowerCase() ||
+        g.includes(lateDestinationGradeKey.replace('th', '')) ||
+        (lateDestinationGradeKey === '6th' && g.includes('৬')) ||
+        (lateDestinationGradeKey === '7th' && g.includes('৭')) ||
+        (lateDestinationGradeKey === '8th' && g.includes('৮')) ||
+        (lateDestinationGradeKey === '9th' && g.includes('৯')) ||
+        (lateDestinationGradeKey === '10th' && g.includes('১০'));
+      return matchG && normalizePromotionSessionYear(st.session) === wantSession;
+    });
+    if (matching.length === 0) return [];
+    const scopes = new Set<string>();
+    for (const st of matching) {
+      if (isUpper) scopes.add(normalizeGroupForMatch(st.group));
+      else scopes.add(String(st.section || st.branch || 'A').trim().toUpperCase());
+    }
+    return Array.from(scopes)
+      .sort()
+      .map((sc) => {
+        const maxRoll = findMaxRollInTargetScope(
+          allStudentsSnapshot,
+          lateDestinationGradeKey,
+          targetSession,
+          isUpper ? { group: sc } : { section: sc },
+        );
+        return {
+          scope: sc,
+          label: isUpper ? sc : `শাখা ${sc}`,
+          maxRoll,
+          nextRoll: String(maxRoll + 1).padStart(2, '0'),
+        };
+      });
+  }, [lateDestinationGradeKey, allStudentsSnapshot, targetSession]);
+
+  // Remaining unpromoted students eligible for late / special consideration / application promotion or same-class repeat
   const lateCandidatePool = useMemo(() => {
     return groupScopedStudents.filter(
       (s) => !s.alreadyPromoted && (!s.selected || s.status === 'Fail' || !s.isApprovedByMeritList),
@@ -659,7 +791,7 @@ export default function StudentPromotionPage() {
   const lateSelectedSet = useMemo(() => new Set(lateSelectedIds), [lateSelectedIds]);
 
   const lateRollPreviewMap = useMemo(() => {
-    if (targetGradeKey === 'Alumni' || lateSelectedIds.length === 0) return {};
+    if (lateDestinationGradeKey === 'Alumni' || lateSelectedIds.length === 0) return {};
     const candidatesForLate = groupScopedStudents.map((s) => ({
       ...s,
       selected: lateSelectedSet.has(s.id) && !s.alreadyPromoted,
@@ -667,16 +799,20 @@ export default function StudentPromotionPage() {
     return computeLatePromotionRollMap(
       allStudentsSnapshot,
       candidatesForLate,
-      targetGradeKey,
+      lateDestinationGradeKey,
       targetSession,
       {
-        targetGroup: targetGradeKey === '9th' ? targetGroup : undefined,
+        targetGroup:
+          effectiveLateActionMode === 'promote_next' && lateDestinationGradeKey === '9th'
+            ? targetGroup
+            : undefined,
         sectionOverrides: lateSectionOverrides,
         groupOverrides: lateGroupOverrides,
       },
     );
   }, [
-    targetGradeKey,
+    lateDestinationGradeKey,
+    effectiveLateActionMode,
     lateSelectedIds,
     groupScopedStudents,
     lateSelectedSet,
@@ -780,6 +916,7 @@ export default function StudentPromotionPage() {
       targetKey,
       batch.sourceSession,
       batch.targetSession,
+      { completedSourceGradesInTargetSession },
     );
     if (collisionCheck.hasCollision) {
       return showAlert(
@@ -1005,16 +1142,19 @@ export default function StudentPromotionPage() {
       return;
     }
 
-    const isTargetUpper = targetGradeKey === '9th' || targetGradeKey === '10th';
+    const isRepeatSame = effectiveLateActionMode === 'repeat_same';
+    const destGradeKey = lateDestinationGradeKey;
+    const destGradeLabel = isRepeatSame ? `${currentStep.fromShortBn} শ্রেণি (পুনঃভর্তি)` : toGrade;
+    const isDestUpper = destGradeKey === '9th' || destGradeKey === '10th';
     const extraOverrides: Record<string, { section?: string; group?: string }> = {};
     const proposedEntries = validSelected.map((st) => {
       const nextSec = String(lateSectionOverrides[st.id] || st.section || 'A')
         .trim()
         .toUpperCase();
-      const nextGrp = isTargetUpper
+      const nextGrp = isDestUpper
         ? normalizeGroupForMatch(
             lateGroupOverrides[st.id] ||
-              (targetGradeKey === '9th' ? targetGroup : st.group),
+              (!isRepeatSame && destGradeKey === '9th' ? targetGroup : st.group),
           )
         : st.group || 'সাধারণ';
       extraOverrides[st.id] = { section: nextSec, group: nextGrp };
@@ -1028,7 +1168,7 @@ export default function StudentPromotionPage() {
 
     const dupCheck = detectDuplicateRollsInScope(
       studentService.getAllStudents(),
-      targetGradeKey,
+      destGradeKey,
       targetSession,
       proposedEntries,
     );
@@ -1037,29 +1177,45 @@ export default function StudentPromotionPage() {
       const first = dupCheck.conflicts[0];
       return showAlert(
         'error',
-        `ডুপ্লিকেট রোল প্রতিরোধ গার্ড: ${currentStep.toShortBn} (${first.scopeLabel}, সেশন ${targetSession})-এ রোল ${toBanglaDigits(first.roll)} ইতিমধ্যে ব্যবহৃত হয়েছে!`,
+        `ডুপ্লিকেট রোল প্রতিরোধ গার্ড: ${lateDestinationLabelBn} (${first.scopeLabel}, সেশন ${targetSession})-এ রোল ${toBanglaDigits(first.roll)} ইতিমধ্যে ব্যবহৃত হয়েছে!`,
       );
     }
 
     const cleanReason = lateReason.trim();
     const cleanRef = lateRefNo.trim();
     const cleanApprover = lateApprovedBy.trim() || 'প্রধান শিক্ষক';
-    const typeLabel = PROMOTION_TYPE_LABELS_BN[latePromotionType];
+    const effectivePromoType: PromotionType = isRepeatSame
+      ? 'repeat_same_class'
+      : latePromotionType;
+    const typeLabel = PROMOTION_TYPE_LABELS_BN[effectivePromoType];
 
-    const res = studentService.promoteStudents(
-      ids,
-      targetGradeKey,
-      targetSession,
-      undefined,
-      lateRollPreviewMap,
-      extraOverrides,
-      {
-        promotionType: latePromotionType,
-        promotionReason: cleanReason,
-        promotionRefNo: cleanRef || undefined,
-        promotionApprovedBy: cleanApprover,
-      },
-    );
+    const res = isRepeatSame
+      ? studentService.reAdmitStudentsInSameClass(
+          ids,
+          targetSession,
+          lateRollPreviewMap,
+          {
+            promotionType: 'repeat_same_class',
+            promotionReason: cleanReason,
+            promotionRefNo: cleanRef || undefined,
+            promotionApprovedBy: cleanApprover,
+          },
+          extraOverrides,
+        )
+      : studentService.promoteStudents(
+          ids,
+          destGradeKey,
+          targetSession,
+          undefined,
+          lateRollPreviewMap,
+          extraOverrides,
+          {
+            promotionType: latePromotionType,
+            promotionReason: cleanReason,
+            promotionRefNo: cleanRef || undefined,
+            promotionApprovedBy: cleanApprover,
+          },
+        );
 
     setShowLateConfirmModal(false);
 
@@ -1069,14 +1225,14 @@ export default function StudentPromotionPage() {
         timestamp: new Date().toLocaleString('bn-BD'),
         fromGrade: currentStep.fromShortBn,
         fromGradeKey: fromGrade,
-        toGrade,
-        toGradeKey: targetGradeKey,
+        toGrade: destGradeLabel,
+        toGradeKey: destGradeKey,
         count: res.count,
         sourceSession,
         session: targetSession,
         examTitle: selectedExam,
         rollMode: 'merit',
-        promotionType: latePromotionType,
+        promotionType: effectivePromoType,
         promotionReason: cleanReason,
         promotionRefNo: cleanRef || undefined,
         promotionApprovedBy: cleanApprover,
@@ -1089,9 +1245,9 @@ export default function StudentPromotionPage() {
         .join(', ');
 
       auditTrailService.addLog({
-        action: 'LATE_SPECIAL_PROMOTION',
+        action: isRepeatSame ? 'SAME_CLASS_READMISSION' : 'LATE_SPECIAL_PROMOTION',
         category: 'Academic',
-        details: `${typeLabel} প্রমোশন: ${currentStep.fromLabelBn} ➔ ${toGrade} (সেশন ${targetSession}): ${res.count} জন (অটো রোল: ${assignedRollsPreview})। কারণ: ${cleanReason}${cleanRef ? ` · আবেদন/স্মারক: ${cleanRef}` : ''} · অনুমোদনকারী: ${cleanApprover}`,
+        details: `${typeLabel}: ${currentStep.fromLabelBn} ➔ ${destGradeLabel} (সেশন ${targetSession}): ${res.count} জন (অটো রোল: ${assignedRollsPreview})। কারণ: ${cleanReason}${cleanRef ? ` · আবেদন/স্মারক: ${cleanRef}` : ''} · অনুমোদনকারী: ${cleanApprover}`,
         performedBy: cleanApprover,
         status: 'Success',
       });
@@ -1103,7 +1259,7 @@ export default function StudentPromotionPage() {
       loadStudents(fromGrade, selectedExam, sourceSession);
       showAlert(
         'success',
-        `${typeLabel}: ${toBanglaDigits(res.count)} জন শিক্ষার্থীকে সফলভাবে ${currentStep.toShortBn} (সেশন ${targetSession})-এ অটো রোল (${assignedRollsPreview}) সহ প্রমোশন দেওয়া হয়েছে!`,
+        `${typeLabel}: ${toBanglaDigits(res.count)} জন শিক্ষার্থীকে সফলভাবে ${lateDestinationLabelBn} (সেশন ${targetSession})-এ অটো রোল (${assignedRollsPreview}) সহ সংরক্ষণ করা হয়েছে!`,
       );
     } else {
       showAlert('error', res.message);
@@ -1196,13 +1352,14 @@ export default function StudentPromotionPage() {
           {/* Contextual Group Selector */}
           {targetGradeKey === '9th' ? (
             <div className="inline-flex items-center gap-1 h-8.5 px-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 shrink-0">
-              <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-300">৯ম:</span>
+              <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-300">৯ম গ্রুপ:</span>
               <select
                 value={targetGroup}
                 onChange={(e) => setTargetGroup(e.target.value)}
                 aria-label="৯ম শ্রেণির টার্গেট বিভাগ"
                 className="bg-transparent text-xs font-extrabold text-emerald-950 dark:text-emerald-200 outline-none cursor-pointer"
               >
+                <option value="সাধারণ">সাধারণ (পরে বিভাগ নির্ধারণ)</option>
                 <option value="বিজ্ঞান">বিজ্ঞান</option>
                 <option value="মানবিক">মানবিক</option>
                 <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
@@ -1216,6 +1373,7 @@ export default function StudentPromotionPage() {
               className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer shrink-0"
             >
               <option value="all">সকল বিভাগ</option>
+              <option value="সাধারণ">সাধারণ (অপেক্ষমাণ)</option>
               <option value="বিজ্ঞান">বিজ্ঞান</option>
               <option value="মানবিক">মানবিক</option>
               <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
@@ -1250,6 +1408,21 @@ export default function StudentPromotionPage() {
 
         {/* Right Quick Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowGroupSplitModal(true)}
+            className="h-8.5 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition"
+            title={`৯ম শ্রেণির (${targetSession}) সাধারণ গ্রুপ থেকে বিজ্ঞান/মানবিক/ব্যবসায় শিক্ষা বিভাগে ভাগ করুন`}
+          >
+            <Layers size={12} />
+            <span className="hidden sm:inline">৯ম বিভাগ বিভাজন</span>
+            {ninthGeneralTargetStudents.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-[#0B5D3B] text-white text-[10px] font-black">
+                {toBanglaDigits(ninthGeneralTargetStudents.length)}
+              </span>
+            )}
+          </button>
+
           <Link
             href="/dashboard/exam/rank-result"
             className="hidden md:inline-flex h-8.5 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold items-center gap-1 whitespace-nowrap hover:bg-emerald-100/70 transition"
@@ -1381,6 +1554,15 @@ export default function StudentPromotionPage() {
                         <AlertTriangle size={10} />
                         টার্গেটে {toBanglaDigits(collision.blockingCount)} জন
                       </span>
+                    ) : collision.deferredSourceSessionCount > 0 ? (
+                      <span
+                        className={`inline-flex items-center gap-0.5 ${
+                          isActive ? 'text-emerald-200' : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        <CheckCircle2 size={10} />
+                        প্রস্তুত ({toBanglaDigits(collision.deferredSourceSessionCount)} স্থগিত)
+                      </span>
                     ) : (
                       <span
                         className={`inline-flex items-center gap-0.5 ${
@@ -1435,6 +1617,18 @@ export default function StudentPromotionPage() {
 
               <button
                 type="button"
+                onClick={() =>
+                  handleDeferRemainingInTargetClass(targetGradeKey, currentStep.toShortBn)
+                }
+                className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-amber-100/60 dark:hover:bg-slate-800 text-amber-900 dark:text-amber-200 border border-amber-400/70 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                title={`${currentStep.toShortBn}-এর অনিশ্চিত/অকৃতকার্যদের ${sourceSession} সেশনে স্থগিত রেখে ${targetSession} প্রমোশন চালু করুন`}
+              >
+                <ShieldCheck size={13} />
+                <span>অবশিষ্টদের {sourceSession}-এ স্থগিত রেখে চালু করুন</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={handleSaveStagedBatch}
                 disabled={counts.selected === 0}
                 className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 disabled:opacity-45 text-[#0B5D3B] dark:text-emerald-300 border border-[#0B5D3B]/40 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
@@ -1443,6 +1637,49 @@ export default function StudentPromotionPage() {
                 <span>খসড়া ব্যাচ ({targetSession}) সেভ করুন</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* ─── DEFERRED UNCERTAIN FAILED STUDENTS SAFE ISOLATION STRIP ─── */}
+        {!activeCollision.hasCollision && activeCollision.deferredSourceSessionCount > 0 && (
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/75 dark:bg-emerald-950/35 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-semibold text-emerald-950 dark:text-emerald-200">
+              <CheckCircle2 size={15} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+              <span>
+                <strong>{currentStep.toShortBn}</strong>-এর মূল প্রমোশন সম্পন্ন — অনিশ্চিত/অকৃতকার্য{' '}
+                <strong>{toBanglaDigits(activeCollision.deferredSourceSessionCount)} জন</strong> শিক্ষার্থী{' '}
+                <span className="font-mono font-bold">{sourceSession}</span> সেশনে আলাদাভাবে সংরক্ষিত আছে (
+                <span className="font-mono font-bold">{targetSession}</span> সেশনের প্রমোশনের সাথে মিশবে না; পরে ভর্তি হলে অটো পরবর্তী রোল পাবে)।
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ─── 9TH GRADE GENERAL -> DEPARTMENT SPLIT CALLOUT ─── */}
+        {(fromGrade === '8th' || fromGrade === '9th') && ninthGeneralTargetStudents.length > 0 && (
+          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/75 dark:bg-indigo-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <Layers size={15} />
+              </div>
+              <div>
+                <p className="font-extrabold text-slate-900 dark:text-white">
+                  ৯ম শ্রেণির ({targetSession}) &lsquo;সাধারণ&rsquo; গ্রুপে{' '}
+                  {toBanglaDigits(ninthGeneralTargetStudents.length)} জন শিক্ষার্থী বিভাগ নির্বাচনের অপেক্ষায় আছে
+                </p>
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                  শিক্ষার্থীরা বিভাগ চূড়ান্ত করলে বিজ্ঞান, মানবিক ও ব্যবসায় শিক্ষা বিভাগে ভাগ করে স্বয়ংক্রিয় ক্রমিক রোল দিন।
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowGroupSplitModal(true)}
+              className="h-8.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0"
+            >
+              <Layers size={13} />
+              <span>৯ম শ্রেণি বিভাগ বিভাজন করুন</span>
+            </button>
           </div>
         )}
 
@@ -1950,12 +2187,11 @@ export default function StudentPromotionPage() {
           )}
         </div>
 
-        {/* ─── DEDICATED LATE / SPECIAL CONSIDERATION & APPLICATION PROMOTION PANEL ─── */}
-        {targetGradeKey !== 'Alumni' &&
-          (lateCandidatePool.length > 0 || targetSessionPromotedStudents.length > 0) && (
+        {/* ─── DEDICATED LATE / ADMISSION-CONTINGENT PROMOTION & SAME-CLASS RE-ADMISSION PANEL ─── */}
+        {(lateCandidatePool.length > 0 || lateScopeMaxSummary.length > 0) && (
             <section
               id="late-promotion-panel"
-              aria-label="বিলম্বিত, বিশেষ বিবেচনা ও আবেদনভিত্তিক প্রমোশন"
+              aria-label="বিলম্বিত, ভর্তি-সাপেক্ষে প্রমোশন ও পুনঃভর্তি"
               className="bg-white dark:bg-slate-900 border border-indigo-200/90 dark:border-indigo-900/70 rounded-2xl shadow-xs overflow-hidden"
             >
               <div className="px-5 py-3.5 bg-indigo-50/65 dark:bg-indigo-950/35 border-b border-indigo-100 dark:border-indigo-900/60 flex flex-wrap items-center justify-between gap-2.5">
@@ -1965,34 +2201,63 @@ export default function StudentPromotionPage() {
                   </div>
                   <div>
                     <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
-                      <span>বিলম্বিত / বিশেষ বিবেচনা ও আবেদনভিত্তিক প্রমোশন (অটো পরবর্তী রোল)</span>
+                      <span>ভর্তি-সাপেক্ষে বিলম্বিত প্রমোশন ও পুনঃভর্তি (অটো পরবর্তী রোল N+১)</span>
                       <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 text-[10.5px] font-black">
-                        ডুপ্লিকেট-মুক্ত N+১ রোল
+                        ভর্তি ফরমের সাথে সিঙ্কড রোল
                       </span>
                     </h3>
                     <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 mt-0.5">
-                      ফলাফল ও মূল প্রমোশনের পরে অপেক্ষামান/অকৃতকার্য শিক্ষার্থীকে বিশেষ বিবেচনা বা আবেদনের ভিত্তিতে{' '}
+                      অকৃতকার্য বা অনিশ্চিত শিক্ষার্থী পরে ভর্তি নিশ্চিত করলে{' '}
                       <strong>
-                        {currentStep.toShortBn} ({targetSession})
+                        {lateDestinationLabelBn} ({targetSession})
                       </strong>
-                      -এ প্রমোশন দিলে সর্বশেষ রোলের পরের রোল স্বয়ংক্রিয়ভাবে বসবে।
+                      -এ প্রমোশনপ্রাপ্ত ও নবভর্তিকৃতদের ঠিক পরের রোল (যেমন ৪১ জনের পর ৪২) স্বয়ংক্রিয়ভাবে বসবে।
                     </p>
                   </div>
                 </div>
 
-                {targetScopeMaxSummary.length > 0 && (
-                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                    {targetScopeMaxSummary.map((item) => (
-                      <span
-                        key={item.scope}
-                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200 font-mono"
+                <div className="flex flex-wrap items-center gap-2">
+                  {targetGradeKey !== 'Alumni' && (
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-[11px] font-extrabold">
+                      <button
+                        type="button"
+                        onClick={() => setLateActionMode('promote_next')}
+                        className={`h-7 px-2.5 rounded-lg cursor-pointer transition ${
+                          effectiveLateActionMode === 'promote_next'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
                       >
-                        {item.label}: সর্বশেষ {toBanglaDigits(String(item.maxRoll).padStart(2, '0'))}{' '}
-                        ➔ পরবর্তী <strong>{toBanglaDigits(item.nextRoll)}</strong>
-                      </span>
-                    ))}
-                  </div>
-                )}
+                        পরবর্তী শ্রেণিতে প্রমোশন ({currentStep.toShortBn})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLateActionMode('repeat_same')}
+                        className={`h-7 px-2.5 rounded-lg cursor-pointer transition ${
+                          effectiveLateActionMode === 'repeat_same'
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        একই শ্রেণিতে পুনঃভর্তি ({currentStep.fromShortBn})
+                      </button>
+                    </div>
+                  )}
+
+                  {lateScopeMaxSummary.length > 0 && (
+                    <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                      {lateScopeMaxSummary.map((item) => (
+                        <span
+                          key={item.scope}
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200 font-mono"
+                        >
+                          {item.label}: সর্বশেষ {toBanglaDigits(String(item.maxRoll).padStart(2, '0'))}{' '}
+                          ➔ পরবর্তী <strong>{toBanglaDigits(item.nextRoll)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {lateCandidatePool.length === 0 ? (
@@ -2095,7 +2360,7 @@ export default function StudentPromotionPage() {
                           <th className="py-2.5 px-3">শিক্ষার্থীর নাম</th>
                           <th className="py-2.5 px-3 text-center">ফলাফল অবস্থা</th>
                           <th className="py-2.5 px-3 text-center">
-                            টার্গেট {targetGradeKey === '9th' || targetGradeKey === '10th' ? 'বিভাগ' : 'শাখা'}
+                            টার্গেট {lateDestinationGradeKey === '9th' || lateDestinationGradeKey === '10th' ? 'বিভাগ' : 'শাখা'}
                           </th>
                           <th className="py-2.5 px-3 text-center">
                             অটো নতুন রোল ({targetSession})
@@ -2108,13 +2373,17 @@ export default function StudentPromotionPage() {
                           const prevR = String(st.roll || '').padStart(2, '0');
                           const nextR = lateRollPreviewMap[st.id];
                           const isTargetUpper =
-                            targetGradeKey === '9th' || targetGradeKey === '10th';
+                            lateDestinationGradeKey === '9th' ||
+                            lateDestinationGradeKey === '10th';
                           const currentTargetSec = String(
                             lateSectionOverrides[st.id] || st.section || 'A',
                           ).toUpperCase();
                           const currentTargetGrp = normalizeGroupForMatch(
                             lateGroupOverrides[st.id] ||
-                              (targetGradeKey === '9th' ? targetGroup : st.group),
+                              (effectiveLateActionMode === 'promote_next' &&
+                              lateDestinationGradeKey === '9th'
+                                ? targetGroup
+                                : st.group),
                           );
 
                           return (
@@ -2175,6 +2444,9 @@ export default function StudentPromotionPage() {
                                     aria-label={`${st.name}-এর টার্গেট বিভাগ`}
                                     className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer"
                                   >
+                                    {lateDestinationGradeKey === '9th' && (
+                                      <option value="সাধারণ">সাধারণ (পরে বিভাগ)</option>
+                                    )}
                                     <option value="বিজ্ঞান">বিজ্ঞান</option>
                                     <option value="মানবিক">মানবিক</option>
                                     <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
@@ -2231,7 +2503,12 @@ export default function StudentPromotionPage() {
                         )}{' '}
                         জন
                       </strong>{' '}
-                      · ধরন: <strong>{PROMOTION_TYPE_LABELS_BN[latePromotionType]}</strong>
+                      · ধরন:{' '}
+                      <strong>
+                        {effectiveLateActionMode === 'repeat_same'
+                          ? `${PROMOTION_TYPE_LABELS_BN.repeat_same_class} (${currentStep.fromShortBn}, ${targetSession})`
+                          : `${PROMOTION_TYPE_LABELS_BN[latePromotionType]} (${currentStep.toShortBn}, ${targetSession})`}
+                      </strong>
                     </p>
 
                     <button
@@ -2243,7 +2520,11 @@ export default function StudentPromotionPage() {
                       className="h-9.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-extrabold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
                     >
                       <FileText size={14} />
-                      <span>বিশেষ প্রমোশন ও অটো রোল নিশ্চিত করুন</span>
+                      <span>
+                        {effectiveLateActionMode === 'repeat_same'
+                          ? 'পুনঃভর্তি ও অটো রোল নিশ্চিত করুন'
+                          : 'বিশেষ প্রমোশন ও অটো রোল নিশ্চিত করুন'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -2474,7 +2755,9 @@ export default function StudentPromotionPage() {
                     id="late-promotion-confirm-title"
                     className="text-sm font-extrabold text-slate-900 dark:text-white"
                   >
-                    {PROMOTION_TYPE_LABELS_BN[latePromotionType]} প্রমোশন নিশ্চিতকরণ
+                    {effectiveLateActionMode === 'repeat_same'
+                      ? `${currentStep.fromShortBn} শ্রেণিতে পুনঃভর্তি নিশ্চিতকরণ`
+                      : `${PROMOTION_TYPE_LABELS_BN[latePromotionType]} প্রমোশন নিশ্চিতকরণ`}
                   </h3>
                   <p className="text-[11px] text-slate-500">
                     আগের মেধাক্রম রোল অপরিবর্তিত রেখে তালিকার শেষে নতুন অটো রোল বরাদ্দ হবে
@@ -2496,13 +2779,16 @@ export default function StudentPromotionPage() {
                 <div>
                   <span className="text-[11px] text-slate-500 block">শ্রেণি ও সেশন</span>
                   <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block">
-                    {currentStep.fromShortBn} ({sourceSession}) ➔ {currentStep.toShortBn} ({targetSession})
+                    {currentStep.fromShortBn} ({sourceSession}) ➔ {lateDestinationLabelBn} ({targetSession})
                   </span>
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">ধরন ও অনুমোদনকারী</span>
                   <span className="font-extrabold text-indigo-700 dark:text-indigo-300 mt-0.5 block">
-                    {PROMOTION_TYPE_LABELS_BN[latePromotionType]} · {lateApprovedBy || 'প্রধান শিক্ষক'}
+                    {effectiveLateActionMode === 'repeat_same'
+                      ? PROMOTION_TYPE_LABELS_BN.repeat_same_class
+                      : PROMOTION_TYPE_LABELS_BN[latePromotionType]}{' '}
+                    · {lateApprovedBy || 'প্রধান শিক্ষক'}
                   </span>
                 </div>
                 <div className="col-span-2">
@@ -2573,6 +2859,19 @@ export default function StudentPromotionPage() {
         sourceSession={sourceSession}
         examTitle={selectedExam}
         promotedStudents={targetSessionPromotedStudents}
+      />
+
+      {/* ─── 9TH GRADE DEPARTMENT SPLIT MODAL ─── */}
+      <NinthGradeGroupSplitModal
+        isOpen={showGroupSplitModal}
+        onClose={() => setShowGroupSplitModal(false)}
+        targetSession={targetSession}
+        allStudents={allStudentsSnapshot}
+        onCompleted={(msg) => {
+          loadLogsAndStaged();
+          loadStudents(fromGrade, selectedExam, sourceSession);
+          showAlert('success', msg);
+        }}
       />
     </div>
   );
