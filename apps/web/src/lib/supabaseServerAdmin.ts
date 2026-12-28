@@ -1025,6 +1025,41 @@ export async function commitBatchAdmin(
       const slice = allRows.slice(i, i + chunkSize);
       const { error } = await client.from(table).upsert(slice, { onConflict: 'id' });
       if (error) {
+        const isStudentUidConflict =
+          table === 'students' &&
+          (error.code === '23505' ||
+            String(error.message || '').includes('idx_students_student_uid_unique') ||
+            String(error.message || '').includes('student_uid'));
+        if (isStudentUidConflict) {
+          // Retry preserving existing DB student_uid so a single UID collision never blocks a whole class promotion
+          const safeSlice = slice.map((r) => {
+            const existingRow = existingDocsByTable.get('students')?.get(String(r.id));
+            const copy = { ...r };
+            const inner =
+              copy.data && typeof copy.data === 'object' && !Array.isArray(copy.data)
+                ? { ...(copy.data as Record<string, unknown>) }
+                : {};
+            if (existingRow?.studentUid) {
+              copy.student_uid = String(existingRow.studentUid).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+              inner.studentUid = existingRow.studentUid;
+            } else {
+              delete copy.student_uid;
+              delete inner.studentUid;
+            }
+            copy.data = inner;
+            return copy;
+          });
+          const retryRes = await client.from(table).upsert(safeSlice, { onConflict: 'id' });
+          if (!retryRes.error) {
+            committed += safeSlice.length;
+            continue;
+          }
+          return {
+            ok: false,
+            committed,
+            error: `Supabase batch upsert failed on ${table} (retry): ${retryRes.error.message}`,
+          };
+        }
         return {
           ok: false,
           committed,

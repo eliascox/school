@@ -30,6 +30,8 @@ import { settingsService } from '@/services/settingsService';
 import { classSectionService } from '@/services/classSectionService';
 import { auditTrailService } from '@/services/auditTrailService';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
+import { promotionSyncService } from '@/services/promotionSyncService';
+import { detectDesyncedPromotionLogs } from '@/lib/promotionUtils';
 import {
   ACADEMIC_SESSIONS_STORAGE_KEY,
   AcademicSession,
@@ -200,6 +202,11 @@ export default function SessionManagementPage() {
     }
     return map;
   }, [sessions, allStudents]);
+
+  const desyncedPromoLogsCount = useMemo(() => {
+    if (!mounted) return 0;
+    return detectDesyncedPromotionLogs(promotionSyncService.getHistory(), allStudents).length;
+  }, [mounted, allStudents]);
 
   const activeSessionStudentCount = sessionStudentCounts.get(activeSession.id) ?? 0;
 
@@ -795,6 +802,28 @@ export default function SessionManagementPage() {
             </div>
           </div>
         </section>
+
+        {/* ─── DESYNCED PROMOTION ALERT (when 2027 shows 0 students despite promotion logs) ─── */}
+        {desyncedPromoLogsCount > 0 && (
+          <div
+            role="alert"
+            className="print:hidden rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/45 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle size={17} className="text-amber-600 shrink-0 mt-0.5" />
+              <div className="text-xs font-semibold text-amber-950 dark:text-amber-100 leading-relaxed">
+                <strong>অসমাপ্ত প্রমোশন শনাক্ত হয়েছে:</strong> {toBanglaDigits(desyncedPromoLogsCount)}টি প্রমোশন লগের শিক্ষার্থীরা এখনো ২০২৬ সেশনে আটকে থাকায় ২০২৭ সেশনে শিক্ষার্থী সংখ্যা কম বা ০ দেখাচ্ছে। প্রমোশন পেজে গিয়ে ১ ক্লিকে লগ আনলক করে পুনরায় সিঙ্ক করুন।
+              </div>
+            </div>
+            <Link
+              href="/dashboard/academic/promotion"
+              className="h-9 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition"
+            >
+              <span>প্রমোশন পেজে সিঙ্ক করুন</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+        )}
 
         {/* ─── UNIFIED EXECUTIVE SESSION TABLE (DESKTOP) & CARDS (MOBILE) ─── */}
         <div className="print:hidden">

@@ -852,9 +852,22 @@ export const studentService = {
     rollOverrides?: Record<string, string>,
     extraOverrides?: Record<string, { section?: string; group?: string }>,
     promotionMeta?: PromotionMetadataInput,
-  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+    options?: { skipAutoCloudSync?: boolean },
+  ): {
+    success: boolean;
+    message: string;
+    count: number;
+    rollbackSnapshots: PromotionRollbackSnapshot[];
+    changedStudents: Student[];
+  } => {
     if (typeof window === 'undefined') {
-      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+      return {
+        success: false,
+        message: 'Browser environment missing',
+        count: 0,
+        rollbackSnapshots: [],
+        changedStudents: [],
+      };
     }
 
     const all = studentService.getAllStudents();
@@ -943,9 +956,10 @@ export const studentService = {
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    if (changedStudents.length > 0) {
+    if (changedStudents.length > 0 && !options?.skipAutoCloudSync) {
       import('./firebaseSyncService').then(({ firebaseSyncService }) => {
         firebaseSyncService.syncStudentsBatchToCloud(changedStudents).catch(() => {});
+        firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
       }).catch(() => {});
     }
 
@@ -954,6 +968,7 @@ export const studentService = {
       message: `${updatedCount} জন শিক্ষার্থীকে সফলভাবে ${targetGrade} (সেশন ${targetSession}) এ প্রমোশন দেওয়া হয়েছে!`,
       count: updatedCount,
       rollbackSnapshots,
+      changedStudents,
     };
   },
 
@@ -964,9 +979,22 @@ export const studentService = {
     rollOverrides?: Record<string, string>,
     promotionMeta?: PromotionMetadataInput,
     extraOverrides?: Record<string, { section?: string; group?: string }>,
-  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+    options?: { skipAutoCloudSync?: boolean },
+  ): {
+    success: boolean;
+    message: string;
+    count: number;
+    rollbackSnapshots: PromotionRollbackSnapshot[];
+    changedStudents: Student[];
+  } => {
     if (typeof window === 'undefined') {
-      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+      return {
+        success: false,
+        message: 'Browser environment missing',
+        count: 0,
+        rollbackSnapshots: [],
+        changedStudents: [],
+      };
     }
     const all = studentService.getAllStudents();
     let updatedCount = 0;
@@ -1048,9 +1076,10 @@ export const studentService = {
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    if (changedStudents.length > 0) {
+    if (changedStudents.length > 0 && !options?.skipAutoCloudSync) {
       import('./firebaseSyncService').then(({ firebaseSyncService }) => {
         firebaseSyncService.syncStudentsBatchToCloud(changedStudents).catch(() => {});
+        firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
       }).catch(() => {});
     }
 
@@ -1059,6 +1088,7 @@ export const studentService = {
       message: `${updatedCount} জন শিক্ষার্থীকে একই শ্রেণিতে (সেশন ${targetSession}) সফলভাবে পুনঃভর্তি ও রোল বরাদ্দ করা হয়েছে!`,
       count: updatedCount,
       rollbackSnapshots,
+      changedStudents,
     };
   },
 
@@ -1073,13 +1103,31 @@ export const studentService = {
     }>,
     session: string = '২০২৭',
     promotionMeta?: PromotionMetadataInput,
-  ): { success: boolean; message: string; count: number; rollbackSnapshots: PromotionRollbackSnapshot[] } => {
+  ): {
+    success: boolean;
+    message: string;
+    count: number;
+    rollbackSnapshots: PromotionRollbackSnapshot[];
+    changedStudents: Student[];
+  } => {
     if (typeof window === 'undefined') {
-      return { success: false, message: 'Browser environment missing', count: 0, rollbackSnapshots: [] };
+      return {
+        success: false,
+        message: 'Browser environment missing',
+        count: 0,
+        rollbackSnapshots: [],
+        changedStudents: [],
+      };
     }
     const entryMap = new Map(entries.map((e) => [e.studentId, e]));
     if (entryMap.size === 0) {
-      return { success: false, message: 'বিভাগ বিভাজনের জন্য কোনো শিক্ষার্থী নির্বাচন করা হয়নি।', count: 0, rollbackSnapshots: [] };
+      return {
+        success: false,
+        message: 'বিভাগ বিভাজনের জন্য কোনো শিক্ষার্থী নির্বাচন করা হয়নি।',
+        count: 0,
+        rollbackSnapshots: [],
+        changedStudents: [],
+      };
     }
 
     const all = studentService.getAllStudents();
@@ -1155,6 +1203,7 @@ export const studentService = {
       message: `${updatedCount} জন ৯ম শ্রেণির শিক্ষার্থীর বিভাগ ও ক্রমিক রোল সফলভাবে নির্ধারণ করা হয়েছে!`,
       count: updatedCount,
       rollbackSnapshots,
+      changedStudents,
     };
   },
 

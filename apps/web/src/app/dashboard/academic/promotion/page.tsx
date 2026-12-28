@@ -53,6 +53,7 @@ import {
   findMaxRollInTargetScope,
   detectDuplicateRollsInScope,
   detectTargetClassCollision,
+  detectDesyncedPromotionLogs,
   buildSafeStagedBatch,
   filterPromotionStudents,
   normalizeGroupForMatch,
@@ -120,6 +121,7 @@ export default function StudentPromotionPage() {
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [showPrintListModal, setShowPrintListModal] = useState<boolean>(false);
   const [showGroupSplitModal, setShowGroupSplitModal] = useState<boolean>(false);
+  const [isSyncingPromotion, setIsSyncingPromotion] = useState<boolean>(false);
   const [deferredGradesMap, setDeferredGradesMap] = useState<Record<string, boolean>>({});
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
@@ -159,6 +161,10 @@ export default function StudentPromotionPage() {
       );
 
       const promotionHistory = promotionSyncService.getHistory().filter((l) => !l.rolledBackAt);
+      const desyncedForGrade = detectDesyncedPromotionLogs(promotionHistory, allStudents);
+      const stuckIdsForGrade = new Set(
+        desyncedForGrade.flatMap((d) => d.stuckStudentIds),
+      );
 
       const gradeBnShort = GRADE_SHORT_BN[grade];
       const isUpper = grade === '9th' || grade === '10th';
@@ -196,12 +202,15 @@ export default function StudentPromotionPage() {
         const cleanRoll = String(st.roll || String(idx + 1).padStart(2, '0')).trim();
         const scopeKey = getScopeKeyForStudent(grade, sec, grp);
 
-        const alreadyPromoted = promotionHistory.some(
-          (log) =>
-            log.promotedIds &&
-            log.promotedIds.includes(st.id) &&
-            log.fromGradeKey === grade,
-        );
+        // Only mark a student as alreadyPromoted if they are NOT stuck back in sourceSession/fromGrade!
+        const alreadyPromoted =
+          !stuckIdsForGrade.has(st.id) &&
+          promotionHistory.some(
+            (log) =>
+              log.promotedIds &&
+              log.promotedIds.includes(st.id) &&
+              log.fromGradeKey === grade,
+          );
 
         const studentProfile = {
           id: st.id,
@@ -578,6 +587,55 @@ export default function StudentPromotionPage() {
     ).length;
   }, [allStudentsSnapshot, targetSession]);
 
+  // Detect any active promotion logs whose students are STILL stuck in 2026 (cloud race / old failed sync)
+  const desyncedPromotionLogs = useMemo(
+    () => detectDesyncedPromotionLogs(promotionLogs, allStudentsSnapshot),
+    [promotionLogs, allStudentsSnapshot],
+  );
+
+  const handleUnlockDesyncedLogs = () => {
+    if (desyncedPromotionLogs.length === 0) return;
+    for (const d of desyncedPromotionLogs) {
+      promotionSyncService.markHistoryLogRolledBack(d.logId);
+    }
+    loadLogsAndStaged();
+    loadStudents(fromGrade, selectedExam, sourceSession);
+    showAlert(
+      'info',
+      `${toBanglaDigits(desyncedPromotionLogs.length)}টি অসমাপ্ত প্রমোশন লগ আনলক করা হয়েছে! এখন শিক্ষার্থী নির্বাচন করে পুনরায় ${targetSession} সেশনে প্রমোশন দিন।`,
+    );
+  };
+
+  const handleForcePushTargetSessionToCloud = async () => {
+    const tgtYear = normalizePromotionSessionYear(targetSession);
+    const targetStudents = allStudentsSnapshot.filter(
+      (st) => normalizePromotionSessionYear(st.session) === tgtYear,
+    );
+    if (targetStudents.length === 0) {
+      showAlert('error', `${targetSession} সেশনে এখনো কোনো শিক্ষার্থী নেই।`);
+      return;
+    }
+    setIsSyncingPromotion(true);
+    try {
+      const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+      const syncRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(targetStudents);
+      await firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
+      if (syncRes.ok) {
+        showAlert(
+          'success',
+          `${targetSession} সেশনের ${toBanglaDigits(targetStudents.length)} জন শিক্ষার্থী সফলভাবে ক্লাউডে সংরক্ষণ ও সিঙ্ক হয়েছে!`,
+        );
+      } else {
+        showAlert(
+          'error',
+          `ক্লাউড সিঙ্ক ব্যর্থ হয়েছে: ${syncRes.error || 'পুনরায় চেষ্টা করুন।'}`,
+        );
+      }
+    } finally {
+      setIsSyncingPromotion(false);
+    }
+  };
+
   // 9th grade students in targetSession currently in temporary 'সাধারণ' group awaiting department split
   const ninthGeneralTargetStudents = useMemo(() => {
     const tgtYear = normalizePromotionSessionYear(targetSession);
@@ -914,7 +972,7 @@ export default function StudentPromotionPage() {
     );
   };
 
-  const handleApplyStagedBatch = (batch: StagedPromotionBatch) => {
+  const handleApplyStagedBatch = async (batch: StagedPromotionBatch) => {
     const ids = batch.entries.map((e) => e.studentId);
     if (ids.length === 0) return;
 
@@ -973,9 +1031,25 @@ export default function StudentPromotionPage() {
       rollOverrides,
       extraOverrides,
       { promotionType: 'regular' },
+      { skipAutoCloudSync: true },
     );
 
     if (res.success) {
+      setIsSyncingPromotion(true);
+      let cloudSyncError: string | undefined;
+      try {
+        const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+        const cloudRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(
+          res.changedStudents,
+        );
+        await firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
+        if (!cloudRes.ok) cloudSyncError = cloudRes.error || 'ক্লাউডে সেভ হয়নি';
+      } catch (err: any) {
+        cloudSyncError = err?.message || 'ক্লাউডে সেভ হয়নি';
+      } finally {
+        setIsSyncingPromotion(false);
+      }
+
       promotionSyncService.removeStagedBatch(batch.id);
       promotionSyncService.appendHistoryLog({
         id: `LOG-${Date.now()}`,
@@ -1000,12 +1074,19 @@ export default function StudentPromotionPage() {
         category: 'Academic',
         details: `সংরক্ষিত খসড়া ব্যাচ কার্যকর: ${getPromotionStep(batch.fromGrade).fromLabelBn} ➔ ${batch.toGrade} (${batch.targetSession}): ${res.count} জন।`,
         performedBy: 'অ্যাডমিন',
-        status: 'Success',
+        status: cloudSyncError ? 'Warning' : 'Success',
       });
 
       loadLogsAndStaged();
       loadStudents(fromGrade, selectedExam, sourceSession);
-      showAlert('success', res.message);
+      if (cloudSyncError) {
+        showAlert(
+          'error',
+          `লোকাল ডিভাইসে ${toBanglaDigits(res.count)} জন ${batch.targetSession} সেশনে গেছে, কিন্তু ক্লাউডে সেভ হয়নি: ${cloudSyncError} — উপরের 'ক্লাউডে সিঙ্ক করুন' বাটনে চাপুন।`,
+        );
+      } else {
+        showAlert('success', `${res.message} (ক্লাউডে স্থায়ীভাবে সংরক্ষিত ✓)`);
+      }
     }
   };
 
@@ -1017,7 +1098,7 @@ export default function StudentPromotionPage() {
     setShowConfirmModal(true);
   };
 
-  const handleConfirmExecutePromotion = () => {
+  const handleConfirmExecutePromotion = async () => {
     const selectedIds = selectedPromotableStudents.map((s) => s.id);
     if (selectedIds.length === 0) {
       setShowConfirmModal(false);
@@ -1063,11 +1144,27 @@ export default function StudentPromotionPage() {
       rollOverrides,
       undefined,
       { promotionType: 'regular' },
+      { skipAutoCloudSync: true },
     );
 
     setShowConfirmModal(false);
 
     if (res.success) {
+      setIsSyncingPromotion(true);
+      let cloudSyncError: string | undefined;
+      try {
+        const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+        const cloudRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(
+          res.changedStudents,
+        );
+        await firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
+        if (!cloudRes.ok) cloudSyncError = cloudRes.error || 'ক্লাউডে সেভ হয়নি';
+      } catch (err: any) {
+        cloudSyncError = err?.message || 'ক্লাউডে সেভ হয়নি';
+      } finally {
+        setIsSyncingPromotion(false);
+      }
+
       let archivedCount = 0;
       if (targetGradeKey === 'Alumni' && graduatingStudents.length > 0) {
         archivedCount = alumniService.archiveGraduatingStudents(
@@ -1103,18 +1200,25 @@ export default function StudentPromotionPage() {
         category: 'Academic',
         details: `${currentStep.fromLabelBn} ➔ ${toGrade} (সেশন ${targetSession}): ${res.count} জন শিক্ষার্থী প্রমোশন সম্পন্ন (${rollMode === 'merit' ? 'মেধাক্রম রোল সিঙ্কড' : 'পূর্বের রোল বহাল'})।`,
         performedBy: 'অ্যাডমিন',
-        status: 'Success',
+        status: cloudSyncError ? 'Warning' : 'Success',
       });
 
       loadLogsAndStaged();
       loadStudents(fromGrade, selectedExam, sourceSession);
       setLateSelectedIds([]);
-      showAlert(
-        'success',
-        archivedCount > 0
-          ? `${res.message} (${toBanglaDigits(archivedCount)} জন অ্যালুমনাই পোর্টালে সংরক্ষিত হয়েছে)`
-          : res.message,
-      );
+      if (cloudSyncError) {
+        showAlert(
+          'error',
+          `লোকাল ডিভাইসে ${toBanglaDigits(res.count)} জন ${targetSession} সেশনে প্রমোশন হয়েছে, কিন্তু ক্লাউডে সেভ হয়নি: ${cloudSyncError} — অনুগ্রহ করে 'ক্লাউডে সিঙ্ক করুন' বাটনে চাপুন।`,
+        );
+      } else {
+        showAlert(
+          'success',
+          archivedCount > 0
+            ? `${res.message} (${toBanglaDigits(archivedCount)} জন অ্যালুমনাই পোর্টালে সংরক্ষিত ও ক্লাউডে সেভ ✓)`
+            : `${res.message} (ক্লাউডে স্থায়ীভাবে সংরক্ষিত ✓)`,
+        );
+      }
     } else {
       showAlert('error', res.message);
     }
@@ -1143,7 +1247,7 @@ export default function StudentPromotionPage() {
     setShowLateConfirmModal(true);
   };
 
-  const handleConfirmExecuteLatePromotion = () => {
+  const handleConfirmExecuteLatePromotion = async () => {
     const validSelected = lateCandidatePool.filter((s) => lateSelectedSet.has(s.id));
     const ids = validSelected.map((s) => s.id);
     if (ids.length === 0) {
@@ -1210,6 +1314,7 @@ export default function StudentPromotionPage() {
             promotionApprovedBy: cleanApprover,
           },
           extraOverrides,
+          { skipAutoCloudSync: true },
         )
       : studentService.promoteStudents(
           ids,
@@ -1224,11 +1329,27 @@ export default function StudentPromotionPage() {
             promotionRefNo: cleanRef || undefined,
             promotionApprovedBy: cleanApprover,
           },
+          { skipAutoCloudSync: true },
         );
 
     setShowLateConfirmModal(false);
 
     if (res.success) {
+      setIsSyncingPromotion(true);
+      let cloudSyncError: string | undefined;
+      try {
+        const { firebaseSyncService } = await import('@/services/firebaseSyncService');
+        const cloudRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(
+          res.changedStudents,
+        );
+        await firebaseSyncService.syncAcademicSessionsToCloud?.().catch(() => {});
+        if (!cloudRes.ok) cloudSyncError = cloudRes.error || 'ক্লাউডে সেভ হয়নি';
+      } catch (err: any) {
+        cloudSyncError = err?.message || 'ক্লাউডে সেভ হয়নি';
+      } finally {
+        setIsSyncingPromotion(false);
+      }
+
       promotionSyncService.appendHistoryLog({
         id: `LOG-LATE-${Date.now()}`,
         timestamp: new Date().toLocaleString('bn-BD'),
@@ -1258,7 +1379,7 @@ export default function StudentPromotionPage() {
         category: 'Academic',
         details: `${typeLabel}: ${currentStep.fromLabelBn} ➔ ${destGradeLabel} (সেশন ${targetSession}): ${res.count} জন (অটো রোল: ${assignedRollsPreview})। কারণ: ${cleanReason}${cleanRef ? ` · আবেদন/স্মারক: ${cleanRef}` : ''} · অনুমোদনকারী: ${cleanApprover}`,
         performedBy: cleanApprover,
-        status: 'Success',
+        status: cloudSyncError ? 'Warning' : 'Success',
       });
 
       setLateSelectedIds([]);
@@ -1266,10 +1387,17 @@ export default function StudentPromotionPage() {
       setLateRefNo('');
       loadLogsAndStaged();
       loadStudents(fromGrade, selectedExam, sourceSession);
-      showAlert(
-        'success',
-        `${typeLabel}: ${toBanglaDigits(res.count)} জন শিক্ষার্থীকে সফলভাবে ${lateDestinationLabelBn} (সেশন ${targetSession})-এ অটো রোল (${assignedRollsPreview}) সহ সংরক্ষণ করা হয়েছে!`,
-      );
+      if (cloudSyncError) {
+        showAlert(
+          'error',
+          `লোকাল ডিভাইসে সংরক্ষিত হয়েছে, কিন্তু ক্লাউডে সেভ হয়নি: ${cloudSyncError}`,
+        );
+      } else {
+        showAlert(
+          'success',
+          `${typeLabel}: ${toBanglaDigits(res.count)} জন শিক্ষার্থীকে সফলভাবে ${lateDestinationLabelBn} (সেশন ${targetSession})-এ অটো রোল (${assignedRollsPreview}) সহ সংরক্ষণ ও ক্লাউডে সিঙ্ক করা হয়েছে ✓!`,
+        );
+      }
     } else {
       showAlert('error', res.message);
     }
@@ -1517,6 +1645,53 @@ export default function StudentPromotionPage() {
             >
               <X size={14} />
             </button>
+          </div>
+        )}
+
+        {/* ─── DESYNCED PROMOTION LOG REPAIR BANNER (Unlocks students stuck in 2026!) ─── */}
+        {desyncedPromotionLogs.length > 0 && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50/95 dark:bg-rose-950/50 p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                <AlertCircle size={16} />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="text-xs sm:text-[13px] font-black text-rose-950 dark:text-rose-100">
+                  অসমাপ্ত প্রমোশন শনাক্ত হয়েছে: {toBanglaDigits(desyncedPromotionLogs.length)}টি প্রমোশন লগের{' '}
+                  {toBanglaDigits(
+                    desyncedPromotionLogs.reduce((sum, l) => sum + l.stuckStudentIds.length, 0),
+                  )}{' '}
+                  জন শিক্ষার্থী এখনো {sourceSession} সেশনে রয়ে গেছে!
+                </h4>
+                <p className="text-[11.5px] font-semibold text-rose-900 dark:text-rose-200 leading-relaxed">
+                  আগের প্রমোশনের সময় ক্লাউড সিঙ্ক অসম্পূর্ণ থাকায় লগ সংরক্ষিত হলেও শিক্ষার্থীর তথ্য {targetSession} সেশনে যায়নি। নিচের বাটনে ক্লিক করে পুরোনো অসমাপ্ত লগ আনলক করুন এবং পুনরায় প্রমোশন নিশ্চিত করুন — সাথে সাথে ক্লাউডে {targetSession} সেশনে স্থায়ীভাবে সেভ হবে।
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleUnlockDesyncedLogs}
+                className="h-9 px-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+              >
+                <RotateCcw size={13} />
+                <span>অসমাপ্ত লগ আনলক করে পুনরায় প্রমোশন দিন</span>
+              </button>
+              {totalAllGradesInTargetSession > 0 && (
+                <button
+                  type="button"
+                  disabled={isSyncingPromotion}
+                  onClick={handleForcePushTargetSessionToCloud}
+                  className="h-9 px-3.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-emerald-50 text-[#0B5D3B] dark:text-emerald-300 border border-[#0B5D3B]/40 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap disabled:opacity-50"
+                >
+                  <ShieldCheck size={13} />
+                  <span>{isSyncingPromotion ? 'সিঙ্ক হচ্ছে...' : `ক্লাউডে ${targetSession} সিঙ্ক করুন`}</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 

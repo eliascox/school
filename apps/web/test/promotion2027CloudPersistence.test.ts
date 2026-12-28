@@ -30,6 +30,7 @@ import {
   countStudentsForSession,
   DEFAULT_ACADEMIC_SESSIONS,
 } from '@/lib/academicSessionUtils';
+import { detectDesyncedPromotionLogs } from '@/lib/promotionUtils';
 
 describe('2027 promotion session persistence & cloud realtime race protection', () => {
   beforeEach(() => {
@@ -172,5 +173,50 @@ describe('2027 promotion session persistence & cloud realtime race protection', 
     expect(survivor.session).toBe('২০২৭');
     expect(survivor.grade).toBe('7th');
     expect(survivor.roll).toBe('02');
+  });
+
+  it('detects desynced active promotion logs whose students are still stuck in 2026 instead of 2027', () => {
+    const logs = [
+      {
+        id: 'LOG-STUCK-6',
+        fromGradeKey: '6th',
+        toGradeKey: '7th',
+        fromGrade: '৬ষ্ঠ',
+        toGrade: '৭ম শ্রেণি (7th)',
+        session: '২০২৭',
+        sourceSession: '২০২৬',
+        promotedIds: ['s1', 's2'],
+      },
+      {
+        id: 'LOG-GOOD-7',
+        fromGradeKey: '7th',
+        toGradeKey: '8th',
+        fromGrade: '৭ম',
+        toGrade: '৮ম শ্রেণি (8th)',
+        session: '২০২৭',
+        sourceSession: '২০২৬',
+        promotedIds: ['s3'],
+      },
+      {
+        id: 'LOG-ROLLEDBACK',
+        fromGradeKey: '8th',
+        toGradeKey: '9th',
+        session: '২০২৭',
+        promotedIds: ['s4'],
+        rolledBackAt: '28/12/2026',
+      },
+    ];
+
+    const students = [
+      { id: 's1', grade: '6th', session: '২০২৬', roll: '01' },
+      { id: 's2', grade: '7th', session: '২০২৭', roll: '01' },
+      { id: 's3', grade: '8th', session: '২০২৭', roll: '01' },
+      { id: 's4', grade: '8th', session: '২০২৬', roll: '01' },
+    ];
+
+    const desynced = detectDesyncedPromotionLogs(logs, students);
+    expect(desynced).toHaveLength(1);
+    expect(desynced[0].logId).toBe('LOG-STUCK-6');
+    expect(desynced[0].stuckStudentIds).toEqual(['s1']);
   });
 });

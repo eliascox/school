@@ -910,6 +910,66 @@ class SupabaseSyncService {
     return token;
   }
 
+  private async mutateViaServerApiDetailed(
+    payload: {
+      action: 'set' | 'patch' | 'delete' | 'batch_set' | 'batch_delete';
+      collection: string;
+      docId?: string;
+      data?: Record<string, any>;
+      items?: Array<{ docId: string; data: Record<string, any> }>;
+      docIds?: string[];
+      replace?: boolean;
+    },
+    timeoutMs: number = 15000
+  ): Promise<{ ok: boolean; error?: string; status?: number }> {
+    if (typeof window === 'undefined' || typeof fetch !== 'function') {
+      return { ok: false, error: 'Browser environment unavailable' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, error: 'ডিভাইস অফলাইনে আছে।' };
+    }
+    try {
+      const apiUrl = buildApiUrl('/api/workspace/mutate', {
+        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+      });
+      if (!canSendAuthTokenToUrl(apiUrl)) {
+        return { ok: false, error: 'অননুমোদিত API ঠিকানা।' };
+      }
+      const token = await this.ensureAuthToken();
+      if (!token) {
+        return { ok: false, error: 'ক্লাউড লগইন সেশন পাওয়া যায়নি। পুনরায় লগইন করুন।' };
+      }
+      const res = await withTimeout(
+        fetch(apiUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        }),
+        timeoutMs
+      );
+      const data = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.success) {
+        return {
+          ok: false,
+          status: res.status,
+          error: data?.error || `সার্ভার এরর (HTTP ${res.status})`,
+        };
+      }
+      return { ok: true, status: res.status };
+    } catch (err: any) {
+      return {
+        ok: false,
+        error: err?.message || 'নেটওয়ার্ক টাইমআউট। পুনরায় চেষ্টা করুন।',
+      };
+    }
+  }
+
   private async mutateViaServerApi(
     payload: {
       action: 'set' | 'patch' | 'delete' | 'batch_set' | 'batch_delete';
@@ -922,32 +982,7 @@ class SupabaseSyncService {
     },
     timeoutMs: number = 12000
   ): Promise<boolean> {
-    if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
-    try {
-      const apiUrl = buildApiUrl('/api/workspace/mutate', {
-        settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
-      });
-      if (!canSendAuthTokenToUrl(apiUrl)) return false;
-      const token = await this.ensureAuthToken();
-      if (!token) return false;
-      const res = await withTimeout(
-        fetch(apiUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        }),
-        timeoutMs
-      );
-      if (!res.ok) return false;
-      const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
-      return Boolean(data?.success);
-    } catch {
-      return false;
-    }
+    return (await this.mutateViaServerApiDetailed(payload, timeoutMs)).ok;
   }
 
   private async uploadCollectionDocs(
@@ -960,17 +995,17 @@ class SupabaseSyncService {
     let uploaded = 0;
     for (let i = 0; i < entries.length; i += chunkSize) {
       const slice = entries.slice(i, i + chunkSize);
-      const ok = await this.mutateViaServerApi(
+      const res = await this.mutateViaServerApiDetailed(
         {
           action: 'batch_set',
           collection: collectionName,
           replace,
           items: slice,
         },
-        15000
+        20000
       );
-      if (!ok) {
-        throw new Error(`Supabase batch upload failed for ${collectionName}`);
+      if (!res.ok) {
+        throw new Error(res.error || `Supabase batch upload failed for ${collectionName}`);
       }
       uploaded += slice.length;
     }
@@ -2017,14 +2052,16 @@ class SupabaseSyncService {
     }
   }
 
-  public async syncStudentsBatchToCloud(students: Student[]): Promise<boolean> {
+  public async syncStudentsBatchToCloudDetailed(
+    students: Student[],
+  ): Promise<{ ok: boolean; error?: string }> {
     const list = (students || []).filter((st) => st && st.id);
-    if (list.length === 0) return true;
+    if (list.length === 0) return { ok: true };
     const ids = list.map((st) => String(st.id));
     this.markStudentsPendingCloudSync(ids);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       enqueuePendingCloudDomain('students');
-      return false;
+      return { ok: false, error: 'ডিভাইস অফলাইনে আছে।' };
     }
     this.inFlightStudentMutations++;
     try {
@@ -2039,13 +2076,32 @@ class SupabaseSyncService {
       this.clearStudentsPendingCloudSync(ids);
       clearPendingCloudDomain('students');
       this.schedulePublicLandingSnapshotSync();
-      return true;
-    } catch {
+      return { ok: true };
+    } catch (err: any) {
       enqueuePendingCloudDomain('students');
-      return false;
+      return { ok: false, error: err?.message || 'ক্লাউডে সংরক্ষণ ব্যর্থ হয়েছে।' };
     } finally {
       this.inFlightStudentMutations = Math.max(0, this.inFlightStudentMutations - 1);
     }
+  }
+
+  public async syncStudentsBatchToCloud(students: Student[]): Promise<boolean> {
+    return (await this.syncStudentsBatchToCloudDetailed(students)).ok;
+  }
+
+  public async syncAcademicSessionsToCloud(): Promise<boolean> {
+    const sessions = this.readLocalJson<any[]>('sms_academic_sessions', []);
+    if (!Array.isArray(sessions) || sessions.length === 0) return true;
+    const active = sessions.find((s) => s?.isCurrent) || sessions[0];
+    return this.mutateViaServerApi({
+      action: 'patch',
+      collection: 'academic_data',
+      docId: 'session_setup',
+      data: {
+        sessions: sessions.slice(0, 100),
+        ...(active ? { activeSession: active, activeSessionId: String(active.id || '') } : {}),
+      },
+    });
   }
 
   public async deleteStudent(studentId: string): Promise<boolean> {

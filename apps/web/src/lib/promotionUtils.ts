@@ -991,6 +991,87 @@ export function computeMeritSyncedRollMap(
   return result;
 }
 
+export interface DesyncedPromotionLog {
+  logId: string;
+  fromGrade: string;
+  fromGradeKey?: string;
+  toGrade: string;
+  toGradeKey?: string;
+  targetSession: string;
+  sourceSession?: string;
+  stuckStudentIds: string[];
+  totalPromotedIds: number;
+}
+
+/**
+ * Finds active (non-rolled-back) promotion logs whose `promotedIds` exist in `allStudents`
+ * yet have NOT actually moved into the log's target `session` (e.g. '২০২৭') or target grade.
+ * Prevents students from getting permanently locked as `alreadyPromoted` while showing 0 in 2027!
+ */
+export function detectDesyncedPromotionLogs(
+  logs: Array<{
+    id: string;
+    fromGrade?: string;
+    fromGradeKey?: string;
+    toGrade?: string;
+    toGradeKey?: string;
+    session?: string;
+    sourceSession?: string;
+    promotedIds?: string[];
+    rolledBackAt?: string;
+  }>,
+  allStudents: Array<{ id?: string; grade?: string; gradeBn?: string; session?: string }>,
+): DesyncedPromotionLog[] {
+  const byId = new Map<string, { grade?: string; gradeBn?: string; session?: string }>();
+  for (const st of allStudents) {
+    if (st.id) byId.set(String(st.id), st);
+  }
+
+  const results: DesyncedPromotionLog[] = [];
+  for (const log of logs) {
+    if (!log || log.rolledBackAt) continue;
+    const ids = Array.isArray(log.promotedIds) ? log.promotedIds.filter(Boolean) : [];
+    if (ids.length === 0) continue;
+
+    const targetYear = normalizePromotionSessionYear(log.session);
+    const targetGradeNorm = normalizeGradeToken(log.toGradeKey || log.toGrade);
+    if (!targetYear && !targetGradeNorm) continue;
+
+    const stuckStudentIds: string[] = [];
+    for (const id of ids) {
+      const st = byId.get(String(id));
+      if (!st) continue;
+      const stYear = normalizePromotionSessionYear(st.session);
+      const stGradeNorm = normalizeGradeToken(st.grade || st.gradeBn);
+
+      const sessionMismatch = Boolean(targetYear && stYear !== targetYear);
+      const gradeMismatch = Boolean(
+        targetGradeNorm && targetGradeNorm !== 'Alumni' && stGradeNorm !== targetGradeNorm,
+      );
+
+      if (sessionMismatch || gradeMismatch) {
+        stuckStudentIds.push(String(id));
+      }
+    }
+
+    if (stuckStudentIds.length > 0) {
+      results.push({
+        logId: log.id,
+        fromGrade: log.fromGrade || log.fromGradeKey || '',
+        fromGradeKey: log.fromGradeKey,
+        toGrade: log.toGrade || log.toGradeKey || '',
+        toGradeKey: log.toGradeKey,
+        targetSession: log.session || '',
+        sourceSession: log.sourceSession,
+        stuckStudentIds,
+        totalPromotedIds: ids.length,
+      });
+    }
+  }
+
+  return results;
+}
+
 export function buildSafeStagedBatch(params: {
   examTitle: string;
   fromGrade: PromotionGradeKey;
