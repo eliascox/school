@@ -13,6 +13,7 @@ import type { TeacherRecord } from '@/services/teacherRBACService';
 import {
   ClassOption,
   formatClassIdBn,
+  resolveClassGroupForRoutine,
   RoutinePrintMode,
   toBanglaDigits,
 } from './routineHelpers';
@@ -117,6 +118,13 @@ function ClassWeeklyPrintSheet({
     }
   }
 
+  const isUpper = classOpt.grade === '9th' || classOpt.grade === '10th';
+  const groupName = isUpper ? resolveClassGroupForRoutine(classOpt) : 'সাধারণ';
+  const deptSuffix =
+    isUpper && groupName !== 'সাধারণ'
+      ? ` • ${groupName === 'ব্যবসায় শিক্ষা' ? 'ব্যবসায় শিক্ষা বিভাগ' : `${groupName} বিভাগ`}`
+      : '';
+
   return (
     <div
       className="bg-white text-slate-900"
@@ -125,7 +133,7 @@ function ClassWeeklyPrintSheet({
       <PrintSheetHeader
         settings={settings}
         title="সাপ্তাহিক ক্লাস রুটিন"
-        subtitle={`${classOpt.label} • কক্ষ: ${classOpt.defaultRoom}`}
+        subtitle={`${classOpt.label}${deptSuffix} • কক্ষ: ${classOpt.defaultRoom}`}
       />
       <table className="w-full border-collapse text-[11px]">
         <thead>

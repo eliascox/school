@@ -31,9 +31,13 @@ import { settingsService, SchoolSettings } from '@/services/settingsService';
 import { localDateKey } from '@/lib/dateUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
+import { getRoutineSubjectsForClassGroup } from '@/lib/curriculumUtils';
 import {
   buildClassOptions,
   ClassOption,
+  getRoutineSubjectGroupBadge,
+  resolveClassGroupForRoutine,
+  RoutineCanonicalGroup,
   RoutinePrintMode,
   RoutineTabId,
   toBanglaDigits,
@@ -156,6 +160,45 @@ export default function ClassRoutineManagerPage() {
     () => classOptions.find((o) => o.classId === selectedClassId) || classOptions[0],
     [classOptions, selectedClassId]
   );
+
+  const isActiveUpperGrade =
+    activeClassOpt?.grade === '9th' || activeClassOpt?.grade === '10th';
+
+  const activeClassGroup = useMemo(
+    () => resolveClassGroupForRoutine(activeClassOpt),
+    [activeClassOpt]
+  );
+
+  const activeGradeGroupOptions = useMemo(() => {
+    if (!activeClassOpt || !isActiveUpperGrade) return [];
+    const groups: Array<{ group: RoutineCanonicalGroup; label: string }> = [
+      { group: 'বিজ্ঞান', label: 'বিজ্ঞান' },
+      { group: 'মানবিক', label: 'মানবিক' },
+      { group: 'ব্যবসায় শিক্ষা', label: 'ব্যবসায় শিক্ষা' },
+    ];
+    return groups
+      .map((item) => {
+        const match = classOptions.find(
+          (opt) =>
+            opt.grade === activeClassOpt.grade &&
+            resolveClassGroupForRoutine(opt) === item.group
+        );
+        return match ? { ...item, classId: match.classId } : null;
+      })
+      .filter((item): item is { group: RoutineCanonicalGroup; label: string; classId: string } =>
+        Boolean(item)
+      );
+  }, [activeClassOpt, isActiveUpperGrade, classOptions]);
+
+  const activeSubjectAccentMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getRoutineSubjectGroupBadge>>();
+    if (!activeClassOpt || !isActiveUpperGrade) return map;
+    const subjects = getRoutineSubjectsForClassGroup(activeClassOpt.grade, 'all');
+    for (const sub of subjects) {
+      map.set(sub.name.trim(), getRoutineSubjectGroupBadge(sub.group, sub.category));
+    }
+    return map;
+  }, [activeClassOpt, isActiveUpperGrade]);
 
   const selectedTeacherObj = useMemo(
     () => teachers.find((t) => t.id === selectedTeacherId) || teachers[0],
@@ -524,6 +567,33 @@ export default function ClassRoutineManagerPage() {
                   ))}
                 </select>
 
+                {isActiveUpperGrade && activeGradeGroupOptions.length > 0 && (
+                  <div className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
+                    {activeGradeGroupOptions.map((item) => {
+                      const active = activeClassGroup === item.group;
+                      const badge = getRoutineSubjectGroupBadge(item.group);
+                      return (
+                        <button
+                          key={item.classId}
+                          type="button"
+                          onClick={() => {
+                            setSelectedClassId(item.classId);
+                            setSwapSourceSlot(null);
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                            active
+                              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          <span className={`w-2 h-2 rounded-full ${badge.dotClass}`} />
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <span className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">
                   নির্ধারিত: {toBanglaDigits(classSlotCounts.filled)} /{' '}
                   {toBanglaDigits(classSlotCounts.totalPossible)} পিরিয়ড
@@ -609,6 +679,10 @@ export default function ClassRoutineManagerPage() {
                         const slot = classGridMap.get(`${day.key}|${p.periodNo}`);
                         const isSwapSelected = swapSourceSlot?.id === slot?.id && !!slot;
                         const hasConflict = slot ? conflictMap.has(slot.id) : false;
+                        const subjectAccent =
+                          slot && isActiveUpperGrade
+                            ? activeSubjectAccentMap.get(slot.subject.trim())
+                            : undefined;
 
                         return (
                           <td
@@ -620,7 +694,9 @@ export default function ClassRoutineManagerPage() {
                                 : hasConflict
                                 ? 'bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100/70'
                                 : slot
-                                ? 'bg-emerald-50/25 dark:bg-emerald-950/15 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30'
+                                ? `bg-emerald-50/25 dark:bg-emerald-950/15 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/30 ${
+                                    subjectAccent ? `border-l-4 ${subjectAccent.accentBorderClass}` : ''
+                                  }`
                                 : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
                             }`}
                           >

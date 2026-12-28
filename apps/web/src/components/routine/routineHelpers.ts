@@ -70,22 +70,105 @@ export function toAsciiDigits(value: string | number | null | undefined): string
   return String(value ?? '').replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
 }
 
+export type RoutineCanonicalGroup =
+  | 'বিজ্ঞান'
+  | 'মানবিক'
+  | 'ব্যবসায় শিক্ষা'
+  | 'সাধারণ';
+
+export function normalizeBanglaGroupText(text?: string | null): string {
+  return String(text || '')
+    .replace(/য়/g, 'য়')
+    .replace(/\u09AF\u09BC/g, 'য়')
+    .trim();
+}
+
 export function normalizeBranch(secName: string): string {
   const s = String(secName || '').trim();
+  const norm = normalizeBanglaGroupText(s).toLowerCase();
+  // Always check explicit Class 9-10 group keywords BEFORE generic "Section A/B/C"
+  // so "Section A (বিজ্ঞান)" maps to "Science" instead of "A".
+  if (/science|বিজ্ঞান/i.test(norm)) return 'Science';
+  if (/humanities|arts|মানবিক/i.test(norm)) return 'Humanities';
+  if (/commerce|business|ব্যবসায়|ব্যবসায়/i.test(norm)) return 'Commerce';
   if (/section\s*a|ক\s*শাখা/i.test(s) || s === 'A') return 'A';
   if (/section\s*b|খ\s*শাখা/i.test(s) || s === 'B') return 'B';
   if (/section\s*c|গ\s*শাখা/i.test(s) || s === 'C') return 'C';
-  if (/science|বিজ্ঞান/i.test(s)) return 'Science';
-  if (/humanities|মানবিক/i.test(s)) return 'Humanities';
-  if (/commerce|ব্যবসায়|ব্যবসায়/i.test(s)) return 'Commerce';
   return s || 'A';
 }
 
-export function branchToGroup(branch: string): string {
-  if (/science|বিজ্ঞান/i.test(branch)) return 'বিজ্ঞান';
-  if (/commerce|ব্যবসায়|ব্যবসায়/i.test(branch)) return 'ব্যবসায় শিক্ষা';
-  if (/humanities|মানবিক/i.test(branch)) return 'মানবিক';
+export function branchToGroup(branch: string): RoutineCanonicalGroup {
+  const norm = normalizeBanglaGroupText(branch).toLowerCase();
+  if (/science|বিজ্ঞান/i.test(norm)) return 'বিজ্ঞান';
+  if (/commerce|business|ব্যবসায়|ব্যবসায়/i.test(norm)) return 'ব্যবসায় শিক্ষা';
+  if (/humanities|arts|মানবিক/i.test(norm)) return 'মানবিক';
   return 'সাধারণ';
+}
+
+export function resolveClassGroupForRoutine(
+  classOption?: Pick<ClassOption, 'grade' | 'branch' | 'label'> | null
+): RoutineCanonicalGroup {
+  if (!classOption) return 'সাধারণ';
+  const combined = `${classOption.branch || ''} ${classOption.label || ''}`;
+  return branchToGroup(combined);
+}
+
+export function getRoutineSubjectGroupBadge(
+  group?: string,
+  category?: string
+): {
+  labelBn: string;
+  chipClass: string;
+  accentBorderClass: string;
+  dotClass: string;
+} {
+  const normGrp = normalizeBanglaGroupText(group || '').toLowerCase();
+  const cat = String(category || '').trim();
+  const isElective = cat === '৪র্থ বিষয়' || cat === 'ঐচ্ছিক' || cat === '4th Subject';
+
+  if (/science|বিজ্ঞান/i.test(normGrp)) {
+    return {
+      labelBn: isElective ? 'বিজ্ঞান • ৪র্থ' : 'বিজ্ঞান',
+      chipClass:
+        'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/70',
+      accentBorderClass: 'border-l-emerald-500',
+      dotClass: 'bg-emerald-500',
+    };
+  }
+  if (/humanities|arts|মানবিক/i.test(normGrp)) {
+    return {
+      labelBn: isElective ? 'মানবিক • ৪র্থ' : 'মানবিক',
+      chipClass:
+        'bg-violet-50 dark:bg-violet-950/50 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800/70',
+      accentBorderClass: 'border-l-violet-500',
+      dotClass: 'bg-violet-500',
+    };
+  }
+  if (/commerce|business|ব্যবসায়|ব্যবসায়/i.test(normGrp)) {
+    return {
+      labelBn: isElective ? 'ব্যবসায় • ৪র্থ' : 'ব্যবসায় শিক্ষা',
+      chipClass:
+        'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/70',
+      accentBorderClass: 'border-l-amber-500',
+      dotClass: 'bg-amber-500',
+    };
+  }
+  if (isElective) {
+    return {
+      labelBn: '৪র্থ / ঐচ্ছিক',
+      chipClass:
+        'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/70',
+      accentBorderClass: 'border-l-sky-500',
+      dotClass: 'bg-sky-500',
+    };
+  }
+  return {
+    labelBn: 'আবশ্যিক',
+    chipClass:
+      'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+    accentBorderClass: 'border-l-slate-300 dark:border-l-slate-600',
+    dotClass: 'bg-slate-400',
+  };
 }
 
 export function formatBranchLabelBn(branch: string): string {

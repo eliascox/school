@@ -19,13 +19,16 @@ import {
   routineService,
 } from '@/services/routineService';
 import type { SubjectAssignment, TeacherRecord } from '@/services/teacherRBACService';
-import { getActiveCurriculumSubjects } from '@/lib/curriculumUtils';
+import { getRoutineSubjectsForClassGroup } from '@/lib/curriculumUtils';
 import {
-  branchToGroup,
   ClassOption,
   filterTeacherCandidates,
   formatClassIdBn,
+  getRoutineSubjectGroupBadge,
   isTeacherAssignedForContext,
+  normalizeBanglaGroupText,
+  resolveClassGroupForRoutine,
+  RoutineCanonicalGroup,
   toBanglaDigits,
 } from './routineHelpers';
 
@@ -69,23 +72,67 @@ export default function SlotEditorModal({
   const [freeOnly, setFreeOnly] = useState(false);
   const [assignedOnly, setAssignedOnly] = useState(false);
 
+  // Subject group tab for Class 9-10
+  const [subjectGroupTab, setSubjectGroupTab] = useState<RoutineCanonicalGroup | 'all'>('all');
+
+  const isUpperGrade =
+    editingSlot?.classOption.grade === '9th' || editingSlot?.classOption.grade === '10th';
+
   const curriculumSubjects = useMemo(() => {
     if (!editingSlot) return [];
-    return getActiveCurriculumSubjects(
-      editingSlot.classOption.grade,
-      branchToGroup(editingSlot.classOption.branch)
-    );
-  }, [editingSlot]);
+    const targetGroup = isUpperGrade ? subjectGroupTab : 'সাধারণ';
+    return getRoutineSubjectsForClassGroup(editingSlot.classOption.grade, targetGroup);
+  }, [editingSlot, isUpperGrade, subjectGroupTab]);
+
+  const groupedSubjects = useMemo(() => {
+    const major: typeof curriculumSubjects = [];
+    const elective: typeof curriculumSubjects = [];
+    const compulsory: typeof curriculumSubjects = [];
+    const religion: typeof curriculumSubjects = [];
+
+    for (const sub of curriculumSubjects) {
+      const code = String(sub.code || '').trim();
+      const cat = String(sub.category || '').trim();
+      const grp = normalizeBanglaGroupText(sub.group || '').toLowerCase();
+      const isRel =
+        ['111', '112', '113', '114'].includes(code) || /ধর্ম|ইসলাম|হিন্দু|religion/i.test(sub.name);
+      const isElec = cat === '৪র্থ বিষয়' || cat === 'ঐচ্ছিক' || cat === '4th Subject';
+      const isGeneral = !grp || grp === 'সাধারণ' || grp === 'সকল' || grp === 'general';
+
+      if (isRel) {
+        religion.push(sub);
+      } else if (isElec) {
+        elective.push(sub);
+      } else if (!isGeneral) {
+        major.push(sub);
+      } else {
+        compulsory.push(sub);
+      }
+    }
+
+    return { major, elective, compulsory, religion };
+  }, [curriculumSubjects]);
 
   useEffect(() => {
     if (!editingSlot) return;
-    setFormSubject(editingSlot.existing?.subject || curriculumSubjects[0]?.name || '');
+    const detectedGroup = resolveClassGroupForRoutine(editingSlot.classOption);
+    const isUpper =
+      editingSlot.classOption.grade === '9th' || editingSlot.classOption.grade === '10th';
+    const initialTab: RoutineCanonicalGroup | 'all' =
+      isUpper && detectedGroup !== 'সাধারণ' ? detectedGroup : 'all';
+    setSubjectGroupTab(initialTab);
+
+    const initialSubjects = getRoutineSubjectsForClassGroup(
+      editingSlot.classOption.grade,
+      isUpper ? initialTab : 'সাধারণ'
+    );
+    setFormSubject(editingSlot.existing?.subject || initialSubjects[0]?.name || '');
     setFormTeacherId(editingSlot.existing?.teacherId || '');
     setFormRoomNo(editingSlot.existing?.roomNo || editingSlot.classOption.defaultRoom || '১০১');
     setTeacherSearch('');
     setFreeOnly(false);
     setAssignedOnly(false);
-  }, [editingSlot, curriculumSubjects]);
+  }, [editingSlot]);
 
   useEffect(() => {
     if (!editingSlot) return;
@@ -277,7 +324,7 @@ export default function SlotEditorModal({
               />
               <datalist id="routine-slot-subjects">
                 {curriculumSubjects.map((sub) => (
-                  <option key={sub.code} value={sub.name} />
+                  <option key={`${sub.group || 'gen'}-${sub.code}-${sub.name}`} value={sub.name} />
                 ))}
               </datalist>
             </div>
@@ -303,26 +350,90 @@ export default function SlotEditorModal({
           </div>
         </div>
 
-        {/* Quick Subject Chips */}
-        {curriculumSubjects.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {curriculumSubjects.slice(0, 8).map((sub) => {
-              const active = formSubject.trim() === sub.name;
-              return (
-                <button
-                  key={sub.code}
-                  type="button"
-                  onClick={() => setFormSubject(sub.name)}
-                  className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border transition cursor-pointer ${
-                    active
-                      ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
-                      : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
-                  }`}
-                >
-                  {sub.name}
-                </button>
-              );
-            })}
+        {/* Group Switcher (9-10) & Categorized Quick Subject Picker */}
+        {(isUpperGrade || curriculumSubjects.length > 0) && (
+          <div className="space-y-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 p-3">
+            {isUpperGrade && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/70 dark:border-slate-800">
+                <span className="text-[10.5px] font-extrabold text-slate-600 dark:text-slate-300">
+                  বিভাগ ভিত্তিক বিষয় ({editingSlot.classOption.grade === '9th' ? '৯ম' : '১০ম'} শ্রেণি):
+                </span>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      { id: 'বিজ্ঞান', label: 'বিজ্ঞান' },
+                      { id: 'মানবিক', label: 'মানবিক' },
+                      { id: 'ব্যবসায় শিক্ষা', label: 'ব্যবসায় শিক্ষা' },
+                      { id: 'all', label: 'সকল বিষয়' },
+                    ] as Array<{ id: RoutineCanonicalGroup | 'all'; label: string }>
+                  ).map((tab) => {
+                    const active = subjectGroupTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSubjectGroupTab(tab.id)}
+                        className={`px-2 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
+                            : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="max-h-44 overflow-y-auto space-y-2.5 pr-1">
+              {[
+                { key: 'major', title: 'বিভাগীয় মূল বিষয়', items: groupedSubjects.major },
+                { key: 'elective', title: '৪র্থ / ঐচ্ছিক বিষয়', items: groupedSubjects.elective },
+                { key: 'compulsory', title: 'আবশ্যিক ও সাধারণ বিষয়', items: groupedSubjects.compulsory },
+                { key: 'religion', title: 'ধর্ম ও নৈতিক শিক্ষা', items: groupedSubjects.religion },
+              ]
+                .filter((section) => section.items.length > 0)
+                .map((section) => (
+                  <div key={section.key} className="space-y-1">
+                    <div className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400">
+                      {section.title} ({toBanglaDigits(section.items.length)})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {section.items.map((sub) => {
+                        const active = formSubject.trim() === sub.name;
+                        const badge = getRoutineSubjectGroupBadge(sub.group, sub.category);
+                        return (
+                          <button
+                            key={`${section.key}-${sub.group || 'gen'}-${sub.code}-${sub.name}`}
+                            type="button"
+                            onClick={() => setFormSubject(sub.name)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-bold border transition cursor-pointer ${
+                              active
+                                ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
+                                : section.key === 'major' || section.key === 'elective'
+                                ? `${badge.chipClass} hover:opacity-90`
+                                : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                            }`}
+                          >
+                            <span
+                              className={`text-[9.5px] font-extrabold px-1 rounded ${
+                                active
+                                  ? 'bg-white/20 text-white'
+                                  : 'bg-slate-900/5 dark:bg-white/10 text-slate-500 dark:text-slate-300'
+                              }`}
+                            >
+                              {sub.code}
+                            </span>
+                            <span>{sub.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+            </div>
           </div>
         )}
 

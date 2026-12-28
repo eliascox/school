@@ -85,12 +85,23 @@ export const DEFAULT_6_TO_8_SUBJECTS = (
   ];
 };
 
+function normalizeGroupToken(group?: string): string {
+  return String(group || '')
+    .replace(/য়/g, 'য়')
+    .replace(/\u09AF\u09BC/g, 'য়')
+    .replace(/ব্যবসায়/g, 'ব্যবসায়')
+    .trim()
+    .toLowerCase();
+}
+
 export const DEFAULT_9_TO_10_SUBJECTS = (
   group: string = 'সাধারণ',
   studentReligion?: string,
 ): DynamicClassSubject[] => {
-  const isScience = group.includes('বিজ্ঞান') || group === 'science';
-  const isComm = group.includes('ব্যবসায়') || group === 'commerce';
+  const gNorm = normalizeGroupToken(group);
+  const isScience = gNorm.includes('বিজ্ঞান') || gNorm.includes('science');
+  const isComm =
+    gNorm.includes('ব্যবসায়') || gNorm.includes('commerce') || gNorm.includes('business');
   const faith = resolveFaithMeta(studentReligion);
 
   const compulsory: DynamicClassSubject[] = [
@@ -305,20 +316,32 @@ export function getActiveCurriculumSubjects(
             let resultSubjects: DynamicClassSubject[] = [];
 
             if (targetGradeNum >= 9) {
-              const groupNameBn = group.includes('বিজ্ঞান') || group === 'science' ? 'বিজ্ঞান' :
-                                  group.includes('ব্যবসায়') || group === 'commerce' ? 'ব্যবসায় শিক্ষা' : 'মানবিক';
+              const qNorm = normalizeGroupToken(group);
+              const groupNameBn = qNorm.includes('বিজ্ঞান') || qNorm.includes('science')
+                ? 'বিজ্ঞান'
+                : qNorm.includes('ব্যবসায়') || qNorm.includes('commerce') || qNorm.includes('business')
+                  ? 'ব্যবসায় শিক্ষা'
+                  : 'মানবিক';
 
               resultSubjects = mapped.filter(s => {
-                const itemGroup = (s.group || '').trim();
+                const itemGroup = normalizeGroupToken(s.group || '');
 
                 // Compulsory across all groups
                 if (itemGroup === 'সাধারণ' || itemGroup === 'সকল' || !itemGroup) return true;
 
                 // Shared non-science subjects
-                if (itemGroup === 'মানবিক ও ব্যবসায় শিক্ষা' && (groupNameBn === 'মানবিক' || groupNameBn === 'ব্যবসায় শিক্ষা')) return true;
+                if (
+                  itemGroup.includes('মানবিক') &&
+                  itemGroup.includes('ব্যবসায়') &&
+                  (groupNameBn === 'মানবিক' || groupNameBn === 'ব্যবসায় শিক্ষা')
+                ) {
+                  return true;
+                }
 
-                // Direct group match
-                if (itemGroup === groupNameBn || itemGroup.includes(groupNameBn)) return true;
+                // Direct group match (Unicode-normalized)
+                if (itemGroup === normalizeGroupToken(groupNameBn) || itemGroup.includes(normalizeGroupToken(groupNameBn))) {
+                  return true;
+                }
 
                 return false;
               });
@@ -414,4 +437,149 @@ export function getActiveCurriculumSubjects(
   } else {
     return DEFAULT_9_TO_10_SUBJECTS(group, studentReligion);
   }
+}
+
+const ROUTINE_9_TO_10_FALLBACK_LIST: DynamicClassSubject[] = [
+  // Compulsory
+  { code: '101', name: 'বাংলা ১ম পত্র', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, isJointPass: true, jointPairCode: '102', category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '102', name: 'বাংলা ২য় পত্র', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, isJointPass: true, jointPairCode: '101', category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '107', name: 'ইংরেজি ১ম পত্র', fullMarks: 100, cq: 100, mcq: 0, practical: 0, ca: 0, passMarks: 33, isJointPass: true, jointPairCode: '108', category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '108', name: 'ইংরেজি ২য় পত্র', fullMarks: 100, cq: 100, mcq: 0, practical: 0, ca: 0, passMarks: 33, isJointPass: true, jointPairCode: '107', category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '109', name: 'সাধারণ গণিত', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '154', name: 'তথ্য ও যোগাযোগ প্রযুক্তি', fullMarks: 50, cq: 0, mcq: 25, practical: 25, ca: 0, passMarks: 17, category: 'আবশ্যিক', group: 'সাধারণ' },
+  // Faith (both kept explicit for Class Routine)
+  { code: '111', name: 'ইসলাম ধর্ম ও নৈতিক শিক্ষা', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'সাধারণ' },
+  { code: '112', name: 'হিন্দু ধর্ম ও নৈতিক শিক্ষা', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'সাধারণ' },
+  // Science
+  { code: '150', name: 'বাংলাদেশ ও বিশ্বপরিচয়', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'বিজ্ঞান' },
+  { code: '136', name: 'পদার্থবিজ্ঞান', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'বিজ্ঞান' },
+  { code: '137', name: 'রসায়ন', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'বিজ্ঞান' },
+  { code: '138', name: 'জীববিজ্ঞান', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'বিজ্ঞান' },
+  { code: '126', name: 'উচ্চতর গণিত', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: '৪র্থ বিষয়', group: 'বিজ্ঞান' },
+  { code: '134', name: 'কৃষি শিক্ষা', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: '৪র্থ বিষয়', group: 'বিজ্ঞান' },
+  // Humanities
+  { code: '127', name: 'সাধারণ বিজ্ঞান', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'মানবিক ও ব্যবসায় শিক্ষা' },
+  { code: '153', name: 'বাংলাদেশের ইতিহাস ও বিশ্বসভ্যতা', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'মানবিক' },
+  { code: '110', name: 'ভূগোল ও পরিবেশ', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'মানবিক' },
+  { code: '140', name: 'পৌরনীতি ও নাগরিকতা', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'মানবিক' },
+  { code: '141', name: 'অর্থনীতি', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'ঐচ্ছিক', group: 'মানবিক' },
+  { code: '134', name: 'কৃষি শিক্ষা', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: '৪র্থ বিষয়', group: 'মানবিক' },
+  // Commerce / Business Studies
+  { code: '146', name: 'হিসাববিজ্ঞান', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'ব্যবসায় শিক্ষা' },
+  { code: '143', name: 'ব্যবসায় উদ্যোগ', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'ব্যবসায় শিক্ষা' },
+  { code: '152', name: 'ফিন্যান্স ও ব্যাংকিং', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'আবশ্যিক', group: 'ব্যবসায় শিক্ষা' },
+  { code: '134', name: 'কৃষি শিক্ষা', fullMarks: 100, cq: 50, mcq: 25, practical: 25, ca: 0, passMarks: 33, category: '৪র্থ বিষয়', group: 'ব্যবসায় শিক্ষা' },
+  { code: '141', name: 'অর্থনীতি', fullMarks: 100, cq: 70, mcq: 30, practical: 0, ca: 0, passMarks: 33, category: 'ঐচ্ছিক', group: 'ব্যবসায় শিক্ষা' },
+];
+
+/**
+ * Routine-dedicated subject loader (does NOT alter marksheet/tabulation calculation logic).
+ * Guarantees that ALL Class 9-10 group-specific, 4th/elective, compulsory, and religion subjects
+ * (both Islam 111 & Hindu 112) are returned cleanly with Unicode-normalized group matching.
+ */
+export function getRoutineSubjectsForClassGroup(
+  gradeKey: string,
+  group: string = 'সাধারণ',
+): DynamicClassSubject[] {
+  const gradeNumMap: Record<string, number> = { '6th': 6, '7th': 7, '8th': 8, '9th': 9, '10th': 10 };
+  const targetGradeNum = gradeNumMap[gradeKey] || parseInt(String(gradeKey).replace(/\D/g, ''), 10) || 6;
+
+  // Classes 6–8: include both Islam & Hindu explicitly
+  if (targetGradeNum <= 8) {
+    const base = getActiveCurriculumSubjects(gradeKey, 'সাধারণ');
+    const out: DynamicClassSubject[] = [];
+    const seen = new Set<string>();
+    for (const s of base) {
+      if (isReligionSubject(`${s.code} ${s.name}`)) {
+        if (!seen.has('111')) {
+          seen.add('111');
+          out.push({ ...s, code: '111', name: MUSLIM_RELIGION_SUBJECT_NAME, nameBn: MUSLIM_RELIGION_SUBJECT_NAME });
+        }
+        if (!seen.has('112')) {
+          seen.add('112');
+          out.push({ ...s, code: '112', name: HINDU_RELIGION_SUBJECT_NAME, nameBn: HINDU_RELIGION_SUBJECT_NAME });
+        }
+        continue;
+      }
+      if (!seen.has(s.code)) {
+        seen.add(s.code);
+        out.push(s);
+      }
+    }
+    return out;
+  }
+
+  // Classes 9–10: merge stored custom curriculum (if any) with complete NCTB fallback so NO group subject is ever missing
+  let storedMapped: DynamicClassSubject[] = [];
+  if (activeMemoryCurriculum !== null || typeof window !== 'undefined') {
+    try {
+      const normalized = getNormalizedStoredCurriculum();
+      if (normalized && normalized.length > 0) {
+        storedMapped = normalized
+          .filter((c: any) => c.grade === gradeKey)
+          .map((c: any) => ({
+            code: String(c.code || '').trim(),
+            name: String(c.name || '').trim(),
+            nameBn: c.nameBn,
+            nameEn: c.nameEn,
+            fullMarks: Number(c.fullMarks) || 100,
+            cq: typeof c.cq === 'number' ? c.cq : Number(c.cq) || 0,
+            mcq: typeof c.mcq === 'number' ? c.mcq : Number(c.mcq) || 0,
+            practical: typeof c.practical === 'number' ? c.practical : Number(c.practical) || 0,
+            ca: typeof c.ca === 'number' ? c.ca : Number(c.ca) || 0,
+            passMarks: c.passMarks,
+            passRules: c.passRules,
+            passRuleMode: c.passRuleMode,
+            isJointPass: Boolean(c.isJointPass || c.combinedWithCode),
+            jointPairCode: c.combinedWithCode || c.jointPassInfo || c.jointWith,
+            category: c.category || 'আবশ্যিক',
+            group: c.group || 'সাধারণ',
+          }));
+      }
+    } catch {
+      // Fall back to NCTB list below
+    }
+  }
+
+  const gNorm = normalizeGroupToken(group);
+  const wantAll = !gNorm || gNorm === 'all' || gNorm === 'সাধারণ' || gNorm === 'general';
+  const wantScience = gNorm.includes('বিজ্ঞান') || gNorm.includes('science');
+  const wantCommerce =
+    gNorm.includes('ব্যবসায়') || gNorm.includes('commerce') || gNorm.includes('business');
+  const wantHumanities =
+    gNorm.includes('মানবিক') || gNorm.includes('humanities') || gNorm.includes('arts');
+  const resolvedGroupLabel = wantScience
+    ? 'বিজ্ঞান'
+    : wantCommerce
+      ? 'ব্যবসায় শিক্ষা'
+      : wantHumanities
+        ? 'মানবিক'
+        : 'all';
+
+  const matchesSelectedGroup = (subj: DynamicClassSubject): boolean => {
+    if (wantAll || resolvedGroupLabel === 'all') return true;
+    const sGrp = normalizeGroupToken(subj.group || '');
+    if (!sGrp || sGrp === 'সাধারণ' || sGrp === 'সকল') return true;
+    if (sGrp.includes('মানবিক') && sGrp.includes('ব্যবসায়')) {
+      return resolvedGroupLabel === 'মানবিক' || resolvedGroupLabel === 'ব্যবসায় শিক্ষা';
+    }
+    return sGrp.includes(normalizeGroupToken(resolvedGroupLabel));
+  };
+
+  // Start from stored custom curriculum items matching group, then backfill any missing official NCTB group subjects
+  const merged: DynamicClassSubject[] = [];
+  const seenCodes = new Set<string>();
+  const addIfEligible = (subj: DynamicClassSubject) => {
+    if (!matchesSelectedGroup(subj)) return;
+    const code = String(subj.code || '').trim();
+    if (!code) return;
+    if (seenCodes.has(code)) return;
+    seenCodes.add(code);
+    merged.push(subj);
+  };
+
+  for (const s of storedMapped) addIfEligible(s);
+  for (const s of ROUTINE_9_TO_10_FALLBACK_LIST) addIfEligible(s);
+
+  return merged;
 }

@@ -16,7 +16,13 @@ import {
   RoutinePeriod,
   RoutineSlot,
 } from '@/services/routineService';
-import { ClassOption, formatClassIdBn, toBanglaDigits } from './routineHelpers';
+import {
+  ClassOption,
+  formatClassIdBn,
+  getRoutineSubjectGroupBadge,
+  resolveClassGroupForRoutine,
+  toBanglaDigits,
+} from './routineHelpers';
 import type { EditingSlotContext } from './SlotEditorModal';
 
 interface MasterRoutineGridTabProps {
@@ -257,10 +263,37 @@ export default function MasterRoutineGridTab({
                     className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20"
                   >
                     <td className="p-2.5 border-r border-slate-200 dark:border-slate-800 font-extrabold text-slate-900 dark:text-white bg-white dark:bg-slate-900 sticky left-0 z-10">
-                      <span className="block text-xs leading-snug">{clsOpt.shortLabel}</span>
-                      <span className="text-[10px] font-medium text-slate-400">
-                        রুম {clsOpt.defaultRoom}
-                      </span>
+                      {(() => {
+                        const isUpper = clsOpt.grade === '9th' || clsOpt.grade === '10th';
+                        const grp = isUpper ? resolveClassGroupForRoutine(clsOpt) : 'সাধারণ';
+                        const badge =
+                          isUpper && grp !== 'সাধারণ' ? getRoutineSubjectGroupBadge(grp) : null;
+                        return (
+                          <>
+                            <span className="flex items-center gap-1.5 text-xs leading-snug">
+                              {badge && (
+                                <span
+                                  className={`w-2 h-2 rounded-full shrink-0 ${badge.dotClass}`}
+                                  title={badge.labelBn}
+                                />
+                              )}
+                              <span>{clsOpt.shortLabel}</span>
+                            </span>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[10px] font-medium text-slate-400">
+                                রুম {clsOpt.defaultRoom}
+                              </span>
+                              {badge && (
+                                <span
+                                  className={`px-1.5 py-0 rounded border text-[9px] font-bold ${badge.chipClass}`}
+                                >
+                                  {badge.labelBn}
+                                </span>
+                              )}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </td>
 
                     {periods.map((p) => {
