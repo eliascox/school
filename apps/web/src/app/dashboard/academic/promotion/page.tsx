@@ -569,6 +569,15 @@ export default function StudentPromotionPage() {
     );
   };
 
+  // Total students across ALL grades already in targetSession (e.g. 2027)
+  const totalAllGradesInTargetSession = useMemo(() => {
+    const tgtYear = normalizePromotionSessionYear(targetSession);
+    if (!tgtYear) return 0;
+    return allStudentsSnapshot.filter(
+      (st) => normalizePromotionSessionYear(st.session) === tgtYear,
+    ).length;
+  }, [allStudentsSnapshot, targetSession]);
+
   // 9th grade students in targetSession currently in temporary 'সাধারণ' group awaiting department split
   const ninthGeneralTargetStudents = useMemo(() => {
     const tgtYear = normalizePromotionSessionYear(targetSession);
@@ -1408,6 +1417,18 @@ export default function StudentPromotionPage() {
 
         {/* Right Quick Controls */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <Link
+            href={`/dashboard/students?session=${normalizePromotionSessionYear(targetSession) || '2027'}`}
+            className="h-8.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition shadow-2xs"
+            title={`${targetSession} শিক্ষাবর্ষে প্রমোশনপ্রাপ্ত ও ভর্তিকৃত সকল শিক্ষার্থীর তালিকা দেখুন`}
+          >
+            <Users size={12} />
+            <span className="hidden md:inline">{targetSession} সেশনে:</span>
+            <span className="font-mono font-black">
+              {toBanglaDigits(totalAllGradesInTargetSession)} জন ↗
+            </span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setShowGroupSplitModal(true)}

@@ -66,17 +66,22 @@ import {
 } from '../lib/cloudOfflineRetryQueue';
 
 const ALLOWED_STUDENT_KEYS = new Set([
-  'id', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
+  'id', 'studentUid', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
   'group', 'optionalSubject', 'guardian', 'fatherName', 'fatherNameEn', 'fatherNid',
   'fatherOcc', 'motherName', 'motherNameEn', 'motherNid', 'motherOcc',
   'session', 'studyStartYear', 'studyEndYear',
   'mobile', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
-  'sscRoll', 'prevRoll', 'dob', 'gender', 'religion', 'bloodGroup',
+  'sscRoll', 'prevRoll', 'prevGrade', 'prevGradeBn', 'prevSection', 'prevGroup', 'prevSession',
+  'promotionType', 'promotionReason', 'promotionRefNo', 'promotionApprovedBy', 'promotedAt',
+  'dob', 'gender', 'religion', 'bloodGroup',
   'currentAddress', 'permanentAddress', 'remarks', 'isStipend',
   'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
   'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
   'status', 'version',
 ]);
+
+export const PENDING_STUDENT_MUTATIONS_KEY = 'sms_pending_student_mutations_v1';
+const PENDING_STUDENT_MUTATION_TTL_MS = 10 * 60 * 1000;
 
 const ALLOWED_CERTIFICATE_KEYS = new Set([
   'id', 'type', 'studentId', 'studentName', 'studentNameEn', 'fatherName', 'fatherNameEn',
@@ -498,6 +503,44 @@ class SupabaseSyncService {
   private latestCloudSession: AuthenticatedCloudSessionMeta | null = null;
   private latestIdentity: FirebaseAuthIdentity | null = null;
   private lastMarksCloudSyncError: (MarksCloudSyncResult & { at: number }) | null = null;
+  private inFlightStudentMutations = 0;
+  private lastOwnStudentWriteAt = 0;
+
+  public markStudentsPendingCloudSync(studentIds: string[]): void {
+    if (typeof localStorage === 'undefined' || !Array.isArray(studentIds) || studentIds.length === 0) {
+      return;
+    }
+    try {
+      const raw = localStorage.getItem(PENDING_STUDENT_MUTATIONS_KEY);
+      const map: Record<string, number> = raw ? JSON.parse(raw) : {};
+      const now = Date.now();
+      for (const id of studentIds) {
+        if (id) map[String(id)] = now;
+      }
+      localStorage.setItem(PENDING_STUDENT_MUTATIONS_KEY, JSON.stringify(map));
+    } catch {}
+  }
+
+  public clearStudentsPendingCloudSync(studentIds?: string[]): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      if (!studentIds) {
+        localStorage.removeItem(PENDING_STUDENT_MUTATIONS_KEY);
+        return;
+      }
+      const raw = localStorage.getItem(PENDING_STUDENT_MUTATIONS_KEY);
+      if (!raw) return;
+      const map: Record<string, number> = JSON.parse(raw) || {};
+      for (const id of studentIds) {
+        delete map[String(id)];
+      }
+      if (Object.keys(map).length === 0) {
+        localStorage.removeItem(PENDING_STUDENT_MUTATIONS_KEY);
+      } else {
+        localStorage.setItem(PENDING_STUDENT_MUTATIONS_KEY, JSON.stringify(map));
+      }
+    } catch {}
+  }
 
   public getLastMarksCloudSyncError(): (MarksCloudSyncResult & { at: number }) | null {
     return this.lastMarksCloudSyncError;
@@ -1032,18 +1075,39 @@ class SupabaseSyncService {
       }
     } catch {}
 
-    const localById = new Map(local.map((st: any) => [String(st.id), st]));
-    const merged: any[] = cloudStudents.map((cs: any) => {
-      const localCopy = localById.get(String(cs.id));
-      return localCopy?.photo && !cs.photo ? { ...cs, photo: localCopy.photo } : cs;
-    });
-    const cloudIds = new Set(cloudStudents.map((cs: any) => String(cs.id)));
     let studentsDomainPending = false;
     try {
       const rawDomains = localStorage.getItem('sms_firebase_pending_domains_v1');
       const domains = rawDomains ? JSON.parse(rawDomains) : [];
       studentsDomainPending = Array.isArray(domains) && domains.includes('students');
     } catch {}
+
+    try {
+      const rawMutated = localStorage.getItem(PENDING_STUDENT_MUTATIONS_KEY);
+      const mutatedMap: Record<string, number> = rawMutated ? JSON.parse(rawMutated) : {};
+      const now = Date.now();
+      for (const [id, ts] of Object.entries(mutatedMap)) {
+        if (studentsDomainPending || this.inFlightStudentMutations > 0 || now - Number(ts || 0) < PENDING_STUDENT_MUTATION_TTL_MS) {
+          pendingIds.add(String(id));
+        }
+      }
+    } catch {}
+
+    const localById = new Map(local.map((st: any) => [String(st.id), st]));
+    const merged: any[] = cloudStudents.map((cs: any) => {
+      const idStr = String(cs.id);
+      const localCopy = localById.get(idStr);
+      // Protect in-flight or unsynced local promotions/edits (e.g. session '২০২৭') from stale cloud overwrites!
+      if (localCopy && (pendingIds.has(idStr) || this.inFlightStudentMutations > 0)) {
+        return {
+          ...cs,
+          ...localCopy,
+          photo: localCopy.photo || cs.photo || '',
+        };
+      }
+      return localCopy?.photo && !cs.photo ? { ...cs, photo: localCopy.photo } : cs;
+    });
+    const cloudIds = new Set(cloudStudents.map((cs: any) => String(cs.id)));
     for (const st of local) {
       if (st?.id && !cloudIds.has(String(st.id)) && (pendingIds.has(String(st.id)) || studentsDomainPending)) {
         merged.push(st);
@@ -1922,32 +1986,47 @@ class SupabaseSyncService {
   }
 
   public async syncStudent(student: Student): Promise<boolean> {
-    if (typeof navigator === 'undefined' || !navigator.onLine) {
+    const studentId = student.id || `st_${student.grade}_${student.roll}_${Date.now()}`;
+    this.markStudentsPendingCloudSync([studentId]);
+    if (typeof navigator === 'undefined' || navigator.onLine === false) {
       enqueuePendingCloudDomain('students');
       return false;
     }
-    const studentId = student.id || `st_${student.grade}_${student.roll}_${Date.now()}`;
     const rawObj: Record<string, any> = { ...(student as Record<string, any>) };
     if (rawObj.fatherOccupation && !rawObj.fatherOcc) rawObj.fatherOcc = String(rawObj.fatherOccupation);
     if (rawObj.motherOccupation && !rawObj.motherOcc) rawObj.motherOcc = String(rawObj.motherOccupation);
     const sanitized = this.sanitizeObject(rawObj, ALLOWED_STUDENT_KEYS);
-    const ok = await this.mutateViaServerApi({
-      action: 'patch',
-      collection: 'students',
-      docId: studentId,
-      data: { ...sanitized, id: studentId },
-    });
-    if (!ok) {
-      enqueuePendingCloudDomain('students');
-      return false;
+    this.inFlightStudentMutations++;
+    try {
+      const ok = await this.mutateViaServerApi({
+        action: 'patch',
+        collection: 'students',
+        docId: studentId,
+        data: { ...sanitized, id: studentId },
+      });
+      if (!ok) {
+        enqueuePendingCloudDomain('students');
+        return false;
+      }
+      this.lastOwnStudentWriteAt = Date.now();
+      this.clearStudentsPendingCloudSync([studentId]);
+      this.schedulePublicLandingSnapshotSync();
+      return true;
+    } finally {
+      this.inFlightStudentMutations = Math.max(0, this.inFlightStudentMutations - 1);
     }
-    this.schedulePublicLandingSnapshotSync();
-    return true;
   }
 
   public async syncStudentsBatchToCloud(students: Student[]): Promise<boolean> {
     const list = (students || []).filter((st) => st && st.id);
     if (list.length === 0) return true;
+    const ids = list.map((st) => String(st.id));
+    this.markStudentsPendingCloudSync(ids);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      enqueuePendingCloudDomain('students');
+      return false;
+    }
+    this.inFlightStudentMutations++;
     try {
       await this.uploadCollectionDocs(
         'students',
@@ -1956,11 +2035,16 @@ class SupabaseSyncService {
           data: this.sanitizeObject({ ...st, id: String(st.id) }, ALLOWED_STUDENT_KEYS),
         }))
       );
+      this.lastOwnStudentWriteAt = Date.now();
+      this.clearStudentsPendingCloudSync(ids);
+      clearPendingCloudDomain('students');
       this.schedulePublicLandingSnapshotSync();
       return true;
     } catch {
       enqueuePendingCloudDomain('students');
       return false;
+    } finally {
+      this.inFlightStudentMutations = Math.max(0, this.inFlightStudentMutations - 1);
     }
   }
 
@@ -2735,6 +2819,56 @@ class SupabaseSyncService {
   // 6. Live Multi-Device Realtime Sync & Offline Queue Replay
   // ===========================================================================
 
+  private applyAcademicDataRealtimeRow(row: Record<string, any> | null): boolean {
+    if (!row?.id) return false;
+    if (row.id === 'exam_setup') {
+      const decoded = decodeSupabaseRow(row);
+      if (Array.isArray(decoded.exams) && decoded.exams.length > 0) {
+        if (this.writeLocalIfChanged('sms_exam_setup', JSON.stringify(decoded.exams))) {
+          window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: decoded.exams }));
+          window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'exam_setup' } }));
+          this.recordLiveSyncTouch('exam_setup', decoded.exams.length);
+        }
+        return true;
+      }
+    }
+    if (row.id === 'curriculum_subjects') {
+      const decoded = decodeSupabaseRow(row);
+      if (Array.isArray(decoded.subjects) && decoded.subjects.length > 0) {
+        if (this.writeLocalIfChanged('sms_curriculum_subjects', JSON.stringify(decoded.subjects))) {
+          window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'curriculum_subjects' } }));
+          this.recordLiveSyncTouch('curriculum_subjects', decoded.subjects.length);
+        }
+        return true;
+      }
+    }
+    if (row.id === 'promotion_state') {
+      const decoded = decodeSupabaseRow(row);
+      let changed = false;
+      if (Array.isArray(decoded.history)) {
+        changed = this.writeLocalIfChanged('sms_promotion_history', JSON.stringify(decoded.history)) || changed;
+      }
+      if (Array.isArray(decoded.staged)) {
+        changed = this.writeLocalIfChanged('sms_staged_promotions', JSON.stringify(decoded.staged)) || changed;
+      }
+      if (changed) {
+        window.dispatchEvent(new CustomEvent('sms_promotion_state_changed', { detail: decoded }));
+        this.recordLiveSyncTouch('promotion_state', 1);
+      }
+      return true;
+    }
+    if (row.id === 'session_setup') {
+      const decoded = decodeSupabaseRow(row);
+      if (Array.isArray(decoded.sessions) && decoded.sessions.length > 0) {
+        if (this.writeLocalIfChanged('sms_academic_sessions', JSON.stringify(decoded.sessions))) {
+          this.recordLiveSyncTouch('session_setup', decoded.sessions.length);
+        }
+      }
+      return true;
+    }
+    return false;
+  }
+
   public startLiveWorkspaceSync(onUpdate?: (event: LiveSyncEvent) => void): () => void {
     const client = getSupabaseBrowserClient();
     if (!client || typeof window === 'undefined') return () => {};
@@ -2797,6 +2931,9 @@ class SupabaseSyncService {
           });
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => {
+          if (this.inFlightStudentMutations > 0 || Date.now() - this.lastOwnStudentWriteAt < 4500) {
+            return;
+          }
           scheduleDebouncedWorkspaceBootstrap('students');
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'exam_marks' }, (payload) => {
@@ -2826,27 +2963,7 @@ class SupabaseSyncService {
           const row = payload.new && typeof payload.new === 'object'
             ? (payload.new as Record<string, any>)
             : null;
-          if (row?.id === 'exam_setup') {
-            const decoded = decodeSupabaseRow(row);
-            if (Array.isArray(decoded.exams) && decoded.exams.length > 0) {
-              if (this.writeLocalIfChanged('sms_exam_setup', JSON.stringify(decoded.exams))) {
-                window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: decoded.exams }));
-                window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'exam_setup' } }));
-                this.recordLiveSyncTouch('exam_setup', decoded.exams.length);
-              }
-              return;
-            }
-          }
-          if (row?.id === 'curriculum_subjects') {
-            const decoded = decodeSupabaseRow(row);
-            if (Array.isArray(decoded.subjects) && decoded.subjects.length > 0) {
-              if (this.writeLocalIfChanged('sms_curriculum_subjects', JSON.stringify(decoded.subjects))) {
-                window.dispatchEvent(new CustomEvent('sms_workspace_synced', { detail: { collection: 'curriculum_subjects' } }));
-                this.recordLiveSyncTouch('curriculum_subjects', decoded.subjects.length);
-              }
-              return;
-            }
-          }
+          if (this.applyAcademicDataRealtimeRow(row)) return;
           scheduleDebouncedWorkspaceBootstrap('academic_data');
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_records' }, () => {

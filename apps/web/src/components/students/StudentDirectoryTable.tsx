@@ -37,6 +37,7 @@ import {
   formatGradeLabel,
   formatSectionLabel,
 } from './studentTypes';
+import { normalizePromotionSessionYear } from '@/lib/promotionUtils';
 
 export type SortStrategy = 'roll_asc' | 'name_asc' | 'roll_desc' | 'name_desc';
 
@@ -49,6 +50,8 @@ interface StudentDirectoryTableProps<T extends StudentRecord> {
   availableSections: string[];
   searchQuery: string;
   setSearchQuery: (v: string) => void;
+  sessionFilter?: string;
+  setSessionFilter?: (v: string) => void;
   gradeFilter: string;
   setGradeFilter: (v: string) => void;
   branchFilter: string;
@@ -132,6 +135,8 @@ export function StudentDirectoryTable<T extends StudentRecord>({
   availableSections,
   searchQuery,
   setSearchQuery,
+  sessionFilter = 'all',
+  setSessionFilter,
   gradeFilter,
   setGradeFilter,
   branchFilter,
@@ -195,22 +200,41 @@ export function StudentDirectoryTable<T extends StudentRecord>({
     };
   }, [moreFiltersOpen, actionsMenuOpen]);
 
-  // Per-class student counts across all registered students
+  // Available academic session years & per-session student counts
+  const sessionStats = useMemo(() => {
+    const byYear: Record<string, number> = { '2026': 0, '2027': 0 };
+    for (const st of allStudents) {
+      const yr = normalizePromotionSessionYear(st.session) || '2026';
+      byYear[yr] = (byYear[yr] || 0) + 1;
+    }
+    const years = Object.keys(byYear).sort((a, b) => Number(b) - Number(a));
+    return { byYear, years };
+  }, [allStudents]);
+
+  // Per-class student counts scoped to active sessionFilter
   const gradeCounts = useMemo(() => {
+    const scopedPool =
+      sessionFilter === 'all'
+        ? allStudents
+        : allStudents.filter(
+            (st) =>
+              (normalizePromotionSessionYear(st.session) || '2026') ===
+              normalizePromotionSessionYear(sessionFilter),
+          );
     const counts: Record<string, number> = {
-      all: allStudents.length,
+      all: scopedPool.length,
       '6th': 0,
       '7th': 0,
       '8th': 0,
       '9th': 0,
       '10th': 0,
     };
-    for (const st of allStudents) {
+    for (const st of scopedPool) {
       const k = normalizeGradeKey(st.grade);
       if (k in counts) counts[k] += 1;
     }
     return counts;
-  }, [allStudents]);
+  }, [allStudents, sessionFilter]);
 
   // Compact footer stats for the displayed cohort
   const liveStats = useMemo(() => {
@@ -249,6 +273,14 @@ export function StudentDirectoryTable<T extends StudentRecord>({
   // Active filter chips for quick visibility and 1-click dismissal
   const activeFilterChips = useMemo(() => {
     const chips: Array<{ key: string; label: string; onClear: () => void }> = [];
+    if (sessionFilter !== 'all' && setSessionFilter) {
+      const yrLabel = currentLang === 'en' ? sessionFilter : toBanglaNumeral(sessionFilter);
+      chips.push({
+        key: 'session',
+        label: `${currentLang === 'en' ? 'Session' : 'শিক্ষাবর্ষ'}: ${yrLabel}`,
+        onClear: () => setSessionFilter('all'),
+      });
+    }
     if (searchQuery.trim()) {
       chips.push({
         key: 'search',
@@ -329,6 +361,8 @@ export function StudentDirectoryTable<T extends StudentRecord>({
     }
     return chips;
   }, [
+    sessionFilter,
+    setSessionFilter,
     searchQuery,
     gradeFilter,
     branchFilter,
@@ -528,8 +562,42 @@ export function StudentDirectoryTable<T extends StudentRecord>({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       <div className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:shadow-none print:hidden">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[56px] py-2 flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: 1 Class Dropdown + Search + 1 Unified Filter Popover */}
+          {/* Left: Session Dropdown + Class Dropdown + Search + 1 Unified Filter Popover */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            {/* 0. Academic Session Select Dropdown with Live Counts */}
+            {setSessionFilter && (
+              <select
+                value={sessionFilter}
+                onChange={(e) => setSessionFilter(e.target.value)}
+                aria-label={currentLang === 'en' ? 'Select Session' : 'শিক্ষাবর্ষ নির্বাচন'}
+                className={`h-9 px-3 border rounded-xl text-xs font-extrabold outline-none cursor-pointer transition shrink-0 ${
+                  sessionFilter !== 'all'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-700 text-[#0B5D3B] dark:text-emerald-300'
+                    : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B]'
+                }`}
+              >
+                <option value="all" className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
+                  {currentLang === 'en'
+                    ? `All Sessions (${allStudents.length})`
+                    : `সকল শিক্ষাবর্ষ (${toBanglaNumeral(allStudents.length)})`}
+                </option>
+                {sessionStats.years.map((yr) => {
+                  const cnt = sessionStats.byYear[yr] || 0;
+                  return (
+                    <option
+                      key={yr}
+                      value={yr}
+                      className="bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                    >
+                      {currentLang === 'en'
+                        ? `Session ${yr} (${cnt})`
+                        : `${toBanglaNumeral(yr)} শিক্ষাবর্ষ (${toBanglaNumeral(cnt)})`}
+                    </option>
+                  );
+                })}
+              </select>
+            )}
+
             {/* 1. Unified Class Select Dropdown with Counts */}
             <select
               value={gradeFilter}
@@ -1173,14 +1241,31 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                             </div>
                           </td>
 
-                          {/* Class & Section */}
+                          {/* Class, Section & Academic Session */}
                           <td className="py-3 px-3 whitespace-nowrap">
                             <div className="font-extrabold text-slate-900 dark:text-white text-xs">
                               {formatGradeLabel(st.grade, currentLang)}
                             </div>
-                            <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
-                              {formatSectionLabel(st.branch || st.section, currentLang)}
-                            </span>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                              <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                                {formatSectionLabel(st.branch || st.section, currentLang)}
+                              </span>
+                              {(() => {
+                                const yr = normalizePromotionSessionYear(st.session) || '2026';
+                                const isFutureOr2027 = Number(yr) >= 2027;
+                                return (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-black font-mono border ${
+                                      isFutureOr2027
+                                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
+                                    }`}
+                                  >
+                                    {currentLang === 'en' ? yr : toBanglaNumeral(yr)}
+                                  </span>
+                                );
+                              })()}
+                            </div>
                           </td>
 
                           {/* Group & Gender */}

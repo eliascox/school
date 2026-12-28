@@ -32,6 +32,7 @@ import {
   normalizeGradeKey,
   formatGradeLabel,
 } from '@/components/students/studentTypes';
+import { normalizePromotionSessionYear } from '@/lib/promotionUtils';
 
 type StudentItem = StudentRecord;
 
@@ -67,6 +68,7 @@ function StudentListPageContent() {
   const [currentLang, setCurrentLang] = useState<AppLanguage>('bn');
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sessionFilter, setSessionFilter] = useState<string>('all');
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('all');
   const [genderFilter, setGenderFilter] = useState<string>('all');
@@ -513,9 +515,18 @@ function StudentListPageContent() {
       const tab = params.get('tab');
       const print = params.get('print');
       const search = params.get('search') || params.get('q');
+      const sessionParam = params.get('session');
+      const gradeParam = params.get('grade');
 
       if (search !== null) {
         setSearchQuery(search);
+      }
+      if (sessionParam) {
+        const normSes = normalizePromotionSessionYear(sessionParam);
+        if (normSes) setSessionFilter(normSes);
+      }
+      if (gradeParam) {
+        setGradeFilter(gradeParam);
       }
 
       if (view === 'print' || print === 'true') {
@@ -614,6 +625,7 @@ function StudentListPageContent() {
 
   const handleResetAllFilters = () => {
     setSearchQuery('');
+    setSessionFilter('all');
     setGradeFilter('all');
     setBranchFilter('all');
     setGenderFilter('all');
@@ -649,6 +661,10 @@ function StudentListPageContent() {
 
   const rawFilteredStudents = students.filter((st) => {
     const matchesSearch = studentMatchesSearch(st, searchQuery);
+
+    const stSessionYear = normalizePromotionSessionYear(st.session) || '2026';
+    const matchesSession =
+      sessionFilter === 'all' || stSessionYear === normalizePromotionSessionYear(sessionFilter);
 
     const matchesGrade =
       gradeFilter === 'all' ||
@@ -691,6 +707,7 @@ function StudentListPageContent() {
 
     return (
       matchesSearch &&
+      matchesSession &&
       matchesGrade &&
       matchesBranch &&
       matchesGender &&
@@ -714,6 +731,7 @@ function StudentListPageContent() {
       'শিক্ষার্থী আইডি': st.id,
       'শিক্ষার্থীর নাম': st.name,
       'ইংরেজি নাম': st.nameEn || '',
+      শিক্ষাবর্ষ: st.session || '২০২৬',
       শ্রেণি: formatGradeLabel(st.grade, 'bn'),
       শাখা: st.branch || st.section || '',
       বিভাগ: st.group || 'সাধারণ',
@@ -962,6 +980,8 @@ function StudentListPageContent() {
               availableSections={availableSections}
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
+              sessionFilter={sessionFilter}
+              setSessionFilter={setSessionFilter}
               gradeFilter={gradeFilter}
               setGradeFilter={setGradeFilter}
               branchFilter={branchFilter}

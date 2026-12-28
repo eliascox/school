@@ -968,6 +968,35 @@ export async function commitBatchAdmin(
   const deletesByTable = new Map<AllowedSupabaseTable, Set<string>>();
   const academicMirrors: Array<{ docId: string; fields: Record<string, unknown> }> = [];
 
+  // Prefetch existing documents for any 'patch' ops in ONE batched IN(...) query per table
+  // instead of N sequential getDocumentAdmin HTTP round-trips (prevents 15s timeout on 200-student promotions!)
+  const patchIdsByTable = new Map<AllowedSupabaseTable, Set<string>>();
+  for (const op of ops) {
+    if (op.type === 'patch') {
+      const table = resolveTableName(op.collection);
+      if (!patchIdsByTable.has(table)) patchIdsByTable.set(table, new Set());
+      patchIdsByTable.get(table)!.add(op.docId);
+    }
+  }
+
+  const existingDocsByTable = new Map<AllowedSupabaseTable, Map<string, Record<string, unknown>>>();
+  const prefetchChunkSize = 250;
+  for (const [table, idSet] of patchIdsByTable.entries()) {
+    const docMap = new Map<string, Record<string, unknown>>();
+    const allIds = Array.from(idSet);
+    for (let i = 0; i < allIds.length; i += prefetchChunkSize) {
+      const slice = allIds.slice(i, i + prefetchChunkSize);
+      const { data } = await client.from(table).select('*').in('id', slice);
+      if (Array.isArray(data)) {
+        for (const r of data) {
+          const decoded = decodeRowToDocument(r as Record<string, unknown>);
+          if (decoded.id) docMap.set(decoded.id, decoded);
+        }
+      }
+    }
+    existingDocsByTable.set(table, docMap);
+  }
+
   for (const op of ops) {
     const table = resolveTableName(op.collection);
     if (op.type === 'delete') {
@@ -977,7 +1006,7 @@ export async function commitBatchAdmin(
     } else {
       let payload = op.fields;
       if (op.type === 'patch') {
-        const existing = await getDocumentAdmin(table, op.docId);
+        const existing = existingDocsByTable.get(table)?.get(op.docId) || null;
         payload = { ...(existing || {}), ...op.fields, id: op.docId };
       }
       const row = buildTableRowForUpsert(table, op.docId, payload);

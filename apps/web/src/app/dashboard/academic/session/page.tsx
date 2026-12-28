@@ -887,9 +887,14 @@ export default function SessionManagementPage() {
                             </td>
 
                             <td className="px-4 py-3.5 align-top text-center">
-                              <span className="font-extrabold text-slate-900 dark:text-white">
-                                {toBanglaDigits(studentCount)} জন
-                              </span>
+                              <Link
+                                href={`/dashboard/students?session=${session.year}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/50 border border-slate-200/80 dark:border-slate-700 font-extrabold text-slate-900 dark:text-white hover:text-[#0B5D3B] dark:hover:text-emerald-300 transition"
+                                title={`${session.nameBn}-এর শিক্ষার্থী তালিকা দেখুন`}
+                              >
+                                <span>{toBanglaDigits(studentCount)} জন</span>
+                                <ArrowRight size={11} />
+                              </Link>
                             </td>
 
                             <td className="px-4 py-3.5 align-top text-center">
@@ -982,9 +987,13 @@ export default function SessionManagementPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <span className="font-bold text-slate-700 dark:text-slate-200">
-                          শিক্ষার্থী: {toBanglaDigits(studentCount)} জন
-                        </span>
+                        <Link
+                          href={`/dashboard/students?session=${session.year}`}
+                          className="font-bold text-[#0B5D3B] dark:text-emerald-300 hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>শিক্ষার্থী: {toBanglaDigits(studentCount)} জন</span>
+                          <ArrowRight size={11} />
+                        </Link>
                         <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                           {progress.labelBn}
                         </span>

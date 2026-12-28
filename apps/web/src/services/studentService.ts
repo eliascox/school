@@ -71,6 +71,7 @@ export interface PromotionMetadataInput {
 export interface PromotionRollbackSnapshot {
   studentId: string;
   grade: string;
+  gradeBn?: string;
   roll: string;
   section: string;
   branch?: string;
@@ -87,6 +88,109 @@ export interface PromotionRollbackSnapshot {
   prevPromotionRefNo?: string;
   prevPromotionApprovedBy?: string;
   prevPromotedAt?: string;
+}
+
+const TARGET_GRADE_BN_LABELS: Record<string, string> = {
+  '6th': '৬ষ্ঠ শ্রেণি',
+  '7th': '৭ম শ্রেণি',
+  '8th': '৮ম শ্রেণি',
+  '9th': '৯ম শ্রেণি',
+  '10th': '১০ম শ্রেণি',
+  Alumni: 'অ্যালুমনাই',
+};
+
+function resolveGradeBnForKey(gradeKey: string, fallback?: string): string {
+  const k = String(gradeKey || '').trim();
+  if (TARGET_GRADE_BN_LABELS[k]) return TARGET_GRADE_BN_LABELS[k];
+  const low = k.toLowerCase();
+  if (low.includes('10') || low.includes('১০')) return '১০ম শ্রেণি';
+  if (low.includes('9') || low.includes('৯')) return '৯ম শ্রেণি';
+  if (low.includes('8') || low.includes('৮')) return '৮ম শ্রেণি';
+  if (low.includes('7') || low.includes('৭')) return '৭ম শ্রেণি';
+  if (low.includes('6') || low.includes('৬')) return '৬ষ্ঠ শ্রেণি';
+  if (low.includes('alumni')) return 'অ্যালুমনাই';
+  return fallback || k;
+}
+
+function markStudentIdsPendingSyncSync(studentIds: string[]): void {
+  if (typeof localStorage === 'undefined' || studentIds.length === 0) return;
+  try {
+    const key = 'sms_pending_student_mutations_v1';
+    const raw = localStorage.getItem(key);
+    const map: Record<string, number> = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    for (const id of studentIds) {
+      if (id) map[String(id)] = now;
+    }
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch {}
+}
+
+function ensureTargetSessionRegistered(targetSession: string): void {
+  if (typeof localStorage === 'undefined') return;
+  const token = normalizeSessionToken(targetSession);
+  const yearNum = Number(token);
+  if (!Number.isInteger(yearNum) || yearNum < 2000 || yearNum > 2100) return;
+  try {
+    const raw = localStorage.getItem('sms_academic_sessions');
+    const bnDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+    const yearBn = String(yearNum).replace(/\d/g, (d) => bnDigits[Number(d)] ?? d);
+    let parsed: any[] = [];
+    if (raw) {
+      const candidate = JSON.parse(raw);
+      if (Array.isArray(candidate)) parsed = candidate;
+    }
+    if (parsed.length === 0) {
+      parsed = [
+        {
+          id: 'ses-2026',
+          name: 'Academic Session 2026',
+          nameBn: '২০২৬ শিক্ষাবর্ষ',
+          year: 2026,
+          startDate: '2026-01-01',
+          endDate: '2026-12-31',
+          isCurrent: true,
+          admissionStatus: 'Open',
+          totalStudents: 0,
+          totalClasses: 5,
+          status: 'Active',
+          remarks: 'বর্তমান সক্রিয় শিক্ষাবর্ষ।',
+        },
+        {
+          id: 'ses-2027',
+          name: 'Academic Session 2027',
+          nameBn: '২০২৭ শিক্ষাবর্ষ',
+          year: 2027,
+          startDate: '2027-01-01',
+          endDate: '2027-12-31',
+          isCurrent: false,
+          admissionStatus: 'Open',
+          totalStudents: 0,
+          totalClasses: 5,
+          status: 'Upcoming',
+          remarks: '২০২৭ শিক্ষাবর্ষের প্রমোশন ও নতুন ভর্তি তালিকা।',
+        },
+      ];
+    }
+    const existingIdx = parsed.findIndex((s: any) => Number(s?.year) === yearNum);
+    if (existingIdx === -1) {
+      parsed.push({
+        id: `ses-${yearNum}`,
+        name: `Academic Session ${yearNum}`,
+        nameBn: `${yearBn} শিক্ষাবর্ষ`,
+        year: yearNum,
+        startDate: `${yearNum}-01-01`,
+        endDate: `${yearNum}-12-31`,
+        isCurrent: false,
+        admissionStatus: 'Open',
+        totalStudents: 0,
+        totalClasses: 5,
+        status: 'Upcoming',
+        remarks: `${yearBn} শিক্ষাবর্ষের প্রমোশন ও ভর্তি তালিকা।`,
+      });
+    }
+    localStorage.setItem('sms_academic_sessions', JSON.stringify(parsed));
+  } catch {}
 }
 
 const normalizeSessionToken = (session?: string): string => {
@@ -762,6 +866,7 @@ export const studentService = {
     const cleanRefNo = promotionMeta?.promotionRefNo?.trim();
     const cleanApprovedBy = promotionMeta?.promotionApprovedBy?.trim();
 
+    const changedStudents: Student[] = [];
     const updatedStudents = all.map(st => {
       if (studentIds.includes(st.id)) {
         updatedCount++;
@@ -771,6 +876,7 @@ export const studentService = {
         rollbackSnapshots.push({
           studentId: st.id,
           grade: st.grade,
+          gradeBn: st.gradeBn,
           roll: st.roll,
           section: currentSection,
           branch: st.branch || currentSection,
@@ -800,6 +906,7 @@ export const studentService = {
           prevGroup: currentGroup,
           prevSession: currentSession,
           grade: targetGrade,
+          gradeBn: resolveGradeBnForKey(targetGrade, st.gradeBn),
           session: targetSession,
           section: nextSection,
           branch: nextSection,
@@ -818,22 +925,29 @@ export const studentService = {
         if (cleanApprovedBy) nextStudent.promotionApprovedBy = cleanApprovedBy;
         else delete nextStudent.promotionApprovedBy;
 
+        changedStudents.push(nextStudent);
         return nextStudent;
       }
       // Stamp explicit '২০২৬' on any legacy blank-session unpromoted student so 2027 filters never mix cohorts
       if (!st.session || !st.session.trim()) {
-        return { ...st, session: '২০২৬' };
+        const stamped = { ...st, session: '২০২৬' };
+        changedStudents.push(stamped);
+        return stamped;
       }
       return st;
     });
 
+    markStudentIdsPendingSyncSync(changedStudents.map((s) => s.id));
+    ensureTargetSessionRegistered(targetSession);
     localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-      firebaseSyncService.uploadAllToCloud().catch(() => {});
-    }).catch(() => {});
+    if (changedStudents.length > 0) {
+      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudentsBatchToCloud(changedStudents).catch(() => {});
+      }).catch(() => {});
+    }
 
     return {
       success: true,
@@ -863,6 +977,7 @@ export const studentService = {
     const cleanRefNo = promotionMeta?.promotionRefNo?.trim();
     const cleanApprovedBy = promotionMeta?.promotionApprovedBy?.trim();
 
+    const changedStudents: Student[] = [];
     const updatedStudents = all.map((st) => {
       if (studentIds.includes(st.id)) {
         updatedCount++;
@@ -872,6 +987,7 @@ export const studentService = {
         rollbackSnapshots.push({
           studentId: st.id,
           grade: st.grade,
+          gradeBn: st.gradeBn,
           roll: st.roll,
           section: currentSection,
           branch: st.branch || currentSection,
@@ -895,6 +1011,7 @@ export const studentService = {
         const nextGroup = extraOverrides?.[st.id]?.group || currentGroup;
         const nextStudent: Student = {
           ...st,
+          gradeBn: resolveGradeBnForKey(st.grade, st.gradeBn),
           prevGrade: st.grade,
           prevRoll: st.roll,
           prevSection: currentSection,
@@ -914,21 +1031,28 @@ export const studentService = {
         else delete nextStudent.promotionRefNo;
         if (cleanApprovedBy) nextStudent.promotionApprovedBy = cleanApprovedBy;
         else delete nextStudent.promotionApprovedBy;
+        changedStudents.push(nextStudent);
         return nextStudent;
       }
       if (!st.session || !st.session.trim()) {
-        return { ...st, session: '২০২৬' };
+        const stamped = { ...st, session: '২০২৬' };
+        changedStudents.push(stamped);
+        return stamped;
       }
       return st;
     });
 
+    markStudentIdsPendingSyncSync(changedStudents.map((s) => s.id));
+    ensureTargetSessionRegistered(targetSession);
     localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-      firebaseSyncService.uploadAllToCloud().catch(() => {});
-    }).catch(() => {});
+    if (changedStudents.length > 0) {
+      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudentsBatchToCloud(changedStudents).catch(() => {});
+      }).catch(() => {});
+    }
 
     return {
       success: true,
@@ -964,6 +1088,7 @@ export const studentService = {
     const effectivePromotedAt = promotionMeta?.promotedAt || new Date().toLocaleString('bn-BD');
     const cleanReason = promotionMeta?.promotionReason?.trim();
 
+    const changedStudents: Student[] = [];
     const updatedStudents = all.map((st) => {
       const entry = entryMap.get(st.id);
       if (!entry) return st;
@@ -975,6 +1100,7 @@ export const studentService = {
       rollbackSnapshots.push({
         studentId: st.id,
         grade: st.grade,
+        gradeBn: st.gradeBn,
         roll: st.roll,
         section: currentSection,
         branch: st.branch || currentSection,
@@ -996,6 +1122,7 @@ export const studentService = {
       const nextSection = entry.newSection || currentSection;
       const nextStudent: Student = {
         ...st,
+        gradeBn: resolveGradeBnForKey(st.grade, st.gradeBn),
         prevRoll: st.roll,
         prevGroup: currentGroup,
         group: entry.newGroup,
@@ -1008,16 +1135,20 @@ export const studentService = {
         promotedAt: effectivePromotedAt,
       };
       if (cleanReason) nextStudent.promotionReason = cleanReason;
+      changedStudents.push(nextStudent);
       return nextStudent;
     });
 
+    markStudentIdsPendingSyncSync(changedStudents.map((s) => s.id));
     localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-      firebaseSyncService.uploadAllToCloud().catch(() => {});
-    }).catch(() => {});
+    if (changedStudents.length > 0) {
+      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudentsBatchToCloud(changedStudents).catch(() => {});
+      }).catch(() => {});
+    }
 
     return {
       success: true,
@@ -1046,6 +1177,7 @@ export const studentService = {
     const all = studentService.getAllStudents();
     let restoredCount = 0;
 
+    const restoredStudentsBatch: Student[] = [];
     const updatedStudents = all.map((st) => {
       const snap = snapMap.get(st.id);
       if (!snap) return st;
@@ -1053,6 +1185,7 @@ export const studentService = {
       const restored: Student = {
         ...st,
         grade: snap.grade,
+        gradeBn: snap.gradeBn ?? resolveGradeBnForKey(snap.grade, st.gradeBn),
         roll: snap.roll,
         section: snap.section || st.section || 'A',
         branch: snap.branch || snap.section || st.branch || 'A',
@@ -1090,16 +1223,20 @@ export const studentService = {
       if (snap.prevPromotedAt !== undefined) restored.promotedAt = snap.prevPromotedAt;
       else delete restored.promotedAt;
 
+      restoredStudentsBatch.push(restored);
       return restored;
     });
 
+    markStudentIdsPendingSyncSync(restoredStudentsBatch.map((s) => s.id));
     localStorage.setItem('sms_students', JSON.stringify(updatedStudents));
     invalidateStudentCache();
     window.dispatchEvent(new Event('storage'));
     listeners.forEach((fn) => fn());
-    import('./firebaseSyncService').then(({ firebaseSyncService }) => {
-      firebaseSyncService.uploadAllToCloud().catch(() => {});
-    }).catch(() => {});
+    if (restoredStudentsBatch.length > 0) {
+      import('./firebaseSyncService').then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudentsBatchToCloud(restoredStudentsBatch).catch(() => {});
+      }).catch(() => {});
+    }
 
     return {
       success: true,
