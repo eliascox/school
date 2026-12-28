@@ -3,6 +3,9 @@ const path = require('path');
 const crypto = require('crypto');
 const zlib = require('zlib');
 
+const { exportSnapshotSync, restoreSnapshotSync, getDbPath } = require('./sync-db');
+const { mirrorBackupToGoogleDrive } = require('./google-drive-backup');
+
 let app = null;
 try {
   const electron = require('electron');
@@ -15,7 +18,9 @@ try {
 
 const MAGIC_BYTES = Buffer.from('SPBK'); // SchoolPro Backup Magic
 const MAX_BACKUP_RETENTION = 7; // Keep last 7 backups
-const DEFAULT_SECRET = process.env.COMPUTERNAME || 'SCHOOLPRO-DEFAULT-SECURITY-KEY';
+// Portable recovery secret so un-passworded Google Drive backups can be restored even if the old PC dies.
+// Admins should still set a custom backup password for maximum confidentiality.
+const DEFAULT_SECRET = process.env.SCHOOLPRO_BACKUP_KEY || 'SCHOOLPRO-PORTABLE-BACKUP-KEY-V1';
 
 function getBackupDirectory() {
   const backupDir = path.join(app.getPath('userData'), 'backups');
@@ -47,26 +52,30 @@ function createBackup({ schoolId = 'SCH-DEFAULT', password = null, webStorageDat
       } catch (err) {}
     }
 
-    // Read local sync database content if available
+    // Read local sync database content safely (works with node:sqlite OR JSON fallback inside userData)
     let sqliteData = { sync_queue: [], cached_entities: [], cached_data: [] };
     try {
-      const { DatabaseSync } = require('node:sqlite');
-      const dbPath = path.resolve(__dirname, 'offline_sync.db');
-      if (fs.existsSync(dbPath)) {
-        const db = new DatabaseSync(dbPath);
-        db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-        sqliteData.sync_queue = db.prepare('SELECT * FROM sync_queue').all() || [];
-        sqliteData.cached_entities = db.prepare('SELECT * FROM cached_entities').all() || [];
-        sqliteData.cached_data = db.prepare('SELECT * FROM cached_data').all() || [];
-      }
+      sqliteData = exportSnapshotSync();
     } catch (err) {
-      console.warn('[BackupManager] Could not read native sqlite dump:', err.message);
+      console.warn('[BackupManager] Could not read local sync dump:', err.message);
     }
 
+    const studentCount = Array.isArray(webStorageData.students)
+      ? webStorageData.students.length
+      : (() => {
+          try {
+            const parsed = JSON.parse(webStorageData.sms_students || '[]');
+            return Array.isArray(parsed) ? parsed.length : 0;
+          } catch {
+            return 0;
+          }
+        })();
+
     const recordCounts = {
-      students: (webStorageData.students && webStorageData.students.length) || 0,
+      students: studentCount,
       feeCollections: (webStorageData.fee_collections && webStorageData.fee_collections.length) || 0,
       examMarks: (webStorageData.exam_marks && webStorageData.exam_marks.length) || 0,
+      storageKeys: Object.keys(webStorageData || {}).length,
       syncMutations: sqliteData.sync_queue.length || 0,
       cachedEntities: sqliteData.cached_entities.length || 0,
     };
@@ -121,6 +130,14 @@ function createBackup({ schoolId = 'SCH-DEFAULT', password = null, webStorageDat
     // 4. Prune older backups
     pruneOldBackups(backupDir);
 
+    // 5. Auto-mirror encrypted archive into Google Drive for Desktop folder (when enabled)
+    let driveMirror = null;
+    try {
+      driveMirror = mirrorBackupToGoogleDrive(targetFilePath);
+    } catch (err) {
+      driveMirror = { success: false, status: 'error', error: err.message };
+    }
+
     console.log(`[BackupManager] Backup created successfully: ${fileName} (${(finalArchive.length / 1024).toFixed(1)} KB)`);
 
     return {
@@ -131,6 +148,7 @@ function createBackup({ schoolId = 'SCH-DEFAULT', password = null, webStorageDat
       createdAt: payload.createdAt,
       recordCounts,
       isAutomated,
+      driveMirror,
     };
   } catch (err) {
     console.error('[BackupManager] Failed to create backup:', err.message);
@@ -308,63 +326,20 @@ function restoreBackup(filePath, password = null) {
     const backupDir = getBackupDirectory();
 
     // 1. Create Emergency Pre-Restore Safety Snapshot of Current Data
-    const safetySnapshotName = `pre_restore_safety_${Date.now()}.spbackup`;
-    const safetySnapshotPath = path.join(backupDir, safetySnapshotName);
     try {
-      const dbPath = path.resolve(__dirname, 'offline_sync.db');
+      const dbPath = getDbPath();
       if (fs.existsSync(dbPath)) {
         fs.copyFileSync(dbPath, path.join(backupDir, `safety_offline_sync_${Date.now()}.db`));
       }
     } catch (e) {}
 
-    // 2. Restore SQLite tables
+    // 2. Restore local sync database safely
     if (payload.sqliteData) {
       try {
-        const { DatabaseSync } = require('node:sqlite');
-        const dbPath = path.resolve(__dirname, 'offline_sync.db');
-        const db = new DatabaseSync(dbPath);
-
-        db.exec('BEGIN TRANSACTION;');
-
-        if (payload.sqliteData.sync_queue && payload.sqliteData.sync_queue.length > 0) {
-          const insertQueue = db.prepare(`
-            INSERT OR REPLACE INTO sync_queue 
-            (id, school_id, entity_type, entity_id, action, payload, version, client_timestamp_utc, idempotency_key, attempts, status, last_error, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `);
-          for (const row of payload.sqliteData.sync_queue) {
-            insertQueue.run(
-              row.id, row.school_id, row.entity_type, row.entity_id, row.action,
-              row.payload, row.version, row.client_timestamp_utc, row.idempotency_key,
-              row.attempts, row.status, row.last_error, row.created_at
-            );
-          }
-        }
-
-        if (payload.sqliteData.cached_entities && payload.sqliteData.cached_entities.length > 0) {
-          const insertCache = db.prepare(`
-            INSERT OR REPLACE INTO cached_entities (entity_type, entity_id, data, version, updated_at)
-            VALUES (?, ?, ?, ?, ?)
-          `);
-          for (const row of payload.sqliteData.cached_entities) {
-            insertCache.run(row.entity_type, row.entity_id, row.data, row.version, row.updated_at);
-          }
-        }
-
-        if (payload.sqliteData.cached_data && payload.sqliteData.cached_data.length > 0) {
-          const insertKV = db.prepare(`
-            INSERT OR REPLACE INTO cached_data (key, value, updated_at)
-            VALUES (?, ?, ?)
-          `);
-          for (const row of payload.sqliteData.cached_data) {
-            insertKV.run(row.key, row.value, row.updated_at);
-          }
-        }
-
-        db.exec('COMMIT;');
-        console.log('[BackupManager] Restored SQLite database tables successfully.');
+        restoreSnapshotSync(payload.sqliteData);
+        console.log('[BackupManager] Restored local sync database successfully.');
       } catch (err) {
-        console.error('[BackupManager] Failed to restore SQLite data:', err.message);
+        console.error('[BackupManager] Failed to restore local sync data:', err.message);
       }
     }
 

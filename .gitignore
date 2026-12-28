@@ -11,6 +11,8 @@ dist/
 */out/
 */build/
 */dist/
+!apps/desktop/build/
+!apps/desktop/build/icon.ico
 *.zip
 */*.zip
 
@@ -50,3 +52,10 @@ Thumbs.db
 */.sms-gateway-vault.json
 cloud_vault_backups/
 */cloud_vault_backups/
+
+# Offline license private keys & issued customer license files
+*.priv.pem
+*/*.priv.pem
+*.splicense
+*/*.splicense
+.license-keys/

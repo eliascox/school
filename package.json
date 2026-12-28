@@ -12,6 +12,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "serve": "node apps/web/server.js",
+    "build:desktop-exe": "npm run build --workspace=web && npm run dist --workspace=desktop",
+    "license:keygen": "node scripts/generate-license.mjs",
     "deploy:hosting": "npm run build --workspace=web && npx firebase-tools deploy --only hosting"
   },
   "devDependencies": {

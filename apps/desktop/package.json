@@ -1,15 +1,79 @@
 {
   "name": "desktop",
   "version": "1.0.0",
+  "description": "SchoolPro Offline-First Desktop School Management System",
+  "author": "SchoolPro",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test-resilience-suite.js"
+    "test": "node test-desktop-suite.js",
+    "test:resilience": "node test-resilience-suite.js",
+    "dist:dir": "electron-builder --dir",
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^29.0.0"
+    "electron": "^29.0.0",
+    "electron-builder": "^25.1.8"
   },
   "dependencies": {
-    "sqlite3": "^5.1.7"
+    "electron-updater": "^6.3.9"
+  },
+  "build": {
+    "appId": "bd.edu.baraitalihs.schoolpro",
+    "productName": "SchoolPro",
+    "copyright": "Copyright © 2026 SchoolPro",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "local-server.js",
+      "sync-db.js",
+      "sync-service.js",
+      "backup-manager.js",
+      "google-drive-backup.js",
+      "auto-updater.js",
+      "clock-watchdog.js",
+      "hardware-fingerprint.js",
+      "license-verifier.js",
+      "keys/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/out",
+        "to": "web-out",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SchoolPro",
+      "uninstallDisplayName": "SchoolPro SMS"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "eliascox",
+        "repo": "school"
+      }
+    ]
   }
 }
