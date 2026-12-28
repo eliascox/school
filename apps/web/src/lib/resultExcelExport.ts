@@ -215,3 +215,34 @@ export function downloadResultWorkbook(ctx: ExportWorkbookContext): void {
   const dateStamp = new Date().toISOString().split('T')[0];
   XLSX.writeFile(wb, `SchoolPro_${safeView}_${safeGrade}_${dateStamp}.xlsx`);
 }
+
+export async function downloadResultWordDoc(
+  ctx: ExportWorkbookContext,
+  lang: 'bn' | 'en' = 'bn',
+): Promise<void> {
+  const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+  const wb = buildResultWorkbook(ctx);
+  const dataSheetNames = wb.SheetNames.filter((n) => n !== 'Report_Info');
+  const sections = dataSheetNames.map((sheetName) => ({
+    heading: dataSheetNames.length > 1 ? sheetName.replace(/_/g, ' ') : undefined,
+    rows: XLSX.utils.sheet_to_json<Record<string, unknown>>(wb.Sheets[sheetName]),
+  }));
+  const safeGrade = ctx.gradeLabel.replace(/[^a-zA-Z0-9\u0980-\u09FF_-]+/g, '_');
+  const safeView = ctx.view.replace(/[^a-zA-Z0-9_-]+/g, '_');
+  const dateStamp = new Date().toISOString().split('T')[0];
+
+  downloadWordDocument({
+    fileName: `SchoolPro_${safeView}_${safeGrade}_${dateStamp}.doc`,
+    title:
+      lang === 'en'
+        ? `${ctx.examTitle} — Result & Statistics Report`
+        : `${ctx.examTitle} — ফলাফল ও পরিসংখ্যান রিপোর্ট`,
+    metaPairs: [
+      { label: lang === 'en' ? 'Class' : 'শ্রেণি', value: ctx.gradeLabel },
+      { label: lang === 'en' ? 'Section/Group' : 'শাখা/বিভাগ', value: ctx.sectionLabel },
+    ],
+    sections,
+    settings: ctx.settings,
+    lang,
+  });
+}

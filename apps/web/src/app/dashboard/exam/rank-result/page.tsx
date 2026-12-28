@@ -910,6 +910,57 @@ export default function FreshRankBasedResultPage() {
     }
   };
 
+  const handleExportWord = async () => {
+    try {
+      const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+      if (activeMainTab === 'school_champions') {
+        const rows = buildChampionsExcelRows(championsData.buckets, docLang);
+        if (rows.length === 0) {
+          showToast('এক্সপোর্ট করার মতো কোনো উত্তীর্ণ মেধাবী শিক্ষার্থী পাওয়া যায়নি।', 'info');
+          return;
+        }
+        downloadWordDocument({
+          fileName: `School_Champions_${new Date().toISOString().slice(0, 10)}.doc`,
+          title:
+            docLang === 'en'
+              ? `${selectedExam} — School First & Top 3 Merit List`
+              : `${selectedExam} — স্কুল ফার্স্ট ও শীর্ষ ৩ মেধা তালিকা`,
+          rows,
+          settings: schoolSettings,
+          lang: docLang,
+        });
+        showToast('স্কুল ফার্স্ট ও শীর্ষ ৩ মেধা তালিকা Word (.doc) ফাইলে ডাউনলোড হয়েছে।', 'success');
+      } else {
+        const rows = buildClassRankExcelRows(displayedList, {
+          isClass9or10,
+          officeCopyMode,
+          lang: docLang,
+        });
+        if (rows.length === 0) {
+          showToast('বর্তমান ফিল্টারে এক্সপোর্ট করার মতো কোনো শিক্ষার্থী নেই।', 'info');
+          return;
+        }
+        downloadWordDocument({
+          fileName: `Merit_List_${selectedGrade}_${selectedBranch}_${new Date().toISOString().slice(0, 10)}.doc`,
+          title:
+            docLang === 'en'
+              ? `${selectedExam} — Merit & Ranking List`
+              : `${selectedExam} — সম্মিলিত ফলাফল ও মেধা তালিকা`,
+          metaPairs: [
+            { label: docLang === 'en' ? 'Class' : 'শ্রেণি', value: selectedGrade },
+            { label: docLang === 'en' ? 'Scope' : 'শাখা/বিভাগ', value: selectedBranch },
+          ],
+          rows,
+          settings: schoolSettings,
+          lang: docLang,
+        });
+        showToast(`${toBanglaDigits(rows.length)} জন শিক্ষার্থীর মেধা তালিকা Word (.doc)-এ ডাউনলোড হয়েছে।`, 'success');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Word এক্সপোর্ট ব্যর্থ হয়েছে।', 'error');
+    }
+  };
+
   const dynamicPrintCss = useMemo(() => {
     const sharedPrintRules = `
       .rank-print-avoid-break {
@@ -1058,6 +1109,7 @@ export default function FreshRankBasedResultPage() {
             showOnlineMarksheet={examPubState.showOnlineMarksheet}
             onToggleOnlineMarksheet={handleToggleOnlineMarksheet}
             onExportExcel={handleExportExcel}
+            onExportWord={handleExportWord}
             onOpenBlankPad={() => setShowBlankPadModal(true)}
           />
         }

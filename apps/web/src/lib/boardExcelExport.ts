@@ -173,3 +173,23 @@ export function downloadStipendBoardWorkbook(rows: StipendExportRow[], settings:
   XLSX.writeFile(wb, `Stipend_Upobritti_${settings.eiin || 'School'}_${new Date().toISOString().split('T')[0]}.xlsx`);
   return rows.length;
 }
+
+export async function downloadStipendBoardWordDoc(
+  rows: StipendExportRow[],
+  settings: SchoolSettings,
+  lang: 'bn' | 'en' = 'bn',
+): Promise<number> {
+  const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+  const wb = buildStipendBoardWorkbook(rows, settings);
+  const sheet = wb.Sheets['Upobritti_Stipend_List'];
+  const tableRows = sheet ? XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet) : [];
+  downloadWordDocument({
+    fileName: `Stipend_Upobritti_${settings.eiin || 'School'}_${new Date().toISOString().split('T')[0]}.doc`,
+    title: lang === 'en' ? 'Stipend (Upobritti) Beneficiary Roster' : 'উপবৃত্তি সুবিধাভোগী শিক্ষার্থী তালিকা',
+    rows: tableRows,
+    settings,
+    lang,
+    orientation: 'landscape',
+  });
+  return rows.length;
+}

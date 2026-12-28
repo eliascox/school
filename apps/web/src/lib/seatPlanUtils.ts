@@ -906,3 +906,55 @@ export async function exportSeatPlanToExcel(params: {
   const safeFile = `Seat_Plan_${params.examTitle.replace(/[^\w\u0980-\u09FF-]+/g, '_')}.xlsx`;
   XLSX.writeFile(wb, safeFile);
 }
+
+export async function exportSeatPlanToWord(params: {
+  examTitle: string;
+  schoolName: string;
+  entries: SeatPlanEntry[];
+  summaries: RoomDoorSummary[];
+  studentGenderById?: Map<string, NormalizedGender>;
+  lang?: 'bn' | 'en';
+}): Promise<void> {
+  const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+  const summaryRows = params.summaries.map((rm, idx) => ({
+    'ক্রমিক': idx + 1,
+    'কক্ষ নং': rm.roomNo,
+    'কক্ষের নাম': rm.roomName,
+    'মোট আসন': rm.capacity,
+    'মোট পরীক্ষার্থী': rm.totalAssigned,
+    'ছাত্র': rm.boys,
+    'ছাত্রী': rm.girls,
+    'শ্রেণি ও রোল রেঞ্জ': rm.classRanges
+      .map((cr) => `${cr.shortBadge}: রোল ${cr.rollRangeLabel} (${cr.count} জন)`)
+      .join('; '),
+  }));
+
+  const seatRows = params.entries.map((s, idx) => {
+    const g = s.gender || params.studentGenderById?.get(s.studentId) || 'other';
+    return {
+      'ক্রমিক': idx + 1,
+      'কক্ষ নং': s.roomNo,
+      'সারি': s.colIndex,
+      'বেঞ্চ নং': s.benchNo,
+      'আসন': s.seatPosition,
+      'রোল': s.roll,
+      'শিক্ষার্থীর নাম': s.studentName,
+      'শ্রেণি': formatSeatGradeFull(s.grade),
+      'বিভাগ': s.group || 'সাধারণ',
+      'শাখা': s.section || 'A',
+      'লিঙ্গ': formatGenderRuleBn(g),
+    };
+  });
+
+  const safeFile = `Seat_Plan_${params.examTitle.replace(/[^\w\u0980-\u09FF-]+/g, '_')}.doc`;
+  downloadWordDocument({
+    fileName: safeFile,
+    title: `${params.examTitle} — পরীক্ষার আসন বিন্যাস (Seat Plan)`,
+    sections: [
+      { heading: 'কক্ষভিত্তিক সারসংক্ষেপ', rows: summaryRows },
+      { heading: 'সম্পূর্ণ আসন তালিকা', rows: seatRows },
+    ],
+    lang: params.lang || 'bn',
+    orientation: 'landscape',
+  });
+}

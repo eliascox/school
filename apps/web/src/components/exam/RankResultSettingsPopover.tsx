@@ -115,6 +115,7 @@ export interface RankResultSettingsPopoverProps {
   showOnlineMarksheet: boolean;
   onToggleOnlineMarksheet: (enabled: boolean) => void;
   onExportExcel: () => void;
+  onExportWord?: () => void;
   onOpenBlankPad: () => void;
 }
 
@@ -174,6 +175,7 @@ export function RankResultSettingsPopover({
   showOnlineMarksheet,
   onToggleOnlineMarksheet,
   onExportExcel,
+  onExportWord,
   onOpenBlankPad,
 }: RankResultSettingsPopoverProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1065,6 +1067,31 @@ export function RankResultSettingsPopover({
                         </span>
                       </span>
                     </button>
+
+                    {onExportWord && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenChange(false);
+                          onExportWord();
+                        }}
+                        className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-blue-50/50 dark:hover:bg-slate-800/80 transition flex items-center justify-between gap-2 cursor-pointer text-left"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          <span className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 inline-flex items-center justify-center shrink-0">
+                            <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                          </span>
+                          <span>
+                            <span className="block text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                              Word (.doc) ডাউনলোড
+                            </span>
+                            <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                              সম্পাদনাযোগ্য MS Word ডকুমেন্টে সংরক্ষণ করুন
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

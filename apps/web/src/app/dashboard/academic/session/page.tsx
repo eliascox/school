@@ -21,6 +21,7 @@ import {
   BookOpen,
   ChevronDown,
   FileSpreadsheet,
+  FileText,
 } from 'lucide-react';
 import Link from 'next/link';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
@@ -416,14 +417,8 @@ export default function SessionManagementPage() {
     triggerProfessionalPrint([schoolName, 'শিক্ষাবর্ষ ও সেশন তালিকা', String(activeSession.year)]);
   };
 
-  const handleExportExcel = async () => {
-    setShowExportMenu(false);
-    if (filteredSessions.length === 0) {
-      showToast('এক্সপোর্ট করার মতো কোনো সেশন পাওয়া যায়নি।', 'warning');
-      return;
-    }
-    const XLSX = await import('xlsx');
-    const rows = filteredSessions.map((session, idx) => {
+  const buildSessionExportRows = () =>
+    filteredSessions.map((session, idx) => {
       const range = formatSessionDateRangeBn(session.startDate, session.endDate);
       const studentCount = sessionStudentCounts.get(session.id) ?? 0;
       const statusLabel = session.isCurrent
@@ -450,11 +445,36 @@ export default function SessionManagementPage() {
         মন্তব্য: session.remarks || '',
       };
     });
+
+  const handleExportExcel = async () => {
+    setShowExportMenu(false);
+    if (filteredSessions.length === 0) {
+      showToast('এক্সপোর্ট করার মতো কোনো সেশন পাওয়া যায়নি।', 'warning');
+      return;
+    }
+    const XLSX = await import('xlsx');
+    const rows = buildSessionExportRows();
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'AcademicSessions');
     XLSX.writeFile(workbook, `Academic_Sessions_${activeSession.year}.xlsx`);
     showToast(`${toBanglaDigits(filteredSessions.length)}টি শিক্ষাবর্ষের এক্সেল ডাউনলোড হয়েছে।`, 'success');
+  };
+
+  const handleExportWord = async () => {
+    setShowExportMenu(false);
+    if (filteredSessions.length === 0) {
+      showToast('এক্সপোর্ট করার মতো কোনো সেশন পাওয়া যায়নি।', 'warning');
+      return;
+    }
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    const rows = buildSessionExportRows();
+    downloadWordDocument({
+      fileName: `Academic_Sessions_${activeSession.year}.doc`,
+      title: 'শিক্ষাবর্ষ ও সেশন তালিকা',
+      rows,
+    });
+    showToast(`${toBanglaDigits(filteredSessions.length)}টি শিক্ষাবর্ষের ওয়ার্ড (.doc) ফাইল ডাউনলোড হয়েছে।`, 'success');
   };
 
   const getTabCount = (id: SessionStatusFilter) => {
@@ -626,6 +646,14 @@ export default function SessionManagementPage() {
                   >
                     <FileSpreadsheet size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
                     <span>এক্সেল এক্সপোর্ট (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportWord}
+                    className="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer transition"
+                  >
+                    <FileText size={14} className="text-blue-600 dark:text-blue-400" />
+                    <span>ওয়ার্ড এক্সপোর্ট (.doc)</span>
                   </button>
                 </div>
               )}

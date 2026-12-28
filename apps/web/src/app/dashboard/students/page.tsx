@@ -706,21 +706,11 @@ function StudentListPageContent() {
   const paginatedStudents = filteredStudents;
   const totalStudents = students.length;
 
-  const handleExportFilteredExcel = async (onlySelected = false) => {
-    const rowsSource =
-      onlySelected && selectedStudentIds.length > 0
-        ? filteredStudents.filter((s) => selectedStudentIds.includes(s.id))
-        : filteredStudents;
-
-    if (rowsSource.length === 0) {
-      showToast('এক্সপোর্ট করার জন্য কোনো শিক্ষার্থী পাওয়া যায়নি!', 'error');
-      return;
-    }
-
-    const XLSX = await import('xlsx');
-    const sheetRows = rowsSource.map((st, idx) => ({
+  const buildStudentDirectoryExportRows = (rowsSource: StudentItem[]) =>
+    rowsSource.map((st, idx) => ({
       'ক্র.নং': idx + 1,
       রোল: st.roll || '',
+      'ইউনিক আইডি': st.studentUid || '',
       'শিক্ষার্থী আইডি': st.id,
       'শিক্ষার্থীর নাম': st.name,
       'ইংরেজি নাম': st.nameEn || '',
@@ -740,6 +730,20 @@ function StudentListPageContent() {
       ঠিকানা: st.currentAddress || st.permanentAddress || '',
     }));
 
+  const handleExportFilteredExcel = async (onlySelected = false) => {
+    const rowsSource =
+      onlySelected && selectedStudentIds.length > 0
+        ? filteredStudents.filter((s) => selectedStudentIds.includes(s.id))
+        : filteredStudents;
+
+    if (rowsSource.length === 0) {
+      showToast('এক্সপোর্ট করার জন্য কোনো শিক্ষার্থী পাওয়া যায়নি!', 'error');
+      return;
+    }
+
+    const XLSX = await import('xlsx');
+    const sheetRows = buildStudentDirectoryExportRows(rowsSource);
+
     const ws = XLSX.utils.json_to_sheet(sheetRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Students');
@@ -747,6 +751,41 @@ function StudentListPageContent() {
     const gradeTag = gradeFilter === 'all' ? 'All' : gradeFilter;
     XLSX.writeFile(wb, `Student_Directory_${gradeTag}_${dateTag}.xlsx`);
     showToast(`${rowsSource.length} জন শিক্ষার্থীর এক্সেল (.xlsx) ডাউনলোড হয়েছে!`, 'success');
+  };
+
+  const handleExportFilteredWord = async (onlySelected = false) => {
+    const rowsSource =
+      onlySelected && selectedStudentIds.length > 0
+        ? filteredStudents.filter((s) => selectedStudentIds.includes(s.id))
+        : filteredStudents;
+
+    if (rowsSource.length === 0) {
+      showToast('এক্সপোর্ট করার জন্য কোনো শিক্ষার্থী পাওয়া যায়নি!', 'error');
+      return;
+    }
+
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    const sheetRows = buildStudentDirectoryExportRows(rowsSource);
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const gradeTag = gradeFilter === 'all' ? 'All' : gradeFilter;
+    downloadWordDocument({
+      fileName: `Student_Directory_${gradeTag}_${dateTag}.doc`,
+      title:
+        currentLang === 'en'
+          ? 'Student Directory Register'
+          : 'শিক্ষার্থী ডিরেক্টরি ও নিবন্ধন তালিকা',
+      metaPairs: [
+        {
+          label: currentLang === 'en' ? 'Class Filter' : 'শ্রেণি ফিল্টার',
+          value: gradeFilter === 'all' ? (currentLang === 'en' ? 'All' : 'সকল শ্রেণি') : formatGradeLabel(gradeFilter, currentLang),
+        },
+      ],
+      rows: sheetRows,
+      settings: schoolSettings,
+      lang: currentLang,
+      orientation: 'landscape',
+    });
+    showToast(`${rowsSource.length} জন শিক্ষার্থীর ওয়ার্ড (.doc) ফাইল ডাউনলোড হয়েছে!`, 'success');
   };
 
   useEffect(() => {
@@ -948,6 +987,7 @@ function StudentListPageContent() {
               onOpenBulkPhotoModal={() => setShowBulkPhotoModal(true)}
               onSwitchToPrintList={() => switchView('print_list')}
               onExportExcel={handleExportFilteredExcel}
+              onExportWord={handleExportFilteredWord}
               onBulkDelete={handleBulkDelete}
               onResetAllFilters={handleResetAllFilters}
               onViewStudent={(st) => switchView('view', st)}

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileSpreadsheet,
+  FileText,
   Layers,
   Plus,
   Printer,
@@ -143,6 +144,27 @@ export default function CombinedMultiExamResultPage() {
     showToast('সমন্বিত ফলাফল Excel ফাইলে ডাউনলোড হয়েছে।', 'success');
   };
 
+  const handleExportWord = async () => {
+    if (combined.rows.length === 0) {
+      showToast('এক্সপোর্ট করার মতো কোনো সমন্বিত ফলাফল নেই।', 'info');
+      return;
+    }
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    const wordRows = buildCombinedExamExcelRows(combined.rows, combined.normalizedTerms);
+    downloadWordDocument({
+      fileName: `Combined_Result_${selectedGrade}_${new Date().toISOString().slice(0, 10)}.doc`,
+      title: 'সমন্বিত বহু-পরীক্ষা ফলাফল ও মেধাক্রম',
+      metaPairs: [
+        { label: 'শ্রেণি', value: selectedGrade },
+        { label: 'শাখা/বিভাগ', value: isUpper ? selectedGroup : selectedSection },
+      ],
+      rows: wordRows,
+      settings: schoolSettings,
+      lang: appLang,
+    });
+    showToast('সমন্বিত ফলাফল Word (.doc) ফাইলে ডাউনলোড হয়েছে।', 'success');
+  };
+
   if (!mounted) {
     return <div className="p-10 text-center text-xs font-bold text-slate-400">লোড হচ্ছে...</div>;
   }
@@ -227,6 +249,14 @@ export default function CombinedMultiExamResultPage() {
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
             <span className="hidden sm:inline">Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportWord}
+            className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5 text-blue-600" />
+            <span className="hidden sm:inline">Word</span>
           </button>
           <button
             type="button"

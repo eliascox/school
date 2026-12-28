@@ -15,6 +15,7 @@ import {
   FileCheck,
   Upload,
   FileSpreadsheet,
+  FileText,
   LayoutGrid,
   Table as TableIcon,
   Phone,
@@ -73,6 +74,7 @@ interface StudentDirectoryTableProps<T extends StudentRecord> {
   onOpenBulkPhotoModal: () => void;
   onSwitchToPrintList: () => void;
   onExportExcel: (onlySelected?: boolean) => void;
+  onExportWord?: (onlySelected?: boolean) => void;
   onBulkDelete: () => void;
   onResetAllFilters: () => void;
   onViewStudent: (student: T) => void;
@@ -153,6 +155,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
   onOpenBulkPhotoModal,
   onSwitchToPrintList,
   onExportExcel,
+  onExportWord,
   onBulkDelete,
   onResetAllFilters,
   onViewStudent,
@@ -846,8 +849,23 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                     className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 text-slate-800 dark:text-slate-100 flex items-center gap-2.5 cursor-pointer"
                   >
                     <FileSpreadsheet size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{currentLang === 'en' ? 'Excel Export' : 'এক্সেল এক্সপোর্ট'}</span>
+                    <span>{currentLang === 'en' ? 'Excel Export (.xlsx)' : 'এক্সেল এক্সপোর্ট (.xlsx)'}</span>
                   </button>
+
+                  {onExportWord && (
+                    <button
+                      type="button"
+                      disabled={filteredStudents.length === 0}
+                      onClick={() => {
+                        setActionsMenuOpen(false);
+                        onExportWord(false);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 text-slate-800 dark:text-slate-100 flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <FileText size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
+                      <span>{currentLang === 'en' ? 'Word Export (.doc)' : 'ওয়ার্ড এক্সপোর্ট (.doc)'}</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -951,6 +969,15 @@ export function StudentDirectoryTable<T extends StudentRecord>({
               >
                 <FileSpreadsheet size={13} /> নির্বাচিত এক্সেল
               </button>
+              {onExportWord && (
+                <button
+                  type="button"
+                  onClick={() => onExportWord(true)}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-black transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <FileText size={13} /> নির্বাচিত ওয়ার্ড
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onBulkDelete}

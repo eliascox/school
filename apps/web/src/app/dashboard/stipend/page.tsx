@@ -11,6 +11,7 @@ import {
   TrendingUp,
   Printer,
   Download,
+  FileText,
   Plus,
   ShieldAlert,
   Pencil,
@@ -410,6 +411,21 @@ export default function StipendPage() {
             </button>
 
             <button
+              onClick={async () => {
+                const { downloadStipendBoardWordDoc } = await import('@/lib/boardExcelExport');
+                const count = await downloadStipendBoardWordDoc(
+                  filteredBeneficiaries,
+                  schoolSettings || settingsService.getSettings(),
+                  currentLang
+                );
+                showToast(`${count} জন উপবৃত্তি শিক্ষার্থীর বোর্ড ওয়ার্ড (.doc) ডাউনলোড হয়েছে।`, 'success');
+              }}
+              className="px-3 py-1.5 bg-blue-700 hover:bg-blue-600 text-white font-bold rounded-xl flex items-center gap-1 transition cursor-pointer"
+            >
+              <FileText size={13} /> বোর্ড ওয়ার্ড (.doc)
+            </button>
+
+            <button
               onClick={triggerPrint}
               className="px-5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 dark:text-white font-black rounded-xl shadow transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
@@ -711,6 +727,23 @@ export default function StipendPage() {
             >
               <Download size={13} />
               বোর্ড এক্সেল
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                const { downloadStipendBoardWordDoc } = await import('@/lib/boardExcelExport');
+                const count = await downloadStipendBoardWordDoc(
+                  filteredBeneficiaries,
+                  schoolSettings || settingsService.getSettings(),
+                  currentLang
+                );
+                showToast(`${count} জন উপবৃত্তি শিক্ষার্থীর বোর্ড ওয়ার্ড (.doc) ডাউনলোড হয়েছে।`, 'success');
+              }}
+              className="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText size={13} />
+              বোর্ড ওয়ার্ড
             </button>
 
             <button

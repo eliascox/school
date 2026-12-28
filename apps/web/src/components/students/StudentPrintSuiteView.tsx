@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Eye,
   FileSpreadsheet,
+  FileText,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
@@ -387,6 +388,37 @@ export function StudentPrintSuiteView({
     XLSX.writeFile(wb, `Student_List_${filters.grade}_${year}.xlsx`);
   };
 
+  const handleExportWord = async () => {
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    if (printReportTab === 'summary') {
+      const rows = classSummaryData.map((r, i) => ({
+        SL: i + 1,
+        Class: docLang === 'en' ? r.gradeEn : r.gradeBn,
+        Group: docLang === 'en' ? r.groupEn || 'General' : r.groupBn || 'সাধারণ',
+        Boys: r.boys,
+        Girls: r.girls,
+        Total: r.total,
+      }));
+      downloadWordDocument({
+        fileName: `Student_Summary_${year}.doc`,
+        title: docLang === 'en' ? 'Class-wise Student Summary' : 'শ্রেণিভিত্তিক শিক্ষার্থী সারসংক্ষেপ',
+        rows,
+        settings: schoolSettings,
+        lang: docLang,
+      });
+      return;
+    }
+    if (filteredStudents.length === 0) return;
+    const rows = buildOrderedStudentExcelRows(filteredStudents, orderedVisibleColumns, docLang);
+    downloadWordDocument({
+      fileName: `Student_List_${filters.grade}_${year}.doc`,
+      title: docLang === 'en' ? 'Student List' : 'শিক্ষার্থী তালিকা',
+      rows,
+      settings: schoolSettings,
+      lang: docLang,
+    });
+  };
+
   const handleExportCsv = () => {
     if (filteredStudents.length === 0) return;
     const content = buildOrderedStudentCsvContent(filteredStudents, orderedVisibleColumns, docLang);
@@ -603,6 +635,15 @@ export function StudentPrintSuiteView({
                 className="h-8.5 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
               >
                 <Download size={13} /> Excel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportWord}
+                disabled={printReportTab === 'detailed' && filteredStudents.length === 0}
+                className="h-8.5 px-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
+              >
+                <FileText size={13} /> Word
               </button>
 
               <button

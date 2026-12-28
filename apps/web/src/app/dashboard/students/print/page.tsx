@@ -7,6 +7,7 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
+  FileText,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
@@ -350,6 +351,37 @@ function PrintPageContent() {
     XLSX.writeFile(wb, `Student_Register_${filters.grade}_${year}.xlsx`);
   };
 
+  const handleExportWord = async () => {
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    if (reportType === 'summary') {
+      const rows = classSummaryData.map((r, i) => ({
+        SL: i + 1,
+        Class: docLang === 'en' ? r.gradeEn : r.gradeBn,
+        Group: docLang === 'en' ? r.groupEn || 'General' : r.groupBn || 'সাধারণ',
+        Boys: r.boys,
+        Girls: r.girls,
+        Total: r.total,
+      }));
+      downloadWordDocument({
+        fileName: `Student_Summary_${year}.doc`,
+        title: docLang === 'en' ? 'Class-wise Student Summary' : 'শ্রেণিভিত্তিক শিক্ষার্থী সারসংক্ষেপ',
+        rows,
+        settings,
+        lang: docLang,
+      });
+      return;
+    }
+    if (filteredStudents.length === 0) return;
+    const rows = buildOrderedStudentExcelRows(filteredStudents, orderedVisibleColumns, docLang);
+    downloadWordDocument({
+      fileName: `Student_Register_${filters.grade}_${year}.doc`,
+      title: docLang === 'en' ? 'Student Register List' : 'শিক্ষার্থী হাজিরা ও তথ্য রেজিস্টার',
+      rows,
+      settings,
+      lang: docLang,
+    });
+  };
+
   const handleExportCsv = () => {
     if (filteredStudents.length === 0) return;
     const content = buildOrderedStudentCsvContent(filteredStudents, orderedVisibleColumns, docLang);
@@ -586,6 +618,15 @@ function PrintPageContent() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 disabled:opacity-40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-black cursor-pointer whitespace-nowrap"
               >
                 <Download size={13} /> Excel (.xlsx)
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportWord}
+                disabled={reportType === 'detailed' && filteredStudents.length === 0}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 disabled:opacity-40 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-black cursor-pointer whitespace-nowrap"
+              >
+                <FileText size={13} /> Word (.doc)
               </button>
 
               <button

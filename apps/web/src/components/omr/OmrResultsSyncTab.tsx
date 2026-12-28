@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   Download,
+  FileText,
   Printer,
   RefreshCw,
   Eye,
@@ -154,9 +155,8 @@ export default function OmrResultsSyncTab({
     }
   };
 
-  const handleExportExcel = async () => {
-    const XLSX = await import('xlsx');
-    const rows = roster.map(({ student, scan }) => ({
+  const buildOmrExportRows = () =>
+    roster.map(({ student, scan }) => ({
       রোল: student.roll,
       'শিক্ষার্থীর নাম': student.name,
       শ্রেণি: classLabelBn,
@@ -175,6 +175,10 @@ export default function OmrResultsSyncTab({
       'মার্ক এন্ট্রি সিঙ্ক': scan ? (scan.syncedToMarkEntry ? 'হ্যাঁ' : 'বাকি') : '-',
     }));
 
+  const handleExportExcel = async () => {
+    const XLSX = await import('xlsx');
+    const rows = buildOmrExportRows();
+
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'OMR Results');
@@ -183,6 +187,22 @@ export default function OmrResultsSyncTab({
       `OMR_Results_${session.grade}_${session.subjectCode}_${new Date().toISOString().slice(0, 10)}.xlsx`,
     );
     showToast('শ্রেণি ও শিক্ষার্থীভিত্তিক OMR ফলাফল Excel-এ এক্সপোর্ট হয়েছে।', 'success');
+  };
+
+  const handleExportWord = async () => {
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    const rows = buildOmrExportRows();
+    downloadWordDocument({
+      fileName: `OMR_Results_${session.grade}_${session.subjectCode}_${new Date().toISOString().slice(0, 10)}.doc`,
+      title: `${session.subjectName} — OMR মূল্যায়ন ফলাফল`,
+      metaPairs: [
+        { label: 'শ্রেণি', value: classLabelBn },
+        { label: 'বিষয় কোড', value: session.subjectCode },
+      ],
+      rows,
+      settings: schoolSettings,
+    });
+    showToast('শ্রেণি ও শিক্ষার্থীভিত্তিক OMR ফলাফল Word (.doc)-এ এক্সপোর্ট হয়েছে।', 'success');
   };
 
   const optionLabels = OMR_OPTION_LABELS[session.optionStyle];
@@ -322,6 +342,14 @@ export default function OmrResultsSyncTab({
               className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" /> Excel
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportWord}
+              className="min-h-[40px] sm:min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileText className="w-3.5 h-3.5 text-blue-600" /> Word
             </button>
 
             <button

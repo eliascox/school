@@ -432,6 +432,30 @@ function ResultStudioContent() {
     );
   };
 
+  const handleExportWord = async () => {
+    const { downloadResultWordDoc } = await import('@/lib/resultExcelExport');
+    await downloadResultWordDoc(
+      {
+        view: activeView,
+        examTitle: selectedExam,
+        gradeLabel,
+        sectionLabel,
+        settings,
+        subjects: snapshot.subjects,
+        rankedResults: snapshot.rankedResults,
+        failEntries,
+        classSummaryRows: snapshot.classSummaryRows,
+        subjectWiseReport,
+        allSubjectsSummary: snapshot.allSubjectsSummary,
+      },
+      lang,
+    );
+    showToast(
+      lang === 'bn' ? 'Word (.doc) রিপোর্ট ডাউনলোড শুরু হয়েছে।' : 'Word (.doc) report exported.',
+      'success',
+    );
+  };
+
   if (!mounted) {
     return (
       <div className="p-6 space-y-4">
@@ -589,6 +613,16 @@ function ResultStudioContent() {
           >
             <FileSpreadsheet size={14} />
             Excel
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportWord}
+            disabled={snapshot.cohortStudents.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-45 text-white text-xs font-bold shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+          >
+            <FileText size={14} />
+            Word
           </button>
 
           <button

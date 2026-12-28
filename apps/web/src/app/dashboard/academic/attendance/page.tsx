@@ -11,6 +11,7 @@ import {
   Send,
   QrCode,
   Download,
+  FileText,
   Globe
 } from 'lucide-react';
 import { studentService } from '@/services/studentService';
@@ -782,8 +783,8 @@ export default function AttendancePage() {
               </div>
             </div>
 
-            {/* Excel & Print trigger buttons */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+            {/* Excel, Word & Print trigger buttons */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
               <button
                 type="button"
                 disabled={printableList.length === 0}
@@ -803,6 +804,31 @@ export default function AttendancePage() {
                 className="w-full py-2.5 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-45 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Download size={14} /> Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                disabled={printableList.length === 0}
+                onClick={async () => {
+                  if (printableList.length === 0) return;
+                  const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+                  const rows = buildAttendanceExcelRows({
+                    records: printableList,
+                    reportType: printReportType,
+                    lang: printLang,
+                  });
+                  downloadWordDocument({
+                    fileName: `Attendance_${printReportType}_${selectedDate}.doc`,
+                    title: printLang === 'en' ? 'Student Attendance Report' : 'শিক্ষার্থীর হাজিরা রিপোর্ট',
+                    metaPairs: [
+                      { label: printLang === 'en' ? 'Report Date' : 'রিপোর্ট তারিখ', value: selectedDate },
+                    ],
+                    rows,
+                    lang: printLang,
+                  });
+                }}
+                className="w-full py-2.5 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 disabled:opacity-45 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-black text-xs rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <FileText size={14} /> Word (.doc)
               </button>
               <button
                 type="button"

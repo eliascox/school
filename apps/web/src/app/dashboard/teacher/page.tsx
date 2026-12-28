@@ -26,6 +26,7 @@ import {
   Check,
   ChevronDown,
   FileSpreadsheet,
+  FileText,
   SlidersHorizontal,
   MoreHorizontal,
   GraduationCap,
@@ -397,15 +398,8 @@ function TeacherManagementContent() {
     triggerProfessionalPrint([schoolName, currentTabConfig.printTitle, '২০২৬']);
   };
 
-  const handleExportExcel = async () => {
-    setShowMoreMenu(false);
-    if (filteredTeachers.length === 0) {
-      showAlert('error', 'এক্সপোর্ট করার মতো কোনো শিক্ষক তালিকা পাওয়া যায়নি।');
-      return;
-    }
-
-    const XLSX = await import('xlsx');
-    const rows = filteredTeachers.map((t, index) => {
+  const buildTeacherExportRows = () =>
+    filteredTeachers.map((t, index) => {
       const tSubs = teacherSubjectsMap.get(t.id) || [];
       const tCTs = teacherClassesMap.get(t.id) || [];
       const weeklyPeriods = teacherRoutineCountMap.get(t.id) || 0;
@@ -433,12 +427,41 @@ function TeacherManagementContent() {
       };
     });
 
+  const handleExportExcel = async () => {
+    setShowMoreMenu(false);
+    if (filteredTeachers.length === 0) {
+      showAlert('error', 'এক্সপোর্ট করার মতো কোনো শিক্ষক পাওয়া যায়নি।');
+      return;
+    }
+
+    const XLSX = await import('xlsx');
+    const rows = buildTeacherExportRows();
+
     const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Teachers');
     const dateStamp = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(workbook, `Teachers_Directory_${dateStamp}.xlsx`);
     showAlert('success', `${toBanglaDigits(filteredTeachers.length)} জন শিক্ষকের এক্সেল ফাইল ডাউনলোড হয়েছে।`);
+  };
+
+  const handleExportWord = async () => {
+    setShowMoreMenu(false);
+    if (filteredTeachers.length === 0) {
+      showAlert('error', 'এক্সপোর্ট করার মতো কোনো শিক্ষক পাওয়া যায়নি।');
+      return;
+    }
+
+    const { downloadWordDocument } = await import('@/lib/wordExportUtils');
+    const rows = buildTeacherExportRows();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    downloadWordDocument({
+      fileName: `Teachers_Directory_${dateStamp}.doc`,
+      title: 'শিক্ষক ও কর্মকর্তা-কর্মচারী ডিরেক্টরি',
+      rows,
+      orientation: 'landscape',
+    });
+    showAlert('success', `${toBanglaDigits(filteredTeachers.length)} জন শিক্ষকের ওয়ার্ড (.doc) ফাইল ডাউনলোড হয়েছে।`);
   };
 
   const handleDeleteTeacher = async (id: string, tName: string) => {
@@ -952,6 +975,15 @@ function TeacherManagementContent() {
                   >
                     <FileSpreadsheet size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
                     <span>এক্সেল এক্সপোর্ট (.xlsx)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExportWord}
+                    className="w-full px-3.5 py-2 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2 cursor-pointer transition"
+                  >
+                    <FileText size={14} className="text-blue-600 dark:text-blue-400" />
+                    <span>ওয়ার্ড এক্সপোর্ট (.doc)</span>
                   </button>
 
                   {teachers.length > 0 && (

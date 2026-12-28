@@ -15,6 +15,7 @@ import {
   AlertCircle,
   X,
   FileSpreadsheet,
+  FileText,
   DoorOpen,
   RefreshCw,
   Search,
@@ -49,6 +50,7 @@ import {
   buildRoomDoorSummaries,
   calculateCapacityForecast,
   exportSeatPlanToExcel,
+  exportSeatPlanToWord,
   filterStudentsByRollRange,
   formatGenderRuleBn,
   getRoomCapacity,
@@ -637,6 +639,22 @@ export default function ExamSeatPlanPage() {
     showToast('Excel ফাইল ডাউনলোড শুরু হয়েছে!', 'success');
   };
 
+  const handleExportWord = async () => {
+    if (!activeExam || examSeats.length === 0) {
+      showToast('এক্সপোর্ট করার জন্য আগে সিট প্ল্যান তৈরি করুন।', 'warning');
+      return;
+    }
+    await exportSeatPlanToWord({
+      examTitle: activeExam.title,
+      schoolName: settings?.schoolName || 'স্মার্ট স্কুল',
+      entries: examSeats,
+      summaries: allRoomSummaries,
+      studentGenderById,
+      lang: printLang,
+    });
+    showToast('Word (.doc) ফাইল ডাউনলোড শুরু হয়েছে!', 'success');
+  };
+
   const effectivePrintOrientation =
     activeTab === 'hall_map' ? hallMapOrientation : 'portrait';
 
@@ -759,6 +777,16 @@ export default function ExamSeatPlanPage() {
           >
             <FileSpreadsheet className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
             <span className="hidden sm:inline">Excel</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportWord}
+            disabled={examSeats.length === 0}
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 text-xs font-black text-slate-700 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <FileText className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span className="hidden sm:inline">Word</span>
           </button>
 
           <button
