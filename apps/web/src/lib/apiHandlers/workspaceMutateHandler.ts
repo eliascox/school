@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { buildCorsHeaders, verifyFirebaseTokenViaRest } from '@/lib/webApiSecurity';
 import {
   commitFirestoreBatchAdmin,
@@ -12,7 +12,10 @@ import {
   isSupabaseAdminConfigured,
   offloadPayloadAssetsToStorageAdmin,
 } from '@/lib/supabaseServerAdmin';
-import { invalidatePublicResultMeritCache } from '@/lib/apiHandlers/publicResultHandler';
+import {
+  invalidatePublicResultMeritCache,
+  prewarmPublishedExamSnapshotsAdmin,
+} from '@/lib/apiHandlers/publicResultHandler';
 import { invalidatePublicBestStudentsCache } from '@/lib/apiHandlers/publicSchoolDataHandler';
 import { supabaseConfig } from '@/lib/supabaseClient';
 
@@ -33,6 +36,27 @@ function invalidateAffectedPublicCaches(collection: string): void {
   if (PUBLIC_CACHE_SENSITIVE_COLLECTIONS.has(collection)) {
     invalidatePublicResultMeritCache();
     invalidatePublicBestStudentsCache();
+  }
+}
+
+function scheduleResultSnapshotPrewarmIfPublished(
+  collection: string,
+  docId: string,
+  data?: Record<string, unknown>,
+): void {
+  if (!isSupabaseAdminConfigured()) return;
+  const isExamSetupSave =
+    (collection === 'academic_data' && docId === 'exam_setup') || collection === 'exam_setup';
+  if (!isExamSetupSave) return;
+
+  const examsList = Array.isArray(data?.exams)
+    ? (data!.exams as Array<Record<string, unknown>>)
+    : undefined;
+  const work = () => prewarmPublishedExamSnapshotsAdmin(examsList).catch(() => undefined);
+  try {
+    after(work);
+  } catch {
+    void work();
   }
 }
 
@@ -260,7 +284,17 @@ export async function POST(req: NextRequest) {
       }
 
       const batchRes = await commitFirestoreBatchAdmin(batchOps);
-      if (batchRes.ok) invalidateAffectedPublicCaches(collection);
+      if (batchRes.ok) {
+        invalidateAffectedPublicCaches(collection);
+        if (collection === 'exam_setup') {
+          scheduleResultSnapshotPrewarmIfPublished('exam_setup', 'batch');
+        } else if (collection === 'academic_data') {
+          const examItem = items.find((it) => String(it?.docId || '').trim() === 'exam_setup');
+          if (examItem) {
+            scheduleResultSnapshotPrewarmIfPublished('academic_data', 'exam_setup', examItem.data);
+          }
+        }
+      }
       return NextResponse.json(
         {
           success: batchRes.ok,
@@ -364,7 +398,10 @@ export async function POST(req: NextRequest) {
       action === 'set' || body.replace
         ? await setFirestoreDocumentAdmin(collection, docId, payload)
         : await patchFirestoreDocumentAdmin(collection, docId, payload);
-    if (ok) invalidateAffectedPublicCaches(collection);
+    if (ok) {
+      invalidateAffectedPublicCaches(collection);
+      scheduleResultSnapshotPrewarmIfPublished(collection, docId, rawData);
+    }
 
     return NextResponse.json({ success: ok }, { status: ok ? 200 : 502, headers: cors });
   } catch {

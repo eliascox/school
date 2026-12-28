@@ -9,6 +9,7 @@ import {
   findVerificationRecordAdmin,
   getDocumentAdmin,
   getPublicStudentCountsAdmin,
+  applyBatchedResultViewDeltasAdmin,
   incrementResultViewCountersAdmin,
   invalidateSupabaseReadCache,
   isSupabaseAdminConfigured,
@@ -31,6 +32,7 @@ export {
   findTeacherForLoginAdmin,
   findVerificationRecordAdmin,
   getPublicStudentCountsAdmin,
+  applyBatchedResultViewDeltasAdmin,
   incrementResultViewCountersAdmin,
   isSupabaseAdminConfigured,
   listCohortStudentsAdmin,
@@ -664,6 +666,11 @@ export async function incrementFirestoreCountersAdmin(
     const perExamEntry = Object.entries(counters).find(([k]) => k.startsWith('perExam.'));
     const examKey = perExamEntry ? perExamEntry[0].slice('perExam.'.length) : 'default_exam';
     if (docId === 'result_views') {
+      const totalDelta = Math.trunc(Number(counters.totalViews || 0));
+      const perExamCount = Object.keys(counters).filter((k) => k.startsWith('perExam.')).length;
+      if (totalDelta > 1 || perExamCount > 1) {
+        return applyBatchedResultViewDeltasAdmin(counters);
+      }
       const rpcRes = await incrementResultViewCountersAdmin({
         examKey,
         isUniqueVisitor: Number(counters.uniqueVisitors || 0) > 0,

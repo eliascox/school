@@ -818,7 +818,87 @@ const EXAM_MARKS_SLIM_SELECT =
   'id, storage_key, exam_title, grade_key, section_norm, group_key, subject_name, value_text';
 const ATTENDANCE_SLIM_SELECT =
   'id, storage_key, grade_key, section_norm, record_date, value_text';
-const EXAM_MARKS_GRADE_CACHE_TTL_MS = 5 * 60_000;
+export const STUDENTS_COHORT_SLIM_SELECT = [
+  'id',
+  'roll_norm',
+  'grade_key',
+  'section_norm',
+  'group_key',
+  'gender_bucket',
+  'religion',
+  'name:data->>name',
+  'nameEn:data->>nameEn',
+  'roll:data->>roll',
+  'grade:data->>grade',
+  'gradeBn:data->>gradeBn',
+  'section:data->>section',
+  'branch:data->>branch',
+  'group:data->>group',
+  'optionalSubject:data->>optionalSubject',
+  'fatherName:data->>fatherName',
+  'fatherNameEn:data->>fatherNameEn',
+  'guardian:data->>guardian',
+  'motherName:data->>motherName',
+  'motherNameEn:data->>motherNameEn',
+  'session:data->>session',
+  'registrationNo:data->>registrationNo',
+  'sscRoll:data->>sscRoll',
+  'gender:data->>gender',
+  'studentUid:data->>studentUid',
+  'status:data->>status',
+].join(', ');
+export const COHORT_STUDENTS_CACHE_TTL_MS = 10 * 60_000;
+export const EXAM_MARKS_GRADE_CACHE_TTL_MS = 10 * 60_000;
+
+export function decodeSlimCohortStudentRow(
+  row: Record<string, unknown> | null | undefined
+): Record<string, unknown> & { id: string } {
+  if (!row || typeof row !== 'object') return { id: '' };
+  const base =
+    row.data && typeof row.data === 'object' && !Array.isArray(row.data)
+      ? decodeRowToDocument(row)
+      : row;
+  const id = String(base.id || row.id || '').trim();
+  const grade = String(base.grade || row.grade_key || '').trim();
+  const section = String(base.section || base.branch || row.section_norm || 'A').trim();
+  const roll = String(base.roll || row.roll_norm || '').trim();
+  const groupRaw = String(base.group || '').trim();
+  const groupKey = String(row.group_key || '').trim();
+  const group =
+    groupRaw ||
+    (groupKey === 'science'
+      ? 'বিজ্ঞান'
+      : groupKey === 'humanities'
+        ? 'মানবিক'
+        : groupKey === 'business'
+          ? 'ব্যবসায় শিক্ষা'
+          : 'সাধারণ');
+  return {
+    id,
+    name: String(base.name || '').trim(),
+    nameEn: String(base.nameEn || '').trim(),
+    roll,
+    grade,
+    gradeBn: String(base.gradeBn || '').trim(),
+    section,
+    branch: String(base.branch || section).trim(),
+    group,
+    optionalSubject: String(base.optionalSubject || '').trim(),
+    fatherName: String(base.fatherName || base.guardian || '').trim(),
+    fatherNameEn: String(base.fatherNameEn || '').trim(),
+    guardian: String(base.guardian || base.fatherName || '').trim(),
+    motherName: String(base.motherName || '').trim(),
+    motherNameEn: String(base.motherNameEn || '').trim(),
+    session: String(base.session || '').trim(),
+    registrationNo: String(base.registrationNo || '').trim(),
+    sscRoll: String(base.sscRoll || '').trim(),
+    gender: String(base.gender || '').trim(),
+    religion: String(base.religion || row.religion || '').trim(),
+    studentUid: String(base.studentUid || row.student_uid || '').trim(),
+    status: String(base.status || 'active').trim(),
+    photo: '',
+  };
+}
 
 export async function listCollectionAdmin(
   collection: string,
@@ -1368,23 +1448,32 @@ export async function listCohortStudentsAdmin(params: {
   const isGroupScoped = params.isClass9or10 && Boolean(params.groupKey) && params.groupKey !== 'general';
   const cacheKey = `students:cohort:${params.gradeKey}:${isGroupScoped ? params.groupKey : params.sectionNorm || 'all'}`;
   const cached = colCache.get(cacheKey);
-  if (cached && Date.now() - cached.cachedAtMs < 60_000) {
+  if (cached && Date.now() - cached.cachedAtMs < COHORT_STUDENTS_CACHE_TTL_MS) {
     return cached.data;
   }
 
   const client = getSupabaseAdminClient();
   if (!client) return cached ? cached.data : [];
 
-  let query = client.from('students').select('*').eq('grade_key', params.gradeKey);
-  if (isGroupScoped) {
-    query = query.eq('group_key', params.groupKey);
-  } else if (params.sectionNorm) {
-    query = query.eq('section_norm', params.sectionNorm);
-  }
+  const runSelect = async (selectExpr: string) => {
+    let query = client.from('students').select(selectExpr).eq('grade_key', params.gradeKey);
+    if (isGroupScoped) {
+      query = query.eq('group_key', params.groupKey);
+    } else if (params.sectionNorm) {
+      query = query.eq('section_norm', params.sectionNorm);
+    }
+    return query.limit(1000);
+  };
 
-  const { data, error } = await query.limit(1000);
+  let { data, error } = await runSelect(STUDENTS_COHORT_SLIM_SELECT);
+  if (error || !data) {
+    // Defensive fallback if PostgREST JSON path select fails on an older schema/mock
+    const fallback = await runSelect('*');
+    data = fallback.data;
+    error = fallback.error;
+  }
   if (error || !data) return cached ? cached.data : [];
-  const decoded = (data as Array<Record<string, unknown>>).map(decodeRowToDocument);
+  const decoded = (data as unknown as Array<Record<string, unknown>>).map(decodeSlimCohortStudentRow);
   putCache(colCache, cacheKey, decoded);
   return decoded;
 }
@@ -1537,6 +1626,157 @@ export async function incrementResultViewCountersAdmin(params: {
   invalidateSupabaseReadCache('result_views', 'global');
   invalidateSupabaseReadCache('academic_data', 'result_views');
   return { ok: true, stats: (data as Record<string, unknown>) || undefined };
+}
+
+/**
+ * Flushes a batched delta map (e.g. 25–100 buffered result views) to `result_views` & `academic_data/result_views`
+ * in a single read-modify-write instead of 1 DB write per page view.
+ */
+export async function applyBatchedResultViewDeltasAdmin(
+  deltas: Record<string, number>
+): Promise<{ ok: boolean; error?: string }> {
+  const totalDelta = Math.max(0, Math.trunc(Number(deltas.totalViews || 0)));
+  if (totalDelta <= 0) return { ok: true };
+
+  const perExamEntries = Object.entries(deltas).filter(
+    ([k, v]) => k.startsWith('perExam.') && Math.trunc(Number(v)) > 0
+  );
+  if (totalDelta === 1 && perExamEntries.length <= 1) {
+    const examKey = perExamEntries[0] ? perExamEntries[0][0].slice('perExam.'.length) : 'default_exam';
+    const res = await incrementResultViewCountersAdmin({
+      examKey,
+      isUniqueVisitor: Math.trunc(Number(deltas.uniqueVisitors || 0)) > 0,
+      isWithheld: Math.trunc(Number(deltas.withheldViews || 0)) > 0,
+    });
+    return { ok: res.ok, error: res.error };
+  }
+
+  const client = getSupabaseAdminClient();
+  if (!client) return { ok: false, error: 'Supabase admin client unconfigured' };
+
+  const { data: existingRow } = await client
+    .from('result_views')
+    .select('total_views, unique_visitors, eligible_views, withheld_views, per_exam')
+    .eq('id', 'global')
+    .maybeSingle();
+
+  const cur = (existingRow || {}) as {
+    total_views?: number;
+    unique_visitors?: number;
+    eligible_views?: number;
+    withheld_views?: number;
+    per_exam?: Record<string, number>;
+  };
+
+  const nextPerExam: Record<string, number> =
+    cur.per_exam && typeof cur.per_exam === 'object' ? { ...cur.per_exam } : {};
+  for (const [k, rawDelta] of perExamEntries) {
+    const examKey = k.slice('perExam.'.length) || 'default_exam';
+    const d = Math.max(0, Math.trunc(Number(rawDelta)));
+    nextPerExam[examKey] = Math.max(0, Number(nextPerExam[examKey] || 0)) + d;
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextTotal = Math.max(0, Number(cur.total_views || 0)) + totalDelta;
+  const nextUnique =
+    Math.max(0, Number(cur.unique_visitors || 0)) +
+    Math.max(0, Math.trunc(Number(deltas.uniqueVisitors || 0)));
+  const nextEligible =
+    Math.max(0, Number(cur.eligible_views || 0)) +
+    Math.max(0, Math.trunc(Number(deltas.eligibleViews || 0)));
+  const nextWithheld =
+    Math.max(0, Number(cur.withheld_views || 0)) +
+    Math.max(0, Math.trunc(Number(deltas.withheldViews || 0)));
+
+  const payload = {
+    totalViews: nextTotal,
+    uniqueVisitors: nextUnique,
+    eligibleViews: nextEligible,
+    withheldViews: nextWithheld,
+    perExam: nextPerExam,
+    lastViewedAt: nowIso,
+  };
+
+  const [rvRes, acRes] = await Promise.all([
+    client.from('result_views').upsert(
+      {
+        id: 'global',
+        total_views: nextTotal,
+        unique_visitors: nextUnique,
+        eligible_views: nextEligible,
+        withheld_views: nextWithheld,
+        per_exam: nextPerExam,
+        last_viewed_at: nowIso,
+        data: payload,
+        updated_at: nowIso,
+      },
+      { onConflict: 'id' }
+    ),
+    client.from('academic_data').upsert(
+      {
+        id: 'result_views',
+        data: payload,
+        updated_at: nowIso,
+      },
+      { onConflict: 'id' }
+    ),
+  ]);
+
+  if (rvRes.error && acRes.error) {
+    return { ok: false, error: rvRes.error.message || acRes.error.message };
+  }
+  invalidateSupabaseReadCache('result_views', 'global');
+  invalidateSupabaseReadCache('academic_data', 'result_views');
+  return { ok: true };
+}
+
+// =============================================================================
+// Pre-Computed Public Result Snapshot Storage Helpers (Solution 5)
+// =============================================================================
+
+export async function readPublicSnapshotJsonAdmin<T = Record<string, unknown>>(
+  objectPath: string
+): Promise<T | null> {
+  const cleanPath = String(objectPath || '').trim().replace(/^\/+/, '');
+  if (!cleanPath || cleanPath.includes('..')) return null;
+
+  const cfg = resolveSupabaseServerEnv();
+  const client = getSupabaseAdminClient();
+  if (!cfg || !client) return null;
+
+  try {
+    const { data, error } = await client.storage.from(cfg.storageBucket).download(cleanPath);
+    if (error || !data) return null;
+    const text = await data.text();
+    if (!text) return null;
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function writePublicSnapshotJsonAdmin(
+  objectPath: string,
+  payload: unknown
+): Promise<boolean> {
+  const cleanPath = String(objectPath || '').trim().replace(/^\/+/, '');
+  if (!cleanPath || cleanPath.includes('..')) return false;
+
+  const cfg = resolveSupabaseServerEnv();
+  const client = getSupabaseAdminClient();
+  if (!cfg || !client) return false;
+
+  try {
+    const body = Buffer.from(JSON.stringify(payload), 'utf8');
+    const { error } = await client.storage.from(cfg.storageBucket).upload(cleanPath, body, {
+      contentType: 'application/json; charset=utf-8',
+      upsert: true,
+      cacheControl: '3600',
+    });
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 export async function findOnlineApplicationsByQueryAdmin(params: {

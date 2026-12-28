@@ -74,6 +74,13 @@ import {
   formatMeritPositionBn,
   formatMeritPositionEn,
 } from '@/lib/marksheetStudioUtils';
+import {
+  buildClientResultCacheKey,
+  buildPublicResultQueryUrl,
+  computeExamPublishVersionToken,
+  readCachedPublicResult,
+  writeCachedPublicResult,
+} from '@/lib/resultSnapshotUtils';
 import { PublicPortalHeader, PublicPortalFooter } from '@/components/public/PublicPortalShell';
 
 type MarksheetComputedData = ReturnType<typeof generateStudentMarksheetData>;
@@ -164,6 +171,7 @@ function ResultSearchContent() {
   const [isCloudQuotaExceeded, setIsCloudQuotaExceeded] = useState(false);
 
   const autoSearchedRef = useRef(false);
+  const examVersionsRef = useRef<Record<string, string>>({});
 
   const isBn = lang === 'bn';
 
@@ -217,6 +225,9 @@ function ResultSearchContent() {
           }
           if (payload.resultViews) {
             setPortalViewStats(normalizeResultViewStats(payload.resultViews));
+          }
+          if (payload.examVersions && typeof payload.examVersions === 'object') {
+            examVersionsRef.current = payload.examVersions as Record<string, string>;
           }
           return;
         }
@@ -316,97 +327,159 @@ function ResultSearchContent() {
           const visitorFlagKey = 'sms_result_visitor_counted_v1';
           const isUniqueVisitor =
             typeof window !== 'undefined' && !localStorage.getItem(visitorFlagKey);
-          const apiUrl = buildApiUrl('/api/public/result/', {
-            settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+          const matchedLocalExam = activeExams.find(
+            (ex) => ex.title === params.exam || ex.id === params.exam,
+          );
+          const resolvedVersion =
+            examVersionsRef.current[params.exam] ||
+            (matchedLocalExam?.id ? examVersionsRef.current[matchedLocalExam.id] : '') ||
+            computeExamPublishVersionToken(
+              matchedLocalExam as unknown as Record<string, unknown> | undefined,
+            );
+          const clientCacheKey = buildClientResultCacheKey({
+            exam: params.exam,
+            grade: params.grade,
+            group: params.group,
+            roll: cleanRoll,
+            version: resolvedVersion,
           });
-          const res = await fetch(apiUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+
+          const applyServerResultPayload = (payload: Record<string, unknown>): boolean => {
+            if (!payload?.success || !payload.student) return false;
+            if (isUniqueVisitor) {
+              try {
+                localStorage.setItem(visitorFlagKey, '1');
+              } catch {}
+            }
+            setPortalViewStats((prev) => ({
+              totalViews: (prev?.totalViews ?? 0) + 1,
+              uniqueVisitors: (prev?.uniqueVisitors ?? 0) + (isUniqueVisitor ? 1 : 0),
+              eligibleViews: (prev?.eligibleViews ?? 0) + (payload.withheld ? 0 : 1),
+              withheldViews: (prev?.withheldViews ?? 0) + (payload.withheld ? 1 : 0),
+              perExam: prev?.perExam ?? {},
+              lastViewedAt: new Date().toISOString(),
+            }));
+            if (Array.isArray(payload.exams) && payload.exams.length > 0) {
+              localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
+              window.dispatchEvent(
+                new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }),
+              );
+            }
+            if (
+              Array.isArray(payload.curriculumSubjects) &&
+              payload.curriculumSubjects.length > 0
+            ) {
+              try {
+                localStorage.setItem(
+                  'sms_curriculum_subjects',
+                  JSON.stringify(payload.curriculumSubjects),
+                );
+              } catch {}
+            }
+            if (typeof payload.showOnlineMarksheet === 'boolean') {
+              serverMarksheetFlag = payload.showOnlineMarksheet;
+              setServerShowMarksheet(payload.showOnlineMarksheet);
+            }
+            if (payload.withheld === true) {
+              setFoundStudent(payload.student as StudentProfile);
+              setFoundMarksheetData(null);
+              setIsWithheldResult(true);
+              setSearchSuccess(false);
+              setIsSearching(false);
+              setTimeout(() => {
+                document
+                  .getElementById('result-withheld-section')
+                  ?.scrollIntoView({ behavior: 'smooth' });
+              }, 150);
+              return true;
+            }
+            if (payload.meritPosition !== undefined) {
+              serverMeritPos =
+                typeof payload.meritPosition === 'number' ? payload.meritPosition : null;
+            }
+            if (typeof payload.totalClassStudents === 'number') {
+              serverTotalClassStudents = payload.totalClassStudents;
+            }
+            if (typeof payload.isSpeciallyApproved === 'boolean') {
+              serverSpecApproved = payload.isSpeciallyApproved;
+            }
+            const existingRaw = localStorage.getItem('sms_students');
+            const existingList: Array<{ id?: string }> = existingRaw ? JSON.parse(existingRaw) : [];
+            const studentObj = payload.student as { id?: string };
+            const mergedStudents = [
+              studentObj,
+              ...(Array.isArray(existingList)
+                ? existingList.filter((s) => s?.id !== studentObj.id)
+                : []),
+            ];
+            localStorage.setItem('sms_students', JSON.stringify(mergedStudents));
+            studentService.notifyExternalUpdate?.();
+            if (payload.markEntries && typeof payload.markEntries === 'object') {
+              for (const [k, v] of Object.entries(
+                payload.markEntries as Record<string, unknown>,
+              )) {
+                if (k.startsWith('sms_marks_') && typeof v === 'string') {
+                  localStorage.setItem(k, v);
+                }
+              }
+            }
+            return false;
+          };
+
+          // Layer 1 (Browser sessionStorage Cache): 0 network calls on reload/print/re-search
+          const cachedPayload = readCachedPublicResult<Record<string, unknown>>(clientCacheKey);
+          if (cachedPayload && cachedPayload.success && cachedPayload.student) {
+            const stoppedEarly = applyServerResultPayload(cachedPayload);
+            if (stoppedEarly) return;
+          } else {
+            const baseApiUrl = buildApiUrl('/api/public/result/', {
+              settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+            });
+            const cdnGetUrl = buildPublicResultQueryUrl(baseApiUrl, {
               exam: params.exam,
               grade: params.grade,
               group: params.group,
               roll: cleanRoll,
-              isUniqueVisitor,
-            }),
-          });
-          if (res.ok) {
-            const payload = await res.json();
-            if (payload?.success && payload.student) {
-              if (isUniqueVisitor) {
-                try {
-                  localStorage.setItem(visitorFlagKey, '1');
-                } catch {}
-              }
-              setPortalViewStats((prev) => ({
-                totalViews: (prev?.totalViews ?? 0) + 1,
-                uniqueVisitors: (prev?.uniqueVisitors ?? 0) + (isUniqueVisitor ? 1 : 0),
-                eligibleViews: (prev?.eligibleViews ?? 0) + (payload.withheld ? 0 : 1),
-                withheldViews: (prev?.withheldViews ?? 0) + (payload.withheld ? 1 : 0),
-                perExam: prev?.perExam ?? {},
-                lastViewedAt: new Date().toISOString(),
-              }));
-              if (Array.isArray(payload.exams) && payload.exams.length > 0) {
-                localStorage.setItem('sms_exam_setup', JSON.stringify(payload.exams));
-                window.dispatchEvent(new CustomEvent('sms_exam_setup_changed', { detail: payload.exams }));
-              }
-              if (Array.isArray(payload.curriculumSubjects) && payload.curriculumSubjects.length > 0) {
-                try {
-                  localStorage.setItem('sms_curriculum_subjects', JSON.stringify(payload.curriculumSubjects));
-                } catch {}
-              }
-              if (typeof payload.showOnlineMarksheet === 'boolean') {
-                serverMarksheetFlag = payload.showOnlineMarksheet;
-                setServerShowMarksheet(payload.showOnlineMarksheet);
-              }
-              if (payload.withheld === true) {
-                setFoundStudent(payload.student as StudentProfile);
-                setFoundMarksheetData(null);
-                setIsWithheldResult(true);
-                setSearchSuccess(false);
-                setIsSearching(false);
-                setTimeout(() => {
-                  document.getElementById('result-withheld-section')?.scrollIntoView({ behavior: 'smooth' });
-                }, 150);
-                return;
-              }
-              if (payload.meritPosition !== undefined) {
-                serverMeritPos = typeof payload.meritPosition === 'number' ? payload.meritPosition : null;
-              }
-              if (typeof payload.totalClassStudents === 'number') {
-                serverTotalClassStudents = payload.totalClassStudents;
-              }
-              if (typeof payload.isSpeciallyApproved === 'boolean') {
-                serverSpecApproved = payload.isSpeciallyApproved;
-              }
-              const existingRaw = localStorage.getItem('sms_students');
-              const existingList: Array<{ id?: string }> = existingRaw ? JSON.parse(existingRaw) : [];
-              const mergedStudents = [
-                payload.student,
-                ...(Array.isArray(existingList)
-                  ? existingList.filter((s) => s?.id !== payload.student.id)
-                  : []),
-              ];
-              localStorage.setItem('sms_students', JSON.stringify(mergedStudents));
-              studentService.notifyExternalUpdate?.();
-              if (payload.markEntries && typeof payload.markEntries === 'object') {
-                for (const [k, v] of Object.entries(payload.markEntries)) {
-                  if (k.startsWith('sms_marks_') && typeof v === 'string') {
-                    localStorage.setItem(k, v);
-                  }
-                }
-              }
+              version: resolvedVersion,
+            });
+
+            // Layer 2 (Vercel Edge CDN GET) with clean fallback to legacy POST
+            let res = await fetch(cdnGetUrl, { method: 'GET' });
+            if (res.status === 405) {
+              res = await fetch(baseApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  exam: params.exam,
+                  grade: params.grade,
+                  group: params.group,
+                  roll: cleanRoll,
+                  isUniqueVisitor,
+                }),
+              });
             }
-          } else {
-            const errPayload = await res.json().catch(() => null);
-            if (res.status === 429 || errPayload?.quotaExceeded === true) {
-              cloudQuotaExceeded = true;
-              setIsCloudQuotaExceeded(true);
-              if (typeof errPayload?.error === 'string') {
-                cloudErrorBanner = errPayload.error;
+
+            if (res.ok) {
+              const payload = (await res.json()) as Record<string, unknown>;
+              if (payload?.success && payload.student) {
+                if (typeof payload.snapshotVersion === 'string' && payload.snapshotVersion) {
+                  examVersionsRef.current[params.exam] = payload.snapshotVersion;
+                }
+                writeCachedPublicResult(clientCacheKey, payload);
+                const stoppedEarly = applyServerResultPayload(payload);
+                if (stoppedEarly) return;
               }
-            } else if (res.status !== 403 && res.status !== 404) {
-              await firebaseSyncService.fetchPublicResultDataFromCloud();
+            } else {
+              const errPayload = await res.json().catch(() => null);
+              if (res.status === 429 || errPayload?.quotaExceeded === true) {
+                cloudQuotaExceeded = true;
+                setIsCloudQuotaExceeded(true);
+                if (typeof errPayload?.error === 'string') {
+                  cloudErrorBanner = errPayload.error;
+                }
+              } else if (res.status !== 403 && res.status !== 404) {
+                await firebaseSyncService.fetchPublicResultDataFromCloud();
+              }
             }
           }
         } catch {
@@ -623,7 +696,7 @@ function ResultSearchContent() {
         document.getElementById('result-dashboard-section')?.scrollIntoView({ behavior: 'smooth' });
       }, 150);
     },
-    [isBn]
+    [isBn, activeExams]
   );
 
   // Auto-run search if deep-linked with ?roll=...
@@ -636,7 +709,6 @@ function ResultSearchContent() {
         grade: selectedGrade,
         group: selectedGroup,
         roll: initialUrlRoll,
-        skipCloud: true,
       });
     }
   }, [mounted, cloudSyncedOnce, initialUrlRoll, selectedExam, selectedGrade, selectedGroup, runSearch]);
