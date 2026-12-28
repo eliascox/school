@@ -25,9 +25,205 @@ import {
   formatSeatPrintGroup,
   getSeatPlanInstitutionHeader,
   getSeatPlanPrintLabels,
-  paginateStickersByDensity,
 } from '@/lib/seatPlanPrintUtils';
+import {
+  type ExamHallRoomRollCall,
+  groupStickersByRoomPages,
+  summarizeRoomRollCall,
+} from '@/lib/seatPlanRollCallUtils';
 import { InstitutionalPrintBanner } from './SeatPlanRoomMap';
+
+// ───────────────────────────────────────────────────────────────────────────
+// 0. MASTER NOTICE BOARD DISPLAY PRINT (সকল কক্ষ একনজরে — প্রধান ফটক/নোটিশ বোর্ড)
+// ───────────────────────────────────────────────────────────────────────────
+
+export function MasterDisplayBoardPrintView({
+  summaries,
+  duties,
+  settings,
+  examTitle,
+  docLang = 'bn',
+}: {
+  summaries: RoomDoorSummary[];
+  duties?: InvigilatorDuty[];
+  settings: SchoolSettings | null;
+  examTitle: string;
+  docLang?: SeatPrintLang;
+}) {
+  const header = getSeatPlanInstitutionHeader(settings, docLang);
+  const labels = getSeatPlanPrintLabels(docLang);
+  const formattedExam = formatSeatPrintExam(examTitle, docLang);
+
+  const dutyByRoom = new Map<string, string>();
+  (duties || []).forEach((d) => {
+    if (d.roomId && d.teacherNames.length > 0 && !dutyByRoom.has(d.roomId)) {
+      dutyByRoom.set(d.roomId, d.teacherNames.join(', '));
+    }
+  });
+
+  const grandTotal = summaries.reduce((acc, r) => acc + r.totalAssigned, 0);
+  const grandBoys = summaries.reduce((acc, r) => acc + r.boys, 0);
+  const grandGirls = summaries.reduce((acc, r) => acc + r.girls, 0);
+
+  return (
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 print:border-0 print:rounded-none print:p-0 print:text-black">
+      {/* Institutional Banner (always visible on screen & print) */}
+      <div className="flex items-center justify-between gap-4 border-b-2 border-slate-900 dark:border-slate-700 pb-3 print:border-black">
+        <div className="flex items-center gap-3 min-w-0">
+          {settings?.schoolLogo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={settings.schoolLogo}
+              alt="Logo"
+              className="w-12 h-12 object-contain shrink-0"
+            />
+          ) : null}
+          <div className="min-w-0">
+            <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white leading-tight print:text-black">
+              {header.schoolName}
+            </div>
+            <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 print:text-black">
+              {[header.address, header.eiinText].filter(Boolean).join(' • ')}
+            </div>
+          </div>
+        </div>
+        <div className="text-right shrink-0">
+          <div className="text-sm font-black text-[#0B5D3B] dark:text-emerald-400 print:text-black">
+            {formattedExam}
+          </div>
+          <div className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 print:text-black">
+            {labels.displayBoardSubtitle}
+          </div>
+        </div>
+      </div>
+
+      {/* Grand Summary Bar */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-2.5 print:bg-white print:border-black">
+          <div className="text-[10.5px] font-bold text-slate-500 print:text-black">{labels.examHallLabel}</div>
+          <div className="text-base font-black text-slate-900 dark:text-white print:text-black">
+            {formatSeatPrintDigits(summaries.length, docLang)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-2.5 print:bg-white print:border-black">
+          <div className="text-[10.5px] font-bold text-slate-500 print:text-black">{labels.totalExaminees}</div>
+          <div className="text-base font-black text-slate-900 dark:text-white print:text-black">
+            {formatSeatPrintDigits(grandTotal, docLang)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 p-2.5 print:bg-white print:border-black">
+          <div className="text-[10.5px] font-bold text-sky-700 dark:text-sky-300 print:text-black">{labels.boys}</div>
+          <div className="text-base font-black text-sky-950 dark:text-sky-100 print:text-black">
+            {formatSeatPrintDigits(grandBoys, docLang)}
+          </div>
+        </div>
+        <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 p-2.5 print:bg-white print:border-black">
+          <div className="text-[10.5px] font-bold text-rose-700 dark:text-rose-300 print:text-black">{labels.girls}</div>
+          <div className="text-base font-black text-rose-950 dark:text-rose-100 print:text-black">
+            {formatSeatPrintDigits(grandGirls, docLang)}
+          </div>
+        </div>
+      </div>
+
+      {/* Master Display Board Table */}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs sm:text-sm border-collapse print:text-black">
+          <thead>
+            <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white print:bg-slate-100 print:text-black">
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center w-20 font-black">
+                {labels.roomNoCol}
+              </th>
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-left w-36 font-black">
+                {labels.buildingCol}
+              </th>
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-left font-black">
+                {labels.classRollRangeCol}
+              </th>
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center w-16 font-black">
+                {labels.boys}
+              </th>
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center w-16 font-black">
+                {labels.girls}
+              </th>
+              <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center w-16 font-black">
+                {labels.colTotal}
+              </th>
+              {dutyByRoom.size > 0 && (
+                <th className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-left w-40 font-black">
+                  {labels.invigilatorCol}
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {summaries.map((rm) => (
+              <tr key={rm.roomId} className="seat-avoid-break">
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-black text-base text-[#0B5D3B] dark:text-emerald-400 print:text-black">
+                  {formatSeatPrintDigits(rm.roomNo, docLang)}
+                </td>
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black font-bold">
+                  <div>{rm.building || '—'}</div>
+                  <div className="text-[10.5px] font-semibold text-slate-500 print:text-black">
+                    {rm.roomName}
+                  </div>
+                </td>
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black">
+                  <div className="space-y-1">
+                    {rm.classRanges.map((cr) => {
+                      const grpText = formatSeatPrintGroup(cr.groupLabel, docLang);
+                      return (
+                        <div key={cr.classKey} className="flex flex-wrap items-center gap-1.5 text-xs">
+                          <span className="font-black text-slate-900 dark:text-white print:text-black">
+                            {formatSeatPrintGrade(cr.gradeLabel, false, docLang)}
+                            {grpText ? ` (${grpText})` : ''}:
+                          </span>
+                          <span className="font-black text-[#0B5D3B] dark:text-emerald-400 print:text-black">
+                            {labels.rollLabel} {formatSeatPrintDigits(cr.rollRangeLabel, docLang)}
+                          </span>
+                          <span className="text-[11px] font-bold text-slate-500 print:text-black">
+                            ({formatSeatPrintDigits(cr.count, docLang)})
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </td>
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-bold">
+                  {formatSeatPrintDigits(rm.boys, docLang)}
+                </td>
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-bold">
+                  {formatSeatPrintDigits(rm.girls, docLang)}
+                </td>
+                <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-black">
+                  {formatSeatPrintDigits(rm.totalAssigned, docLang)}
+                </td>
+                {dutyByRoom.size > 0 && (
+                  <td className="p-2.5 border border-slate-300 dark:border-slate-700 print:border-black text-xs font-bold">
+                    {dutyByRoom.get(rm.roomId) || '—'}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Signatures */}
+      <div className="grid grid-cols-2 gap-8 pt-8 text-xs font-bold text-slate-800 dark:text-slate-300 print:text-black seat-avoid-break">
+        <div>
+          <div className="w-48 border-t border-slate-700 print:border-black pt-1">
+            {labels.controllerSign}
+          </div>
+        </div>
+        <div className="text-right">
+          <div className="w-48 ml-auto border-t border-slate-700 print:border-black pt-1 text-center">
+            {header.principalTitle}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ───────────────────────────────────────────────────────────────────────────
 // 1. DOOR NOTICE SHEET (কক্ষের দরজার আসন নোটিশ)
@@ -245,21 +441,27 @@ export function BenchStickersPrintView({
   summaries,
   entriesByRoom,
   studentGenderById,
+  studentUidById,
   settings,
   examTitle,
   stickerMode,
   columnsPerRow,
   stickerDensity = 'medium_18',
+  separateRoomPages = true,
+  highContrastPrint = true,
   docLang = 'bn',
 }: {
   summaries: RoomDoorSummary[];
   entriesByRoom: Map<string, SeatPlanEntry[]>;
   studentGenderById: Map<string, NormalizedGender>;
+  studentUidById?: Map<string, string>;
   settings: SchoolSettings | null;
   examTitle: string;
   stickerMode: 'per_bench' | 'per_seat';
   columnsPerRow: 2 | 3;
   stickerDensity?: StickerDensityId;
+  separateRoomPages?: boolean;
+  highContrastPrint?: boolean;
   docLang?: SeatPrintLang;
 }) {
   const header = getSeatPlanInstitutionHeader(settings, docLang);
@@ -268,6 +470,7 @@ export function BenchStickersPrintView({
   const densitySpec = STICKER_DENSITY_SPECS[stickerDensity] || STICKER_DENSITY_SPECS.medium_18;
   const isCompactSmall = stickerDensity === 'small_21';
   const isLarge = stickerDensity === 'large_12';
+  const monoClass = highContrastPrint ? 'print:text-black print:border-black' : '';
 
   const gridColsClass =
     columnsPerRow === 2
@@ -275,29 +478,37 @@ export function BenchStickersPrintView({
       : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3';
 
   if (stickerMode === 'per_seat') {
-    const allEntries = summaries.flatMap((s) => entriesByRoom.get(s.roomId) || []);
-    const pages = paginateStickersByDensity(allEntries, stickerDensity);
+    const pages = groupStickersByRoomPages(
+      summaries,
+      entriesByRoom,
+      stickerDensity,
+      separateRoomPages
+    );
 
     return (
       <div className="space-y-6 print:space-y-0">
-        {pages.map((pageItems, pIdx) => {
+        {pages.map((page, pIdx) => {
           const isLast = pIdx === pages.length - 1;
+          const roomLabel = page.roomNo
+            ? ` • ${labels.roomNoPrefix} ${formatSeatPrintDigits(page.roomNo, docLang)}`
+            : '';
           return (
             <div
-              key={`seat-sticker-page-${pIdx}`}
+              key={page.pageKey}
               className={`space-y-2.5 ${isLast ? 'seat-print-last' : 'seat-print-break'}`}
             >
               <InstitutionalPrintBanner
                 settings={settings}
                 examTitle={examTitle}
-                docSubtitle={`${labels.seatStickerSubtitle} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
+                docSubtitle={`${labels.seatStickerSubtitle}${roomLabel} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
                 compact
                 docLang={docLang}
               />
               <div className={`grid ${gridColsClass} gap-2.5 print:gap-2`}>
-                {pageItems.map((s) => {
+                {page.items.map((s) => {
                   const g = s.gender || studentGenderById.get(s.studentId) || 'other';
                   const gradeKey = normalizeSeatGradeKey(s.grade);
+                  const uid = studentUidById?.get(s.studentId);
                   const grpText =
                     gradeKey === '9th' || gradeKey === '10th'
                       ? formatSeatPrintGroup(s.group, docLang)
@@ -306,47 +517,54 @@ export function BenchStickersPrintView({
                     <div
                       key={s.id}
                       style={{ minHeight: `${densitySpec.printMinHeightMm}mm` }}
-                      className={`bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col justify-between seat-avoid-break print:border-slate-700 ${
+                      className={`relative bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col justify-between seat-avoid-break ${monoClass} ${
                         isCompactSmall ? 'p-2' : isLarge ? 'p-3.5' : 'p-2.5'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-1">
-                        <span className="text-[9.5px] font-black text-slate-700 dark:text-slate-300 truncate">
+                      <span
+                        aria-hidden="true"
+                        className="hidden print:inline absolute -top-2 right-2 bg-white px-0.5 text-[9px] text-black"
+                      >
+                        ✂
+                      </span>
+                      <div className="flex items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 print:border-black pb-1">
+                        <span className="text-[9.5px] font-black text-slate-700 dark:text-slate-300 print:text-black truncate">
                           {header.schoolName}
                         </span>
-                        <span className="text-[9.5px] font-black text-[#0B5D3B] dark:text-emerald-400 shrink-0">
+                        <span className="text-[9.5px] font-black text-[#0B5D3B] dark:text-emerald-400 print:text-black shrink-0">
                           {labels.roomNoPrefix} {formatSeatPrintDigits(s.roomNo, docLang)}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 my-1">
                         <div>
-                          <div className="text-[9px] font-bold text-slate-500">
+                          <div className="text-[9px] font-bold text-slate-500 print:text-black">
                             {labels.colWord} {formatSeatPrintDigits(s.colIndex, docLang)} • {labels.benchWord} #{formatSeatPrintDigits(s.benchNo, docLang)} ({s.seatPosition})
                           </div>
                           <div
                             className={`${
                               isLarge ? 'text-xl' : isCompactSmall ? 'text-sm' : 'text-base'
-                            } font-black text-slate-900 dark:text-white leading-tight`}
+                            } font-black text-slate-900 dark:text-white print:text-black leading-tight`}
                           >
                             {labels.rollLabel}: {formatSeatPrintDigits(s.roll, docLang)}
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9.5px] font-black text-slate-800 dark:text-slate-200 print:border print:border-slate-400">
+                          <span className="inline-block px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9.5px] font-black text-slate-800 dark:text-slate-200 print:bg-white print:text-black print:border print:border-black">
                             {formatSeatPrintGrade(s.grade, true, docLang)}
                             {grpText ? ` (${grpText})` : ''}
                           </span>
-                          <div className="text-[9px] font-bold text-slate-500 mt-0.5">
+                          <div className="text-[9px] font-bold text-slate-500 print:text-black mt-0.5">
                             {formatSeatPrintGender(g, docLang)}
+                            {uid ? ` • ${labels.uidPrefix}: ${formatSeatPrintDigits(uid, docLang)}` : ''}
                           </div>
                         </div>
                       </div>
                       <div>
-                        <div className={`${isCompactSmall ? 'text-[10.5px]' : 'text-xs'} font-black text-slate-900 dark:text-slate-100 truncate`}>
+                        <div className={`${isCompactSmall ? 'text-[10.5px]' : 'text-xs'} font-black text-slate-900 dark:text-slate-100 print:text-black truncate`}>
                           {s.studentName}
                         </div>
                         {!isCompactSmall && (
-                          <div className="text-[8.5px] font-semibold text-slate-500 truncate">
+                          <div className="text-[8.5px] font-semibold text-slate-500 print:text-black truncate">
                             {formattedExam}
                           </div>
                         )}
@@ -362,57 +580,78 @@ export function BenchStickersPrintView({
     );
   }
 
-  // Per-Bench Stickers (L + R combined on one cut-out card, paginated by density)
-  const benchCards = summaries.flatMap((rm) => {
+  // Per-Bench Stickers (L + R combined on one cut-out card, paginated per-room or combined)
+  const benchCardsByRoom = new Map<
+    string,
+    Array<{ key: string; benchNo: number; seats: SeatPlanEntry[] }>
+  >();
+  summaries.forEach((rm) => {
     const roomEntries = entriesByRoom.get(rm.roomId) || [];
     const benchesMap = new Map<number, SeatPlanEntry[]>();
     roomEntries.forEach((e) => {
       if (!benchesMap.has(e.benchNo)) benchesMap.set(e.benchNo, []);
       benchesMap.get(e.benchNo)!.push(e);
     });
-    return Array.from(benchesMap.entries()).map(([benchNo, seats]) => ({
-      key: `${rm.roomId}-${benchNo}`,
-      benchNo,
-      seats,
-    }));
+    benchCardsByRoom.set(
+      rm.roomId,
+      Array.from(benchesMap.entries()).map(([benchNo, seats]) => ({
+        key: `${rm.roomId}-${benchNo}`,
+        benchNo,
+        seats,
+      }))
+    );
   });
 
-  const benchPages = paginateStickersByDensity(benchCards, stickerDensity);
+  const benchPages = groupStickersByRoomPages(
+    summaries,
+    benchCardsByRoom,
+    stickerDensity,
+    separateRoomPages
+  );
 
   return (
     <div className="space-y-6 print:space-y-0">
-      {benchPages.map((pageCards, pIdx) => {
+      {benchPages.map((page, pIdx) => {
         const isLast = pIdx === benchPages.length - 1;
+        const roomLabel = page.roomNo
+          ? ` • ${labels.roomNoPrefix} ${formatSeatPrintDigits(page.roomNo, docLang)}`
+          : '';
         return (
           <div
-            key={`bench-sticker-page-${pIdx}`}
+            key={page.pageKey}
             className={`space-y-2.5 ${isLast ? 'seat-print-last' : 'seat-print-break'}`}
           >
             <InstitutionalPrintBanner
               settings={settings}
               examTitle={examTitle}
-              docSubtitle={`${labels.benchStickerSubtitle} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
+              docSubtitle={`${labels.benchStickerSubtitle}${roomLabel} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
               compact
               docLang={docLang}
             />
             <div className={`grid ${gridColsClass} gap-2.5 print:gap-2`}>
-              {pageCards.map(({ key, benchNo, seats }) => {
+              {page.items.map(({ key, benchNo, seats }) => {
                 const first = seats[0];
                 return (
                   <div
                     key={key}
                     style={{ minHeight: `${densitySpec.printMinHeightMm}mm` }}
-                    className={`bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col justify-between gap-1.5 seat-avoid-break print:border-slate-700 ${
+                    className={`relative bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl flex flex-col justify-between gap-1.5 seat-avoid-break ${monoClass} ${
                       isCompactSmall ? 'p-2' : isLarge ? 'p-3.5' : 'p-2.5'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-1">
-                      <span className="text-[10.5px] font-black text-[#0B5D3B] dark:text-emerald-400">
+                    <span
+                      aria-hidden="true"
+                      className="hidden print:inline absolute -top-2 right-2 bg-white px-0.5 text-[9px] text-black"
+                    >
+                      ✂
+                    </span>
+                    <div className="flex items-center justify-between gap-1.5 border-b border-slate-200 dark:border-slate-800 print:border-black pb-1">
+                      <span className="text-[10.5px] font-black text-[#0B5D3B] dark:text-emerald-400 print:text-black">
                         {labels.roomNoPrefix} {formatSeatPrintDigits(first?.roomNo, docLang)} •{' '}
                         {labels.colWord} {formatSeatPrintDigits(first?.colIndex, docLang)} •{' '}
                         {labels.benchWord} #{formatSeatPrintDigits(benchNo, docLang)}
                       </span>
-                      <span className="text-[9px] font-bold text-slate-500 truncate max-w-[95px]">
+                      <span className="text-[9px] font-bold text-slate-500 print:text-black truncate max-w-[95px]">
                         {formattedExam}
                       </span>
                     </div>
@@ -423,19 +662,19 @@ export function BenchStickersPrintView({
                         return (
                           <div
                             key={s.id}
-                            className={`flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200/80 dark:border-slate-800 print:border-slate-400 ${
+                            className={`flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200/80 dark:border-slate-800 print:bg-white print:border-black ${
                               isCompactSmall ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-xs'
                             }`}
                           >
                             <div className="min-w-0">
-                              <span className="font-black text-slate-900 dark:text-white">
+                              <span className="font-black text-slate-900 dark:text-white print:text-black">
                                 [{s.seatPosition}] {labels.rollLabel} {formatSeatPrintDigits(s.roll, docLang)}
                               </span>
-                              <span className="ml-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300">
+                              <span className="ml-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300 print:text-black">
                                 ({formatSeatPrintGrade(s.grade, true, docLang)} · {formatSeatPrintGender(g, docLang)})
                               </span>
                             </div>
-                            <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 truncate max-w-[110px]">
+                            <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 print:text-black truncate max-w-[110px]">
                               {s.studentName}
                             </span>
                           </div>
@@ -461,6 +700,10 @@ export function AttendanceTopSheetPrintView({
   summaries,
   entriesByRoom,
   studentGenderById,
+  rollCallByRoomId,
+  printMode = 'blank',
+  rollDate,
+  rollShift,
   settings,
   examTitle,
   docLang = 'bn',
@@ -468,22 +711,33 @@ export function AttendanceTopSheetPrintView({
   summaries: RoomDoorSummary[];
   entriesByRoom: Map<string, SeatPlanEntry[]>;
   studentGenderById: Map<string, NormalizedGender>;
+  rollCallByRoomId?: Map<string, ExamHallRoomRollCall>;
+  printMode?: 'blank' | 'filled';
+  rollDate?: string;
+  rollShift?: 'Morning' | 'Afternoon';
   settings: SchoolSettings | null;
   examTitle: string;
   docLang?: SeatPrintLang;
 }) {
   const labels = getSeatPlanPrintLabels(docLang);
+  const isFilled = printMode === 'filled';
 
   return (
     <div className="space-y-6 print:space-y-0">
       {summaries.map((rm, idx) => {
         const roomEntries = entriesByRoom.get(rm.roomId) || [];
+        const rollCall = rollCallByRoomId?.get(rm.roomId) || null;
+        const rollStats = isFilled ? summarizeRoomRollCall(roomEntries, rollCall) : null;
         const isLast = idx === summaries.length - 1;
+        const shiftLabel =
+          (rollCall?.shift || rollShift) === 'Afternoon'
+            ? labels.shiftAfternoon
+            : labels.shiftMorning;
 
         return (
           <div
             key={rm.roomId}
-            className={`bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3 print:border-0 print:rounded-none print:p-0 ${
+            className={`bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 space-y-3 print:border-0 print:rounded-none print:p-0 print:text-black ${
               isLast ? 'seat-print-last' : 'seat-print-break'
             }`}
           >
@@ -495,53 +749,62 @@ export function AttendanceTopSheetPrintView({
               docLang={docLang}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 print:border-black">
               <div>
-                <h3 className="text-sm font-black text-slate-900 dark:text-white">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white print:text-black">
                   {rm.roomName} ({labels.roomNoPrefix} {formatSeatPrintDigits(rm.roomNo, docLang)})
                 </h3>
-                <p className="text-[11px] font-semibold text-slate-500">
-                  {labels.dateSubjectShiftLine}
+                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 print:text-black">
+                  {isFilled && (rollCall?.date || rollDate)
+                    ? `${formatSeatPrintDigits(rollCall?.date || rollDate, docLang)} • ${shiftLabel}${
+                        rollCall?.subjectName ? ` • ${rollCall.subjectName}` : ''
+                      }${rollCall?.invigilatorName ? ` • ${labels.invigilatorCol}: ${rollCall.invigilatorName}` : ''}`
+                    : labels.dateSubjectShiftLine}
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs font-black">
-                <span className="px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200">
+                <span className="px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-200 print:bg-white print:text-black print:border print:border-black">
                   {labels.boys}: {formatSeatPrintDigits(rm.boys, docLang)}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200">
+                <span className="px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 print:bg-white print:text-black print:border print:border-black">
                   {labels.girls}: {formatSeatPrintDigits(rm.girls, docLang)}
                 </span>
-                <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200">
+                <span className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 print:bg-white print:text-black print:border print:border-black">
                   {labels.colTotal}: {formatSeatPrintDigits(rm.totalAssigned, docLang)}
                 </span>
               </div>
             </div>
 
-            <table className="w-full text-xs border-collapse">
+            <table className="w-full text-xs border-collapse print:text-black">
               <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 print:bg-slate-100">
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-10 text-center">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100 print:bg-slate-100 print:text-black">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-10 text-center">
                     {labels.colSl}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-24 text-center">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-24 text-center">
                     {labels.colColBench}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-16 text-center">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-16 text-center">
                     {labels.rollLabel}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 text-left">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-left">
                     {labels.colName}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-28 text-center">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-28 text-center">
                     {labels.colClassGroup}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-14 text-center">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-14 text-center">
                     {labels.colGender}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-28 text-center">
+                  {isFilled && (
+                    <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-20 text-center">
+                      {labels.statusCol}
+                    </th>
+                  )}
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-28 text-center">
                     {labels.colScriptSerial}
                   </th>
-                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 w-28 text-center">
+                  <th className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black w-28 text-center">
                     {labels.colSignature}
                   </th>
                 </tr>
@@ -550,41 +813,74 @@ export function AttendanceTopSheetPrintView({
                 {roomEntries.map((s, rowIdx) => {
                   const g = s.gender || studentGenderById.get(s.studentId) || 'other';
                   const grpText = formatSeatPrintGroup(s.group, docLang);
+                  const rec = isFilled ? rollCall?.entries?.[s.studentId] : undefined;
+                  const statusLabel =
+                    rec?.status === 'present'
+                      ? `${labels.presentLabel} ✓`
+                      : rec?.status === 'absent'
+                        ? `${labels.absentLabel} (A)`
+                        : rec?.status === 'expelled'
+                          ? `${labels.expelledLabel} (E)`
+                          : '—';
                   return (
                     <tr key={s.id} className="seat-avoid-break">
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 text-center font-semibold">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-semibold">
                         {formatSeatPrintDigits(rowIdx + 1, docLang)}
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 text-center font-bold">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-bold">
                         {labels.colWord}-{formatSeatPrintDigits(s.colIndex, docLang)} · {labels.benchWord}-{formatSeatPrintDigits(s.benchNo, docLang)} ({s.seatPosition})
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 text-center font-black">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-black">
                         {formatSeatPrintDigits(s.roll, docLang)}
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 font-bold">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black font-bold">
                         {s.studentName}
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 text-center">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center">
                         {formatSeatPrintGrade(s.grade, false, docLang)}
                         {grpText ? ` (${grpText})` : ''}
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 text-center font-bold">
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-bold">
                         {formatSeatPrintGender(g, docLang)}
                       </td>
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700" />
-                      <td className="p-1.5 border border-slate-300 dark:border-slate-700" />
+                      {isFilled && (
+                        <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-black">
+                          {statusLabel}
+                        </td>
+                      )}
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black text-center font-mono font-bold">
+                        {isFilled ? rec?.scriptSerial || '' : ''}
+                      </td>
+                      <td className="p-1.5 border border-slate-300 dark:border-slate-700 print:border-black" />
                     </tr>
                   );
                 })}
               </tbody>
             </table>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 text-xs font-bold text-slate-700 dark:text-slate-300 seat-avoid-break">
+            {isFilled && rollStats && rollStats.absentRolls.length > 0 && (
+              <div className="p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 print:border-black text-xs font-bold print:text-black seat-avoid-break">
+                {labels.absentRollListLabel} ({formatSeatPrintDigits(rollStats.absentRolls.length, docLang)}):{' '}
+                <span className="font-mono font-black">
+                  {rollStats.absentRolls.map((r) => formatSeatPrintDigits(r, docLang)).join(', ')}
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 text-xs font-bold text-slate-700 dark:text-slate-300 print:text-black seat-avoid-break">
               <div>
                 {labels.totalExaminees}: {formatSeatPrintDigits(rm.totalAssigned, docLang)}
               </div>
-              <div>{labels.presentBlank}</div>
-              <div>{labels.absentBlank}</div>
+              <div>
+                {isFilled && rollStats
+                  ? `${labels.presentLabel}: ${formatSeatPrintDigits(rollStats.present, docLang)}`
+                  : labels.presentBlank}
+              </div>
+              <div>
+                {isFilled && rollStats
+                  ? `${labels.absentLabel}: ${formatSeatPrintDigits(rollStats.absent, docLang)}`
+                  : labels.absentBlank}
+              </div>
               <div className="text-right">{labels.invigilatorSign}</div>
             </div>
           </div>

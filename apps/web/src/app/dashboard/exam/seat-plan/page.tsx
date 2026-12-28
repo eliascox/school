@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   Sparkles,
   Pencil,
+  ListChecks,
 } from 'lucide-react';
 import { examService, ExamItem } from '@/services/examService';
 import { studentService, Student } from '@/services/studentService';
@@ -62,12 +63,17 @@ import {
   toBanglaDigits,
 } from '@/lib/seatPlanUtils';
 import { SeatPlanRoomMap } from '@/components/exam/SeatPlanRoomMap';
+import { SeatPlanFinderBar } from '@/components/exam/SeatPlanFinderBar';
+import { ExamHallRollCallPanel } from '@/components/exam/ExamHallRollCallPanel';
 import {
   AttendanceTopSheetPrintView,
   BenchStickersPrintView,
   DoorNoticePrintView,
   InvigilatorDutyPrintView,
+  MasterDisplayBoardPrintView,
 } from '@/components/exam/SeatPlanPrintViews';
+import { examHallRollCallService } from '@/services/examHallRollCallService';
+import type { ExamHallRoomRollCall } from '@/lib/seatPlanRollCallUtils';
 import {
   STICKER_DENSITY_SPECS,
   type SeatPrintLang,
@@ -81,6 +87,7 @@ type SeatPlanTab =
   | 'hall_map'
   | 'door_notice'
   | 'bench_stickers'
+  | 'roll_call'
   | 'top_sheet'
   | 'invigilators';
 
@@ -141,6 +148,7 @@ export default function ExamSeatPlanPage() {
   const [lastResult, setLastResult] = useState<AdvancedSeatPlanResult | null>(null);
   const [activeRoomFilter, setActiveRoomFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [highlightedSeatId, setHighlightedSeatId] = useState<string | null>(null);
   const [swapMode, setSwapMode] = useState<boolean>(false);
   const [selectedSwapSeatId, setSelectedSwapSeatId] = useState<string | null>(null);
 
@@ -148,10 +156,17 @@ export default function ExamSeatPlanPage() {
   const [hallMapOrientation, setHallMapOrientation] = useState<'landscape' | 'portrait'>(
     'landscape'
   );
+  const [displaySubMode, setDisplaySubMode] = useState<'master_board' | 'door_cards'>(
+    'master_board'
+  );
   const [doorCardsPerPage, setDoorCardsPerPage] = useState<1 | 2>(1);
   const [stickerMode, setStickerMode] = useState<'per_bench' | 'per_seat'>('per_bench');
   const [stickerCols, setStickerCols] = useState<2 | 3>(3);
   const [stickerDensity, setStickerDensity] = useState<StickerDensityId>('medium_18');
+  const [separateStickerRoomPages, setSeparateStickerRoomPages] = useState<boolean>(true);
+  const [highContrastStickers, setHighContrastStickers] = useState<boolean>(true);
+  const [topSheetPrintMode, setTopSheetPrintMode] = useState<'blank' | 'filled'>('filled');
+  const [rollCallRevision, setRollCallRevision] = useState<number>(0);
   const [printLang, setPrintLang] = useState<SeatPrintLang>(() => languageService.getLanguage());
 
   // Invigilator controls
@@ -267,6 +282,14 @@ export default function ExamSeatPlanPage() {
     return map;
   }, [students]);
 
+  const studentUidById = useMemo(() => {
+    const map = new Map<string, string>();
+    students.forEach((s) => {
+      if (s.studentUid) map.set(s.id, String(s.studentUid));
+    });
+    return map;
+  }, [students]);
+
   const roomsById = useMemo(() => {
     const map = new Map<string, ExamHallRoom>();
     rooms.forEach((r) => map.set(r.id, r));
@@ -346,6 +369,17 @@ export default function ExamSeatPlanPage() {
     allRoomSummaries.forEach((s) => map.set(s.roomId, s));
     return map;
   }, [allRoomSummaries]);
+
+  const rollCallByRoomId = useMemo(() => {
+    void rollCallRevision;
+    const map = new Map<string, ExamHallRoomRollCall>();
+    if (!activeExam) return map;
+    allRoomSummaries.forEach((rm) => {
+      const rec = examHallRollCallService.getRollCall(activeExam.id, dutyDate, dutyShift, rm.roomId);
+      if (rec) map.set(rm.roomId, rec);
+    });
+    return map;
+  }, [activeExam, allRoomSummaries, dutyDate, dutyShift, rollCallRevision]);
 
   const seatTotals = useMemo(() => {
     let boys = 0;
@@ -710,9 +744,10 @@ export default function ExamSeatPlanPage() {
             {(
               [
                 { id: 'hall_map', label: 'সেটআপ ও হল ম্যাপ', icon: LayoutGrid },
-                { id: 'door_notice', label: 'দরজার নোটিশ', icon: DoorOpen },
-                { id: 'bench_stickers', label: 'বেঞ্চ স্টিকার', icon: Scissors },
-                { id: 'top_sheet', label: 'হাজিরা টপশিট', icon: ClipboardCheck },
+                { id: 'door_notice', label: 'ডিসপ্লে ও নোটিশ', icon: DoorOpen },
+                { id: 'bench_stickers', label: 'সিট স্টিকার', icon: Scissors },
+                { id: 'roll_call', label: 'হল রোল কল', icon: ListChecks },
+                { id: 'top_sheet', label: 'হাজিরা প্রিন্ট', icon: ClipboardCheck },
                 { id: 'invigilators', label: 'পরিদর্শক ডিউটি', icon: UserCheck },
               ] as const
             ).map((tab) => {
@@ -817,9 +852,31 @@ export default function ExamSeatPlanPage() {
       <div className="p-3 sm:p-5 print:p-0">
         {!isAdmin && (
           <div className="mb-3 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200 print:hidden">
-            শুধু দেখার অনুমতি: শিক্ষকগণ সিট প্ল্যান, দরজার নোটিশ, বেঞ্চ স্টিকার, হাজিরা টপশিট ও ডিউটি তালিকা দেখতে ও প্রিন্ট করতে পারবেন। তৈরি বা পরিবর্তন কেবল অ্যাডমিন করতে পারবেন।
+            পরিদর্শক মোড: শিক্ষকগণ যেকোনো শিক্ষার্থীর কক্ষ সার্চ, <strong>হল রোল কল</strong>, ডিসপ্লে/স্টিকার/হাজিরা প্রিন্ট ও ডিউটি তালিকা দেখতে পারবেন। মাস্টার সিট প্ল্যান তৈরি বা পরিবর্তন কেবল অ্যাডমিন করতে পারবেন।
           </div>
         )}
+
+        {/* UNIVERSAL INSTANT SEAT FINDER ("কোন কক্ষে সিট?") ACROSS ALL TABS */}
+        <SeatPlanFinderBar
+          examSeats={examSeats}
+          roomsById={roomsById}
+          studentUidById={studentUidById}
+          searchQuery={searchQuery}
+          setSearchQuery={setSearchQuery}
+          onJumpToRoomMap={(seat) => {
+            setActiveTab('hall_map');
+            setActiveRoomFilter(seat.roomId);
+            setHighlightedSeatId(seat.id);
+          }}
+          onJumpToRoomStickers={(roomId) => {
+            setActiveTab('bench_stickers');
+            setActiveRoomFilter(roomId);
+          }}
+          onJumpToRoomRollCall={(roomId) => {
+            setActiveTab('roll_call');
+            setActiveRoomFilter(roomId);
+          }}
+        />
         {activeTab === 'hall_map' && (
           <div className="flex flex-col xl:flex-row gap-5 items-start print:block">
             {/* LEFT SETUP PANE (Admin only; hidden on print and for teachers) */}
@@ -1560,6 +1617,8 @@ export default function ExamSeatPlanPage() {
                   searchQuery={searchQuery}
                   swapMode={swapMode}
                   selectedSwapSeatId={selectedSwapSeatId}
+                  highlightedSeatId={highlightedSeatId}
+                  docLang={printLang}
                   onSeatClick={handleSeatClick}
                 />
               )}
@@ -1567,69 +1626,108 @@ export default function ExamSeatPlanPage() {
           </div>
         )}
 
-        {/* TAB 2: DOOR NOTICE SHEET */}
+        {/* TAB 2: MASTER DISPLAY BOARD & DOOR NOTICE SHEET */}
         {activeTab === 'door_notice' && (
           <div className="max-w-5xl mx-auto space-y-4 print:max-w-none">
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3.5 flex flex-wrap items-center justify-between gap-3 print:hidden">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setActiveRoomFilter('all')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                    activeRoomFilter === 'all'
-                      ? 'bg-[#0B5D3B] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  সব কক্ষ ({toBanglaDigits(allRoomSummaries.length)})
-                </button>
-                {allRoomSummaries.map((rm) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-black">
                   <button
-                    key={rm.roomId}
                     type="button"
-                    onClick={() => setActiveRoomFilter(rm.roomId)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                      activeRoomFilter === rm.roomId
+                    onClick={() => setDisplaySubMode('master_board')}
+                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
+                      displaySubMode === 'master_board'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    মাস্টার ডিসপ্লে বোর্ড (সব কক্ষ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisplaySubMode('door_cards')}
+                    className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
+                      displaySubMode === 'door_cards'
+                        ? 'bg-[#0B5D3B] text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    কক্ষের দরজার নোটিশ
+                  </button>
+                </div>
+
+                {displaySubMode === 'door_cards' && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveRoomFilter('all')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
+                        activeRoomFilter === 'all'
+                          ? 'bg-[#0B5D3B] text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      সব কক্ষ ({toBanglaDigits(allRoomSummaries.length)})
+                    </button>
+                    {allRoomSummaries.map((rm) => (
+                      <button
+                        key={rm.roomId}
+                        type="button"
+                        onClick={() => setActiveRoomFilter(rm.roomId)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
+                          activeRoomFilter === rm.roomId
+                            ? 'bg-[#0B5D3B] text-white'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        কক্ষ {rm.roomNo}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {displaySubMode === 'door_cards' && (
+                <div className="flex items-center gap-2 text-xs font-black">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
+                  <button
+                    type="button"
+                    onClick={() => setDoorCardsPerPage(1)}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      doorCardsPerPage === 1
                         ? 'bg-[#0B5D3B] text-white'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                     }`}
                   >
-                    কক্ষ {rm.roomNo}
+                    ১ নোটিশ / পাতা
                   </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2 text-xs font-black">
-                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400" />
-                <button
-                  type="button"
-                  onClick={() => setDoorCardsPerPage(1)}
-                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                    doorCardsPerPage === 1
-                      ? 'bg-[#0B5D3B] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  ১ নোটিশ / পাতা
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDoorCardsPerPage(2)}
-                  className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                    doorCardsPerPage === 2
-                      ? 'bg-[#0B5D3B] text-white'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  ২ নোটিশ / পাতা
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => setDoorCardsPerPage(2)}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer ${
+                      doorCardsPerPage === 2
+                        ? 'bg-[#0B5D3B] text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    ২ নোটিশ / পাতা
+                  </button>
+                </div>
+              )}
             </div>
 
-            {visibleRoomSummaries.length === 0 ? (
+            {allRoomSummaries.length === 0 ? (
               <div className="bg-white dark:bg-slate-900 rounded-2xl p-10 text-center text-xs font-bold text-slate-500 border border-slate-200 dark:border-slate-800">
-                দরজার নোটিশ দেখতে প্রথমে &ldquo;সেটআপ ও হল ম্যাপ&rdquo; ট্যাব থেকে সিট প্ল্যান তৈরি করুন।
+                ডিসপ্লে বোর্ড বা দরজার নোটিশ দেখতে প্রথমে &ldquo;সেটআপ ও হল ম্যাপ&rdquo; ট্যাব থেকে সিট প্ল্যান তৈরি করুন।
               </div>
+            ) : displaySubMode === 'master_board' ? (
+              <MasterDisplayBoardPrintView
+                summaries={allRoomSummaries}
+                duties={examDuties}
+                settings={settings}
+                examTitle={activeExam?.title || 'পরীক্ষা'}
+                docLang={printLang}
+              />
             ) : (
               <DoorNoticePrintView
                 summaries={visibleRoomSummaries}
@@ -1742,6 +1840,25 @@ export default function ExamSeatPlanPage() {
                 >
                   ৩ কলাম
                 </button>
+                <span className="text-slate-300 dark:text-slate-700">|</span>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={separateStickerRoomPages}
+                    onChange={(e) => setSeparateStickerRoomPages(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#0B5D3B]"
+                  />
+                  <span>প্রতি কক্ষ আলাদা পাতা</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={highContrastStickers}
+                    onChange={(e) => setHighContrastStickers(e.target.checked)}
+                    className="w-3.5 h-3.5 accent-[#0B5D3B]"
+                  />
+                  <span>১০০% কালো প্রিন্ট</span>
+                </label>
               </div>
             </div>
 
@@ -1754,46 +1871,118 @@ export default function ExamSeatPlanPage() {
                 summaries={visibleRoomSummaries}
                 entriesByRoom={entriesByRoom}
                 studentGenderById={studentGenderById}
+                studentUidById={studentUidById}
                 settings={settings}
                 examTitle={activeExam?.title || 'পরীক্ষা'}
                 stickerMode={stickerMode}
                 columnsPerRow={stickerCols}
                 stickerDensity={stickerDensity}
+                separateRoomPages={separateStickerRoomPages}
+                highContrastPrint={highContrastStickers}
                 docLang={printLang}
               />
             )}
           </div>
         )}
 
-        {/* TAB 4: ATTENDANCE TOP SHEET */}
+        {/* TAB 4: INTERACTIVE EXAM-HALL ROLL CALL */}
+        {activeTab === 'roll_call' && (
+          <ExamHallRollCallPanel
+            examId={activeExam?.id || ''}
+            examTitle={activeExam?.title || 'পরীক্ষা'}
+            summaries={allRoomSummaries}
+            entriesByRoom={entriesByRoom}
+            activeRoomId={
+              activeRoomFilter !== 'all'
+                ? activeRoomFilter
+                : allRoomSummaries[0]?.roomId || ''
+            }
+            setActiveRoomId={(roomId) => setActiveRoomFilter(roomId)}
+            rollDate={dutyDate}
+            setRollDate={setDutyDate}
+            rollShift={dutyShift}
+            setRollShift={setDutyShift}
+            rollCallByRoomId={rollCallByRoomId}
+            onRollCallUpdated={() => setRollCallRevision((r) => r + 1)}
+            onPrintAttendance={(mode) => {
+              setTopSheetPrintMode(mode);
+              setActiveTab('top_sheet');
+              setTimeout(() => {
+                triggerProfessionalPrint([
+                  printLang === 'en' ? 'Hall Attendance' : 'পরীক্ষা হল হাজিরা',
+                  activeExam?.title || 'Exam',
+                  mode,
+                ]);
+              }, 120);
+            }}
+          />
+        )}
+
+        {/* TAB 5: ATTENDANCE TOP SHEET (BLANK OR FILLED FROM ROLL CALL) */}
         {activeTab === 'top_sheet' && (
           <div className="max-w-5xl mx-auto space-y-4 print:max-w-none">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center gap-1.5 print:hidden">
-              <button
-                type="button"
-                onClick={() => setActiveRoomFilter('all')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                  activeRoomFilter === 'all'
-                    ? 'bg-[#0B5D3B] text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                সব কক্ষ ({toBanglaDigits(allRoomSummaries.length)})
-              </button>
-              {allRoomSummaries.map((rm) => (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 flex flex-wrap items-center justify-between gap-2 print:hidden">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
-                  key={rm.roomId}
                   type="button"
-                  onClick={() => setActiveRoomFilter(rm.roomId)}
+                  onClick={() => setActiveRoomFilter('all')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
-                    activeRoomFilter === rm.roomId
+                    activeRoomFilter === 'all'
                       ? 'bg-[#0B5D3B] text-white'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  কক্ষ {rm.roomNo}
+                  সব কক্ষ ({toBanglaDigits(allRoomSummaries.length)})
                 </button>
-              ))}
+                {allRoomSummaries.map((rm) => (
+                  <button
+                    key={rm.roomId}
+                    type="button"
+                    onClick={() => setActiveRoomFilter(rm.roomId)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer ${
+                      activeRoomFilter === rm.roomId
+                        ? 'bg-[#0B5D3B] text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    কক্ষ {rm.roomNo}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs font-black">
+                <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setTopSheetPrintMode('filled')}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                      topSheetPrintMode === 'filled'
+                        ? 'bg-[#0B5D3B] text-white shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    পূরণকৃত (রোল কলসহ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTopSheetPrintMode('blank')}
+                    className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                      topSheetPrintMode === 'blank'
+                        ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950 shadow-2xs'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    ফাঁকা স্বাক্ষরপত্র
+                  </button>
+                </div>
+                <input
+                  type="date"
+                  aria-label="হাজিরা তারিখ"
+                  value={dutyDate}
+                  onChange={(e) => setDutyDate(e.target.value)}
+                  className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                />
+              </div>
             </div>
 
             {visibleRoomSummaries.length === 0 ? (
@@ -1805,6 +1994,10 @@ export default function ExamSeatPlanPage() {
                 summaries={visibleRoomSummaries}
                 entriesByRoom={entriesByRoom}
                 studentGenderById={studentGenderById}
+                rollCallByRoomId={rollCallByRoomId}
+                printMode={topSheetPrintMode}
+                rollDate={dutyDate}
+                rollShift={dutyShift}
                 settings={settings}
                 examTitle={activeExam?.title || 'পরীক্ষা'}
                 docLang={printLang}
