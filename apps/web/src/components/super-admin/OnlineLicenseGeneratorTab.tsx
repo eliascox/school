@@ -87,8 +87,30 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
   }, []);
 
   useEffect(() => {
-    loadRegister();
-  }, [loadRegister]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await getActiveFirebaseIdToken().catch(() => null);
+        const res = await fetch('/api/super-admin/licenses/issue', {
+          method: 'GET',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (res.ok && data?.success) {
+          setKeyConfigured(Boolean(data.keyConfigured));
+          setLicenses(Array.isArray(data.licenses) ? data.licenses : []);
+        } else {
+          setKeyConfigured(false);
+        }
+      } catch {
+        if (!cancelled) setKeyConfigured(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCopy = (id: string, text: string) => {
     if (!navigator.clipboard) return;
