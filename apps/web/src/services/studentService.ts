@@ -7,9 +7,21 @@ import {
   normalizeStudentUid,
 } from '@/lib/studentUidUtils';
 
+export type StudentLifecycleStatus = 'active' | 'tc_issued' | 'alumni' | 'inactive';
+
 export interface Student {
   id: string;
   studentUid?: string;  // স্থায়ী ইউনিক স্টুডেন্ট আইডি (যেমন: 2606001) — প্রমোশনেও অপরিবর্তিত
+  status?: StudentLifecycleStatus; // সক্রিয় / টিসি আর্কাইভ / অ্যালুমনাই / নিষ্ক্রিয়
+  tcDate?: string;              // YYYY-MM-DD (যে তারিখ থেকে রোল কল ও নম্বর এন্ট্রিতে নাম আসবে না)
+  tcCertificateId?: string;     // সংযুক্ত TC সনদ আইডি (যেমন CERT-2026-...)
+  tcRefNo?: string;             // ছাড়পত্র স্মারক নম্বর
+  tcReason?: string;            // টিসি নেওয়ার কারণ
+  tcDestinationSchool?: string; // যে বিদ্যালয়ে যাচ্ছে (ঐচ্ছিক)
+  tcIssuedBy?: string;          // কে ইস্যু করেছেন
+  tcIssuedAt?: string;          // ইস্যুর সময়
+  tcReinstatedAt?: string;      // পুনর্বহালের সময়
+  tcReinstatedReason?: string;  // পুনর্বহালের কারণ
   name: string;
   nameEn?: string;      // ইংরেজি নাম (Certificate & Testimonial Bilingual Sync)
   roll: string;
@@ -273,7 +285,51 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   });
 }
 
+export interface IssueStudentTcInput {
+  tcDate?: string;
+  tcCertificateId?: string;
+  tcRefNo?: string;
+  tcReason?: string;
+  tcDestinationSchool?: string;
+  issuedBy?: string;
+}
+
+const isTcStatusValue = (status?: string | null): boolean => {
+  const s = String(status || '').trim().toLowerCase();
+  return s === 'tc_issued' || s === 'transferred' || s === 'tc';
+};
+
+const isInactiveLifecycleValue = (status?: string | null): boolean => {
+  const s = String(status || '').trim().toLowerCase();
+  return (
+    isTcStatusValue(s) ||
+    s === 'inactive' ||
+    s === 'left' ||
+    s === 'dropout' ||
+    s === 'archived'
+  );
+};
+
 export const studentService = {
+  // Single-source lifecycle helpers
+  isTcStudent: (student?: Partial<Student> | null): boolean => {
+    if (!student) return false;
+    return isTcStatusValue(student.status);
+  },
+
+  isActiveStudent: (student?: Partial<Student> | null): boolean => {
+    if (!student) return false;
+    return !isInactiveLifecycleValue(student.status);
+  },
+
+  getActiveStudents: (): Student[] => {
+    return studentService.getAllStudents().filter((s) => studentService.isActiveStudent(s));
+  },
+
+  getTcStudents: (): Student[] => {
+    return studentService.getAllStudents().filter((s) => studentService.isTcStudent(s));
+  },
+
   // Explicitly invalidate in-memory cache (useful for tests/external mutations)
   invalidateCache: invalidateStudentCache,
 
@@ -336,7 +392,15 @@ export const studentService = {
   },
 
   // Get filtered students for specific Grade, Section, Group & optional Session
-  getStudentsByFilter: (grade?: string, section?: string, group?: string, session?: string): Student[] => {
+  // By default EXCLUDES TC-issued / archived students so roll call, mark entry, promotion, etc. stay clean.
+  getStudentsByFilter: (
+    grade?: string,
+    section?: string,
+    group?: string,
+    session?: string,
+    options?: { includeTc?: boolean },
+  ): Student[] => {
+    const includeTc = options?.includeTc === true;
     const all = studentService.getAllStudents();
     const targetSessionToken = session && session !== 'all' ? normalizeSessionToken(session) : '';
     const gradeBnMap: Record<string, string> = {
@@ -349,6 +413,7 @@ export const studentService = {
     const targetGradeBn = grade ? (gradeBnMap[grade] || grade) : '';
 
     return all.filter(s => {
+      if (!includeTc && !studentService.isActiveStudent(s)) return false;
       const sGrade = s.grade || s.gradeBn || '';
       const sSection = s.section || s.branch || '';
       const sGroup = s.group || '';
@@ -431,6 +496,8 @@ export const studentService = {
 
     const duplicate = all.find(s => {
       if (excludeId && s.id === excludeId) return false;
+      // Allow a new admission or promotion to reuse a roll number freed by a TC-issued student
+      if (studentService.isTcStudent(s)) return false;
       const sSessionToken = normalizeSessionToken(s.session) || '2026';
       if (sSessionToken !== checkSessionToken) return false;
 
@@ -1347,6 +1414,136 @@ export const studentService = {
     return {
       success: true,
       message: isStipend ? 'শিক্ষার্থীকে উপবৃত্তি প্রাপ্ত হিসেবে চিহ্নিত করা হয়েছে' : 'উপবৃত্তি সুবিধা বাতিল করা হয়েছে'
+    };
+  },
+
+  /**
+   * Archives a student with Transfer Certificate (TC) status while preserving ALL personal info,
+   * immutable studentUid, photo, marks, attendance history, certificates, and financial ledgers.
+   */
+  issueStudentTC: (
+    studentId: string,
+    payload: IssueStudentTcInput = {},
+  ): { success: boolean; message: string; student?: Student } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি।' };
+    }
+    const all = studentService.getAllStudents();
+    const idx = all.findIndex((s) => s.id === studentId);
+    if (idx === -1) {
+      return { success: false, message: 'শিক্ষার্থী পাওয়া যায়নি।' };
+    }
+
+    const current = all[idx];
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const tcDate = (payload.tcDate || todayIso).trim();
+    const issuedBy = (payload.issuedBy || 'প্রধান শিক্ষক').trim();
+    const issuedAt = new Date().toISOString();
+
+    const updatedStudent: Student = {
+      ...current,
+      status: 'tc_issued',
+      tcDate,
+      tcIssuedBy: issuedBy,
+      tcIssuedAt: issuedAt,
+      ...(payload.tcReason !== undefined ? { tcReason: payload.tcReason.trim() } : {}),
+      ...(payload.tcRefNo !== undefined ? { tcRefNo: payload.tcRefNo.trim() } : {}),
+      ...(payload.tcDestinationSchool !== undefined
+        ? { tcDestinationSchool: payload.tcDestinationSchool.trim() }
+        : {}),
+      ...(payload.tcCertificateId !== undefined
+        ? { tcCertificateId: payload.tcCertificateId.trim() }
+        : {}),
+      ...(current.isStipend || current.stipendStatus === 'Active'
+        ? { isStipend: false, stipendStatus: 'Suspended' as const }
+        : {}),
+    };
+
+    const nextList = [...all];
+    nextList[idx] = updatedStudent;
+    markStudentIdsPendingSyncSync([updatedStudent.id]);
+    localStorage.setItem('sms_students', JSON.stringify(nextList));
+    invalidateStudentCache();
+
+    auditTrailService.addLog({
+      action: 'ISSUE_STUDENT_TC',
+      category: 'STUDENT',
+      details: `শিক্ষার্থী '${updatedStudent.name}' (রোল: ${updatedStudent.roll}, শ্রেণি: ${updatedStudent.grade}, UID: ${updatedStudent.studentUid || '—'}) কে টিসি (TC) আর্কাইভে স্থানান্তর করা হয়েছে। কার্যকর তারিখ: ${tcDate}${updatedStudent.tcReason ? `, কারণ: ${updatedStudent.tcReason}` : ''}।`,
+      performedBy: issuedBy,
+      status: 'SUCCESS',
+    });
+
+    syncQueueService.enqueue('student', updatedStudent.id, 'UPDATE', updatedStudent).catch(() => {});
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudent(updatedStudent).catch(() => {});
+      })
+      .catch(() => {});
+
+    window.dispatchEvent(new Event('storage'));
+    listeners.forEach((fn) => fn());
+
+    return {
+      success: true,
+      message: `${updatedStudent.name}-এর সকল তথ্য সংরক্ষণ রেখে টিসি আর্কাইভে স্থানান্তর করা হয়েছে। রোল কল ও নম্বর এন্ট্রিতে তার নাম আর আসবে না।`,
+      student: updatedStudent,
+    };
+  },
+
+  /**
+   * Reinstates a previously TC-issued student back to active operational status
+   * without erasing historical TC metadata/certificate links.
+   */
+  reinstateStudentFromTC: (
+    studentId: string,
+    reason?: string,
+    performedBy: string = 'অ্যাডমিন',
+  ): { success: boolean; message: string; student?: Student } => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি।' };
+    }
+    const all = studentService.getAllStudents();
+    const idx = all.findIndex((s) => s.id === studentId);
+    if (idx === -1) {
+      return { success: false, message: 'শিক্ষার্থী পাওয়া যায়নি।' };
+    }
+
+    const current = all[idx];
+    const updatedStudent: Student = {
+      ...current,
+      status: 'active',
+      tcReinstatedAt: new Date().toISOString(),
+      ...(reason?.trim() ? { tcReinstatedReason: reason.trim() } : {}),
+    };
+
+    const nextList = [...all];
+    nextList[idx] = updatedStudent;
+    markStudentIdsPendingSyncSync([updatedStudent.id]);
+    localStorage.setItem('sms_students', JSON.stringify(nextList));
+    invalidateStudentCache();
+
+    auditTrailService.addLog({
+      action: 'REINSTATE_STUDENT_FROM_TC',
+      category: 'STUDENT',
+      details: `টিসি আর্কাইভ থেকে শিক্ষার্থী '${updatedStudent.name}' (রোল: ${updatedStudent.roll}, শ্রেণি: ${updatedStudent.grade}) কে পুনরায় সক্রিয় করা হয়েছে।${reason?.trim() ? ` কারণ: ${reason.trim()}` : ''}`,
+      performedBy,
+      status: 'SUCCESS',
+    });
+
+    syncQueueService.enqueue('student', updatedStudent.id, 'UPDATE', updatedStudent).catch(() => {});
+    import('./firebaseSyncService')
+      .then(({ firebaseSyncService }) => {
+        firebaseSyncService.syncStudent(updatedStudent).catch(() => {});
+      })
+      .catch(() => {});
+
+    window.dispatchEvent(new Event('storage'));
+    listeners.forEach((fn) => fn());
+
+    return {
+      success: true,
+      message: `${updatedStudent.name} কে সফলভাবে পুনরায় সক্রিয় তালিকায় ফিরিয়ে আনা হয়েছে।`,
+      student: updatedStudent,
     };
   },
 

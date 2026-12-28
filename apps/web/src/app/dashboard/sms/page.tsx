@@ -88,7 +88,7 @@ export default function SMSDashboardPage() {
     setGatewayConfig(cfg);
     setLogs(smsService.getLogs());
     setTemplates(smsService.getTemplates());
-    setStudents(studentService.getAllStudents());
+    setStudents(studentService.getActiveStudents());
 
     if (cfg.savedGateways?.bulksmsdhaka) {
       setDhakaApiKey(cfg.savedGateways.bulksmsdhaka.apiKey);

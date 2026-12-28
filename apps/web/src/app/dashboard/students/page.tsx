@@ -32,6 +32,7 @@ import {
   normalizeGradeKey,
   formatGradeLabel,
 } from '@/components/students/studentTypes';
+import { StudentTcModal, StudentTcSubmitPayload } from '@/components/students/StudentTcModal';
 import { normalizePromotionSessionYear } from '@/lib/promotionUtils';
 
 type StudentItem = StudentRecord;
@@ -69,6 +70,8 @@ function StudentListPageContent() {
   const [students, setStudents] = useState<StudentItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [sessionFilter, setSessionFilter] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<'active' | 'tc_issued' | 'all'>('active');
+  const [tcModalStudent, setTcModalStudent] = useState<StudentItem | null>(null);
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [branchFilter, setBranchFilter] = useState<string>('all');
   const [genderFilter, setGenderFilter] = useState<string>('all');
@@ -623,9 +626,53 @@ function StudentListPageContent() {
     }
   };
 
+  const handleConfirmIssueTc = (payload: StudentTcSubmitPayload) => {
+    if (!tcModalStudent) return;
+    const target = tcModalStudent;
+    const res = studentService.issueStudentTC(target.id, {
+      tcDate: payload.tcDate,
+      tcRefNo: payload.tcRefNo,
+      tcReason: payload.tcReason,
+      tcDestinationSchool: payload.tcDestinationSchool,
+    });
+    setTcModalStudent(null);
+    if (!res.success) {
+      showToast(res.message, 'error');
+      return;
+    }
+    loadStudentsFromStorage();
+    if (selectedStudent?.id === target.id && res.student) {
+      setSelectedStudent(res.student as StudentItem);
+    }
+    showToast(res.message, 'success');
+    if (payload.openCertificateStudio && typeof window !== 'undefined') {
+      window.location.href = `/dashboard/certificates?action=create&studentId=${encodeURIComponent(target.id)}&type=transfer_certificate`;
+    }
+  };
+
+  const handleReinstateFromTc = async (student: StudentItem) => {
+    const ok = await confirmDialog({
+      title: 'টিসি থেকে পুনর্বহাল',
+      message: `আপনি কি নিশ্চিত যে ${student.name} (রোল: ${student.roll})-কে টিসি আর্কাইভ থেকে পুনরায় সক্রিয় তালিকায় ফিরিয়ে আনতে চান? রোল কল ও নম্বর এন্ট্রিতে তার নাম আবার দেখা যাবে।`,
+      confirmLabel: 'হ্যাঁ, পুনর্বহাল করুন',
+    });
+    if (!ok) return;
+    const res = studentService.reinstateStudentFromTC(student.id, 'অ্যাডমিন কর্তৃক পুনর্বহাল');
+    if (!res.success) {
+      showToast(res.message, 'error');
+      return;
+    }
+    loadStudentsFromStorage();
+    if (selectedStudent?.id === student.id && res.student) {
+      setSelectedStudent(res.student as StudentItem);
+    }
+    showToast(res.message, 'success');
+  };
+
   const handleResetAllFilters = () => {
     setSearchQuery('');
     setSessionFilter('all');
+    setStatusFilter('active');
     setGradeFilter('all');
     setBranchFilter('all');
     setGenderFilter('all');
@@ -660,6 +707,12 @@ function StudentListPageContent() {
   }, [mounted, students]);
 
   const rawFilteredStudents = students.filter((st) => {
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'tc_issued' && studentService.isTcStudent(st)) ||
+      (statusFilter === 'active' && studentService.isActiveStudent(st));
+    if (!matchesStatus) return false;
+
     const matchesSearch = studentMatchesSearch(st, searchQuery);
 
     const stSessionYear = normalizePromotionSessionYear(st.session) || '2026';
@@ -746,6 +799,10 @@ function StudentListPageContent() {
       'জন্ম তারিখ': st.dob || '',
       'রক্তের গ্রুপ': st.bloodGroup || '',
       ঠিকানা: st.currentAddress || st.permanentAddress || '',
+      স্ট্যাটাস: studentService.isTcStudent(st) ? 'টিসি প্রাপ্ত' : 'সক্রিয়',
+      'টিসি তারিখ': st.tcDate || '',
+      'টিসি স্মারক নং': st.tcRefNo || '',
+      'টিসি কারণ': st.tcReason || '',
     }));
 
   const handleExportFilteredExcel = async (onlySelected = false) => {
@@ -843,6 +900,8 @@ function StudentListPageContent() {
               onBackToList={() => switchView('list')}
               onPrintForm={() => switchView('print_form', selectedStudent)}
               onEditStudent={() => switchView('edit', selectedStudent)}
+              onIssueTc={() => setTcModalStudent(selectedStudent)}
+              onReinstateTc={() => handleReinstateFromTc(selectedStudent)}
             />
           )}
 
@@ -904,7 +963,11 @@ function StudentListPageContent() {
 
           {activeView === 'print_list' && (
             <StudentPrintSuiteView
-              students={students}
+              students={
+                statusFilter === 'tc_issued'
+                  ? students.filter((s) => studentService.isTcStudent(s))
+                  : students.filter((s) => studentService.isActiveStudent(s))
+              }
               schoolSettings={schoolSettings}
               currentLang={currentLang}
               sortStrategy={sortStrategy}
@@ -982,6 +1045,8 @@ function StudentListPageContent() {
               setSearchQuery={setSearchQuery}
               sessionFilter={sessionFilter}
               setSessionFilter={setSessionFilter}
+              statusFilter={statusFilter}
+              setStatusFilter={setStatusFilter}
               gradeFilter={gradeFilter}
               setGradeFilter={setGradeFilter}
               branchFilter={branchFilter}
@@ -1014,6 +1079,8 @@ function StudentListPageContent() {
               onPrintStudentForm={(st) => switchView('print_form', st)}
               onEditStudent={(st) => switchView('edit', st)}
               onDeleteStudent={handleDelete}
+              onIssueTc={(st) => setTcModalStudent(st)}
+              onReinstateTc={handleReinstateFromTc}
             />
             </div>
           )}
@@ -1079,6 +1146,12 @@ function StudentListPageContent() {
           }}
         />
       )}
+
+      <StudentTcModal
+        student={tcModalStudent}
+        onClose={() => setTcModalStudent(null)}
+        onConfirm={handleConfirmIssueTc}
+      />
 
       <StudentUidBackfillModal
         open={showUidBackfillModal}

@@ -156,6 +156,7 @@ export default function CertificateStudioWorkspace({
   const [sectionFilter, setSectionFilter] = useState('all');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [selectedAlumni, setSelectedAlumni] = useState<AlumniRecord | null>(null);
+  const [archiveOnTcSave, setArchiveOnTcSave] = useState<boolean>(true);
 
   // Form Data
   const [draft, setDraft] = useState<CertificateDraft>(EMPTY_DRAFT);
@@ -582,6 +583,35 @@ export default function CertificateStudioWorkspace({
     const saved = certificateService.saveCertificate(payload);
     setSavedCertId(saved.id);
     onSaved(saved);
+
+    // Automatically mark the student as TC archived when issuing a Transfer Certificate
+    if (
+      certType === 'transfer_certificate' &&
+      archiveOnTcSave &&
+      sourceMode === 'sync' &&
+      syncListKind === 'active' &&
+      selectedStudent &&
+      !studentService.isTcStudent(selectedStudent)
+    ) {
+      const tcRes = studentService.issueStudentTC(selectedStudent.id, {
+        tcDate: issueDate,
+        tcRefNo: refNo,
+        tcCertificateId: saved.id,
+        issuedBy: createdByName,
+      });
+      if (tcRes.success && tcRes.student) {
+        setSelectedStudent(tcRes.student);
+        onStudentUpdated?.();
+      }
+      if (!quiet) {
+        onNotify(
+          'success',
+          `টিসি (${saved.id}) সংরক্ষিত হয়েছে ও শিক্ষার্থীকে টিসি আর্কাইভে স্থানান্তর করা হয়েছে (রোল কল ও নম্বর এন্ট্রি থেকে বাদ দেওয়া হয়েছে)!`,
+        );
+      }
+      return saved;
+    }
+
     if (!quiet) {
       onNotify('success', `সনদ (${saved.id}) রেজিস্টারে সংরক্ষিত হয়েছে!`);
     }
@@ -686,6 +716,24 @@ export default function CertificateStudioWorkspace({
               );
             })}
           </div>
+
+          {certType === 'transfer_certificate' &&
+            sourceMode === 'sync' &&
+            syncListKind === 'active' &&
+            selectedStudent &&
+            !studentService.isTcStudent(selectedStudent) && (
+              <label className="flex items-start gap-2 p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={archiveOnTcSave}
+                  onChange={(e) => setArchiveOnTcSave(e.target.checked)}
+                  className="mt-0.5 rounded border-rose-400 text-rose-600 focus:ring-rose-500"
+                />
+                <span className="text-[11px] font-bold text-rose-800 dark:text-rose-200 leading-snug">
+                  এই TC সংরক্ষণ করলে <strong>{selectedStudent.name}</strong>-কে টিসি আর্কাইভ হিসেবে চিহ্নিত করুন (তথ্য সংরক্ষিত থাকবে, রোল কল ও নম্বর এন্ট্রিতে নাম আসবে না)
+                </span>
+              </label>
+            )}
 
           <select
             value={isExtraTypeSelected ? certType : ''}

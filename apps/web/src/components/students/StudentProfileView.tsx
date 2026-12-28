@@ -17,9 +17,12 @@ import {
   ShieldCheck,
   FileText,
   X,
+  Archive,
+  RotateCcw,
 } from 'lucide-react';
 import { CertificateRecord, certificateService } from '@/services/certificateService';
 import { settingsService } from '@/services/settingsService';
+import { studentService } from '@/services/studentService';
 import OfficialCertificateDoc from '@/components/OfficialCertificateDoc';
 import { StudentRecord } from './studentTypes';
 
@@ -34,6 +37,8 @@ interface StudentProfileViewProps {
   onBackToList: () => void;
   onPrintForm: () => void;
   onEditStudent: () => void;
+  onIssueTc?: () => void;
+  onReinstateTc?: () => void;
 }
 
 export function StudentProfileView({
@@ -47,7 +52,10 @@ export function StudentProfileView({
   onBackToList,
   onPrintForm,
   onEditStudent,
+  onIssueTc,
+  onReinstateTc,
 }: StudentProfileViewProps) {
+  const isTc = studentService.isTcStudent(selectedStudent);
   return (
     <div className="space-y-6">
       {/* Executive Top Navigation Bar */}
@@ -72,6 +80,23 @@ export function StudentProfileView({
           >
             <Pencil size={15} /> তথ্য সম্পাদনা করুন
           </button>
+          {isTc
+            ? onReinstateTc && (
+                <button
+                  onClick={onReinstateTc}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl font-black text-xs shadow-md transition cursor-pointer"
+                >
+                  <RotateCcw size={15} /> পুনর্বহাল (সক্রিয় করুন)
+                </button>
+              )
+            : onIssueTc && (
+                <button
+                  onClick={onIssueTc}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-xs shadow-md transition cursor-pointer"
+                >
+                  <Archive size={15} /> টিসি ইস্যু ও আর্কাইভ
+                </button>
+              )}
         </div>
       </div>
 
@@ -92,11 +117,17 @@ export function StudentProfileView({
 
             <div className="space-y-2 text-center sm:text-left flex-1">
               <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                <span className="px-3 py-0.5 bg-emerald-500/20 text-emerald-300 font-extrabold text-[10px] uppercase rounded-full border border-emerald-400/30 flex items-center gap-1">
-                  <CheckCircle2 size={12} /> সক্রিয় শিক্ষার্থী
-                </span>
+                {isTc ? (
+                  <span className="px-3 py-0.5 bg-rose-500/25 text-rose-200 font-extrabold text-[10px] uppercase rounded-full border border-rose-400/40 flex items-center gap-1">
+                    <Archive size={12} /> টিসি / ছাড়পত্রপ্রাপ্ত {selectedStudent.tcDate ? `(${selectedStudent.tcDate})` : ''}
+                  </span>
+                ) : (
+                  <span className="px-3 py-0.5 bg-emerald-500/20 text-emerald-300 font-extrabold text-[10px] uppercase rounded-full border border-emerald-400/30 flex items-center gap-1">
+                    <CheckCircle2 size={12} /> সক্রিয় শিক্ষার্থী
+                  </span>
+                )}
                 <span className="px-3 py-0.5 bg-white/10 text-white font-bold text-[10px] rounded-full border border-white/20">
-                  সেশন: ২০২৬
+                  সেশন: {selectedStudent.session || '২০২৬'}
                 </span>
               </div>
 
@@ -161,6 +192,40 @@ export function StudentProfileView({
         {/* Tab 1: Personal, Academic, Parents, Address */}
         {studentProfileTab === 'details' ? (
           <div className="p-6 sm:p-8 space-y-6">
+            {(isTc || selectedStudent.tcDate) && (
+              <div className="bg-rose-50 dark:bg-rose-950/35 p-5 rounded-2xl border border-rose-200 dark:border-rose-800/70 space-y-3">
+                <h3 className="text-xs font-black text-rose-800 dark:text-rose-200 uppercase tracking-wider flex items-center gap-2 border-b border-rose-200/70 dark:border-rose-800/70 pb-2">
+                  <Archive size={16} className="text-rose-600 dark:text-rose-400" />
+                  টিসি / ছাড়পত্র আর্কাইভ তথ্য (Transfer Certificate Record)
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs font-bold">
+                  <div>
+                    <span className="text-[10px] text-rose-500 block mb-0.5 uppercase">কার্যকর তারিখ</span>
+                    <span className="text-slate-900 dark:text-white font-mono">{selectedStudent.tcDate || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-rose-500 block mb-0.5 uppercase">স্মারক / TC নং</span>
+                    <span className="text-slate-900 dark:text-white font-mono">{selectedStudent.tcRefNo || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-rose-500 block mb-0.5 uppercase">কারণ</span>
+                    <span className="text-slate-900 dark:text-white">{selectedStudent.tcReason || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-rose-500 block mb-0.5 uppercase">গন্তব্য বিদ্যালয়</span>
+                    <span className="text-slate-900 dark:text-white">{selectedStudent.tcDestinationSchool || '—'}</span>
+                  </div>
+                </div>
+                {selectedStudent.tcCertificateId && (
+                  <Link
+                    href={`/dashboard/certificates?certId=${encodeURIComponent(selectedStudent.tcCertificateId)}`}
+                    className="inline-flex items-center gap-1.5 text-[11px] font-black text-rose-700 dark:text-rose-300 hover:underline"
+                  >
+                    <Award size={13} /> সংযুক্ত টিসি সনদ দেখুন ({selectedStudent.tcCertificateId})
+                  </Link>
+                )}
+              </div>
+            )}
             <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
               <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
                 <User size={16} className="text-indigo-600 dark:text-indigo-400" /> ১. শিক্ষার্থীর ব্যক্তিগত তথ্য (Personal Details)

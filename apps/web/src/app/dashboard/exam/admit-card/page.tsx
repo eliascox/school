@@ -91,7 +91,7 @@ export default function ProfessionalAdmitCardPage() {
   const syncPhotosFromStorage = useCallback((studentsSnapshot?: Student[]) => {
     if (typeof window === 'undefined') return;
     const map: Record<string, string> = {};
-    const list = studentsSnapshot ?? studentService.getAllStudents();
+    const list = studentsSnapshot ?? studentService.getActiveStudents();
 
     list.forEach((s) => {
       if (s.photo) {
@@ -120,7 +120,7 @@ export default function ProfessionalAdmitCardPage() {
   useEffect(() => {
     setMounted(true);
 
-    const initialStudents = studentService.getAllStudents();
+    const initialStudents = studentService.getActiveStudents();
     setAllStudents(initialStudents);
     syncPhotosFromStorage(initialStudents);
 
@@ -147,7 +147,7 @@ export default function ProfessionalAdmitCardPage() {
     syncExams();
 
     const unsubStudents = studentService.subscribe(() => {
-      const next = studentService.getAllStudents();
+      const next = studentService.getActiveStudents();
       setAllStudents(next);
       syncPhotosFromStorage(next);
     });
@@ -322,7 +322,7 @@ export default function ProfessionalAdmitCardPage() {
       if (!compressed) return;
 
       studentService.saveStudentPhoto(studentId, compressed);
-      const allSt = studentService.getAllStudents();
+      const allSt = studentService.getActiveStudents();
       const target = allSt.find((s) => s.id === studentId || s.roll === studentId);
       if (target) {
         studentService.updateStudent({ ...target, photo: compressed });

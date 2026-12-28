@@ -84,7 +84,7 @@ function UnifiedDashboardContent() {
   const [feeStats, setFeeStats] = useState<FeeCollectionStats | null>(null);
 
   const loadDashboardData = useCallback(() => {
-    setStudents(studentService.getAllStudents());
+    setStudents(studentService.getActiveStudents());
     try {
       const allLeaves = leaveService.getLeaves();
       setPendingLeaves(allLeaves.filter((l) => l.status === 'pending'));

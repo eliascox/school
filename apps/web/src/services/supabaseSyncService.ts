@@ -77,7 +77,9 @@ const ALLOWED_STUDENT_KEYS = new Set([
   'currentAddress', 'permanentAddress', 'remarks', 'isStipend',
   'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
   'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
-  'status', 'version',
+  'status', 'tcDate', 'tcCertificateId', 'tcRefNo', 'tcReason',
+  'tcDestinationSchool', 'tcIssuedBy', 'tcIssuedAt',
+  'tcReinstatedAt', 'tcReinstatedReason', 'version',
 ]);
 
 export const PENDING_STUDENT_MUTATIONS_KEY = 'sms_pending_student_mutations_v1';

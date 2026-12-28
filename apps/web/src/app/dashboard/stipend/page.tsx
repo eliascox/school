@@ -95,7 +95,7 @@ export default function StipendPage() {
   const [alertMsg, setAlertMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadData = useCallback(() => {
-    const data = studentService.getAllStudents();
+    const data = studentService.getActiveStudents();
     setAllStudents(data);
     const settings = settingsService.getSettings();
     setSchoolSettings(settings);

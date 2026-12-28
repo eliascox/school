@@ -24,9 +24,12 @@ import {
   Sparkles,
   SlidersHorizontal,
   ChevronDown,
+  Archive,
+  RotateCcw,
 } from 'lucide-react';
 import { AppLanguage } from '@/services/languageService';
 import { settingsService } from '@/services/settingsService';
+import { studentService } from '@/services/studentService';
 import {
   StudentRecord,
   toBanglaNumeral,
@@ -52,6 +55,8 @@ interface StudentDirectoryTableProps<T extends StudentRecord> {
   setSearchQuery: (v: string) => void;
   sessionFilter?: string;
   setSessionFilter?: (v: string) => void;
+  statusFilter?: 'active' | 'tc_issued' | 'all';
+  setStatusFilter?: (v: 'active' | 'tc_issued' | 'all') => void;
   gradeFilter: string;
   setGradeFilter: (v: string) => void;
   branchFilter: string;
@@ -84,6 +89,8 @@ interface StudentDirectoryTableProps<T extends StudentRecord> {
   onPrintStudentForm: (student: T) => void;
   onEditStudent: (student: T) => void;
   onDeleteStudent: (studentId: string) => void;
+  onIssueTc?: (student: T) => void;
+  onReinstateTc?: (student: T) => void;
 }
 
 const GRADE_OPTIONS = [
@@ -137,6 +144,8 @@ export function StudentDirectoryTable<T extends StudentRecord>({
   setSearchQuery,
   sessionFilter = 'all',
   setSessionFilter,
+  statusFilter = 'active',
+  setStatusFilter,
   gradeFilter,
   setGradeFilter,
   branchFilter,
@@ -167,6 +176,8 @@ export function StudentDirectoryTable<T extends StudentRecord>({
   onPrintStudentForm,
   onEditStudent,
   onDeleteStudent,
+  onIssueTc,
+  onReinstateTc,
 }: StudentDirectoryTableProps<T>) {
   const [openCertMenuId, setOpenCertMenuId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
@@ -200,23 +211,45 @@ export function StudentDirectoryTable<T extends StudentRecord>({
     };
   }, [moreFiltersOpen, actionsMenuOpen]);
 
+  // Lifecycle counts (Active vs TC Archived vs All)
+  const statusCounts = useMemo(() => {
+    let active = 0;
+    let tc = 0;
+    for (const st of allStudents) {
+      if (studentService.isTcStudent(st)) tc += 1;
+      else if (studentService.isActiveStudent(st)) active += 1;
+    }
+    return { active, tc, all: allStudents.length };
+  }, [allStudents]);
+
+  // Base pool filtered by active lifecycle status tab
+  const statusScopedStudents = useMemo(() => {
+    if (statusFilter === 'tc_issued') {
+      return allStudents.filter((st) => studentService.isTcStudent(st));
+    }
+    if (statusFilter === 'active') {
+      return allStudents.filter((st) => studentService.isActiveStudent(st));
+    }
+    return allStudents;
+  }, [allStudents, statusFilter]);
+
   // Available academic session years & per-session student counts
   const sessionStats = useMemo(() => {
     const byYear: Record<string, number> = { '2026': 0, '2027': 0 };
-    for (const st of allStudents) {
+    for (const st of statusScopedStudents) {
       const yr = normalizePromotionSessionYear(st.session) || '2026';
       byYear[yr] = (byYear[yr] || 0) + 1;
     }
     const years = Object.keys(byYear).sort((a, b) => Number(b) - Number(a));
     return { byYear, years };
-  }, [allStudents]);
+  }, [statusScopedStudents]);
 
-  // Per-class student counts scoped to active sessionFilter
+  // Per-class student counts scoped to active sessionFilter + statusFilter
   const gradeCounts = useMemo(() => {
     const scopedPool =
       sessionFilter === 'all'
-        ? allStudents
-        : allStudents.filter(
+        ? statusScopedStudents
+        : statusScopedStudents.filter(
             (st) =>
               (normalizePromotionSessionYear(st.session) || '2026') ===
               normalizePromotionSessionYear(sessionFilter),
@@ -234,7 +267,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
       if (k in counts) counts[k] += 1;
     }
     return counts;
-  }, [allStudents, sessionFilter]);
+  }, [statusScopedStudents, sessionFilter]);
 
   // Compact footer stats for the displayed cohort
   const liveStats = useMemo(() => {
@@ -447,6 +480,30 @@ export function StudentDirectoryTable<T extends StudentRecord>({
           >
             ছাড়পত্র / টিসি (TC)
           </Link>
+          {onIssueTc && !studentService.isTcStudent(st) && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpenCertMenuId(null);
+                onIssueTc(st);
+              }}
+              className="w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] font-black text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/40 hover:bg-rose-100 cursor-pointer flex items-center gap-1.5"
+            >
+              <Archive size={12} /> টিসি ইস্যু ও আর্কাইভ
+            </button>
+          )}
+          {onReinstateTc && studentService.isTcStudent(st) && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpenCertMenuId(null);
+                onReinstateTc(st);
+              }}
+              className="w-full text-left px-2.5 py-1.5 rounded-xl text-[11px] font-black text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 cursor-pointer flex items-center gap-1.5"
+            >
+              <RotateCcw size={12} /> পুনর্বহাল (সক্রিয়)
+            </button>
+          )}
           <Link
             href={`/dashboard/certificates?action=create&studentId=${st.id}&type=ssc_testimonial`}
             className="block px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100"
@@ -562,8 +619,65 @@ export function StudentDirectoryTable<T extends StudentRecord>({
       {/* ═══════════════════════════════════════════════════════════════════ */}
       <div className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:shadow-none print:hidden">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 min-h-[56px] py-2 flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Session Dropdown + Class Dropdown + Search + 1 Unified Filter Popover */}
+          {/* Left: Status Segmented Tabs + Session Dropdown + Class Dropdown + Search + Filter Popover */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+            {setStatusFilter && (
+              <div
+                className="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200/80 dark:border-slate-700 shrink-0"
+                role="tablist"
+                aria-label={currentLang === 'en' ? 'Student Status Filter' : 'শিক্ষার্থীর স্ট্যাটাস'}
+              >
+                {[
+                  {
+                    id: 'active' as const,
+                    label: currentLang === 'en' ? 'Active' : 'সক্রিয়',
+                    count: statusCounts.active,
+                  },
+                  {
+                    id: 'tc_issued' as const,
+                    label: currentLang === 'en' ? 'TC Archive' : 'টিসি আর্কাইভ',
+                    count: statusCounts.tc,
+                  },
+                  {
+                    id: 'all' as const,
+                    label: currentLang === 'en' ? 'All' : 'সকল',
+                    count: statusCounts.all,
+                  },
+                ].map((tab) => {
+                  const active = statusFilter === tab.id;
+                  const countText = currentLang === 'en' ? tab.count : toBanglaNumeral(tab.count);
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setStatusFilter(tab.id)}
+                      className={`h-8 px-2.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer inline-flex items-center gap-1 whitespace-nowrap ${
+                        active
+                          ? tab.id === 'tc_issued'
+                            ? 'bg-rose-600 text-white shadow-2xs'
+                            : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={`px-1.5 py-0.2 rounded text-[9.5px] font-mono ${
+                          active
+                            ? tab.id === 'tc_issued'
+                              ? 'bg-white/20 text-white'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                            : 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        {countText}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {/* 0. Academic Session Select Dropdown with Live Counts */}
             {setSessionFilter && (
               <select
@@ -1342,10 +1456,24 @@ export function StudentDirectoryTable<T extends StudentRecord>({
 
                           {/* Status */}
                           <td className="py-3 px-3 text-center whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              {currentLang === 'en' ? 'Active' : 'সক্রিয়'}
-                            </span>
+                            {studentService.isTcStudent(st) ? (
+                              <div className="inline-flex flex-col items-center gap-0.5">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
+                                  <Archive size={10} />
+                                  {currentLang === 'en' ? 'TC Archived' : 'টিসি প্রাপ্ত'}
+                                </span>
+                                {st.tcDate && (
+                                  <span className="text-[9.5px] font-mono font-bold text-slate-400">
+                                    {st.tcDate}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                {currentLang === 'en' ? 'Active' : 'সক্রিয়'}
+                              </span>
+                            )}
                           </td>
 
                           {/* Actions */}
@@ -1360,6 +1488,27 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 <Eye size={15} />
                               </button>
                               {renderCertificateDropdown(st)}
+                              {studentService.isTcStudent(st)
+                                ? onReinstateTc && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onReinstateTc(st)}
+                                      className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition cursor-pointer"
+                                      title="পুনর্বহাল করুন (সক্রিয় তালিকায় ফিরিয়ে আনুন)"
+                                    >
+                                      <RotateCcw size={15} />
+                                    </button>
+                                  )
+                                : onIssueTc && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onIssueTc(st)}
+                                      className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition cursor-pointer"
+                                      title="টিসি ইস্যু ও আর্কাইভ"
+                                    >
+                                      <Archive size={15} />
+                                    </button>
+                                  )}
                               <button
                                 type="button"
                                 onClick={() => onPrintStudentForm(st)}

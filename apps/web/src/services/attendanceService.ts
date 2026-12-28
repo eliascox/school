@@ -122,12 +122,26 @@ export const attendanceService = {
     if (typeof window === 'undefined') return [];
 
     const key = attendanceService.getStorageKey(date, grade, branch);
+    // Helper: omit TC-issued students on or after their effective tcDate while keeping earlier historical attendance intact
+    const isTcEffectiveOnDate = (studentId?: string, roll?: string): boolean => {
+      const tcStudents = studentService.getTcStudents();
+      if (tcStudents.length === 0) return false;
+      const match = tcStudents.find(
+        (s) =>
+          (studentId && s.id === studentId) ||
+          (roll && String(s.roll).trim() === String(roll).trim() && normalizeGradeCode(s.grade || s.gradeBn) === normalizeGradeCode(grade)),
+      );
+      if (!match) return false;
+      if (!match.tcDate) return true;
+      return date >= match.tcDate;
+    };
+
     try {
       const stored = localStorage.getItem(key);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.filter((rec: StudentAttendanceRecord) => !isTcEffectiveOnDate(rec.id, rec.roll));
         }
       }
     } catch (e) {
@@ -237,6 +251,18 @@ export const attendanceService = {
     const list: StudentAttendanceRecord[] = [];
     const seen = new Set<string>();
 
+    const tcStudents = studentService.getTcStudents();
+    const isTcOnDate = (studentId?: string, roll?: string, gKey?: string): boolean => {
+      if (tcStudents.length === 0) return false;
+      const match = tcStudents.find(
+        (s) =>
+          (studentId && s.id === studentId) ||
+          (roll && String(s.roll).trim() === String(roll).trim() && normalizeGradeCode(s.grade || s.gradeBn) === normalizeGradeCode(gKey)),
+      );
+      if (!match) return false;
+      return !match.tcDate || date >= match.tcDate;
+    };
+
     grades.forEach(g => {
       const is9or10 = g === '9th' || g === '10th';
       const branches = is9or10
@@ -251,6 +277,7 @@ export const attendanceService = {
             const records: StudentAttendanceRecord[] = JSON.parse(stored);
             records.forEach(r => {
               if (r.status === 'Absent' || r.status === 'Leave') {
+                if (isTcOnDate(r.id, r.roll, g)) return;
                 const uid = `${g}_${r.id || r.roll}`;
                 if (!seen.has(uid)) {
                   seen.add(uid);
@@ -406,6 +433,12 @@ export const attendanceService = {
     if (!matched) {
       return { success: false, message: `ডাটাবেজে "${token.studentId || token.roll}" আইডি বা রোলের শিক্ষার্থী পাওয়া যায়নি।` };
     }
+    if (studentService.isTcStudent(matched) && (!matched.tcDate || options.date >= matched.tcDate)) {
+      return {
+        success: false,
+        message: `${matched.name} (রোল: ${matched.roll}) ইতিমধ্যেই টিসি / ছাড়পত্র নিয়েছেন${matched.tcDate ? ` (${matched.tcDate})` : ''}। উপস্থিতি গ্রহণ করা যাবে না।`,
+      };
+    }
 
     const grade = normalizeGradeCode(matched.grade || matched.gradeBn || options.fallbackGrade || '6th') || '6th';
     const branch = resolveAttendanceBranch(matched, grade, options.fallbackBranch || 'A');
@@ -513,6 +546,10 @@ export const attendanceService = {
       const identifier = delimited[0];
       const matched = matchStudentFromToken(allStudents, { raw: identifier, studentId: identifier, roll: identifier });
       if (!matched) {
+        skippedCount++;
+        continue;
+      }
+      if (studentService.isTcStudent(matched)) {
         skippedCount++;
         continue;
       }

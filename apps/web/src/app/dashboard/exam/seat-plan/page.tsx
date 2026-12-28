@@ -179,7 +179,7 @@ export default function ExamSeatPlanPage() {
   const loadData = useCallback(() => {
     const orderedExams = examService.getOrderedExams();
     const rms = examSeatPlanService.getRooms();
-    const allSt = studentService.getAllStudents();
+    const allSt = studentService.getActiveStudents();
     const cls = classSectionService.getClasses();
 
     setExams(orderedExams);

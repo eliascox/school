@@ -257,8 +257,10 @@ export default function AttendancePage() {
         return centralAbsenteeList.filter(s => s.status === 'Absent' || s.status === 'Leave');
       } else if (printReportType === 'present') {
         const list: StudentAttendanceRecord[] = [];
-        const allStudents = studentService.getAllStudents();
-        allStudents.forEach((s) => {
+        const activePool = studentService
+          .getAllStudents()
+          .filter((s) => !studentService.isTcStudent(s) || (Boolean(s.tcDate) && selectedDate < String(s.tcDate)));
+        activePool.forEach((s) => {
           const isAbsent = centralAbsenteeList.some(abs => abs.id === s.id);
           if (!isAbsent) {
             list.push({
@@ -275,7 +277,10 @@ export default function AttendancePage() {
         });
         return list;
       } else {
-        return studentService.getAllStudents().map(s => ({
+        return studentService
+          .getAllStudents()
+          .filter((s) => !studentService.isTcStudent(s) || (Boolean(s.tcDate) && selectedDate < String(s.tcDate)))
+          .map(s => ({
           id: s.id,
           roll: s.roll,
           name: s.name,
@@ -290,7 +295,7 @@ export default function AttendancePage() {
     }
 
     return students;
-  }, [isAdminRole, printScope, printReportType, students, centralAbsenteeList]);
+  }, [isAdminRole, printScope, printReportType, students, centralAbsenteeList, selectedDate]);
 
   if (!mounted) return null;
 

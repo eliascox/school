@@ -96,12 +96,12 @@ function PrintPageContent() {
   });
 
   useEffect(() => {
-    setAllStudentsList(studentService.getAllStudents());
+    setAllStudentsList(studentService.getActiveStudents());
     setSettings(settingsService.getSettings());
     setSavedTemplates(loadSavedTableTemplates());
 
     const unsubStudents = studentService.subscribe(() => {
-      setAllStudentsList(studentService.getAllStudents());
+      setAllStudentsList(studentService.getActiveStudents());
     });
     const unsubSettings = settingsService.subscribe((s) => {
       if (s) setSettings(s);

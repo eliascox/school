@@ -116,7 +116,7 @@ export default function StudentIdCardStudioPage() {
   }, []);
 
   const refreshStudents = useCallback(() => {
-    const all = studentService.getAllStudents();
+    const all = studentService.getActiveStudents();
     setStudents(all);
     if (!didAutoPickGradeRef.current && all.length > 0) {
       didAutoPickGradeRef.current = true;
