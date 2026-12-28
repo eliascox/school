@@ -30,6 +30,8 @@ import { studentService, Student } from '@/services/studentService';
 import { classSectionService, ClassItem } from '@/services/classSectionService';
 import { teacherRBACService, TeacherRecord } from '@/services/teacherRBACService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
+import { teacherAuthService } from '@/services/teacherAuthService';
+import { isAdminLikeRole } from '@/lib/routeAccess';
 import { languageService } from '@/services/languageService';
 import {
   examSeatPlanService,
@@ -95,6 +97,7 @@ const COL_PILL_STYLE: Record<ColumnGenderRule, string> = {
 };
 
 export default function ExamSeatPlanPage() {
+  const [isAdmin, setIsAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState<SeatPlanTab>('hall_map');
   const [exams, setExams] = useState<ExamItem[]>([]);
   const [selectedExamId, setSelectedExamId] = useState<string>('');
@@ -200,6 +203,7 @@ export default function ExamSeatPlanPage() {
   }, []);
 
   useEffect(() => {
+    setIsAdmin(isAdminLikeRole(teacherAuthService.getSession()?.role));
     loadData();
     const onSync = () => loadData();
     const unsubExams = examService.subscribe(onSync);
@@ -523,6 +527,7 @@ export default function ExamSeatPlanPage() {
   };
 
   const handleDeleteRoom = async (room: ExamHallRoom) => {
+    if (!isAdmin) return;
     const ok = await confirmDialog({
       title: 'কক্ষ মুছে ফেলবেন?',
       message: `${room.roomName} তালিকা থেকে মুছে ফেলা হবে।`,
@@ -537,6 +542,7 @@ export default function ExamSeatPlanPage() {
   };
 
   const handleGenerate = () => {
+    if (!isAdmin) return;
     if (!activeExam) {
       showToast('অন্তত একটি পরীক্ষা নির্বাচন করুন।', 'error');
       return;
@@ -574,6 +580,7 @@ export default function ExamSeatPlanPage() {
   };
 
   const handleClear = async () => {
+    if (!isAdmin) return;
     if (!activeExam) return;
     const ok = await confirmDialog({
       title: 'আসন বিন্যাস মুছবেন?',
@@ -808,9 +815,15 @@ export default function ExamSeatPlanPage() {
 
       {/* MAIN STUDIO WORKSPACE */}
       <div className="p-3 sm:p-5 print:p-0">
+        {!isAdmin && (
+          <div className="mb-3 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs font-bold text-amber-900 dark:text-amber-200 print:hidden">
+            শুধু দেখার অনুমতি: শিক্ষকগণ সিট প্ল্যান, দরজার নোটিশ, বেঞ্চ স্টিকার, হাজিরা টপশিট ও ডিউটি তালিকা দেখতে ও প্রিন্ট করতে পারবেন। তৈরি বা পরিবর্তন কেবল অ্যাডমিন করতে পারবেন।
+          </div>
+        )}
         {activeTab === 'hall_map' && (
           <div className="flex flex-col xl:flex-row gap-5 items-start print:block">
-            {/* LEFT SETUP PANE (hidden on print) */}
+            {/* LEFT SETUP PANE (Admin only; hidden on print and for teachers) */}
+            {isAdmin && (
             <div className="w-full xl:w-[410px] shrink-0 space-y-4 print:hidden">
               {/* STEP 1: LIVE CLASS & STUDENT SYNC */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 shadow-2xs">
@@ -1354,6 +1367,7 @@ export default function ExamSeatPlanPage() {
                 </div>
               </div>
             </div>
+            )}
 
             {/* RIGHT VISUAL ROOM MAP WORKSPACE */}
             <div className="flex-1 min-w-0 w-full space-y-4">
@@ -1432,8 +1446,9 @@ export default function ExamSeatPlanPage() {
                       ))}
                     </div>
 
-                    {/* Swap Mode & Print Orientation */}
+                    {/* Swap Mode (Admin only) & Print Orientation */}
                     <div className="flex items-center gap-2">
+                      {isAdmin && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1449,6 +1464,7 @@ export default function ExamSeatPlanPage() {
                         <ArrowLeftRight className="w-3.5 h-3.5" />
                         {swapMode ? 'অদল-বদল চালু' : 'আসন অদল-বদল'}
                       </button>
+                      )}
 
                       <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] font-black">
                         <button
@@ -1812,7 +1828,7 @@ export default function ExamSeatPlanPage() {
               setDutyShift={setDutyShift}
               teachersPerRoom={teachersPerRoom}
               setTeachersPerRoom={setTeachersPerRoom}
-              onAutoAssign={handleAutoDuty}
+              onAutoAssign={isAdmin ? handleAutoDuty : () => {}}
               docLang={printLang}
             />
           </div>
@@ -1820,7 +1836,7 @@ export default function ExamSeatPlanPage() {
       </div>
 
       {/* ADD / EDIT ROOM MODAL */}
-      {showRoomModal && (
+      {isAdmin && showRoomModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 print:hidden">
           <form
             onSubmit={handleSaveRoomModal}

@@ -134,7 +134,7 @@ function canRoleMutate(params: {
   if (isTeacher) {
     if (TEACHER_WRITABLE_COLLECTIONS.has(collection)) return true;
     if (collection === 'audit_logs' && action !== 'delete') return true;
-    if (collection === 'notices' || collection === 'certificates' || collection === 'routine_substitutions' || collection === 'library_books' || collection === 'library_loans') {
+    if (collection === 'notices' || collection === 'certificates' || collection === 'library_books' || collection === 'library_loans') {
       return action !== 'delete';
     }
     if (collection === 'academic_data' && docId === 'omr_store' && action !== 'delete') return true;

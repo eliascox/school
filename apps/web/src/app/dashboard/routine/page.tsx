@@ -28,6 +28,8 @@ import {
   teacherRBACService,
 } from '@/services/teacherRBACService';
 import { settingsService, SchoolSettings } from '@/services/settingsService';
+import { teacherAuthService } from '@/services/teacherAuthService';
+import { isAdminLikeRole } from '@/lib/routeAccess';
 import { localDateKey } from '@/lib/dateUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
@@ -61,6 +63,7 @@ const TAB_ITEMS: Array<{ id: RoutineTabId; label: string; icon: React.ReactNode 
 
 export default function ClassRoutineManagerPage() {
   const [mounted, setMounted] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [activeTab, setActiveTab] = useState<RoutineTabId>('class_grid');
 
   // Core data states
@@ -122,6 +125,7 @@ export default function ClassRoutineManagerPage() {
 
   useEffect(() => {
     setMounted(true);
+    setIsAdmin(isAdminLikeRole(teacherAuthService.getSession()?.role));
     loadData();
     const onStorage = () => loadData();
     const unsubClasses = classSectionService.subscribe(loadData);
@@ -294,14 +298,14 @@ export default function ClassRoutineManagerPage() {
     return runPrintMode('current_class');
   };
 
-  // Class Grid Cell Click (Swap or Edit)
+  // Class Grid Cell Click (Swap or Edit — Admin only)
   const handleClassCellClick = (
     day: RoutineDayKey,
     dayBn: string,
     periodNo: number,
     existing?: RoutineSlot
   ) => {
-    if (!activeClassOpt) return;
+    if (!isAdmin || !activeClassOpt) return;
 
     if (swapMode) {
       if (!swapSourceSlot) {
@@ -392,9 +396,9 @@ export default function ClassRoutineManagerPage() {
       {/* ══════════════════════════════════════════════════════════════════ */}
       <div className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] dark:shadow-none print:hidden">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: 5 Routine Workspace Tabs */}
+          {/* Left: Routine Workspace Tabs (teachers see view-only tabs only) */}
           <div className="flex items-center gap-1 overflow-x-auto max-w-full pb-0.5 sm:pb-0">
-            {TAB_ITEMS.map((tab) => {
+            {TAB_ITEMS.filter((t) => isAdmin || (t.id !== 'setup' && t.id !== 'substitution')).map((tab) => {
               const isActive = activeTab === tab.id;
               return (
                 <button
@@ -438,6 +442,11 @@ export default function ClassRoutineManagerPage() {
 
           {/* Right: Unified Print / PDF Dropdown & Quick Action */}
           <div className="flex items-center gap-2 sm:ml-auto" ref={printMenuRef}>
+            {!isAdmin && (
+              <span className="px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-800 dark:text-amber-300 whitespace-nowrap">
+                শুধু দেখার অনুমতি
+              </span>
+            )}
             <div className="relative inline-flex items-center">
               <button
                 type="button"
@@ -601,6 +610,7 @@ export default function ClassRoutineManagerPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {isAdmin && (
                 <button
                   type="button"
                   onClick={() => {
@@ -620,6 +630,7 @@ export default function ClassRoutineManagerPage() {
                       : 'সোয়াপ চালু (প্রথম স্লট নিন)'
                     : 'পিরিয়ড সোয়াপ'}
                 </button>
+                )}
 
                 <button
                   type="button"
@@ -687,8 +698,14 @@ export default function ClassRoutineManagerPage() {
                         return (
                           <td
                             key={p.periodNo}
-                            onClick={() => handleClassCellClick(day.key, day.labelBn, p.periodNo, slot)}
-                            className={`p-2 border-r last:border-r-0 border-slate-200 dark:border-slate-800 align-top cursor-pointer transition min-w-[115px] ${
+                            onClick={
+                              isAdmin
+                                ? () => handleClassCellClick(day.key, day.labelBn, p.periodNo, slot)
+                                : undefined
+                            }
+                            className={`p-2 border-r last:border-r-0 border-slate-200 dark:border-slate-800 align-top transition min-w-[115px] ${
+                              isAdmin ? 'cursor-pointer' : ''
+                            } ${
                               isSwapSelected
                                 ? 'bg-amber-100 dark:bg-amber-900/40 ring-2 ring-inset ring-amber-500'
                                 : hasConflict
@@ -719,9 +736,13 @@ export default function ClassRoutineManagerPage() {
                                   রুম: {slot.roomNo}
                                 </span>
                               </div>
-                            ) : (
+                            ) : isAdmin ? (
                               <div className="h-12 flex items-center justify-center text-slate-300 dark:text-slate-700 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition">
                                 <Plus size={15} />
+                              </div>
+                            ) : (
+                              <div className="h-12 flex items-center justify-center text-slate-300 dark:text-slate-700 text-[10px]">
+                                —
                               </div>
                             )}
                           </td>
@@ -745,7 +766,9 @@ export default function ClassRoutineManagerPage() {
             conflictMap={conflictMap}
             selectedMasterDay={selectedMasterDay}
             setSelectedMasterDay={setSelectedMasterDay}
-            onEditCell={(ctx) => setEditingSlot(ctx)}
+            onEditCell={(ctx) => {
+              if (isAdmin) setEditingSlot(ctx);
+            }}
             onPrintMasterDay={() => runPrintMode('master_day')}
             onPrintMasterWeek={() => runPrintMode('master_week')}
           />
