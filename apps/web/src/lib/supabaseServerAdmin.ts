@@ -741,7 +741,13 @@ function putCache<T>(map: Map<string, CacheItem<T>>, key: string, data: T) {
   map.set(key, { data, cachedAtMs: Date.now() });
 }
 
+let cachedWorkspaceWatermark: {
+  cachedAtMs: number;
+  data: { workspaceVersion: string; marksVersion: string; latestMarksUpdatedAt: string };
+} | null = null;
+
 export function invalidateSupabaseReadCache(collection?: string, docId?: string): void {
+  cachedWorkspaceWatermark = null;
   if (!collection) {
     docCache.clear();
     colCache.clear();
@@ -1240,6 +1246,89 @@ export async function findStudentCandidatesForPortalAdmin(params: {
     const bSess = Number(normalizeDigitsToAscii(b.session).replace(/\D/g, '')) || 0;
     return bSess - aSess;
   });
+}
+
+export async function getTableLatestUpdatedAtAdmin(
+  collection: string
+): Promise<string> {
+  const client = getSupabaseAdminClient();
+  if (!client) return '';
+  let table: AllowedSupabaseTable;
+  try {
+    table = resolveTableName(collection);
+  } catch {
+    return '';
+  }
+  const { data, error } = await client
+    .from(table)
+    .select('updated_at')
+    .order('updated_at', { ascending: false })
+    .limit(1);
+  if (error || !data || data.length === 0) return '';
+  return String((data[0] as { updated_at?: unknown }).updated_at || '');
+}
+
+const WORKSPACE_WATERMARK_TABLES: AllowedSupabaseTable[] = [
+  'settings',
+  'landing_page',
+  'students',
+  'teachers',
+  'classes',
+  'notices',
+  'academic_data',
+  'workspace_config',
+  'exam_marks',
+  'attendance_records',
+  'teacher_leaves',
+  'class_routines',
+  'routine_substitutions',
+  'homework_assignments',
+  'exam_seat_plans',
+  'fee_invoices',
+  'fee_ledgers',
+  'fee_payment_transactions',
+  'certificates',
+  'online_applications',
+];
+
+/**
+ * Lightweight (< 1 KB) Postgres watermark across core workspace tables.
+ * Lets `/api/workspace/bootstrap` skip downloading ~6.5 MB of unchanged rows (and ~5.7 MB of
+ * unchanged `exam_marks` even when another table changed) — cutting Supabase egress by 80%+.
+ */
+export async function getWorkspaceWatermarksAdmin(): Promise<{
+  workspaceVersion: string;
+  marksVersion: string;
+  latestMarksUpdatedAt: string;
+} | null> {
+  if (
+    cachedWorkspaceWatermark &&
+    Date.now() - cachedWorkspaceWatermark.cachedAtMs < 10_000
+  ) {
+    return cachedWorkspaceWatermark.data;
+  }
+  const client = getSupabaseAdminClient();
+  if (!client) return null;
+
+  const stamps = await Promise.all(
+    WORKSPACE_WATERMARK_TABLES.map((tbl) => getTableLatestUpdatedAtAdmin(tbl).catch(() => ''))
+  );
+  const marksIdx = WORKSPACE_WATERMARK_TABLES.indexOf('exam_marks');
+  const latestMarksUpdatedAt = marksIdx >= 0 ? stamps[marksIdx] || '' : '';
+
+  const hash = createHash('sha256').update(stamps.join('|')).digest('hex').slice(0, 16);
+  const marksHash = createHash('sha256')
+    .update(latestMarksUpdatedAt || 'empty')
+    .digest('hex')
+    .slice(0, 12);
+
+  const result = {
+    workspaceVersion: `w1:${hash}`,
+    marksVersion: `m1:${marksHash}`,
+    latestMarksUpdatedAt,
+  };
+  cachedWorkspaceWatermark = { cachedAtMs: Date.now(), data: result };
+  return result;
 }
 
 export async function findStudentByUidAdmin(

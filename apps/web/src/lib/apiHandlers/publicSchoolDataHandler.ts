@@ -8,9 +8,11 @@ import {
   getFirestoreDocumentAdmin,
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
+  setFirestoreDocumentAdmin,
 } from '@/lib/firebaseServerAdmin';
 import {
   getPublicStudentCountsAdmin,
+  getTableLatestUpdatedAtAdmin,
   isSupabaseAdminConfigured,
   listCollectionAdmin,
 } from '@/lib/supabaseServerAdmin';
@@ -58,7 +60,7 @@ function toPublicTeacherProfile(t: Record<string, unknown>, idx: number): Record
 }
 
 const SCHOOL_DATA_CACHE_TTL_MS = 5 * 60_000;
-const BEST_STUDENTS_CACHE_TTL_MS = 60_000;
+const BEST_STUDENTS_CACHE_TTL_MS = 30 * 60_000;
 
 let cachedBestStudentsEntry: {
   examKey: string;
@@ -235,46 +237,78 @@ export async function GET(req: NextRequest) {
       ) {
         bestStudents = cachedBestStudentsEntry.items;
       } else {
-        const [curriculumDoc, bestStudentsList, bestMarkDocs] = await Promise.all([
-          Promise.resolve(
-            getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', readOpts)
-          ).catch(() => null),
-          useSqlCounts ? listCollectionAdmin('students', readOpts) : Promise.resolve(studentDocs),
-          useSqlCounts
-            ? listCollectionAdmin('exam_marks', readOpts)
-            : listFirestoreCollectionAdmin('exam_marks', readOpts),
+        // Check persistent ~2 KB DB snapshot against 1-row exam_marks updated_at watermark
+        // so Vercel serverless cold starts never re-download 5.7 MB of exam_marks unnecessarily!
+        const [snapshotDoc, latestMarksAt] = await Promise.all([
+          getFirestoreDocumentAdmin('academic_data', 'best_students_snapshot', readOpts).catch(() => null),
+          useSqlCounts ? getTableLatestUpdatedAtAdmin('exam_marks').catch(() => '') : Promise.resolve(''),
         ]);
 
-        const markEntriesMap: Record<string, string> = {};
-        for (const docItem of bestMarkDocs || []) {
-          const storageKey = String(docItem?.storageKey || '');
-          const rawVal = typeof docItem?.value === 'string' ? docItem.value : '';
-          if (storageKey.startsWith('sms_marks_') && rawVal) {
-            markEntriesMap[storageKey] = rawVal;
+        const snapshotValid =
+          snapshotDoc &&
+          String(snapshotDoc.examKey || '') === publishedExamCacheKey &&
+          Array.isArray(snapshotDoc.items) &&
+          (!latestMarksAt || String(snapshotDoc.marksUpdatedAt || '') === latestMarksAt);
+
+        if (snapshotValid) {
+          bestStudents = snapshotDoc.items as AutoSyncedBestStudent[];
+          cachedBestStudentsEntry = {
+            examKey: publishedExamCacheKey,
+            cachedAtMs: Date.now(),
+            items: bestStudents,
+          };
+        } else {
+          const [curriculumDoc, bestStudentsList, bestMarkDocs] = await Promise.all([
+            Promise.resolve(
+              getFirestoreDocumentAdmin('academic_data', 'curriculum_subjects', readOpts)
+            ).catch(() => null),
+            useSqlCounts ? listCollectionAdmin('students', readOpts) : Promise.resolve(studentDocs),
+            useSqlCounts
+              ? listCollectionAdmin('exam_marks', readOpts)
+              : listFirestoreCollectionAdmin('exam_marks', readOpts),
+          ]);
+
+          const markEntriesMap: Record<string, string> = {};
+          for (const docItem of bestMarkDocs || []) {
+            const storageKey = String(docItem?.storageKey || '');
+            const rawVal = typeof docItem?.value === 'string' ? docItem.value : '';
+            if (storageKey.startsWith('sms_marks_') && rawVal) {
+              markEntriesMap[storageKey] = rawVal;
+            }
+          }
+
+          const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
+            ? (curriculumDoc!.subjects as unknown[])
+            : Array.isArray(curriculumDoc?.items)
+              ? (curriculumDoc!.items as unknown[])
+              : Array.isArray(curriculumDoc?.curriculum)
+                ? (curriculumDoc!.curriculum as unknown[])
+                : null;
+
+          bestStudents = computeBestStudentsFromRecords({
+            students: bestStudentsList || [],
+            exams: rawExams,
+            markEntries: markEntriesMap,
+            curriculumSubjects: rawCurriculumList,
+            perClassLimit: 3,
+          });
+
+          cachedBestStudentsEntry = {
+            examKey: publishedExamCacheKey,
+            cachedAtMs: Date.now(),
+            items: bestStudents,
+          };
+
+          // Persist lightweight (~2 KB) snapshot so future cold starts skip 5.7 MB exam_marks scan
+          if (useSqlCounts) {
+            void setFirestoreDocumentAdmin('academic_data', 'best_students_snapshot', {
+              examKey: publishedExamCacheKey,
+              marksUpdatedAt: latestMarksAt,
+              items: bestStudents,
+              computedAt: new Date().toISOString(),
+            }).catch(() => {});
           }
         }
-
-        const rawCurriculumList = Array.isArray(curriculumDoc?.subjects)
-          ? (curriculumDoc!.subjects as unknown[])
-          : Array.isArray(curriculumDoc?.items)
-            ? (curriculumDoc!.items as unknown[])
-            : Array.isArray(curriculumDoc?.curriculum)
-              ? (curriculumDoc!.curriculum as unknown[])
-              : null;
-
-        bestStudents = computeBestStudentsFromRecords({
-          students: bestStudentsList || [],
-          exams: rawExams,
-          markEntries: markEntriesMap,
-          curriculumSubjects: rawCurriculumList,
-          perClassLimit: 3,
-        });
-
-        cachedBestStudentsEntry = {
-          examKey: publishedExamCacheKey,
-          cachedAtMs: Date.now(),
-          items: bestStudents,
-        };
       }
     }
 
@@ -298,7 +332,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           ...cors,
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=1800',
         },
       }
     );

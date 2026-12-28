@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
         exams: rawExams,
         resultViews,
       },
-      { status: 200, headers: { ...cors, 'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=120' } }
+      { status: 200, headers: { ...cors, 'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=600' } }
     );
   } catch (err) {
     if (isFirestoreQuotaError(err)) {

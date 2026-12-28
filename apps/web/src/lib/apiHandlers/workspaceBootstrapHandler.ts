@@ -5,6 +5,10 @@ import {
   isServiceAccountConfigured,
   listFirestoreCollectionAdmin,
 } from '@/lib/firebaseServerAdmin';
+import {
+  getWorkspaceWatermarksAdmin,
+  isSupabaseAdminConfigured,
+} from '@/lib/supabaseServerAdmin';
 
 export async function OPTIONS(req: NextRequest) {
   return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
@@ -45,6 +49,43 @@ export async function GET(req: NextRequest) {
         : '';
     const ownTeacherId = claimTid || uidTeacherId;
 
+    // Lightweight (< 1 KB) watermark check: skip downloading ~6.5 MB when workspace is unchanged,
+    // and skip ~5.7 MB of exam_marks when only non-mark tables (notices/attendance/students) changed!
+    const ifVersion = (req.nextUrl.searchParams.get('ifVersion') || '').trim();
+    const clientMarksVersion = (req.nextUrl.searchParams.get('marksVersion') || '').trim();
+    const forceFull = req.nextUrl.searchParams.get('force') === '1';
+
+    let serverVersion = '';
+    let serverMarksVersion = '';
+    let skipExamMarks = false;
+
+    if (!forceFull && isSupabaseAdminConfigured() && typeof getWorkspaceWatermarksAdmin === 'function') {
+      const wm = await getWorkspaceWatermarksAdmin().catch(() => null);
+      if (wm) {
+        serverVersion = wm.workspaceVersion;
+        serverMarksVersion = wm.marksVersion;
+        if (ifVersion && ifVersion === serverVersion) {
+          return NextResponse.json(
+            {
+              success: true,
+              notModified: true,
+              version: serverVersion,
+              marksVersion: serverMarksVersion,
+              fetchedAt: new Date().toISOString(),
+              role: verified.role,
+              uid: verified.uid,
+            },
+            { status: 200, headers: { ...cors, 'Cache-Control': 'no-store' } }
+          );
+        }
+        if (clientMarksVersion && clientMarksVersion === serverMarksVersion) {
+          skipExamMarks = true;
+        }
+      }
+    }
+
+    const warmCacheOpts = { cacheTtlMs: 15_000, staleOnError: true };
+
     // Wave 1: Always-needed institutional data for all 4 roles
     const [
       settingsDoc,
@@ -60,18 +101,20 @@ export async function GET(req: NextRequest) {
       routineSubstitutions,
       homeworkAssignments,
     ] = await Promise.all([
-      getFirestoreDocumentAdmin('settings', 'general').catch(() => null),
-      getFirestoreDocumentAdmin('landing_page', 'published').catch(() => null),
-      listFirestoreCollectionAdmin('students').catch(() => []),
-      listFirestoreCollectionAdmin('classes').catch(() => []),
-      listFirestoreCollectionAdmin('notices').catch(() => []),
-      listFirestoreCollectionAdmin('academic_data').catch(() => []),
-      listFirestoreCollectionAdmin('workspace_config').catch(() => []),
-      isAdmin || isTeacher ? listFirestoreCollectionAdmin('exam_marks').catch(() => []) : Promise.resolve([]),
-      listFirestoreCollectionAdmin('attendance_records').catch(() => []),
-      listFirestoreCollectionAdmin('class_routines').catch(() => []),
-      listFirestoreCollectionAdmin('routine_substitutions').catch(() => []),
-      listFirestoreCollectionAdmin('homework_assignments').catch(() => []),
+      getFirestoreDocumentAdmin('settings', 'general', warmCacheOpts).catch(() => null),
+      getFirestoreDocumentAdmin('landing_page', 'published', warmCacheOpts).catch(() => null),
+      listFirestoreCollectionAdmin('students', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('classes', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('notices', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('academic_data', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('workspace_config', warmCacheOpts).catch(() => []),
+      (isAdmin || isTeacher) && !skipExamMarks
+        ? listFirestoreCollectionAdmin('exam_marks', warmCacheOpts).catch(() => [])
+        : Promise.resolve([]),
+      listFirestoreCollectionAdmin('attendance_records', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('class_routines', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('routine_substitutions', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('homework_assignments', warmCacheOpts).catch(() => []),
     ]);
 
     // Wave 2: Role-scoped operational collections
@@ -173,6 +216,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
+        notModified: false,
+        version: serverVersion || undefined,
+        marksVersion: serverMarksVersion || undefined,
+        examMarksUnchanged: skipExamMarks,
         fetchedAt: new Date().toISOString(),
         role: verified.role,
         uid: verified.uid,

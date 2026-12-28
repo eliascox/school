@@ -335,6 +335,10 @@ describe('Teacher Login & RBAC Fix', () => {
           teacherId: 'TCH-2',
         }),
       }));
+      vi.doMock('@/lib/supabaseServerAdmin', () => ({
+        isSupabaseAdminConfigured: () => false,
+        getWorkspaceWatermarksAdmin: vi.fn().mockResolvedValue(null),
+      }));
       vi.doMock('@/lib/firebaseServerAdmin', () => ({
         isServiceAccountConfigured: () => true,
         getFirestoreDocumentAdmin: vi.fn().mockImplementation(async (col: string, id: string) => {

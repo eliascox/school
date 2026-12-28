@@ -1207,7 +1207,10 @@ class SupabaseSyncService {
     return 'applied';
   }
 
-  private async tryPullWorkspaceFromServerBootstrap(timeoutMs: number = 12000): Promise<PullAllCloudResult | null> {
+  private async tryPullWorkspaceFromServerBootstrap(
+    timeoutMs: number = 12000,
+    forceFull: boolean = false
+  ): Promise<PullAllCloudResult | null> {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
     try {
@@ -1219,9 +1222,24 @@ class SupabaseSyncService {
       if (!token) return null;
 
       const session = this.getCloudSessionUser();
-      const urlWithHint = session?.teacherId
-        ? `${apiUrl}?teacherId=${encodeURIComponent(session.teacherId)}`
-        : apiUrl;
+      const currentUid = session?.uid || 'supabase-staff';
+      const params = new URLSearchParams();
+      if (session?.teacherId) params.set('teacherId', session.teacherId);
+      if (forceFull) {
+        params.set('force', '1');
+      } else if (hasHydratedLocalWorkspace()) {
+        try {
+          const cachedUid = localStorage.getItem('sms_bootstrap_uid') || '';
+          const cachedVer = localStorage.getItem('sms_bootstrap_version') || '';
+          const cachedMarksVer = localStorage.getItem('sms_bootstrap_marks_version') || '';
+          if (cachedUid === currentUid) {
+            if (cachedVer) params.set('ifVersion', cachedVer);
+            if (cachedMarksVer) params.set('marksVersion', cachedMarksVer);
+          }
+        } catch {}
+      }
+      const qs = params.toString();
+      const urlWithHint = qs ? `${apiUrl}?${qs}` : apiUrl;
 
       const res = await withTimeout(
         fetch(urlWithHint, {
@@ -1235,9 +1253,37 @@ class SupabaseSyncService {
 
       const payload = (await res.json()) as {
         success?: boolean;
+        notModified?: boolean;
+        version?: string;
+        marksVersion?: string;
+        examMarksUnchanged?: boolean;
         data?: Record<string, any>;
       };
-      if (!payload?.success || !payload.data) return null;
+      if (!payload?.success) return null;
+
+      if (payload.notModified) {
+        writeCloudSyncMeta(undefined, {
+          lastFullPullAt: Date.now(),
+          uid: currentUid,
+          version: CLOUD_SYNC_SCHEMA_VERSION,
+        });
+        this.emitPullProgress({
+          step: 'ক্লাউডের সাথে সকল তথ্য ইতিমধ্যেই হালনাগাদ রয়েছে ✓',
+          current: 100,
+          total: 100,
+          percent: 100,
+          status: 'completed',
+        });
+        return {
+          success: true,
+          skipped: true,
+          skipReason: 'fresh-local-cache',
+          studentCount: studentService.getAllStudents().length,
+          message: 'ক্লাউডে নতুন কোনো পরিবর্তন নেই — লোকাল ক্যাশ হালনাগাদ রয়েছে।',
+        };
+      }
+
+      if (!payload.data) return null;
 
       const d = payload.data;
       this.emitPullProgress({
@@ -1359,7 +1405,7 @@ class SupabaseSyncService {
         } catch {}
       }
 
-      if (Array.isArray(d.examMarks)) {
+      if (!payload.examMarksUnchanged && Array.isArray(d.examMarks)) {
         const repushKeys: string[] = [];
         d.examMarks.forEach((m: any) => {
           try {
@@ -1426,6 +1472,13 @@ class SupabaseSyncService {
       }
       const nowIso = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, nowIso);
+      try {
+        localStorage.setItem('sms_bootstrap_uid', currentUid);
+        if (payload.version) localStorage.setItem('sms_bootstrap_version', payload.version);
+        if (payload.marksVersion) {
+          localStorage.setItem('sms_bootstrap_marks_version', payload.marksVersion);
+        }
+      } catch {}
       writeCloudSyncMeta(undefined, {
         lastFullPullAt: Date.now(),
         uid: this.getCloudAuthUser()?.uid || 'supabase-staff',
@@ -1524,7 +1577,10 @@ class SupabaseSyncService {
       try {
         await this.waitForCloudAuthReady();
         canonicalizeLocalStorageKeys();
-        const boot = await this.tryPullWorkspaceFromServerBootstrap(options?.timeoutMs ?? 12000);
+        const boot = await this.tryPullWorkspaceFromServerBootstrap(
+          options?.timeoutMs ?? 12000,
+          Boolean(options?.force)
+        );
         if (boot) return boot;
 
         // Public fallback if unauthenticated
