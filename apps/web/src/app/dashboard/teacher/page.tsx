@@ -31,6 +31,7 @@ import {
   MoreHorizontal,
   GraduationCap,
   PenLine,
+  RefreshCw,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -140,6 +141,7 @@ function TeacherManagementContent() {
   const [copiedPhoneId, setCopiedPhoneId] = useState<string | null>(null);
   const [showFilterMenu, setShowFilterMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [syncingTeachers, setSyncingTeachers] = useState(false);
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -552,7 +554,7 @@ function TeacherManagementContent() {
       signatureUrl: addForm.signatureUrl || undefined,
     });
     if (res.success) {
-      showAlert('success', res.message);
+      showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
       setAddForm(INITIAL_ADD_FORM);
       setShowAddTeacherModal(false);
       refreshAllData();
@@ -569,13 +571,32 @@ function TeacherManagementContent() {
     }
     const res = await teacherRBACService.resetPassword(resetTeacherRecord.id, newPassword.trim());
     if (res.success) {
-      showAlert('success', res.message);
+      showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
       setShowResetModal(false);
       setResetTeacherRecord(null);
       setNewPassword('');
       refreshAllData();
     } else {
       showAlert('error', res.message);
+    }
+  };
+
+  const handleSyncAllTeachers = async () => {
+    if (syncingTeachers) return;
+    setSyncingTeachers(true);
+    setShowMoreMenu(false);
+    try {
+      const res = await teacherRBACService.syncAllTeachersToCloud();
+      if (res.ok) {
+        showAlert(
+          'success',
+          `${toBanglaDigits(res.count)} জন শিক্ষক ও কর্মচারীর তথ্য ও পাসওয়ার্ড ক্লাউডে সিঙ্ক হয়েছে!`
+        );
+      } else {
+        showAlert('error', res.error || 'ক্লাউডে সিঙ্ক করা যায়নি। ইন্টারনেট বা লগইন চেক করুন।');
+      }
+    } finally {
+      setSyncingTeachers(false);
     }
   };
 
@@ -611,7 +632,7 @@ function TeacherManagementContent() {
       signatureUrl: editTeacherData.signatureUrl || '',
     });
     if (res.success) {
-      showAlert('success', res.message);
+      showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
       setShowEditTeacherModal(false);
       setEditTeacherData(null);
       refreshAllData();
@@ -985,6 +1006,20 @@ function TeacherManagementContent() {
                     <FileText size={14} className="text-blue-600 dark:text-blue-400" />
                     <span>ওয়ার্ড এক্সপোর্ট (.doc)</span>
                   </button>
+
+                  {teachers.length > 0 && (
+                    <button
+                      type="button"
+                      disabled={syncingTeachers}
+                      onClick={handleSyncAllTeachers}
+                      className="w-full px-3.5 py-2 text-left text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 flex items-center gap-2 cursor-pointer transition disabled:opacity-60"
+                    >
+                      <RefreshCw size={14} className={syncingTeachers ? 'animate-spin' : ''} />
+                      <span>
+                        {syncingTeachers ? 'সিঙ্ক হচ্ছে...' : 'সকল পাসওয়ার্ড ক্লাউডে সিঙ্ক'}
+                      </span>
+                    </button>
+                  )}
 
                   {teachers.length > 0 && (
                     <>
@@ -1382,15 +1417,15 @@ function TeacherManagementContent() {
 
                                   {!t.passwordHash ? (
                                     <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-bold text-[10px] rounded-md">
-                                      লগইন নেই
+                                      পাসওয়ার্ড নেই
                                     </span>
                                   ) : t.mustChangePassword ? (
                                     <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
-                                      পাসওয়ার্ড বাকি
+                                      প্রথম লগইনে পরিবর্তন
                                     </span>
                                   ) : (
-                                    <span className="px-1.5 py-0.5 bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-bold text-[10px] rounded-md">
-                                      ভেরিফায়েড
+                                    <span className="px-1.5 py-0.5 bg-emerald-50/70 dark:bg-emerald-950/40 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 font-bold text-[10px] rounded-md">
+                                      পাসওয়ার্ড সেট আছে
                                     </span>
                                   )}
                                 </div>

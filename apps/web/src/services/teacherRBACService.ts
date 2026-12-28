@@ -111,7 +111,15 @@ class TeacherRBACService {
     return teachers;
   }
 
-  async createTeacher(data: Omit<TeacherRecord, 'id' | 'createdAt' | 'mustChangePassword'>): Promise<{ success: boolean; message: string; teacher?: TeacherRecord }> {
+  async createTeacher(
+    data: Omit<TeacherRecord, 'id' | 'createdAt' | 'mustChangePassword'>
+  ): Promise<{
+    success: boolean;
+    message: string;
+    teacher?: TeacherRecord;
+    cloudSynced?: boolean;
+    warning?: string;
+  }> {
     if (typeof window === 'undefined') return { success: false, message: 'Browser environment missing' };
     
     const teachers = this.getTeachers();
@@ -167,6 +175,7 @@ class TeacherRBACService {
       joiningDate: t.joiningDate || '',
       bloodGroup: t.bloodGroup || '',
       photoUrl: t.photoUrl || '',
+      signatureUrl: t.signatureUrl || '',
       mobile: t.phone,
       phone: t.phone,
       email: t.email || `${t.id.toLowerCase()}@school.edu.bd`,
@@ -178,20 +187,38 @@ class TeacherRBACService {
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
 
+    let cloudSynced = false;
+    let warning: string | undefined;
     if (process.env.NODE_ENV !== 'test') {
-      import('./firebaseSyncService')
-        .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(newTeacher).catch(() => {}))
-        .catch(() => {});
+      try {
+        const { firebaseSyncService } = await import('./firebaseSyncService');
+        const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed(newTeacher);
+        cloudSynced = syncRes.ok;
+        if (!syncRes.ok) {
+          warning = syncRes.error || 'ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট বা অ্যাডমিন লগইন চেক করুন।';
+        }
+      } catch {
+        warning = 'ক্লাউডে সিঙ্ক হয়নি — পরে "ক্লাউডে সিঙ্ক করুন" বাটনে চাপ দিন।';
+      }
     }
 
     return {
       success: true,
-      message: isStaffMember ? 'কর্মচারী সফলভাবে যুক্ত করা হয়েছে!' : 'শিক্ষক সফলভাবে যুক্ত করা হয়েছে!',
+      cloudSynced,
+      warning,
+      message: warning
+        ? `${isStaffMember ? 'কর্মচারী' : 'শিক্ষক'} লোকালি যুক্ত হয়েছে, তবে ক্লাউডে সিঙ্ক হয়নি: ${warning}`
+        : isStaffMember
+          ? 'কর্মচারী সফলভাবে যুক্ত ও ক্লাউডে সিঙ্ক করা হয়েছে!'
+          : 'শিক্ষক সফলভাবে যুক্ত ও ক্লাউডে সিঙ্ক করা হয়েছে!',
       teacher: newTeacher,
     };
   }
 
-  async resetPassword(teacherId: string, newRawPassword: string): Promise<{ success: boolean; message: string }> {
+  async resetPassword(
+    teacherId: string,
+    newRawPassword: string
+  ): Promise<{ success: boolean; message: string; cloudSynced?: boolean; warning?: string }> {
     const teachers = this.getTeachers();
     const idx = teachers.findIndex(t => t.id === teacherId);
     if (idx === -1) return { success: false, message: 'শিক্ষক খুঁজে পাওয়া যায়নি' };
@@ -211,6 +238,7 @@ class TeacherRBACService {
       joiningDate: t.joiningDate || '',
       bloodGroup: t.bloodGroup || '',
       photoUrl: t.photoUrl || '',
+      signatureUrl: t.signatureUrl || '',
       mobile: t.phone,
       phone: t.phone,
       email: t.email || `${t.id.toLowerCase()}@school.edu.bd`,
@@ -222,14 +250,36 @@ class TeacherRBACService {
     }));
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
 
-    import('./firebaseSyncService')
-      .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(teachers[idx]).catch(() => {}))
-      .catch(() => {});
+    let cloudSynced = false;
+    let warning: string | undefined;
+    try {
+      const { firebaseSyncService } = await import('./firebaseSyncService');
+      const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed(teachers[idx]);
+      cloudSynced = syncRes.ok;
+      if (!syncRes.ok) {
+        warning =
+          syncRes.error ||
+          'লোকালি সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — শিক্ষক নতুন পাসওয়ার্ডে লগইন করতে পারবেন না!';
+      }
+    } catch {
+      warning =
+        'লোকালি সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — ইন্টারনেট চেক করে "ক্লাউডে সিঙ্ক করুন" বাটনে চাপ দিন।';
+    }
 
-    return { success: true, message: 'পাসওয়ার্ড রিসেট সফল হয়েছে! প্রথম লগইনে পরিবর্তনের ফ্ল্যাগ অ্যাক্টিভ হয়েছে।' };
+    return {
+      success: true,
+      cloudSynced,
+      warning,
+      message: warning
+        ? `সতর্কতা: পাসওয়ার্ড লোকালি সেভ হয়েছে, তবে ক্লাউডে সিঙ্ক হয়নি (${warning})`
+        : 'পাসওয়ার্ড রিসেট ও ক্লাউডে সিঙ্ক সফল হয়েছে! প্রথম লগইনে পরিবর্তনের ফ্ল্যাগ অ্যাক্টিভ হয়েছে।',
+    };
   }
 
-  async updateTeacher(id: string, data: Partial<TeacherRecord> & { password?: string }): Promise<{ success: boolean; message: string }> {
+  async updateTeacher(
+    id: string,
+    data: Partial<TeacherRecord> & { password?: string }
+  ): Promise<{ success: boolean; message: string; cloudSynced?: boolean; warning?: string }> {
     if (typeof window === 'undefined') return { success: false, message: 'Browser environment missing' };
     
     const teachers = this.getTeachers();
@@ -245,16 +295,19 @@ class TeacherRBACService {
     }
 
     let nextPasswordHash = teachers[idx].passwordHash;
+    let passwordChanged = false;
     if (data.password && data.password.trim()) {
       const cleanPass = data.password.trim();
       nextPasswordHash = cleanPass.startsWith('pbkdf2:') ? cleanPass : await hashPassword(cleanPass);
+      passwordChanged = true;
     }
 
     const updatedTeacher: TeacherRecord = {
       ...teachers[idx],
       ...data,
       phone: nextPhone,
-      passwordHash: nextPasswordHash
+      passwordHash: nextPasswordHash,
+      ...(passwordChanged ? { mustChangePassword: true } : {}),
     };
 
     teachers[idx] = updatedTeacher;
@@ -270,6 +323,7 @@ class TeacherRBACService {
       joiningDate: t.joiningDate || '',
       bloodGroup: t.bloodGroup || '',
       photoUrl: t.photoUrl || '',
+      signatureUrl: t.signatureUrl || '',
       mobile: t.phone,
       phone: t.phone,
       email: t.email || `${t.id.toLowerCase()}@school.edu.bd`,
@@ -282,13 +336,44 @@ class TeacherRBACService {
     localStorage.setItem('sms_teachers_list', JSON.stringify(listFormat));
     window.dispatchEvent(new Event('storage'));
 
+    let cloudSynced = false;
+    let warning: string | undefined;
     if (process.env.NODE_ENV !== 'test') {
-      import('./firebaseSyncService')
-        .then(({ firebaseSyncService }) => firebaseSyncService.syncTeacherToCloud(updatedTeacher).catch(() => {}))
-        .catch(() => {});
+      try {
+        const { firebaseSyncService } = await import('./firebaseSyncService');
+        const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed(updatedTeacher);
+        cloudSynced = syncRes.ok;
+        if (!syncRes.ok) {
+          warning = syncRes.error || 'লোকালি আপডেট হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি।';
+        }
+      } catch {
+        warning = 'লোকালি আপডেট হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি।';
+      }
     }
 
-    return { success: true, message: 'শিক্ষকের তথ্য সফলভাবে আপডেট করা হয়েছে!' };
+    return {
+      success: true,
+      cloudSynced,
+      warning,
+      message: warning
+        ? `শিক্ষকের তথ্য লোকালি আপডেট হয়েছে, তবে ক্লাউডে সিঙ্ক হয়নি: ${warning}`
+        : 'শিক্ষকের তথ্য সফলভাবে আপডেট ও ক্লাউডে সিঙ্ক করা হয়েছে!',
+    };
+  }
+
+  async syncAllTeachersToCloud(): Promise<{ ok: boolean; count: number; error?: string }> {
+    const teachers = this.getTeachers();
+    if (teachers.length === 0) return { ok: true, count: 0 };
+    try {
+      const { firebaseSyncService } = await import('./firebaseSyncService');
+      return await firebaseSyncService.syncTeachersBatchToCloud(teachers as Array<Record<string, any>>);
+    } catch (err: any) {
+      return {
+        ok: false,
+        count: 0,
+        error: err?.message || 'শিক্ষকদের তথ্য ক্লাউডে সিঙ্ক করা যায়নি।',
+      };
+    }
   }
 
   // ---------------------------------------------------------------------------

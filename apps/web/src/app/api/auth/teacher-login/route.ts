@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
         })
       : undefined;
 
-  if (found === undefined) {
+  if (found === undefined && !isSupabaseAdminConfigured()) {
     const teachers = await listFirestoreCollectionAdmin('teachers');
     found = teachers.find((t) => {
       const tMobile = normalizeBdPhone(String(t.mobile || ''));
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const storedHash = String(found.passwordHash || '');
+  const storedHash = String(found.passwordHash || found.password || '').trim();
   if (!storedHash) {
     return NextResponse.json(
       {
@@ -132,10 +132,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (verification.needsRehash) {
+  if (verification.needsRehash || Boolean(found.password)) {
     const upgradedHash = await hashPassword(password);
     await patchFirestoreDocumentAdmin('teachers', found.id, {
       passwordHash: upgradedHash,
+      password: '',
       updatedAt: new Date(),
     }).catch(() => {});
   }
@@ -169,6 +170,7 @@ export async function POST(req: NextRequest) {
         phone: String(found.phone || found.mobile || ''),
         email: String(found.email || ''),
         isClassTeacherOf: found.isClassTeacherOf ? String(found.isClassTeacherOf) : undefined,
+        mustChangePassword: Boolean(found.mustChangePassword),
         status: String(found.status || 'active'),
       },
     },

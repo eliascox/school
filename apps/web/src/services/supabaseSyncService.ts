@@ -903,7 +903,7 @@ class SupabaseSyncService {
   // 2. Server API Mutation & Bootstrap Gateways
   // ===========================================================================
 
-  private async ensureAuthToken(): Promise<string | null> {
+  public async ensureAuthToken(): Promise<string | null> {
     let token = await getActiveSupabaseAccessToken();
     if (!token && teacherAuthService.getSession()) {
       await teacherAuthService.ensureCloudSession().catch(() => false);
@@ -1764,7 +1764,10 @@ class SupabaseSyncService {
       if (teachers.length > 0) {
         await this.uploadCollectionDocs(
           'teachers',
-          teachers.map((t) => ({ docId: String(t.id), data: this.sanitizeObject(t as Record<string, any>) }))
+          teachers.map((t) => ({
+            docId: String(t.id),
+            data: this.sanitizeTeacherPayload(t as Record<string, any>),
+          }))
         );
       }
 
@@ -2671,16 +2674,61 @@ class SupabaseSyncService {
     await this.mutateViaServerApi({ action: 'delete', collection: 'teacher_leaves', docId: String(leaveId) });
   }
 
-  public async syncTeacherToCloud(teacher: Record<string, any>): Promise<void> {
-    if (!teacher?.id) return;
-    const ok = await this.mutateViaServerApi({
+  private sanitizeTeacherPayload(teacher: Record<string, any>): Record<string, any> {
+    const clean = this.sanitizeObject(teacher);
+    if (!String(clean.passwordHash || '').trim()) {
+      delete clean.passwordHash;
+    }
+    return clean;
+  }
+
+  public async syncTeacherToCloudDetailed(
+    teacher: Record<string, any>
+  ): Promise<{ ok: boolean; queued: boolean; error?: string }> {
+    if (!teacher?.id) {
+      return { ok: false, queued: false, error: 'শিক্ষক আইডি পাওয়া যায়নি।' };
+    }
+    const res = await this.mutateViaServerApiDetailed({
       action: 'patch',
       collection: 'teachers',
       docId: String(teacher.id),
-      data: this.sanitizeObject(teacher),
+      data: this.sanitizeTeacherPayload(teacher),
     });
-    if (!ok) enqueuePendingCloudDomain('teachers');
-    else this.schedulePublicLandingSnapshotSync();
+    if (!res.ok) {
+      enqueuePendingCloudDomain('teachers');
+      return { ok: false, queued: true, error: res.error || 'ক্লাউডে সিঙ্ক করা যায়নি।' };
+    }
+    this.schedulePublicLandingSnapshotSync();
+    return { ok: true, queued: false };
+  }
+
+  public async syncTeacherToCloud(teacher: Record<string, any>): Promise<void> {
+    await this.syncTeacherToCloudDetailed(teacher);
+  }
+
+  public async syncTeachersBatchToCloud(
+    teachers: Array<Record<string, any>>
+  ): Promise<{ ok: boolean; count: number; error?: string }> {
+    const valid = (teachers || []).filter((t) => Boolean(t?.id));
+    if (valid.length === 0) return { ok: true, count: 0 };
+    try {
+      const count = await this.uploadCollectionDocs(
+        'teachers',
+        valid.map((t) => ({
+          docId: String(t.id),
+          data: this.sanitizeTeacherPayload(t),
+        }))
+      );
+      this.schedulePublicLandingSnapshotSync();
+      return { ok: true, count };
+    } catch (err: any) {
+      enqueuePendingCloudDomain('teachers');
+      return {
+        ok: false,
+        count: 0,
+        error: err?.message || 'শিক্ষকদের তথ্য ক্লাউডে সিঙ্ক করা যায়নি।',
+      };
+    }
   }
 
   public async deleteTeacherFromCloud(teacherId: string): Promise<void> {
@@ -3109,7 +3157,10 @@ class SupabaseSyncService {
         if (list.length > 0) {
           await this.uploadCollectionDocs(
             'teachers',
-            list.map((t) => ({ docId: String(t.id), data: this.sanitizeObject(t as Record<string, any>) }))
+            list.map((t) => ({
+              docId: String(t.id),
+              data: this.sanitizeTeacherPayload(t as Record<string, any>),
+            }))
           );
         }
       },

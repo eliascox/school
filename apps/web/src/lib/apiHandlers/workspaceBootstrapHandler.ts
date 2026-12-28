@@ -38,6 +38,12 @@ export async function GET(req: NextRequest) {
     const isAccounts = Boolean(verified.isAccounts);
     const isFinanceRole = isAdmin || isAccounts;
     const isTeacher = Boolean(!isAdmin && !isAccounts && verified.role === 'teacher');
+    const claimTid = String((verified as { teacherId?: string }).teacherId || '').trim();
+    const uidTeacherId =
+      verified.uid && String(verified.uid).startsWith('teacher_')
+        ? String(verified.uid).slice('teacher_'.length).trim()
+        : '';
+    const ownTeacherId = claimTid || uidTeacherId;
 
     // Wave 1: Always-needed institutional data for all 4 roles
     const [
@@ -90,7 +96,13 @@ export async function GET(req: NextRequest) {
       smsLogs,
       auditLogs,
     ] = await Promise.all([
-      isFinanceRole ? listFirestoreCollectionAdmin('teachers').catch(() => []) : Promise.resolve([]),
+      isFinanceRole
+        ? listFirestoreCollectionAdmin('teachers').catch(() => [])
+        : isTeacher && ownTeacherId
+          ? getFirestoreDocumentAdmin('teachers', ownTeacherId)
+              .then((doc) => (doc ? [doc] : []))
+              .catch(() => [])
+          : Promise.resolve([]),
       isAdmin || isTeacher ? listFirestoreCollectionAdmin('teacher_leaves').catch(() => []) : Promise.resolve([]),
       isFinanceRole ? listFirestoreCollectionAdmin('fee_invoices').catch(() => []) : Promise.resolve([]),
       isFinanceRole ? listFirestoreCollectionAdmin('fee_ledgers').catch(() => []) : Promise.resolve([]),
@@ -121,8 +133,7 @@ export async function GET(req: NextRequest) {
     });
 
     // Scope leaves strictly to the authenticated teacher when role === 'teacher'
-    const claimTid = String((verified as { teacherId?: string }).teacherId || '').trim();
-    const teacherIdHint = claimTid || req.nextUrl.searchParams.get('teacherId') || '';
+    const teacherIdHint = ownTeacherId || req.nextUrl.searchParams.get('teacherId') || '';
     const teacherLeaves = isAdmin
       ? rawLeaves
       : rawLeaves.filter((lv) => {

@@ -209,7 +209,7 @@ export async function POST(req: NextRequest) {
         })
       : undefined;
 
-  if (matchedTeacher === undefined) {
+  if (matchedTeacher === undefined && !isSupabaseAdminConfigured()) {
     const teachers = await listFirestoreCollectionAdmin('teachers');
     matchedTeacher = teachers.find((t) => {
       const tMobile = normalizeBdPhone(String(t.mobile || ''));
@@ -239,13 +239,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const teacherHash = String(matchedTeacher.passwordHash || '');
+  const teacherHash = String(matchedTeacher.passwordHash || matchedTeacher.password || '').trim();
   if (!teacherHash) {
     return NextResponse.json(
       {
         success: false,
         error:
-          'আপনার শিক্ষক অ্যাকাউন্টে এখনো পিন/পাসওয়ার্ড সেট করা হয়নি। নিচের "নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?" বাটন থেকে SMS OTP-র মাধ্যমে পিন সেট করুন।',
+          matchedTeacher.staffCategory === 'staff'
+            ? 'এই কর্মচারীর অ্যাকাউন্টে পোর্টাল লগইন অ্যাক্সেস চালু নেই।'
+            : 'আপনার শিক্ষক অ্যাকাউন্টে এখনো পিন/পাসওয়ার্ড সেট করা হয়নি। নিচের "নতুন পিন সেট / পাসওয়ার্ড ভুলে গেছেন?" বাটন থেকে SMS OTP-র মাধ্যমে পিন সেট করুন।',
       },
       { status: 401, headers: cors }
     );
@@ -259,10 +261,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (teacherCheck.needsRehash) {
+  if (teacherCheck.needsRehash || Boolean(matchedTeacher.password)) {
     const upgradedHash = await hashPassword(password);
     await patchFirestoreDocumentAdmin('teachers', matchedTeacher.id, {
       passwordHash: upgradedHash,
+      password: '',
       updatedAt: new Date(),
     }).catch(() => {});
   }
@@ -299,6 +302,7 @@ export async function POST(req: NextRequest) {
         isClassTeacherOf: matchedTeacher.isClassTeacherOf
           ? String(matchedTeacher.isClassTeacherOf)
           : undefined,
+        mustChangePassword: Boolean(matchedTeacher.mustChangePassword),
         status: 'active',
       },
     },

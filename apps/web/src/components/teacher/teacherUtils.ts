@@ -115,6 +115,10 @@ export const BLOOD_GROUP_OPTIONS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 
 
 const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
 
+export function hasBengaliDigits(value: string): boolean {
+  return /[০-৯]/.test(String(value || ''));
+}
+
 const CLASS_LABEL_MAP_BN: Record<string, string> = {
   '6th': '৬ষ্ঠ শ্রেণি',
   '7th': '৭ম শ্রেণি',

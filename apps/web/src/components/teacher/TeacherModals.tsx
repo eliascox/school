@@ -41,6 +41,7 @@ import {
   formatClassShortLabelBn,
   generateSecureTeacherPassword,
   getEffectiveStaffCategory,
+  hasBengaliDigits,
   toBanglaDigits,
 } from './teacherUtils';
 
@@ -543,6 +544,11 @@ export function AddTeacherModal({
                 {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>
+            {hasBengaliDigits(form.initialPassword) && (
+              <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — শিক্ষকদের লগইন সহজ রাখতে ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।
+              </p>
+            )}
             <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
               {isStaff
                 ? 'খালি রাখলে এই কর্মচারী শুধু ড্যাশবোর্ড ও বেতন-ভাতা তালিকায় থাকবেন (লগইন অ্যাক্সেস ছাড়া)।'
@@ -696,6 +702,12 @@ export function ResetPasswordModal({
               </button>
             </div>
           </div>
+
+          {hasBengaliDigits(newPassword) && (
+            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/50 border border-amber-300/80 dark:border-amber-700 text-amber-900 dark:text-amber-200 rounded-xl text-[11px] font-semibold">
+              ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — লগইন সময়ে ভুল এড়াতে ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।
+            </div>
+          )}
 
           <div className="p-3 bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 rounded-xl text-[11px] font-medium leading-relaxed">
             পাসওয়ার্ড রিসেট করার পর শিক্ষক পরবর্তী লগইনে বাধ্যতামূলকভাবে নতুন ব্যক্তিগত পাসওয়ার্ড নির্ধারণ করবেন।
@@ -975,6 +987,11 @@ export function EditTeacherModal({
                   {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
+              {hasBengaliDigits(data.password || '') && (
+                <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।
+                </p>
+              )}
             </div>
           </div>
 

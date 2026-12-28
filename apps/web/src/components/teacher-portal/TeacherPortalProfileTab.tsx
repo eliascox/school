@@ -20,6 +20,7 @@ import {
 } from '@/services/teacherRBACService';
 import { teacherAuthService, type UserSession } from '@/services/teacherAuthService';
 import { auditTrailService } from '@/services/auditTrailService';
+import { hasBengaliDigits } from '@/components/teacher/teacherUtils';
 import { verifyPassword } from '@/lib/passwordUtils';
 import { compressImage } from '@/lib/imageUtils';
 import { showToast } from '@/components/ui/ToastProvider';
@@ -133,7 +134,7 @@ export default function TeacherPortalProfileTab({
 
     setSavingPassword(true);
     try {
-      // Verify current password when a teacher is changing their own password
+      // On local-only cache (no server token), validate against local hash if present
       if (session.role === 'teacher' && teacher.passwordHash) {
         if (!currentPassword.trim()) {
           showAlert('error', 'বর্তমান পাসওয়ার্ড প্রদান করুন!');
@@ -153,7 +154,8 @@ export default function TeacherPortalProfileTab({
 
       const res = await teacherAuthService.setTeacherPassword(
         teacher.id,
-        cleanNew
+        cleanNew,
+        { currentPassword: currentPassword.trim() || undefined }
       );
       if (res.success) {
         // Clear mustChangePassword flag in active session if set
@@ -175,7 +177,10 @@ export default function TeacherPortalProfileTab({
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        showAlert('success', 'আপনার পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে!');
+        showAlert(
+          res.cloudSynced === false ? 'error' : 'success',
+          res.message || 'আপনার পাসওয়ার্ড সফলভাবে পরিবর্তিত হয়েছে!'
+        );
         onRefreshData();
       } else {
         showAlert('error', res.message);
@@ -328,13 +333,13 @@ export default function TeacherPortalProfileTab({
               onSubmit={handleChangePassword}
               className="space-y-3 text-xs font-bold"
             >
-              {session.role === 'teacher' && teacher.passwordHash && (
+              {session.role === 'teacher' && (
                 <div>
                   <label
                     htmlFor="teacher-current-password"
                     className="block text-slate-700 dark:text-slate-300 mb-1"
                   >
-                    বর্তমান পাসওয়ার্ড <span className="text-rose-600" aria-hidden="true">*</span>
+                    বর্তমান / অস্থায়ী পাসওয়ার্ড <span className="text-rose-600" aria-hidden="true">*</span>
                   </label>
                   <input
                     id="teacher-current-password"
@@ -347,6 +352,11 @@ export default function TeacherPortalProfileTab({
                     autoComplete="current-password"
                     className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                   />
+                  {hasBengaliDigits(currentPassword) && (
+                    <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                      ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — পাসওয়ার্ড সাধারণত ইংরেজি সংখ্যা (0-9) হয়।
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -369,6 +379,11 @@ export default function TeacherPortalProfileTab({
                   autoComplete="new-password"
                   className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:border-[#0B5D3B]"
                 />
+                {hasBengaliDigits(newPassword) && (
+                  <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    ⚠️ নতুন পাসওয়ার্ডে বাংলা সংখ্যা রয়েছে — ইংরেজি সংখ্যা (0-9) ব্যবহার করলে লগইন সহজ হবে।
+                  </p>
+                )}
               </div>
 
               <div>

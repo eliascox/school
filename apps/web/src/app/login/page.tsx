@@ -574,6 +574,14 @@ function LoginForm() {
                       <span>⚠️</span> আপনার কিবোর্ডে <strong>Caps Lock</strong> অন রয়েছে!
                     </p>
                   )}
+                  {/[০-৯]/.test(password) && (
+                    <p className="mt-1.5 text-[11px] text-amber-700 font-semibold flex items-center gap-1">
+                      <span>⚠️</span>{' '}
+                      {isEn
+                        ? 'Bengali digits detected in password — use English digits (0-9) unless your password uses Bengali.'
+                        : 'পাসওয়ার্ডে বাংলা সংখ্যা টাইপ হয়েছে — সাধারণত ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।'}
+                    </p>
+                  )}
                 </div>
 
                 {adminNeedsSetup && (

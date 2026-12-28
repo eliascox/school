@@ -276,7 +276,13 @@ export function buildTableRowForUpsert(
     }
     case 'teachers': {
       const cat = String(data.staffCategory || 'teacher').trim().toLowerCase();
-      return {
+      const rawHash = String(data.passwordHash || '').trim();
+      const explicitClear = data.clearPasswordHash === true;
+      delete data.clearPasswordHash;
+      if (!rawHash && !explicitClear) {
+        delete data.passwordHash;
+      }
+      const teacherRow: Record<string, unknown> = {
         ...baseRow,
         mobile_norm: normalizeBdMobileDigits(data.mobile || data.phone),
         email_lower: String(data.email || '').trim().toLowerCase(),
@@ -284,8 +290,11 @@ export function buildTableRowForUpsert(
         staff_category: cat === 'staff' ? 'staff' : 'teacher',
         signature_url: String(data.signatureUrl || data.signature || '').trim(),
         photo_url: String(data.photoUrl || data.photo || '').trim(),
-        password_hash: String(data.passwordHash || '').trim(),
       };
+      if (rawHash || explicitClear) {
+        teacherRow.password_hash = explicitClear ? '' : rawHash;
+      }
+      return teacherRow;
     }
     case 'staff_accounts': {
       return {
@@ -897,14 +906,26 @@ export async function setDocumentAdmin(
   const client = getSupabaseAdminClient();
   if (!client) return false;
   const table = resolveTableName(collection);
-  const row = buildTableRowForUpsert(table, docId, fields);
+  let safeFields = fields;
+  if (
+    table === 'teachers' &&
+    fields.clearPasswordHash !== true &&
+    !String(fields.passwordHash || '').trim()
+  ) {
+    const existing = await getDocumentAdmin('teachers', docId);
+    const existingHash = String(existing?.passwordHash || '').trim();
+    if (existingHash) {
+      safeFields = { ...fields, passwordHash: existingHash };
+    }
+  }
+  const row = buildTableRowForUpsert(table, docId, safeFields);
   const conflictCol =
     table === 'exam_marks' || table === 'attendance_records' ? 'id' : 'id';
   const { error } = await client.from(table).upsert(row, { onConflict: conflictCol });
   if (error) return false;
   invalidateSupabaseReadCache(table, docId);
   if (table === 'academic_data') {
-    await mirrorAcademicSingletonTables(client, docId, fields).catch(() => {});
+    await mirrorAcademicSingletonTables(client, docId, safeFields).catch(() => {});
   }
   return true;
 }
@@ -923,6 +944,15 @@ export async function patchDocumentAdmin(
     ...partialFields,
     id: docId,
   };
+  if (
+    table === 'teachers' &&
+    partialFields.clearPasswordHash !== true &&
+    !String(partialFields.passwordHash || '').trim() &&
+    existing?.passwordHash &&
+    String(existing.passwordHash).trim()
+  ) {
+    merged.passwordHash = String(existing.passwordHash).trim();
+  }
   return setDocumentAdmin(table, docId, merged);
 }
 
@@ -968,12 +998,17 @@ export async function commitBatchAdmin(
   const deletesByTable = new Map<AllowedSupabaseTable, Set<string>>();
   const academicMirrors: Array<{ docId: string; fields: Record<string, unknown> }> = [];
 
-  // Prefetch existing documents for any 'patch' ops in ONE batched IN(...) query per table
-  // instead of N sequential getDocumentAdmin HTTP round-trips (prevents 15s timeout on 200-student promotions!)
+  // Prefetch existing documents for any 'patch' ops (AND any 'teachers' 'set' ops missing passwordHash)
+  // in ONE batched IN(...) query per table so batch syncs never wipe existing teacher password_hash!
   const patchIdsByTable = new Map<AllowedSupabaseTable, Set<string>>();
   for (const op of ops) {
-    if (op.type === 'patch') {
-      const table = resolveTableName(op.collection);
+    const table = resolveTableName(op.collection);
+    const needsTeacherHashGuard =
+      table === 'teachers' &&
+      op.type === 'set' &&
+      op.fields.clearPasswordHash !== true &&
+      !String(op.fields.passwordHash || '').trim();
+    if (op.type === 'patch' || needsTeacherHashGuard) {
       if (!patchIdsByTable.has(table)) patchIdsByTable.set(table, new Set());
       patchIdsByTable.get(table)!.add(op.docId);
     }
@@ -1005,9 +1040,18 @@ export async function commitBatchAdmin(
       upsertsByTable.get(table)?.delete(op.docId);
     } else {
       let payload = op.fields;
+      const existing = existingDocsByTable.get(table)?.get(op.docId) || null;
       if (op.type === 'patch') {
-        const existing = existingDocsByTable.get(table)?.get(op.docId) || null;
         payload = { ...(existing || {}), ...op.fields, id: op.docId };
+      }
+      if (
+        table === 'teachers' &&
+        op.fields.clearPasswordHash !== true &&
+        !String(op.fields.passwordHash || '').trim() &&
+        existing?.passwordHash &&
+        String(existing.passwordHash).trim()
+      ) {
+        payload = { ...payload, passwordHash: String(existing.passwordHash).trim() };
       }
       const row = buildTableRowForUpsert(table, op.docId, payload);
       if (!upsertsByTable.has(table)) upsertsByTable.set(table, new Map());
@@ -1460,15 +1504,55 @@ export async function findTeacherForLoginAdmin(params: {
   if (params.mobileNorm.length >= 10) {
     clauses.push(`mobile_norm.eq.${params.mobileNorm}`);
   }
-  if (clauses.length === 0) return null;
+  if (clauses.length > 0) {
+    const { data, error } = await client
+      .from('teachers')
+      .select('*')
+      .or(clauses.join(','))
+      .limit(1);
+    if (!error && data && data.length > 0) {
+      return decodeRowToDocument(data[0] as Record<string, unknown>);
+    }
+  }
 
-  const { data, error } = await client
+  // Fallback scan for legacy rows where mobile_norm/email_lower wasn't indexed yet
+  // or phone was saved with Bengali digits / +880 / dashes inside data.phone or data.mobile
+  const { data: allRows, error: scanErr } = await client
     .from('teachers')
     .select('*')
-    .or(clauses.join(','))
-    .limit(1);
-  if (error || !data || data.length === 0) return null;
-  return decodeRowToDocument(data[0] as Record<string, unknown>);
+    .limit(500);
+  if (scanErr || !allRows || allRows.length === 0) return null;
+
+  const matchedRow = (allRows as Array<Record<string, unknown>>)
+    .map(decodeRowToDocument)
+    .find((t) => {
+      const tMobile = normalizeBdMobileDigits(t.mobile);
+      const tPhone = normalizeBdMobileDigits(t.phone);
+      const tId = String(t.id || '').trim().toLowerCase();
+      const tEmail = String(t.email || '').trim().toLowerCase();
+      return (
+        (params.mobileNorm.length >= 10 &&
+          (tMobile === params.mobileNorm || tPhone === params.mobileNorm)) ||
+        (safeLower && tId === safeLower) ||
+        (safeLower && tEmail === safeLower)
+      );
+    });
+
+  if (!matchedRow) return null;
+
+  // Lazily backfill normalized search indexes without touching password_hash
+  const backfilledMobile = normalizeBdMobileDigits(matchedRow.mobile || matchedRow.phone);
+  if (backfilledMobile.length >= 10 || matchedRow.email) {
+    void client
+      .from('teachers')
+      .update({
+        ...(backfilledMobile.length >= 10 ? { mobile_norm: backfilledMobile } : {}),
+        ...(matchedRow.email ? { email_lower: String(matchedRow.email).trim().toLowerCase() } : {}),
+      })
+      .eq('id', matchedRow.id);
+  }
+
+  return matchedRow;
 }
 
 // =============================================================================

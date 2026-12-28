@@ -5,7 +5,7 @@ import { settingsService } from './settingsService';
 import { auditTrailService } from './auditTrailService';
 import { hashPassword, verifyPassword } from '@/lib/passwordUtils';
 import { isFirebaseConfigured } from '@/lib/firebase';
-import { buildApiUrl } from '@/lib/apiOrigin';
+import { buildApiUrl, canSendAuthTokenToUrl } from '@/lib/apiOrigin';
 import { DESIGNATED_FIREBASE_ADMIN_UID } from '@/lib/firebaseAuthCore';
 import { firebaseAuthService } from './firebaseAuthService';
 import {
@@ -1282,11 +1282,106 @@ export const teacherAuthService = {
     }
   },
 
-  // Set/Update Teacher Password (Admin functionality - SEC-102: hashes before storing)
-  setTeacherPassword: async (teacherId: string, newPassword: string) => {
-    if (typeof window === 'undefined') return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি' };
+  // Set/Update Teacher Password (Admin or self-service Teacher — persists directly to Cloud API first)
+  setTeacherPassword: async (
+    teacherId: string,
+    newPassword: string,
+    options?: { currentPassword?: string }
+  ): Promise<{ success: boolean; message: string; cloudSynced?: boolean }> => {
+    if (typeof window === 'undefined') {
+      return { success: false, message: 'ব্রাউজার এনভায়রনমেন্ট পাওয়া যায়নি' };
+    }
+    const cleanNew = String(newPassword || '').trim();
+    if (cleanNew.length < 6) {
+      return { success: false, message: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!' };
+    }
 
-    const secureHash = await hashPassword(newPassword);
+    // Try dedicated server endpoint first so teachers never hit 403 on /api/workspace/mutate
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    if (isOnline && isFirebaseConfigured()) {
+      try {
+        const { firebaseSyncService } = await import('./firebaseSyncService');
+        const token = await firebaseSyncService.ensureAuthToken().catch(() => null);
+        if (token) {
+          const apiUrl = buildApiUrl('/api/auth/teacher-password', {
+            settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+          });
+          if (canSendAuthTokenToUrl(apiUrl)) {
+            const res = await fetch(apiUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${token}`,
+              },
+              body: JSON.stringify({
+                targetTeacherId: teacherId,
+                currentPassword: options?.currentPassword || undefined,
+                newPassword: cleanNew,
+              }),
+            });
+            const data = (await res.json().catch(() => null)) as {
+              success?: boolean;
+              mustChangePassword?: boolean;
+              message?: string;
+              error?: string;
+            } | null;
+
+            if (!res.ok || !data?.success) {
+              return {
+                success: false,
+                cloudSynced: false,
+                message: data?.error || 'ক্লাউডে পাসওয়ার্ড পরিবর্তন করা যায়নি। পুনরায় চেষ্টা করুন।',
+              };
+            }
+
+            const secureHash = await hashPassword(cleanNew);
+            const nextMustChange = Boolean(data.mustChangePassword);
+            const updateStored = (key: string) => {
+              const raw = localStorage.getItem(key);
+              if (!raw) return;
+              try {
+                const list = JSON.parse(raw);
+                if (!Array.isArray(list)) return;
+                const next = list.map((t: any) =>
+                  t.id === teacherId
+                    ? { ...t, passwordHash: secureHash, mustChangePassword: nextMustChange }
+                    : t
+                );
+                localStorage.setItem(key, JSON.stringify(next));
+              } catch {}
+            };
+            updateStored('sms_rbac_teachers');
+            updateStored('sms_teachers_list');
+            window.dispatchEvent(new Event('storage'));
+
+            return {
+              success: true,
+              cloudSynced: true,
+              message: data.message || 'আপনার পাসওয়ার্ড ক্লাউডে সফলভাবে পরিবর্তিত হয়েছে!',
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('[TeacherAuth] Server password change failed:', e);
+        return {
+          success: false,
+          cloudSynced: false,
+          message: 'সার্ভারে সংযোগ করা যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।',
+        };
+      }
+    }
+
+    // Strict fail-closed for teacher role offline or missing cloud session
+    const session = teacherAuthService.getSession();
+    if (session?.role === 'teacher' && isFirebaseConfigured()) {
+      return {
+        success: false,
+        cloudSynced: false,
+        message: 'ক্লাউড সেশন বা ইন্টারনেট পাওয়া যায়নি। পাসওয়ার্ড পরিবর্তন করতে পুনরায় লগইন করে চেষ্টা করুন।',
+      };
+    }
+
+    const secureHash = await hashPassword(cleanNew);
     // Update in sms_rbac_teachers
     const storedRBAC = localStorage.getItem('sms_rbac_teachers');
     if (storedRBAC) {
@@ -1299,7 +1394,7 @@ export const teacherAuthService = {
           return t;
         });
         localStorage.setItem('sms_rbac_teachers', JSON.stringify(next));
-      } catch (e) {}
+      } catch {}
     }
 
     // Update in sms_teachers_list
@@ -1314,24 +1409,42 @@ export const teacherAuthService = {
           return t;
         });
         localStorage.setItem('sms_teachers_list', JSON.stringify(next));
-      } catch (e) {}
+      } catch {}
     }
 
     window.dispatchEvent(new Event('storage'));
 
-    // Persist the new hash to Firestore so server login accepts it anywhere.
+    // Persist the new hash via admin sync when available
+    let cloudSynced = false;
     try {
       const { firebaseSyncService } = await import('./firebaseSyncService');
       const stored = localStorage.getItem('sms_rbac_teachers');
       const list = stored ? JSON.parse(stored) : [];
       const teacher = Array.isArray(list) ? list.find((t: any) => t.id === teacherId) : null;
       if (teacher) {
-        await firebaseSyncService.syncTeacherToCloud({ ...teacher, passwordHash: secureHash, mustChangePassword: false });
+        const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed({
+          ...teacher,
+          passwordHash: secureHash,
+          mustChangePassword: false,
+        });
+        cloudSynced = syncRes.ok;
       }
     } catch (e) {
       console.warn('[TeacherAuth] Password cloud sync deferred:', e);
     }
-    return { success: true, message: 'শিক্ষকের পাসওয়ার্ড সফলভাবে আপডেট করা হয়েছে!' };
+
+    if (!cloudSynced) {
+      return {
+        success: true,
+        cloudSynced: false,
+        message: 'লোকালি পাসওয়ার্ড আপডেট হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি। ইন্টারনেট চালু করে সিঙ্ক করুন।',
+      };
+    }
+    return {
+      success: true,
+      cloudSynced: true,
+      message: 'শিক্ষকের পাসওয়ার্ড সফলভাবে আপডেট করা হয়েছে!',
+    };
   },
 
   // ─── ADMIN RECOVERY PHONE & OTP PASSWORD RESET ENGINE ─────────────────────
