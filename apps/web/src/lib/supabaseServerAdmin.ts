@@ -1167,6 +1167,81 @@ export async function findStudentForPublicResultAdmin(params: {
   return decodeRowToDocument(data[0] as Record<string, unknown>);
 }
 
+/**
+ * Returns ALL candidate students matching grade + roll (including padded rolls like "01",
+ * multiple sections A/B/C sharing the same roll, and legacy unindexed rows), sorted with
+ * active non-TC students and matching group first so guardian login always verifies against
+ * the exact right child instead of failing on `data[0]`.
+ */
+export async function findStudentCandidatesForPortalAdmin(params: {
+  gradeKey: string;
+  rollNorm: string;
+  groupKey?: string;
+}): Promise<Array<Record<string, unknown> & { id: string }>> {
+  const client = getSupabaseAdminClient();
+  if (!client) return [];
+
+  const cleanRoll = normalizeDigitsToAscii(params.rollNorm).replace(/\D/g, '') || '0';
+  const rollForms = Array.from(
+    new Set([cleanRoll, cleanRoll.padStart(2, '0'), cleanRoll.padStart(3, '0')].filter(Boolean))
+  );
+
+  const collected = new Map<string, Record<string, unknown> & { id: string }>();
+  const { data: exactRows } = await client
+    .from('students')
+    .select('*')
+    .eq('grade_key', params.gradeKey)
+    .in('roll_norm', rollForms)
+    .limit(50);
+
+  if (Array.isArray(exactRows)) {
+    for (const r of exactRows) {
+      const decoded = decodeRowToDocument(r as Record<string, unknown>);
+      if (decoded.id) collected.set(decoded.id, decoded);
+    }
+  }
+
+  // Fallback scan within this grade if roll_norm wasn't indexed (e.g. Bengali digits or prevRoll after promotion)
+  if (collected.size === 0) {
+    const { data: gradeRows } = await client
+      .from('students')
+      .select('*')
+      .eq('grade_key', params.gradeKey)
+      .limit(500);
+    if (Array.isArray(gradeRows)) {
+      for (const r of gradeRows) {
+        const decoded = decodeRowToDocument(r as Record<string, unknown>);
+        const curRoll = normalizeDigitsToAscii(decoded.roll).replace(/\D/g, '') || '0';
+        const prevRoll = normalizeDigitsToAscii(decoded.prevRoll).replace(/\D/g, '');
+        if (decoded.id && (curRoll === cleanRoll || (prevRoll && prevRoll === cleanRoll))) {
+          collected.set(decoded.id, decoded);
+        }
+      }
+    }
+  }
+
+  const targetGroup =
+    params.groupKey && params.groupKey !== 'general'
+      ? normalizeSchoolGroupKey(params.groupKey)
+      : '';
+
+  return Array.from(collected.values()).sort((a, b) => {
+    const aActive = String(a.status || 'active').toLowerCase() === 'active' ? 1 : 0;
+    const bActive = String(b.status || 'active').toLowerCase() === 'active' ? 1 : 0;
+    if (aActive !== bActive) return bActive - aActive;
+
+    if (targetGroup) {
+      const aGrp = normalizeSchoolGroupKey(a.group) === targetGroup ? 1 : 0;
+      const bGrp = normalizeSchoolGroupKey(b.group) === targetGroup ? 1 : 0;
+      if (aGrp !== bGrp) return bGrp - aGrp;
+    }
+
+    const aSess = Number(normalizeDigitsToAscii(a.session).replace(/\D/g, '')) || 0;
+    const bSess = Number(normalizeDigitsToAscii(b.session).replace(/\D/g, '')) || 0;
+    return bSess - aSess;
+  });
+}
+
 export async function findStudentByUidAdmin(
   studentUid: string,
 ): Promise<(Record<string, unknown> & { id: string }) | null> {

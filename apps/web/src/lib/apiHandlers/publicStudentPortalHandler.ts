@@ -13,7 +13,7 @@ import {
 } from '@/lib/firebaseServerAdmin';
 import {
   findStudentByUidAdmin,
-  findStudentForPublicResultAdmin,
+  findStudentCandidatesForPortalAdmin,
   isSupabaseAdminConfigured,
   listAttendanceRecordsByGradeAdmin,
   listClassRoutinesByGradeAdmin,
@@ -145,41 +145,47 @@ export async function POST(req: NextRequest) {
     }
 
     let isUpper = gradeKey === '9th' || gradeKey === '10th';
-    let matchedStudent: (Record<string, unknown> & { id: string }) | null = null;
+    let candidates: Array<Record<string, unknown> & { id: string }> = [];
     const useSql = isSupabaseAdminConfigured();
 
     if (requestedUid) {
       if (useSql) {
-        matchedStudent = await findStudentByUidAdmin(requestedUid);
+        const uidMatch = await findStudentByUidAdmin(requestedUid);
+        if (uidMatch) candidates = [uidMatch];
       } else {
         const all = await listFirestoreCollectionAdmin('students');
-        matchedStudent =
-          (all.find(
-            (s) => normalizeStudentUid(s.studentUid) === requestedUid,
-          ) as (Record<string, unknown> & { id: string }) | undefined) || null;
+        candidates = all.filter(
+          (s) => normalizeStudentUid(s.studentUid) === requestedUid,
+        ) as Array<Record<string, unknown> & { id: string }>;
       }
     } else if (useSql) {
-      matchedStudent = await findStudentForPublicResultAdmin({
+      candidates = await findStudentCandidatesForPortalAdmin({
         gradeKey,
         rollNorm,
         groupKey: isUpper ? groupKey : undefined,
       });
     } else {
       const all = await listFirestoreCollectionAdmin('students');
-      matchedStudent =
-        (all.find((s) => {
-          const sGrade = normalizeSchoolGradeKey(s.grade, s.gradeBn);
-          const sRoll = toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
-          if (sGrade !== gradeKey || sRoll !== rollNorm) return false;
-          if (isUpper && groupKey && groupKey !== 'general') {
-            return normalizeSchoolGroupKey(s.group) === groupKey;
-          }
-          return true;
-        }) as (Record<string, unknown> & { id: string }) | undefined) || null;
+      candidates = (all.filter((s) => {
+        const sGrade = normalizeSchoolGradeKey(s.grade, s.gradeBn);
+        const sRoll = toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
+        const sPrevRoll = toAsciiClean(s.prevRoll).replace(/\D/g, '').replace(/^0+/, '');
+        return sGrade === gradeKey && (sRoll === rollNorm || (sPrevRoll && sPrevRoll === rollNorm));
+      }) as Array<Record<string, unknown> & { id: string }>).sort((a, b) => {
+        const aActive = String(a.status || 'active').toLowerCase() === 'active' ? 1 : 0;
+        const bActive = String(b.status || 'active').toLowerCase() === 'active' ? 1 : 0;
+        if (aActive !== bActive) return bActive - aActive;
+        if (isUpper && groupKey && groupKey !== 'general') {
+          const aGrp = normalizeSchoolGroupKey(a.group) === groupKey ? 1 : 0;
+          const bGrp = normalizeSchoolGroupKey(b.group) === groupKey ? 1 : 0;
+          if (aGrp !== bGrp) return bGrp - aGrp;
+        }
+        return 0;
+      });
     }
 
     // Generic 401 prevents roll/UID-enumeration attacks
-    if (!matchedStudent) {
+    if (candidates.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -189,23 +195,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Resolve student's CURRENT grade & group from record (essential after promotion when using permanent UID)
-    gradeKey = normalizeSchoolGradeKey(matchedStudent.grade, matchedStudent.gradeBn) || gradeKey;
-    isUpper = gradeKey === '9th' || gradeKey === '10th';
+    // Verify passcode across all matching candidates (handles multi-section shared rolls & promoted prevRolls)
+    let matchedStudent: (Record<string, unknown> & { id: string }) | null = null;
+    let allMissingVerifier = true;
+    for (const candidate of candidates) {
+      const check = verifyStudentPortalPasscode(candidate, passcode);
+      if (check.verified) {
+        matchedStudent = candidate;
+        break;
+      }
+      if (check.reason !== 'no_verifier_on_record') {
+        allMissingVerifier = false;
+      }
+    }
 
-    const check = verifyStudentPortalPasscode(matchedStudent, passcode);
-    if (!check.verified) {
+    if (!matchedStudent) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            check.reason === 'no_verifier_on_record'
-              ? 'এই শিক্ষার্থীর প্রোফাইলে এখনো অভিভাবকের মোবাইল বা জন্মতারিখ যুক্ত নেই। বিদ্যালয় অফিসে যোগাযোগ করুন।'
-              : 'তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
+          error: allMissingVerifier
+            ? 'এই শিক্ষার্থীর প্রোফাইলে এখনো অভিভাবকের মোবাইল বা জন্মতারিখ যুক্ত নেই। বিদ্যালয় অফিসে যোগাযোগ করুন।'
+            : 'তথ্য মেলেনি। শ্রেণি, রোল ও নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট যাচাই করুন।',
         },
         { status: 401, headers: cors },
       );
     }
+
+    // Resolve student's CURRENT grade & group from record (essential after promotion when using permanent UID)
+    gradeKey = normalizeSchoolGradeKey(matchedStudent.grade, matchedStudent.gradeBn) || gradeKey;
+    isUpper = gradeKey === '9th' || gradeKey === '10th';
 
     const studentId = String(matchedStudent.id || '');
     const studentSection = String(matchedStudent.section || matchedStudent.branch || 'A').trim();

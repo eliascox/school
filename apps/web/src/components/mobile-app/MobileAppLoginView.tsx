@@ -33,6 +33,9 @@ import {
 } from '@/services/teacherAuthService';
 import { firebaseSyncService } from '@/services/firebaseSyncService';
 import { studentService, Student } from '@/services/studentService';
+import { buildApiUrl } from '@/lib/apiOrigin';
+import { toAsciiClean, verifyStudentPortalPasscode } from '@/lib/studentPortalUtils';
+import { normalizeStudentUid } from '@/lib/studentUidUtils';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 
@@ -81,6 +84,7 @@ export default function MobileAppLoginView({
   const [verifyRoll, setVerifyRoll] = useState('');
   const [verifyPhone, setVerifyPhone] = useState('');
   const [verifyError, setVerifyError] = useState('');
+  const [guardianBusy, setGuardianBusy] = useState(false);
 
   useEffect(() => {
     try {
@@ -250,46 +254,129 @@ export default function MobileAppLoginView({
     }
   };
 
-  const handleGuardianSubmit = (e: React.FormEvent) => {
+  const handleGuardianSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setVerifyError('');
 
-    const cleanRoll = verifyRoll.trim().toLowerCase();
-    const phoneDigits = verifyPhone.replace(/\D/g, '');
-    if (!cleanRoll || phoneDigits.length < 4) {
+    const rawRoll = toAsciiClean(verifyRoll);
+    const cleanPass = toAsciiClean(verifyPhone);
+    const passDigits = cleanPass.replace(/\D/g, '');
+    if (!rawRoll || (passDigits.length < 4 && cleanPass.length < 4)) {
       setVerifyError('অনুগ্রহ করে শিক্ষার্থীর রোল/আইডি এবং অভিভাবকের মোবাইলের শেষ ৪ সংখ্যা দিন।');
       return;
     }
 
-    const students = studentService.getAllStudents();
-    const matched = students.find((st) => {
-      const gradeMatch = !selectedGrade || st.grade === selectedGrade;
-      const rollMatch =
-        String(st.roll || '').trim().toLowerCase() === cleanRoll ||
-        st.id.toLowerCase() === cleanRoll;
-      const legacy = st as { phone?: string; guardianPhone?: string };
-      const studentPhone = String(
-        st.mobile || legacy.phone || legacy.guardianPhone || ''
-      ).replace(/\D/g, '');
-      const phoneMatch =
-        studentPhone.length >= 4 &&
-        (studentPhone === phoneDigits || studentPhone.endsWith(phoneDigits.slice(-4)));
-      return gradeMatch && rollMatch && phoneMatch;
-    });
-
-    if (!matched) {
-      setVerifyError(
-        'তথ্য মেলেনি! অনুগ্রহ করে সঠিক শ্রেণি, রোল/আইডি ও নিবন্ধিত অভিভাবকের মোবাইল নম্বর দিন।'
-      );
-      return;
-    }
-
+    const looksLikeUid = /^\d{7,9}$/.test(normalizeStudentUid(rawRoll));
+    setGuardianBusy(true);
     try {
-      sessionStorage.setItem('mobile_app_verified_student_id', matched.id);
-    } catch {
-      // Ignore restriction
+      // 1. Live cloud verification via /api/public/student-portal (works even with empty phone localStorage!)
+      try {
+        const res = await fetch(buildApiUrl('/api/public/student-portal'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(
+            looksLikeUid
+              ? {
+                  studentUid: normalizeStudentUid(rawRoll),
+                  passcode: cleanPass,
+                }
+              : {
+                  grade: selectedGrade,
+                  roll: rawRoll,
+                  passcode: cleanPass,
+                },
+          ),
+        });
+
+        if (res.status !== 503) {
+          const data = (await res.json().catch(() => null)) as {
+            success?: boolean;
+            error?: string;
+            student?: Record<string, unknown>;
+          } | null;
+          if (!res.ok || !data?.success || !data.student?.id) {
+            setVerifyError(
+              data?.error ||
+                'তথ্য মেলেনি! অনুগ্রহ করে সঠিক শ্রেণি, রোল/আইডি ও নিবন্ধিত অভিভাবকের মোবাইলের শেষ ৪ সংখ্যা দিন।'
+            );
+            return;
+          }
+
+          const s = data.student;
+          const verifiedStudent: Student = {
+            id: String(s.id),
+            studentUid: s.studentUid ? String(s.studentUid) : undefined,
+            name: String(s.name || ''),
+            nameEn: String(s.nameEn || ''),
+            roll: String(s.roll || rawRoll),
+            grade: String(s.grade || selectedGrade),
+            section: String(s.section || 'A'),
+            group: String(s.group || 'সাধারণ'),
+            session: String(s.session || '২০২৬'),
+            fatherName: String(s.fatherName || ''),
+            motherName: String(s.motherName || ''),
+            mobile: String(s.maskedMobile || ''),
+            religion: String(s.religion || ''),
+            bloodGroup: String(s.bloodGroup || ''),
+            optionalSubject: String(s.optionalSubject || ''),
+            isStipend: Boolean(s.isStipend),
+            stipendCategory: String(s.stipendCategory || ''),
+            attendance: typeof s.attendancePct === 'number' ? s.attendancePct : undefined,
+          };
+
+          try {
+            sessionStorage.setItem('mobile_app_verified_student_id', verifiedStudent.id);
+            sessionStorage.setItem('mobile_app_verified_student_data', JSON.stringify(verifiedStudent));
+            sessionStorage.setItem('sms_student_portal_session_v1', JSON.stringify(data));
+          } catch {
+            // Ignore restriction
+          }
+          onGuardianVerifySuccess(verifiedStudent);
+          return;
+        }
+      } catch {
+        // Offline / network error — cleanly fall through to local offline cache
+      }
+
+      // 2. Offline / local cache fallback (supports Bengali digits, leading zeros, multi-section shared rolls)
+      const rollNorm = rawRoll.replace(/\D/g, '').replace(/^0+/, '') || '0';
+      const students = studentService.getAllStudents();
+      const candidates = students.filter((st) => {
+        if (looksLikeUid) {
+          return normalizeStudentUid(st.studentUid) === normalizeStudentUid(rawRoll);
+        }
+        const gradeMatch = !selectedGrade || st.grade === selectedGrade;
+        const stRoll = toAsciiClean(st.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
+        const stPrevRoll = toAsciiClean(st.prevRoll).replace(/\D/g, '').replace(/^0+/, '');
+        return (
+          gradeMatch &&
+          (stRoll === rollNorm ||
+            (stPrevRoll && stPrevRoll === rollNorm) ||
+            st.id.toLowerCase() === rawRoll.toLowerCase())
+        );
+      });
+
+      const matched = candidates.find(
+        (st) => verifyStudentPortalPasscode(st as unknown as Record<string, unknown>, cleanPass).verified
+      );
+
+      if (!matched) {
+        setVerifyError(
+          'তথ্য মেলেনি! অনুগ্রহ করে সঠিক শ্রেণি, রোল/আইডি ও নিবন্ধিত অভিভাবকের মোবাইল নম্বর দিন।'
+        );
+        return;
+      }
+
+      try {
+        sessionStorage.setItem('mobile_app_verified_student_id', matched.id);
+        sessionStorage.setItem('mobile_app_verified_student_data', JSON.stringify(matched));
+      } catch {
+        // Ignore restriction
+      }
+      onGuardianVerifySuccess(matched);
+    } finally {
+      setGuardianBusy(false);
     }
-    onGuardianVerifySuccess(matched);
   };
 
   const inputBaseClass =
@@ -726,10 +813,20 @@ export default function MobileAppLoginView({
 
               <button
                 type="submit"
-                className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer"
+                disabled={guardianBusy}
+                className="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-black text-xs sm:text-sm shadow-lg flex items-center justify-center gap-2 transition active:scale-[0.99] cursor-pointer"
               >
-                <span>যাচাই করে প্রবেশ করুন</span>
-                <ArrowRight className="w-4 h-4 text-[#F4B400]" />
+                {guardianBusy ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#F4B400]" />
+                    <span>যাচাই করা হচ্ছে...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>যাচাই করে প্রবেশ করুন</span>
+                    <ArrowRight className="w-4 h-4 text-[#F4B400]" />
+                  </>
+                )}
               </button>
             </form>
           )}

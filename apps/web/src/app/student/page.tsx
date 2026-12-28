@@ -467,22 +467,22 @@ export default function StudentGuardianPortalPage() {
       }
 
       // Offline / local dev fallback when server service role key is absent
-      const localMatch =
+      const localCandidates =
         creds.loginMode === 'uid'
-          ? studentService.findStudentByUid(creds.studentUid)
+          ? (() => {
+              const uidMatch = studentService.findStudentByUid(creds.studentUid);
+              return uidMatch ? [uidMatch] : [];
+            })()
           : (() => {
               const rollNorm = toAsciiClean(creds.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
-              const candidates = studentService.getStudentsByFilter(
-                creds.grade,
-                undefined,
-                isUpper ? creds.group : undefined,
-              );
-              return candidates.find(
-                (s) =>
-                  (toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0') === rollNorm,
-              );
+              const allInGrade = studentService.getStudentsByFilter(creds.grade);
+              return allInGrade.filter((s) => {
+                const cur = toAsciiClean(s.roll).replace(/\D/g, '').replace(/^0+/, '') || '0';
+                const prev = toAsciiClean(s.prevRoll).replace(/\D/g, '').replace(/^0+/, '');
+                return cur === rollNorm || (prev && prev === rollNorm);
+              });
             })();
-      if (!localMatch) {
+      if (localCandidates.length === 0) {
         setErrorMsg(
           isEn
             ? 'Information did not match. Please verify class, roll & mobile.'
@@ -491,13 +491,24 @@ export default function StudentGuardianPortalPage() {
         return;
       }
 
-      const check = verifyStudentPortalPasscode(
-        localMatch as unknown as Record<string, unknown>,
-        creds.passcode,
-      );
-      if (!check.verified) {
+      let localMatch: (typeof localCandidates)[number] | null = null;
+      let allMissingVerifier = true;
+      for (const candidate of localCandidates) {
+        const check = verifyStudentPortalPasscode(
+          candidate as unknown as Record<string, unknown>,
+          creds.passcode,
+        );
+        if (check.verified) {
+          localMatch = candidate;
+          break;
+        }
+        if (check.reason !== 'no_verifier_on_record') {
+          allMissingVerifier = false;
+        }
+      }
+      if (!localMatch) {
         setErrorMsg(
-          check.reason === 'no_verifier_on_record'
+          allMissingVerifier
             ? isEn
               ? 'No guardian mobile or DOB is on record for this student.'
               : 'এই শিক্ষার্থীর প্রোফাইলে মোবাইল বা জন্মতারিখ যুক্ত নেই।'

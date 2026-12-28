@@ -25,15 +25,31 @@ export function toAsciiClean(val: unknown): string {
 export function normalizeBdMobile11(raw: unknown): string {
   const digits = toAsciiClean(raw).replace(/\D/g, '');
   if (digits.startsWith('8801') && digits.length === 13) return digits.slice(2);
+  if (digits.startsWith('881') && digits.length === 12) return `0${digits.slice(2)}`;
+  if (digits.length === 10 && digits.startsWith('1')) return `0${digits}`;
   return digits;
+}
+
+function normalizeDobToIso(raw: unknown): string {
+  const s = toAsciiClean(raw);
+  if (!s) return '';
+  const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+  if (isoMatch) {
+    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+  }
+  const bdMatch = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+  if (bdMatch) {
+    return `${bdMatch[3]}-${bdMatch[2].padStart(2, '0')}-${bdMatch[1].padStart(2, '0')}`;
+  }
+  return '';
 }
 
 /**
  * Securely verifies a student/guardian portal login passcode without allowing weak default PINs (e.g. '1234').
  * Accepted verifiers (must match the specific student's own record):
- *  1. Last 4 digits (or full 11 digits) of guardian's registered BD mobile number
+ *  1. Last 4 digits (or full 11 digits) of ANY non-placeholder registered BD mobile field on the student
  *  2. Last 4 digits of Birth Registration No. / Board Registration No. (>= 8 digits stored)
- *  3. Exact ISO Date of Birth (YYYY-MM-DD)
+ *  3. Exact Date of Birth (`YYYY-MM-DD`, `DD/MM/YYYY`, or `DD-MM-YYYY`)
  *  4. Custom non-weak portal PIN (`portalPin` / `appPin`, >= 4 chars, not in WEAK_PINS)
  */
 export function verifyStudentPortalPasscode(
@@ -46,6 +62,7 @@ export function verifyStudentPortalPasscode(
   }
 
   let hasAnyConfiguredVerifier = false;
+  const passDigits = pass.replace(/\D/g, '');
 
   // 1. Custom non-weak PIN
   const customPin = toAsciiClean(student.portalPin || student.appPin || '');
@@ -54,16 +71,25 @@ export function verifyStudentPortalPasscode(
     if (pass === customPin) return { verified: true };
   }
 
-  // 2. Registered Guardian Mobile (last 4 digits or full 11 digits)
-  const mobile = normalizeBdMobile11(
-    student.mobile || student.guardianPhone || student.phone || '',
-  );
-  if (mobile.length === 11 && !PLACEHOLDER_PHONES.has(mobile)) {
+  // 2. All Registered Guardian / Parent Mobile Fields (last 4 digits or full 11 digits)
+  const phoneCandidates = [
+    student.mobile,
+    student.guardianPhone,
+    student.guardianMobile,
+    student.phone,
+    student.fatherPhone,
+    student.motherPhone,
+    student.emergencyPhone,
+    student.contactNo,
+  ];
+  for (const rawPhone of phoneCandidates) {
+    const mobile = normalizeBdMobile11(rawPhone);
+    if (mobile.length !== 11 || PLACEHOLDER_PHONES.has(mobile)) continue;
     hasAnyConfiguredVerifier = true;
-    const passDigits = pass.replace(/\D/g, '');
+    const normalizedPassMobile = normalizeBdMobile11(passDigits);
     if (
       (passDigits.length === 4 && mobile.endsWith(passDigits)) ||
-      (passDigits.length === 11 && mobile === passDigits)
+      (normalizedPassMobile.length === 11 && mobile === normalizedPassMobile)
     ) {
       return { verified: true };
     }
@@ -75,17 +101,19 @@ export function verifyStudentPortalPasscode(
   ).replace(/\D/g, '');
   if (regDigits.length >= 8) {
     hasAnyConfiguredVerifier = true;
-    const passDigits = pass.replace(/\D/g, '');
     if (passDigits.length >= 4 && regDigits.endsWith(passDigits)) {
       return { verified: true };
     }
   }
 
-  // 4. Full Date of Birth (YYYY-MM-DD)
-  const dob = toAsciiClean(student.dob || '');
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+  // 4. Date of Birth (ISO YYYY-MM-DD or BD DD/MM/YYYY / DD-MM-YYYY)
+  const storedDobIso = normalizeDobToIso(student.dob);
+  if (storedDobIso) {
     hasAnyConfiguredVerifier = true;
-    if (pass === dob) return { verified: true };
+    const inputDobIso = normalizeDobToIso(pass);
+    if (inputDobIso && inputDobIso === storedDobIso) {
+      return { verified: true };
+    }
   }
 
   if (!hasAnyConfiguredVerifier) {

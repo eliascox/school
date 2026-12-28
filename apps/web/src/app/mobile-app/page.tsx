@@ -51,6 +51,7 @@ export default function PublicMobileAppPage() {
   const [session, setSession] = useState<UserSession | null>(null);
   const [appMode, setAppMode] = useState<'workspace' | 'guardian'>('workspace');
   const [verifiedStudentId, setVerifiedStudentId] = useState<string>('');
+  const [verifiedStudentData, setVerifiedStudentData] = useState<Student | null>(null);
 
   // Role-Separated Navigation Tabs & Live Badges
   const [adminTab, setAdminTab] = useState<AdminMobileTab>('home');
@@ -107,6 +108,11 @@ export default function PublicMobileAppPage() {
     try {
       const savedVerified = sessionStorage.getItem('mobile_app_verified_student_id') || '';
       if (savedVerified) setVerifiedStudentId(savedVerified);
+      const savedStudentRaw = sessionStorage.getItem('mobile_app_verified_student_data');
+      if (savedStudentRaw) {
+        const parsed = JSON.parse(savedStudentRaw) as Student;
+        if (parsed && parsed.id) setVerifiedStudentData(parsed);
+      }
     } catch {
       // Ignore restricted sessionStorage
     }
@@ -223,6 +229,7 @@ export default function PublicMobileAppPage() {
 
   const handleGuardianVerifySuccess = (student: Student) => {
     setVerifiedStudentId(student.id);
+    setVerifiedStudentData(student);
     setAppMode('guardian');
     setGuardianTab('home');
     loadLocalAppData();
@@ -234,6 +241,7 @@ export default function PublicMobileAppPage() {
       setSession(null);
     }
     setVerifiedStudentId('');
+    setVerifiedStudentData(null);
     setAdminTab('home');
     setAdminPendingLeavesCount(0);
     setAdminHasUnsavedMarks(false);
@@ -244,6 +252,7 @@ export default function PublicMobileAppPage() {
     setAppMode('workspace');
     try {
       sessionStorage.removeItem('mobile_app_verified_student_id');
+      sessionStorage.removeItem('mobile_app_verified_student_data');
     } catch {
       // Ignore sessionStorage error
     }
@@ -269,10 +278,15 @@ export default function PublicMobileAppPage() {
       return previewClassStudents[0] || students[0] || null;
     }
     if (verifiedStudentId) {
-      return students.find((s) => s.id === verifiedStudentId) || null;
+      return (
+        students.find((s) => s.id === verifiedStudentId) ||
+        (verifiedStudentData && verifiedStudentData.id === verifiedStudentId
+          ? verifiedStudentData
+          : null)
+      );
     }
     return null;
-  }, [isAdminSession, appMode, previewStudentId, previewClassStudents, students, verifiedStudentId]);
+  }, [isAdminSession, appMode, previewStudentId, previewClassStudents, students, verifiedStudentId, verifiedStudentData]);
 
   const isAuthenticated = Boolean(session || verifiedStudentId);
   const isAdminWorkspaceActive = Boolean(isAdminSession && appMode === 'workspace');
