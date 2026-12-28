@@ -725,6 +725,7 @@ export function buildSampleAdmitStudents(
 }
 
 const SUBJECT_EN_MAP: Array<[string, string]> = [
+  ['বাংলাদেশ ও বিশ্ব', 'Bangladesh & Global Studies'],
   ['বাংলা ১ম', 'Bangla 1st Paper'],
   ['বাংলা ২', 'Bangla 2nd Paper'],
   ['বাংলা', 'Bangla'],
@@ -739,8 +740,7 @@ const SUBJECT_EN_MAP: Array<[string, string]> = [
   ['রসায়ন', 'Chemistry'],
   ['জীববিজ্ঞান', 'Biology'],
   ['বিজ্ঞান', 'General Science'],
-  ['বাংলাদেশ ও বিশ্ব', 'Bangladesh & Global Studies'],
-  ['তথ্য ও যোগাযোগ', 'Information & Communication Technology'],
+  ['তথ্য ও যোগাযোগ', 'ICT'],
   ['ডিজিটাল প্রযুক্তি', 'Digital Technology'],
   ['হিসাববিজ্ঞান', 'Accounting'],
   ['ব্যবসায় উদ্যোগ', 'Business Entrepreneurship'],
@@ -917,8 +917,14 @@ export function loadExamSchedule(
         if (Array.isArray(parsed[key]) && parsed[key].length > 0) {
           return parsed[key].map((entry) => {
             const wd = getWeekdayFromDate(entry.examDate);
+            const healedEn =
+              (entry.subjectCode === '150' || entry.subjectNameBn?.includes('বাংলাদেশ')) &&
+              (!entry.subjectNameEn || entry.subjectNameEn === 'Bangla')
+                ? 'Bangladesh & Global Studies'
+                : entry.subjectNameEn;
             return {
               ...entry,
+              subjectNameEn: healedEn,
               dayBn: entry.dayBn || wd.bn,
               dayEn: entry.dayEn || wd.en,
             };
@@ -1093,8 +1099,14 @@ export function resolveStudentAdmitSchedule(
     }
 
     const wd = getWeekdayFromDate(row.examDate);
+    const healedNameEn =
+      (codeClean === '150' || row.subjectNameBn?.includes('বাংলাদেশ')) &&
+      (!row.subjectNameEn || row.subjectNameEn === 'Bangla')
+        ? 'Bangladesh & Global Studies'
+        : row.subjectNameEn;
     resolved.push({
       ...row,
+      subjectNameEn: healedNameEn,
       dayBn: row.dayBn || wd.bn,
       dayEn: row.dayEn || wd.en,
       isOptional: Boolean(row.isOptional || isChosenOpt),

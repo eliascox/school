@@ -637,57 +637,150 @@ function SingleAdmitCard({
         </div>
 
         {/* ── 3. PER-STUDENT SUBJECTS & ROUTINE ON FRONT CARD ── */}
-        {hasFrontSubjects && frontMode === 'compact_two_col' && (
-          <div className={isFullA4 ? 'px-5 py-1.5 flex-1' : 'px-3 py-0.5'}>
-            <div className="flex items-center justify-between mb-0.5">
-              <span
-                className={`font-black text-black uppercase tracking-wide flex items-center gap-1 ${
-                  isFullA4 ? 'text-[10px]' : 'text-[7.5px]'
+        {hasFrontSubjects && frontMode === 'compact_two_col' && (() => {
+          const items = studentSchedule.slice(0, 12);
+          const halfRows = Math.ceil(items.length / 2);
+          const leftItems = items.slice(0, halfRows);
+          const rightItems = items.slice(halfRows);
+          const headerBg = design.inkSaver ? '#f3f4f6' : '#eef2f6';
+          const cellPad = isFullA4 ? '2.5px 5px' : '1.4px 4px';
+          const headPad = isFullA4 ? '3px 5px' : '1.8px 4px';
+
+          return (
+            <div className={isFullA4 ? 'px-5 py-1.5 flex-1' : 'px-3 py-0.5'}>
+              {/* Connected Top Title Bar */}
+              <div
+                className={`flex items-center justify-between border border-b-0 border-slate-950 px-2 ${
+                  isFullA4 ? 'py-1' : 'py-[2px]'
                 }`}
+                style={{ background: design.inkSaver ? '#ffffff' : '#f8fafc' }}
               >
-                <BookOpen size={isFullA4 ? 11 : 9} />
-                {labels.subjectsHeading} ({formatAdmitDigits(studentSchedule.length, docLang)})
-              </span>
-              {studentSchedule[0]?.examTime && (
-                <span className={`font-mono font-bold text-black ${isFullA4 ? 'text-[9.5px]' : 'text-[7.2px]'}`}>
-                  {labels.colTime}: {formatAdmitDigits(studentSchedule[0].examTime, docLang)}
+                <span
+                  className={`font-black text-black uppercase tracking-wide flex items-center gap-1 ${
+                    isFullA4 ? 'text-[10px]' : 'text-[7.5px]'
+                  }`}
+                >
+                  <BookOpen size={isFullA4 ? 11 : 9} />
+                  {labels.subjectsHeading} ({formatAdmitDigits(items.length, docLang)})
                 </span>
-              )}
-            </div>
-            <div className="grid grid-cols-2 border-t border-l border-slate-950">
-              {studentSchedule.slice(0, 12).map((row, idx) => {
-                const subName = docLang === 'en' ? row.subjectNameEn : row.subjectNameBn;
-                const dmyShort = shortenDateForCompact(formatDisplayDateDmy(row.examDate));
-                return (
-                  <div
-                    key={row.id}
-                    className={`flex items-center justify-between gap-1 border-r border-b border-slate-950 ${
-                      isFullA4 ? 'px-2 py-1 text-[10px]' : 'px-1.5 py-[1.5px] text-[7.6px]'
+                {items[0]?.examTime && (
+                  <span
+                    className={`font-mono font-black text-black whitespace-nowrap ${
+                      isFullA4 ? 'text-[9.5px]' : 'text-[7.3px]'
                     }`}
                   >
-                    <span className="min-w-0 truncate font-bold text-black">
-                      <span className="font-mono font-black mr-1">
-                        {formatAdmitDigits(String(idx + 1).padStart(2, '0'), docLang)}.
-                      </span>
-                      <span className="font-mono text-slate-800 mr-1">
-                        [{formatAdmitDigits(row.subjectCode, docLang)}]
-                      </span>
-                      <span>{subName}</span>
-                      {row.isOptional && (
-                        <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.5px] font-black">
-                          {labels.optionalTag}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-mono font-black text-black">
-                      {formatAdmitDigits(dmyShort, docLang)}
-                    </span>
-                  </div>
-                );
-              })}
+                    {labels.colTime}: {formatAdmitDigits(items[0].examTime, docLang)}
+                  </span>
+                )}
+              </div>
+
+              {/* Structured 8-Column Dual Subject Table with Headers & Full Grid Lines */}
+              <table
+                className={`w-full border border-slate-950 text-black table-fixed ${
+                  isFullA4 ? 'text-[9.8px]' : 'text-[7.5px]'
+                }`}
+                style={{ borderCollapse: 'collapse' }}
+              >
+                <thead>
+                  <tr
+                    className="border-b border-slate-950 font-black text-black"
+                    style={{ background: headerBg }}
+                  >
+                    <th className="border-r border-slate-950 text-center whitespace-nowrap" style={{ width: '5%', padding: headPad }}>
+                      {labels.colSl}
+                    </th>
+                    <th className="border-r border-slate-950 text-center whitespace-nowrap" style={{ width: '6.5%', padding: headPad }}>
+                      {labels.colCode}
+                    </th>
+                    <th className="border-r border-slate-950 text-left truncate" style={{ width: '28.5%', padding: headPad }}>
+                      {labels.colSubject}
+                    </th>
+                    <th className="border-r-[1.5px] border-slate-950 text-center whitespace-nowrap" style={{ width: '10%', padding: headPad }}>
+                      {labels.colDate}
+                    </th>
+                    <th className="border-r border-slate-950 text-center whitespace-nowrap" style={{ width: '5%', padding: headPad }}>
+                      {labels.colSl}
+                    </th>
+                    <th className="border-r border-slate-950 text-center whitespace-nowrap" style={{ width: '6.5%', padding: headPad }}>
+                      {labels.colCode}
+                    </th>
+                    <th className="border-r border-slate-950 text-left truncate" style={{ width: '28.5%', padding: headPad }}>
+                      {labels.colSubject}
+                    </th>
+                    <th className="text-center whitespace-nowrap" style={{ width: '10%', padding: headPad }}>
+                      {labels.colDate}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {leftItems.map((leftRow, rIdx) => {
+                    const rightRow = rightItems[rIdx] ?? null;
+                    const leftIdx = rIdx + 1;
+                    const rightIdx = halfRows + rIdx + 1;
+                    const leftName = docLang === 'en' ? leftRow.subjectNameEn : leftRow.subjectNameBn;
+                    const leftDate = shortenDateForCompact(formatDisplayDateDmy(leftRow.examDate));
+                    const rightName = rightRow
+                      ? docLang === 'en'
+                        ? rightRow.subjectNameEn
+                        : rightRow.subjectNameBn
+                      : '';
+                    const rightDate = rightRow
+                      ? shortenDateForCompact(formatDisplayDateDmy(rightRow.examDate))
+                      : '';
+
+                    return (
+                      <tr key={leftRow.id} className="border-b border-slate-950 last:border-b-0">
+                        {/* Left Half */}
+                        <td className="border-r border-slate-950 text-center font-mono font-black whitespace-nowrap" style={{ padding: cellPad }}>
+                          {formatAdmitDigits(String(leftIdx).padStart(2, '0'), docLang)}
+                        </td>
+                        <td className="border-r border-slate-950 text-center font-mono font-bold whitespace-nowrap" style={{ padding: cellPad }}>
+                          {formatAdmitDigits(leftRow.subjectCode, docLang)}
+                        </td>
+                        <td className="border-r border-slate-950 font-bold truncate" style={{ padding: cellPad }}>
+                          <span>{leftName}</span>
+                          {leftRow.isOptional && (
+                            <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.3px] font-black">
+                              {labels.optionalTag}
+                            </span>
+                          )}
+                        </td>
+                        <td className="border-r-[1.5px] border-slate-950 text-center font-mono font-black whitespace-nowrap" style={{ padding: cellPad }}>
+                          {formatAdmitDigits(leftDate, docLang)}
+                        </td>
+
+                        {/* Right Half (or cleanly bordered empty cells if odd count) */}
+                        <td className="border-r border-slate-950 text-center font-mono font-black whitespace-nowrap" style={{ padding: cellPad }}>
+                          {rightRow ? formatAdmitDigits(String(rightIdx).padStart(2, '0'), docLang) : '—'}
+                        </td>
+                        <td className="border-r border-slate-950 text-center font-mono font-bold whitespace-nowrap" style={{ padding: cellPad }}>
+                          {rightRow ? formatAdmitDigits(rightRow.subjectCode, docLang) : '—'}
+                        </td>
+                        <td className="border-r border-slate-950 font-bold truncate" style={{ padding: cellPad }}>
+                          {rightRow ? (
+                            <>
+                              <span>{rightName}</span>
+                              {rightRow.isOptional && (
+                                <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.3px] font-black">
+                                  {labels.optionalTag}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="text-center font-mono font-black whitespace-nowrap" style={{ padding: cellPad }}>
+                          {rightRow ? formatAdmitDigits(rightDate, docLang) : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {hasFrontSubjects && frontMode === 'full_table' && (
           <div className={isFullA4 ? 'px-5 py-2 flex-1' : 'px-3 py-1'}>
@@ -710,13 +803,13 @@ function SingleAdmitCard({
                   className="border-b border-slate-950 font-black text-black"
                   style={{ background: design.inkSaver ? '#f3f4f6' : '#f1f5f9' }}
                 >
-                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDate}</th>
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center whitespace-nowrap w-20">{labels.colDate}</th>
                   {design.showDayColumn && isFullA4 && (
-                    <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDay}</th>
+                    <th className="border-r border-slate-950 px-1.5 py-0.5 text-center whitespace-nowrap w-20">{labels.colDay}</th>
                   )}
-                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-12">{labels.colCode}</th>
-                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-left">{labels.colSubject}</th>
-                  <th className="px-1.5 py-0.5 text-center w-28">{labels.colTime}</th>
+                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center whitespace-nowrap w-12">{labels.colCode}</th>
+                  <th className="border-r border-slate-950 px-2 py-0.5 text-left">{labels.colSubject}</th>
+                  <th className="px-2 py-0.5 text-center whitespace-nowrap" style={{ width: '24%' }}>{labels.colTime}</th>
                 </tr>
               </thead>
               <tbody>
@@ -724,18 +817,18 @@ function SingleAdmitCard({
                   const dayLabel = docLang === 'en' ? row.dayEn : row.dayBn;
                   return (
                     <tr key={row.id} className="border-b border-slate-900 last:border-b-0">
-                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold">
+                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold whitespace-nowrap">
                         {formatAdmitDigits(formatDisplayDateDmy(row.examDate), docLang)}
                       </td>
                       {design.showDayColumn && isFullA4 && (
-                        <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-semibold">
+                        <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-semibold whitespace-nowrap">
                           {dayLabel || '—'}
                         </td>
                       )}
-                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold">
+                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] text-center font-mono font-bold whitespace-nowrap">
                         {formatAdmitDigits(row.subjectCode, docLang)}
                       </td>
-                      <td className="border-r border-slate-950 px-1.5 py-[1.5px] font-bold">
+                      <td className="border-r border-slate-950 px-2 py-[1.5px] font-bold">
                         {docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
                         {row.isOptional && (
                           <span className="ml-1.5 px-1 py-0.2 rounded bg-slate-100 border border-slate-400 text-[7px] font-black">
@@ -743,7 +836,7 @@ function SingleAdmitCard({
                           </span>
                         )}
                       </td>
-                      <td className="px-1.5 py-[1.5px] text-center font-mono font-semibold">
+                      <td className="px-2 py-[1.5px] text-center font-mono font-bold whitespace-nowrap">
                         {formatAdmitDigits(row.examTime, docLang)}
                       </td>
                     </tr>
@@ -929,7 +1022,7 @@ function SingleAdmitBackRoutineCard({
           </div>
         </div>
 
-        {/* 2. Full Personalized Chronological Routine Table */}
+        {/* 2. Full Personalized Chronological Routine Table (Single-Line Non-Wrapping Time Column) */}
         <div className={`flex-1 ${isCompact4 ? 'px-2 py-1' : isFullA4 ? 'px-5 py-3' : 'px-3 py-1.5'}`}>
           <table
             className={`w-full border border-slate-950 text-black ${
@@ -940,24 +1033,37 @@ function SingleAdmitBackRoutineCard({
             <thead>
               <tr
                 className="border-b border-slate-950 font-black text-black"
-                style={{ background: design.inkSaver ? '#f3f4f6' : '#f1f5f9' }}
+                style={{ background: design.inkSaver ? '#f3f4f6' : '#eef2f6' }}
               >
-                <th className="border-r border-slate-950 px-1 py-0.5 text-center w-7">{labels.colSl}</th>
-                <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-20">{labels.colDate}</th>
+                <th className="border-r border-slate-950 px-1.5 py-1 text-center whitespace-nowrap" style={{ width: '5%' }}>
+                  {labels.colSl}
+                </th>
+                <th className="border-r border-slate-950 px-1.5 py-1 text-center whitespace-nowrap" style={{ width: '13%' }}>
+                  {labels.colDate}
+                </th>
                 {design.showDayColumn && !isCompact4 && (
-                  <th className="border-r border-slate-950 px-1.5 py-0.5 text-center w-16">{labels.colDay}</th>
+                  <th className="border-r border-slate-950 px-1.5 py-1 text-center whitespace-nowrap" style={{ width: '12%' }}>
+                    {labels.colDay}
+                  </th>
                 )}
-                <th className="border-r border-slate-950 px-1 py-0.5 text-center w-11">{labels.colCode}</th>
-                <th className="border-r border-slate-950 px-1.5 py-0.5 text-left">{labels.colSubject}</th>
+                <th className="border-r border-slate-950 px-1.5 py-1 text-center whitespace-nowrap" style={{ width: '7%' }}>
+                  {labels.colCode}
+                </th>
+                <th className="border-r border-slate-950 px-2 py-1 text-left">
+                  {labels.colSubject}
+                </th>
                 <th
                   className={`${
                     design.showInvigilatorSignOnBack && !isCompact4 ? 'border-r border-slate-950' : ''
-                  } px-1.5 py-0.5 text-center w-24`}
+                  } px-2.5 py-1 text-center whitespace-nowrap`}
+                  style={{ width: isCompact4 ? '28%' : '23%' }}
                 >
                   {labels.colTime}
                 </th>
                 {design.showInvigilatorSignOnBack && !isCompact4 && (
-                  <th className="px-1.5 py-0.5 text-center w-24">{labels.colInvigilator}</th>
+                  <th className="px-2 py-1 text-center whitespace-nowrap" style={{ width: '16%' }}>
+                    {labels.colInvigilator}
+                  </th>
                 )}
               </tr>
             </thead>
@@ -966,21 +1072,21 @@ function SingleAdmitBackRoutineCard({
                 const dayLabel = docLang === 'en' ? row.dayEn : row.dayBn;
                 return (
                   <tr key={row.id} className="border-b border-slate-900 last:border-b-0">
-                    <td className="border-r border-slate-950 px-1 py-[2px] text-center font-mono font-bold">
-                      {formatAdmitDigits(idx + 1, docLang)}
+                    <td className="border-r border-slate-950 px-1.5 py-[2.5px] text-center font-mono font-bold whitespace-nowrap">
+                      {formatAdmitDigits(String(idx + 1).padStart(2, '0'), docLang)}
                     </td>
-                    <td className="border-r border-slate-950 px-1.5 py-[2px] text-center font-mono font-bold">
+                    <td className="border-r border-slate-950 px-1.5 py-[2.5px] text-center font-mono font-bold whitespace-nowrap">
                       {formatAdmitDigits(formatDisplayDateDmy(row.examDate), docLang)}
                     </td>
                     {design.showDayColumn && !isCompact4 && (
-                      <td className="border-r border-slate-950 px-1.5 py-[2px] text-center font-semibold">
+                      <td className="border-r border-slate-950 px-1.5 py-[2.5px] text-center font-semibold whitespace-nowrap">
                         {dayLabel || '—'}
                       </td>
                     )}
-                    <td className="border-r border-slate-950 px-1 py-[2px] text-center font-mono font-bold">
+                    <td className="border-r border-slate-950 px-1.5 py-[2.5px] text-center font-mono font-bold whitespace-nowrap">
                       {formatAdmitDigits(row.subjectCode, docLang)}
                     </td>
-                    <td className="border-r border-slate-950 px-1.5 py-[2px] font-bold">
+                    <td className="border-r border-slate-950 px-2 py-[2.5px] font-bold">
                       {docLang === 'en' ? row.subjectNameEn : row.subjectNameBn}
                       {row.isOptional && (
                         <span className="ml-1 px-1 rounded bg-slate-100 border border-slate-400 text-[6.8px] font-black">
@@ -991,12 +1097,12 @@ function SingleAdmitBackRoutineCard({
                     <td
                       className={`${
                         design.showInvigilatorSignOnBack && !isCompact4 ? 'border-r border-slate-950' : ''
-                      } px-1.5 py-[2px] text-center font-mono font-semibold`}
+                      } px-2.5 py-[2.5px] text-center font-mono font-bold whitespace-nowrap`}
                     >
                       {formatAdmitDigits(row.examTime, docLang)}
                     </td>
                     {design.showInvigilatorSignOnBack && !isCompact4 && (
-                      <td className="px-1.5 py-[2px]" />
+                      <td className="px-2 py-[2.5px]" />
                     )}
                   </tr>
                 );

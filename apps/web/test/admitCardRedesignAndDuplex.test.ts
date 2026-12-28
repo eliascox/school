@@ -7,6 +7,7 @@ import {
   mirrorCardsForDuplexBack,
   normalizeEnglishInstitutionText,
   resolveStudentAdmitSchedule,
+  resolveSubjectNames,
 } from '@/lib/admitCardStudioUtils';
 import type { Student } from '@/services/studentService';
 
@@ -157,5 +158,25 @@ describe('Admit Card Professional Redesign, Per-Student Routine Subjects & Duple
       'Top',
       'Bottom',
     ]);
+  });
+
+  it('resolves Bangladesh & Global Studies (150) properly instead of truncating to Bangla and heals stale cached labels', () => {
+    expect(resolveSubjectNames('বাংলাদেশ ও বিশ্বপরিচয়').en).toBe('Bangladesh & Global Studies');
+    expect(resolveSubjectNames('বাংলা ১ম পত্র').en).toBe('Bangla 1st Paper');
+
+    const healed = resolveStudentAdmitSchedule(
+      { gradeKey: '6th', groupBn: 'সাধারণ', religion: 'Muslim' },
+      [
+        {
+          id: 'bgs',
+          subjectCode: '150',
+          subjectNameBn: 'বাংলাদেশ ও বিশ্বপরিচয়',
+          subjectNameEn: 'Bangla', // stale cached value
+          examDate: '24/11/2026',
+          examTime: '10:00 AM - 01:00 PM',
+        },
+      ],
+    );
+    expect(healed[0].subjectNameEn).toBe('Bangladesh & Global Studies');
   });
 });
