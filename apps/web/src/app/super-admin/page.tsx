@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { teacherAuthService } from '@/services/teacherAuthService';
 import { getRoleHomeRoute, isSuperAdminRole } from '@/lib/routeAccess';
+import { OnlineLicenseGeneratorTab } from '@/components/super-admin/OnlineLicenseGeneratorTab';
 import { 
   centralAdminService, 
   ExtendedSchoolData 
@@ -41,7 +42,7 @@ export default function SuperAdminPage() {
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [schools, setSchools] = useState<ExtendedSchoolData[]>([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, active: 0, suspended: 0, rejected: 0, totalDevices: 0 });
-  const [selectedTab, setSelectedTab] = useState<'ALL' | SchoolStatus | 'RELEASES' | 'AUDITS'>('ALL');
+  const [selectedTab, setSelectedTab] = useState<'ALL' | SchoolStatus | 'KEYGEN' | 'RELEASES' | 'AUDITS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSchool, setSelectedSchool] = useState<ExtendedSchoolData | null>(null);
 
@@ -298,6 +299,15 @@ export default function SuperAdminPage() {
           </button>
 
           <button
+            onClick={() => setSelectedTab('KEYGEN')}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 ${
+              selectedTab === 'KEYGEN' ? 'bg-emerald-600 text-white shadow' : 'text-emerald-400 hover:text-white'
+            }`}
+          >
+            <KeyRound size={13} /> লাইসেন্স তৈরি (Online)
+          </button>
+
+          <button
             onClick={() => setSelectedTab('RELEASES')}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0 ${
               selectedTab === 'RELEASES' ? 'bg-violet-600 text-white shadow' : 'text-slate-400 hover:text-white'
@@ -308,7 +318,7 @@ export default function SuperAdminPage() {
         </div>
 
         {/* Search */}
-        {selectedTab !== 'RELEASES' && (
+        {selectedTab !== 'RELEASES' && selectedTab !== 'KEYGEN' && (
           <div className="relative w-full md:w-80">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" size={15} />
             <input
@@ -322,8 +332,10 @@ export default function SuperAdminPage() {
         )}
       </div>
 
-      {/* ─── 4. MAIN CONTENT AREA: SCHOOLS TABLE OR RELEASES ─── */}
-      {selectedTab !== 'RELEASES' ? (
+      {/* ─── 4. MAIN CONTENT AREA: SCHOOLS TABLE, KEYGEN OR RELEASES ─── */}
+      {selectedTab === 'KEYGEN' ? (
+        <OnlineLicenseGeneratorTab onNotify={showToast} />
+      ) : selectedTab !== 'RELEASES' ? (
         <div className="bg-slate-900/60 border border-slate-800 rounded-3xl overflow-hidden shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
