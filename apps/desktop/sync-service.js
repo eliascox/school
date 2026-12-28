@@ -3,8 +3,54 @@ const {
   updateSyncItemStatus,
   upsertCachedEntity,
 } = require('./sync-db');
-const axios = require('axios');
+const http = require('http');
+const https = require('https');
 const crypto = require('crypto');
+
+function postJson(urlStr, payload, headers = {}, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const target = new URL(urlStr);
+    const client = target.protocol === 'https:' ? https : http;
+    const body = JSON.stringify(payload);
+    const req = client.request(
+      {
+        hostname: target.hostname,
+        port: target.port || (target.protocol === 'https:' ? 443 : 80),
+        path: `${target.pathname}${target.search}`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+          ...headers,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let raw = '';
+        res.on('data', (c) => (raw += c));
+        res.on('end', () => {
+          try {
+            const data = raw ? JSON.parse(raw) : {};
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              resolve({ status: res.statusCode, data });
+            } else {
+              reject(new Error(`HTTP ${res.statusCode}`));
+            }
+          } catch (err) {
+            reject(err);
+          }
+        });
+      },
+    );
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error('Request timed out'));
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
 
 const API_BASE_URL = (process.env.API_URL || 'https://baraitalihs.vercel.app').replace(/\/+$/, '');
 const ENABLE_LEGACY_V1_SYNC = process.env.SCHOOLPRO_ENABLE_LEGACY_V1_SYNC === 'true';
@@ -30,13 +76,12 @@ async function pushPendingMutations(schoolId, deviceFingerprint, token) {
   const payload = { schoolId, deviceFingerprint, batchId, items: pendingItems };
 
   try {
-    const response = await axios.post(`${API_BASE_URL}/api/v1/sync/push`, payload, {
-      timeout: 15000,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    const response = await postJson(
+      `${API_BASE_URL}/api/v1/sync/push`,
+      payload,
+      token ? { Authorization: `Bearer ${token}` } : {},
+      15000,
+    );
 
     const { results } = response.data;
     for (const res of results) {
@@ -70,13 +115,12 @@ async function pullServerChanges(schoolId, deviceFingerprint, token, sinceTimest
       deviceFingerprint,
       sinceServerTimestampUtc: sinceTimestamp,
     };
-    const response = await axios.post(`${API_BASE_URL}/api/v1/sync/pull`, payload, {
-      timeout: 15000,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
+    const response = await postJson(
+      `${API_BASE_URL}/api/v1/sync/pull`,
+      payload,
+      token ? { Authorization: `Bearer ${token}` } : {},
+      15000,
+    );
     const { changes, serverTimeUtc } = response.data;
     if (changes && changes.length > 0) {
       for (const change of changes) {
