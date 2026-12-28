@@ -202,7 +202,31 @@ export default function RootLayout({
                   });
                 } else {
                   window.addEventListener('load', function() {
-                    navigator.serviceWorker.register('/sw.js');
+                    var reloading = false;
+                    navigator.serviceWorker.addEventListener('controllerchange', function() {
+                      if (reloading) return;
+                      reloading = true;
+                      window.location.reload();
+                    });
+                    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function(reg) {
+                      if (reg.waiting) {
+                        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                      }
+                      reg.addEventListener('updatefound', function() {
+                        var installing = reg.installing;
+                        if (!installing) return;
+                        installing.addEventListener('statechange', function() {
+                          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                            installing.postMessage({ type: 'SKIP_WAITING' });
+                          }
+                        });
+                      });
+                      document.addEventListener('visibilitychange', function() {
+                        if (document.visibilityState === 'visible') {
+                          reg.update().catch(function() {});
+                        }
+                      });
+                    }).catch(function() {});
                   });
                 }
               }

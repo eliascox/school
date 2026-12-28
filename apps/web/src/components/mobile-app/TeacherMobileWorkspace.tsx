@@ -274,22 +274,46 @@ export default function TeacherMobileWorkspace({
     return routineService.getDayFromDate(localDateKey()) || 'Sunday';
   }, []);
 
+  const myTeacherMatchIds = useMemo(() => {
+    const raw = [
+      ...teacherRBACService.resolveTeacherIdentifiers(teacherIdentifier),
+      teacherProfile?.id || '',
+      teacherProfile?.name || '',
+      teacherProfile?.phone || '',
+      session.teacherName || '',
+    ];
+    return Array.from(new Set(raw.map((s) => s.toLowerCase().trim()).filter(Boolean)));
+  }, [teacherIdentifier, teacherProfile, session.teacherName]);
+
+  const myAllWeeklyRoutines = useMemo(() => {
+    return routines.filter((r) => {
+      if (isAdmin) return true;
+      const rName = (r.teacherName || '').toLowerCase().trim();
+      const rId = (r.teacherId || '').toLowerCase().trim();
+      return myTeacherMatchIds.some(
+        (id) => (rId && rId === id) || (rName && (rName === id || rName.includes(id) || id.includes(rName)))
+      );
+    });
+  }, [routines, isAdmin, myTeacherMatchIds]);
+
   const myTodayRoutines = useMemo(() => {
-    const ids = teacherRBACService
-      .resolveTeacherIdentifiers(teacherIdentifier)
-      .map((s) => s.toLowerCase().trim());
-    return routines
+    return myAllWeeklyRoutines
       .filter((r) => r.day === todayRoutineDay)
-      .filter((r) => {
+      .sort((a, b) => a.periodNo - b.periodNo);
+  }, [myAllWeeklyRoutines, todayRoutineDay]);
+
+  const myTodayProxyRoutines = useMemo(() => {
+    return todaySubstitutions
+      .filter((sub) => {
         if (isAdmin) return true;
-        const rName = (r.teacherName || '').toLowerCase().trim();
-        const rId = (r.teacherId || '').toLowerCase().trim();
-        return ids.some(
-          (id) => (rId && rId === id) || (rName && (rName === id || rName.includes(id) || id.includes(rName)))
+        const pName = (sub.substituteTeacherName || '').toLowerCase().trim();
+        const pId = (sub.substituteTeacherId || '').toLowerCase().trim();
+        return myTeacherMatchIds.some(
+          (id) => (pId && pId === id) || (pName && (pName === id || pName.includes(id) || id.includes(pName)))
         );
       })
       .sort((a, b) => a.periodNo - b.periodNo);
-  }, [routines, todayRoutineDay, isAdmin, teacherIdentifier]);
+  }, [todaySubstitutions, isAdmin, myTeacherMatchIds]);
 
   const latestNotice = useMemo(() => {
     if (notices.length === 0) return null;
@@ -384,6 +408,8 @@ export default function TeacherMobileWorkspace({
           todayCallLogs={todayCallLogs}
           myLeaves={myLeaves}
           myTodayRoutines={myTodayRoutines}
+          myTodayProxyRoutines={myTodayProxyRoutines}
+          totalWeeklyPeriods={myAllWeeklyRoutines.length}
           latestNotice={latestNotice}
           markDirty={markDirty}
           onSelectAssignedSubject={handleSelectAssignedPair}

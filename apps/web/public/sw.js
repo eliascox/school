@@ -1,7 +1,7 @@
-// SchoolPro Service Worker v7 — Safe Next.js App Router & Installable BHS APP PWA
+// SchoolPro Service Worker v8 — Safe Next.js App Router & Auto-Updating BHS APP PWA
 // Never intercepts /_next/static, /_next/data, ?_rsc= flight requests, /api/*, or cross-origin traffic.
-const STATIC_CACHE = 'schoolpro-static-v7';
-const DYNAMIC_CACHE = 'schoolpro-dynamic-v7';
+const STATIC_CACHE = 'schoolpro-static-v8';
+const DYNAMIC_CACHE = 'schoolpro-dynamic-v8';
 
 const PRECACHE_URLS = [
   '/manifest.json',
@@ -122,6 +122,12 @@ self.addEventListener('fetch', (event) => {
             )
         )
     );
+  }
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
   }
 });
 

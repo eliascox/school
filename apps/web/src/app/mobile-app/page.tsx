@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
-  ArrowLeft,
   Award,
   Bell,
   BookOpen,
@@ -22,6 +20,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import MobileAppLoginView from '@/components/mobile-app/MobileAppLoginView';
+import AppAutoUpdateWatcher from '@/components/mobile-app/AppAutoUpdateWatcher';
 import GuardianMobilePortal, { GuardianAppTab } from '@/components/mobile-app/GuardianMobilePortal';
 import TeacherMobileWorkspace, { TeacherMobileTab } from '@/components/mobile-app/TeacherMobileWorkspace';
 import AdminMobileWorkspace from '@/components/mobile-app/AdminMobileWorkspace';
@@ -309,6 +308,16 @@ export default function PublicMobileAppPage() {
     <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#F4F7F6] sm:bg-[#EBF2EE] dark:bg-slate-950">
       {/* Full-bleed native app on phones; sleek Figma frame only on desktop preview */}
       <div className="w-full sm:max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
+        <AppAutoUpdateWatcher
+          onResumeSync={() => {
+            firebaseSyncService
+              .ensureWorkspaceHydratedFromCloud({ reason: 'mobile-app-resume' })
+              .then((res) => {
+                if (!res.skipped) loadLocalAppData();
+              })
+              .catch(() => {});
+          }}
+        />
         {!hydrated ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 bg-white dark:bg-slate-950">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center">
@@ -337,13 +346,18 @@ export default function PublicMobileAppPage() {
               )}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Link
-                    href="/"
-                    className="w-8 h-8 rounded-xl bg-white/12 hover:bg-white/22 border border-white/15 flex items-center justify-center transition shrink-0"
-                    title="হোমপেজে ফিরে যান"
-                  >
-                    <ArrowLeft className="w-4 h-4 text-[#F4B400]" />
-                  </Link>
+                  <div className="w-8 h-8 rounded-xl bg-white p-0.5 border border-[#F4B400]/60 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                    {schoolLogo ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={schoolLogo}
+                        alt={schoolName}
+                        className="w-full h-full object-contain rounded-lg"
+                      />
+                    ) : (
+                      <GraduationCap className="w-4 h-4 text-[#0B5D3B]" />
+                    )}
+                  </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <h1 className="text-sm font-black tracking-tight truncate">{schoolName}</h1>

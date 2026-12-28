@@ -26,7 +26,7 @@ import {
 import { StudentAttendanceRecord } from '@/services/attendanceService';
 import { LeaveApplication } from '@/services/leaveService';
 import { Notice } from '@/services/noticeService';
-import { RoutineSlot, ROUTINE_PERIODS } from '@/services/routineService';
+import { RoutineSlot, ROUTINE_PERIODS, SubstitutionRecord } from '@/services/routineService';
 import InitialsAvatar from '@/components/public/InitialsAvatar';
 import {
   AbsenteeCallRecord,
@@ -126,6 +126,8 @@ interface TeacherDashboardHomeProps {
   todayCallLogs: Record<string, AbsenteeCallRecord>;
   myLeaves: LeaveApplication[];
   myTodayRoutines: RoutineSlot[];
+  myTodayProxyRoutines?: SubstitutionRecord[];
+  totalWeeklyPeriods?: number;
   latestNotice: Notice | null;
   markDirty: boolean;
   onSelectAssignedSubject: (assignment: SubjectAssignment) => void;
@@ -154,6 +156,8 @@ export default function TeacherDashboardHome({
   todayCallLogs,
   myLeaves,
   myTodayRoutines,
+  myTodayProxyRoutines = [],
+  totalWeeklyPeriods = 0,
   latestNotice,
   markDirty,
   onSelectAssignedSubject,
@@ -662,25 +666,46 @@ export default function TeacherDashboardHome({
         )}
       </div>
 
-      {/* 6. TODAY'S CLASSES COMPACT STRIP */}
-      {myTodayRoutines.length > 0 && (
-        <div className="rounded-[24px] bg-white dark:bg-slate-900 p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
-          <div className="flex items-center justify-between">
+      {/* 6. FULL TODAY'S CLASS SCHEDULE & PROXY PERIODS CARD (always accessible) */}
+      <div className="rounded-[24px] bg-white dark:bg-slate-900 p-4 border border-slate-200/90 dark:border-slate-800 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
               <Clock className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
-              <span>আজকের ক্লাস রুটিন</span>
+              <span>আজকের ক্লাস সিডিউল</span>
+              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-black">
+                {toBnDigit(myTodayRoutines.length + myTodayProxyRoutines.length)} পিরিয়ড
+              </span>
             </h3>
-            <button
-              type="button"
-              onClick={() => onOpenMoreTab('routine')}
-              className="text-[10.5px] font-black text-[#0B5D3B] dark:text-emerald-400 cursor-pointer"
-            >
-              পূর্ণ রুটিন →
-            </button>
+            {totalWeeklyPeriods > 0 && (
+              <p className="text-[10px] font-semibold text-slate-500 mt-0.5">
+                সাপ্তাহিক মোট ক্লাস: {toBnDigit(totalWeeklyPeriods)} পিরিয়ড
+              </p>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={() => onOpenMoreTab('routine')}
+            className="px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-[10.5px] font-black text-[#0B5D3B] dark:text-emerald-300 cursor-pointer transition shrink-0"
+          >
+            সাপ্তাহিক সিডিউল →
+          </button>
+        </div>
+
+        {myTodayRoutines.length === 0 && myTodayProxyRoutines.length === 0 ? (
+          <div className="px-3 py-3 rounded-2xl bg-[#F4F7F6] dark:bg-slate-950 border border-dashed border-slate-200 dark:border-slate-800 text-center space-y-1">
+            <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+              আজ আপনার কোনো নির্ধারিত ক্লাস নেই
+            </p>
+            <p className="text-[10.5px] font-medium text-slate-500">
+              অন্য দিনের ক্লাস দেখতে উপরের &ldquo;সাপ্তাহিক সিডিউল&rdquo; বাটনে ট্যাপ করুন।
+            </p>
+          </div>
+        ) : (
           <div className="space-y-2">
-            {myTodayRoutines.slice(0, 2).map((slot) => {
+            {myTodayRoutines.map((slot) => {
               const periodMeta = ROUTINE_PERIODS.find((p) => p.periodNo === slot.periodNo);
+              const parsedClass = parseClassTeacherClassId(slot.classId);
               return (
                 <div
                   key={slot.id}
@@ -688,21 +713,48 @@ export default function TeacherDashboardHome({
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-black text-slate-900 dark:text-white truncate">
-                      {slot.subject}
+                      {toBnDigit(slot.periodNo)}ম পিরিয়ড • {slot.subject}
                     </p>
-                    <p className="text-[10px] font-semibold text-slate-500">
-                      {slot.classId} • কক্ষ: {slot.roomNo || 'মূল ভবন'}
+                    <p className="text-[10px] font-semibold text-slate-500 truncate">
+                      {gradeLabel(parsedClass.grade)}
+                      {parsedClass.branch ? ` (${branchLabel(parsedClass.branch)})` : ''}
+                      {slot.roomNo ? ` • কক্ষ: ${slot.roomNo}` : ''}
                     </p>
                   </div>
                   <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-mono font-black shrink-0">
-                    {periodMeta ? periodMeta.startTime : `পি-${toBnDigit(slot.periodNo)}`}
+                    {periodMeta ? `${periodMeta.startTime}-${periodMeta.endTime}` : `পি-${toBnDigit(slot.periodNo)}`}
+                  </span>
+                </div>
+              );
+            })}
+
+            {myTodayProxyRoutines.map((sub) => {
+              const periodMeta = ROUTINE_PERIODS.find((p) => p.periodNo === sub.periodNo);
+              const parsedClass = parseClassTeacherClassId(sub.classId);
+              return (
+                <div
+                  key={sub.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-amber-950 dark:text-amber-100 truncate">
+                      বদলি ক্লাস • {toBnDigit(sub.periodNo)}ম পিরিয়ড ({sub.subject})
+                    </p>
+                    <p className="text-[10px] font-semibold text-amber-800 dark:text-amber-300 truncate">
+                      {gradeLabel(parsedClass.grade)}
+                      {parsedClass.branch ? ` (${branchLabel(parsedClass.branch)})` : ''}
+                      {sub.absentTeacherName ? ` • মূল শিক্ষক: ${sub.absentTeacherName}` : ''}
+                    </p>
+                  </div>
+                  <span className="px-2 py-1 rounded-xl bg-amber-500 text-slate-950 text-[10px] font-mono font-black shrink-0">
+                    {periodMeta ? periodMeta.startTime : `পি-${toBnDigit(sub.periodNo)}`}
                   </span>
                 </div>
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 7. LATEST SCHOOL NOTICE CARD */}
       {latestNotice && (

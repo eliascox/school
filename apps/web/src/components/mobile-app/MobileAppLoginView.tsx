@@ -1,10 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import {
   AlertCircle,
-  ArrowLeft,
   ArrowRight,
   Award,
   BellRing,
@@ -399,15 +397,12 @@ export default function MobileAppLoginView({
         <div className="pointer-events-none absolute -top-16 -right-12 w-44 h-44 rounded-full border border-white/10 bg-white/[0.04]" />
         <div className="pointer-events-none absolute -bottom-16 -left-14 w-40 h-40 rounded-full border border-[#F4B400]/20 bg-[#F4B400]/[0.05]" />
 
-        {/* Top Mini Action Row */}
+        {/* Top Mini Action Row (Standalone App Header — zero landing-page redirect) */}
         <div className="relative z-10 flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white text-[11px] font-bold transition"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 text-[#F4B400]" />
-            <span>হোমপেজ</span>
-          </Link>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 backdrop-blur-md border border-white/20 text-white text-[10.5px] font-extrabold">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#F4B400]" />
+            <span>অফিশিয়াল স্কুল অ্যাপ</span>
+          </span>
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/20 border border-white/15 text-emerald-100 text-[10.5px] font-extrabold">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F4B400] animate-pulse" />
