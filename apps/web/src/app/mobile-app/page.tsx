@@ -43,6 +43,7 @@ const toBnDigit = (num: number | string) => {
 export default function PublicMobileAppPage() {
   const [hydrated, setHydrated] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const [schoolName, setSchoolName] = useState('বরইতলী উচ্চ বিদ্যালয়');
   const [schoolLogo, setSchoolLogo] = useState('');
   const [schoolEiin, setSchoolEiin] = useState('');
@@ -193,11 +194,22 @@ export default function PublicMobileAppPage() {
     const handleStorage = () => {
       if (active) loadLocalAppData();
     };
+    const handleOnline = () => {
+      if (active) setIsOnline(true);
+    };
+    const handleOffline = () => {
+      if (active) setIsOnline(false);
+    };
+    setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
     window.addEventListener('storage', handleStorage);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
 
     return () => {
       active = false;
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
       if (stopLiveSync) stopLiveSync();
       if (unsubCloudAuth) unsubCloudAuth();
     };
@@ -294,9 +306,9 @@ export default function PublicMobileAppPage() {
   const isTeacherWorkspaceActive = Boolean(isTeacherSession);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#EBF2EE] dark:bg-slate-950">
-      {/* Modern Figma Mobile App Frame */}
-      <div className="w-full max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
+    <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#F4F7F6] sm:bg-[#EBF2EE] dark:bg-slate-950">
+      {/* Full-bleed native app on phones; sleek Figma frame only on desktop preview */}
+      <div className="w-full sm:max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
         {!hydrated ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 bg-white dark:bg-slate-950">
             <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 flex items-center justify-center">
@@ -317,7 +329,12 @@ export default function PublicMobileAppPage() {
           /* AUTHENTICATED ROLE-BASED WORKSPACE */
           <>
             {/* Sleek Deep-Emerald Figma Top App Bar */}
-            <header className="bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white px-4 py-3 shadow-md shrink-0">
+            <header className="bg-gradient-to-r from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 shadow-md shrink-0">
+              {!isOnline && (
+                <div className="mb-2 px-2.5 py-1 rounded-xl bg-amber-400/20 border border-amber-300/40 text-amber-100 text-[10.5px] font-bold text-center">
+                  অফলাইন মোড — আপনার রোল কল ফোনে জমা হচ্ছে, নেট এলেই ক্লাউডে সিঙ্ক হবে।
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Link

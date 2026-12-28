@@ -37,6 +37,8 @@ import { buildApiUrl } from '@/lib/apiOrigin';
 import { toAsciiClean, verifyStudentPortalPasscode } from '@/lib/studentPortalUtils';
 import { normalizeStudentUid } from '@/lib/studentUidUtils';
 import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
+import PwaInstallBanner from '@/components/mobile-app/PwaInstallBanner';
+import { hasBengaliDigits } from '@/components/teacher/teacherUtils';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 
 type LoginRoleTab = 'teacher' | 'admin' | 'guardian';
@@ -568,6 +570,11 @@ export default function MobileAppLoginView({
                     {showTeacherPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
+                {hasBengaliDigits(teacherPassword) && (
+                  <p className="text-[10.5px] font-bold text-amber-700">
+                    ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — সাধারণত ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center justify-between text-xs pt-0.5">
@@ -921,6 +928,8 @@ export default function MobileAppLoginView({
             <ShieldCheck className="w-3.5 h-3.5 text-[#0B5D3B]" />
             <span>কঠোর ক্লাউড-ভেরিফায়েড ও রোল-ভিত্তিক (RBAC) বিদ্যালয় পোর্টাল</span>
           </p>
+
+          <PwaInstallBanner compact />
         </div>
       </div>
 

@@ -697,7 +697,9 @@ export default function AutoSaveAttendancePanel({
             <>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300 truncate">
-                অটো-সেভড ✓ {lastSavedTime ? `(${lastSavedTime})` : ''}
+                {typeof navigator !== 'undefined' && navigator.onLine === false
+                  ? `অফলাইনে জমা ✓ ${lastSavedTime ? `(${lastSavedTime})` : ''}`
+                  : `ক্লাউডে সংরক্ষিত ✓ ${lastSavedTime ? `(${lastSavedTime})` : ''}`}
               </span>
             </>
           ) : autoSaveState === 'error' ? (

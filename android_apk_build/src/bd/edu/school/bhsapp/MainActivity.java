@@ -38,20 +38,22 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * BHS APP v3.1.0 — Zero-404 Self-Contained Official Android Container
+ * BHS APP v3.4.0 — Live-First Hybrid Official Android Container
  *
- * Serves the compiled Next.js Pearl-Emerald mobile app directly from APK assets
- * (`assets/www/`) over the secure HTTPS origin `https://bhsedu-e0906.firebaseapp.com/mobile-app/`.
- * - Never depends on an external Vercel/web host (zero 404 DEPLOYMENT_NOT_FOUND).
- * - Full WebCrypto (`crypto.subtle` PBKDF2), `localStorage`, and live Firebase Cloud Sync.
+ * - Online: loads `https://baraitalihs.vercel.app/mobile-app/` directly (same-origin /api/*,
+ *   HttpOnly cookies, Supabase Auth, teacher/guardian login & instant future web updates).
+ * - Offline fallback: serves bundled `assets/www/mobile-app/index.html` cleanly and never
+ *   leaves users stuck on a blank 404 screen.
  * - Native 1-tap `tel:` phone dialer (`ACTION_DIAL`), SMS, Mailto, WhatsApp, and file upload.
  */
 public class MainActivity extends Activity {
 
-    // Bumped prefs namespace cleanly drops any legacy dead Vercel URL on upgraded devices
-    private static final String PREFS_NAME = "BhsAppPrefsV4";
+    private static final String PREFS_NAME = "BhsAppPrefsV5";
     private static final String KEY_SERVER_URL = "server_url";
+    private static final String LIVE_MODE = "live://baraitalihs";
     private static final String BUILTIN_MODE = "builtin://bhsapp";
+    private static final String LIVE_HOST = "baraitalihs.vercel.app";
+    private static final String DEFAULT_LIVE_URL = "https://" + LIVE_HOST + "/mobile-app/";
     private static final String BUILTIN_HOST = "bhsedu-e0906.firebaseapp.com";
     private static final String DEFAULT_BUILTIN_URL = "https://" + BUILTIN_HOST + "/mobile-app/";
     private static final String ASSETS_WWW_PREFIX = "www/";
@@ -88,17 +90,19 @@ public class MainActivity extends Activity {
     }
 
     private boolean isUsingBuiltinMode() {
-        String saved = prefs.getString(KEY_SERVER_URL, BUILTIN_MODE);
+        String saved = prefs.getString(KEY_SERVER_URL, LIVE_MODE);
+        if (saved == null || saved.trim().isEmpty()) {
+            return false;
+        }
+        return BUILTIN_MODE.equalsIgnoreCase(saved.trim());
+    }
+
+    private boolean isUsingLiveMode() {
+        String saved = prefs.getString(KEY_SERVER_URL, LIVE_MODE);
         if (saved == null || saved.trim().isEmpty()) {
             return true;
         }
-        String clean = saved.trim();
-        // Auto-heal any legacy dead host back to built-in official app
-        if (clean.contains("vercel.app")) {
-            prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
-            return true;
-        }
-        return BUILTIN_MODE.equalsIgnoreCase(clean);
+        return LIVE_MODE.equalsIgnoreCase(saved.trim());
     }
 
     private void setupWebView() {
@@ -116,6 +120,10 @@ public class MainActivity extends Activity {
         settings.setCacheMode(
             isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK
         );
+        String defaultUa = settings.getUserAgentString();
+        if (defaultUa != null && !defaultUa.contains("BHSApp/")) {
+            settings.setUserAgentString(defaultUa + " BHSApp/3.4.0");
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
@@ -169,8 +177,8 @@ public class MainActivity extends Activity {
                 }
 
                 String rawPath = uri.getPath();
-                if (rawPath != null && rawPath.startsWith("/__/")) {
-                    // Reserved Firebase auth/hosting helper paths
+                if (rawPath != null && (rawPath.startsWith("/__/") || rawPath.startsWith("/api/"))) {
+                    // Never return 404 for Firebase auth helper paths or live API requests
                     return super.shouldInterceptRequest(view, request);
                 }
 
@@ -229,7 +237,12 @@ public class MainActivity extends Activity {
                 if (request.isForMainFrame() && !isUsingBuiltinMode()) {
                     int code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? error.getErrorCode() : -1;
                     if (code != WebViewClient.ERROR_UNSUPPORTED_SCHEME) {
-                        showOfflineScreen();
+                        if (isUsingLiveMode() && !isNetworkAvailable()) {
+                            // Graceful automatic offline fallback to bundled assets/www/mobile-app/
+                            webView.loadUrl(DEFAULT_BUILTIN_URL);
+                        } else {
+                            showOfflineScreen();
+                        }
                     }
                 }
             }
@@ -390,9 +403,11 @@ public class MainActivity extends Activity {
         String targetUrl;
         if (isUsingBuiltinMode()) {
             targetUrl = DEFAULT_BUILTIN_URL;
+        } else if (isUsingLiveMode()) {
+            targetUrl = isNetworkAvailable() ? DEFAULT_LIVE_URL : DEFAULT_BUILTIN_URL;
         } else {
-            String saved = prefs.getString(KEY_SERVER_URL, BUILTIN_MODE);
-            targetUrl = (saved == null || saved.trim().isEmpty()) ? DEFAULT_BUILTIN_URL : saved.trim();
+            String saved = prefs.getString(KEY_SERVER_URL, LIVE_MODE);
+            targetUrl = (saved == null || saved.trim().isEmpty()) ? DEFAULT_LIVE_URL : saved.trim();
         }
         webView.getSettings().setCacheMode(
             isNetworkAvailable() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK
@@ -423,13 +438,15 @@ public class MainActivity extends Activity {
 
         new AlertDialog.Builder(this)
             .setTitle("BHS APP সংযোগ সেটিংস")
-            .setMessage("বিল্ট-ইন অফিশিয়াল অ্যাপ (প্রস্তাবিত) অথবা কাস্টম সার্ভার ঠিকানা দিন:")
+            .setMessage("লাইভ ক্লাউড অ্যাপ (প্রস্তাবিত), বিল্ট-ইন অফলাইন মোড, অথবা কাস্টম সার্ভার ঠিকানা দিন:")
             .setView(input)
             .setPositiveButton("সংরক্ষণ ও চালু করুন", new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
                     String val = input.getText().toString().trim();
-                    if (val.isEmpty() || BUILTIN_MODE.equalsIgnoreCase(val)) {
+                    if (val.isEmpty() || LIVE_MODE.equalsIgnoreCase(val)) {
+                        prefs.edit().putString(KEY_SERVER_URL, LIVE_MODE).apply();
+                    } else if (BUILTIN_MODE.equalsIgnoreCase(val)) {
                         prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
                     } else {
                         if (!val.startsWith("http://") && !val.startsWith("https://")) {
@@ -440,10 +457,10 @@ public class MainActivity extends Activity {
                     loadPortalUrl();
                 }
             })
-            .setNeutralButton("বিল্ট-ইন অফিশিয়াল অ্যাপ", new DialogInterface.OnClickListener() {
+            .setNeutralButton("লাইভ ক্লাউড অ্যাপ", new DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
-                    prefs.edit().putString(KEY_SERVER_URL, BUILTIN_MODE).apply();
+                    prefs.edit().putString(KEY_SERVER_URL, LIVE_MODE).apply();
                     loadPortalUrl();
                 }
             })

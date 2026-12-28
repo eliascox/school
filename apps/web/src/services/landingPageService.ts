@@ -332,9 +332,9 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
   apkDownloadUrl: '/downloads/bhs-app.apk',
   playStoreUrl: 'https://play.google.com/store',
   appStoreUrl: 'https://www.apple.com/app-store/',
-  version: '১.২.০ (v1.2.0)',
-  fileSize: '১৮.৪ মেগাবাইট (18.4 MB)',
-  releaseDate: 'অক্টোবর ২০২৬',
+  version: '৩.৪.০ (v3.4.0)',
+  fileSize: 'প্রায় ৪.৫ মেগাবাইট (4.5 MB)',
+  releaseDate: 'ডিসেম্বর ২০২৬',
   rating: '৪.৯',
   downloadCount: '১,২০০+',
   features: [

@@ -1,7 +1,8 @@
 {
+  "id": "/mobile-app/",
   "name": "BHS APP - বরইতলী উচ্চ বিদ্যালয়",
   "short_name": "BHS APP",
-  "description": "BHS APP — শিক্ষকদের দ্রুত নম্বর এন্ট্রি, শ্রেণি শিক্ষকের দৈনিক হাজিরা, অনুপস্থিত শিক্ষার্থী কল ও ছুটির আবেদনের আধুনিক মোবাইল অ্যাপ",
+  "description": "BHS APP — শিক্ষকদের দ্রুত নম্বর এন্ট্রি, শ্রেণি শিক্ষকের দৈনিক হাজিরা, অনুপস্থিত শিক্ষার্থী কল, ছুটির আবেদন ও অভিভাবক পোর্টাল",
   "start_url": "/mobile-app/",
   "scope": "/",
   "display": "standalone",
@@ -12,51 +13,45 @@
   "dir": "ltr",
   "icons": [
     {
-      "src": "/logo.png",
+      "src": "/icons/icon-192x192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/logo.png",
+      "src": "/icons/icon-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icons/icon-192x192.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-512x512.svg",
+      "src": "/icons/icon-maskable-512x512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],
   "shortcuts": [
     {
       "name": "শিক্ষক মোবাইল অ্যাপ",
-      "short_name": "শিক্ষক অ্যাপ",
-      "description": "নম্বর এন্ট্রি, হাজিরা, অনুপস্থিত কল ও ছুটির আবেদন",
+      "short_name": "রোল কল",
+      "description": "দ্রুত রোল কল, নম্বর এন্ট্রি, অনুপস্থিত কল ও ছুটির আবেদন",
       "url": "/mobile-app/",
-      "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
-      "name": "শিক্ষক পোর্টাল",
-      "short_name": "শিক্ষক",
-      "description": "হাজিরা ও নম্বর এন্ট্রি পোর্টাল",
-      "url": "/dashboard/teacher-portal/",
-      "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
+      "name": "অভিভাবক ও শিক্ষার্থী পোর্টাল",
+      "short_name": "অভিভাবক",
+      "description": "উপস্থিতি, ফলাফল, ফি ও নোটিশ দেখুন",
+      "url": "/student/",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "অনলাইন ফলাফল",
       "short_name": "ফলাফল",
       "description": "পরীক্ষার মার্কশিট ও গ্রেডশিট",
       "url": "/result/",
-      "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ],
   "categories": ["education", "productivity"]

@@ -8,6 +8,9 @@
 const PRIVATE_HOST_REGEX =
   /^(10\.|192\.168\.|169\.254\.|100\.64\.|172\.(1[6-9]|2\d|3[0-1])\.|0\.0\.0\.0|::1|fc00:|fd00:|fe80:)/i;
 
+/** Default live Vercel Next.js API backend used by static Firebase Hosting & built-in BHS APP APK origins. */
+export const DEFAULT_PRODUCTION_API_ORIGIN = 'https://baraitalihs.vercel.app';
+
 function isLoopbackHost(hostname: string): boolean {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   return h === 'localhost' || h === '127.0.0.1';
@@ -105,11 +108,12 @@ export function resolveApiBaseUrl(options: ApiOriginOptions = {}): string {
   }
 
   // Static Firebase Hosting (*.web.app / *.firebaseapp.com) cannot execute Next.js /api/* routes locally;
-  // route to the Admin-configured HTTPS Vercel backend origin.
+  // route to the Admin-configured HTTPS Vercel backend origin (or default live production backend).
   if (currentOrigin && isStaticFirebaseOrigin(currentOrigin)) {
     if (cleanSettings && isTrustedApiBackendUrl(cleanSettings)) {
       return new URL(cleanSettings).origin;
     }
+    return DEFAULT_PRODUCTION_API_ORIGIN;
   }
 
   // Same-origin relative path on Vercel, Docker, or localhost preview server

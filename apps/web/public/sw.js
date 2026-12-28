@@ -1,15 +1,14 @@
-// SchoolPro Service Worker v6 — Safe Next.js App Router & Vercel Deploy PWA
-// Never intercepts /_next/static, /_next/data, ?_rsc= flight requests, or cross-origin traffic
-// so new Vercel deploys never trigger ChunkLoadError or frozen sidebar navigation.
-const STATIC_CACHE = 'schoolpro-static-v6';
-const DYNAMIC_CACHE = 'schoolpro-dynamic-v6';
+// SchoolPro Service Worker v7 — Safe Next.js App Router & Installable BHS APP PWA
+// Never intercepts /_next/static, /_next/data, ?_rsc= flight requests, /api/*, or cross-origin traffic.
+const STATIC_CACHE = 'schoolpro-static-v7';
+const DYNAMIC_CACHE = 'schoolpro-dynamic-v7';
 
-// Lightweight static shell assets only (avoid flooding 17 HTML routes on install)
 const PRECACHE_URLS = [
   '/manifest.json',
   '/logo.png',
-  '/icons/icon-192x192.svg',
-  '/icons/icon-512x512.svg',
+  '/icons/icon-192x192.png',
+  '/icons/icon-512x512.png',
+  '/icons/icon-maskable-512x512.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -18,7 +17,7 @@ self.addEventListener('install', (event) => {
       .open(STATIC_CACHE)
       .then((cache) =>
         cache.addAll(PRECACHE_URLS).catch((err) => {
-          console.warn('[SW v6] Pre-cache partial skip:', err);
+          console.warn('[SW v7] Pre-cache partial skip:', err);
         })
       )
       .then(() => self.skipWaiting())
@@ -51,20 +50,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only handle same-origin requests (never interfere with Firestore, Google Fonts, CDNs, or extensions)
+  // Only handle same-origin requests
   if (url.origin !== self.location.origin) return;
 
-  // NEVER intercept Next.js hashed chunks, RSC flight payloads, or API endpoints
+  // NEVER intercept Next.js hashed chunks, RSC flight payloads, downloads, or API endpoints
   if (
     url.pathname.startsWith('/_next/') ||
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/downloads/') ||
     url.searchParams.has('_rsc') ||
     request.headers.get('RSC') === '1'
   ) {
     return;
   }
 
-  // Same-origin static media/icons/manifest → Stale-While-Revalidate with safe catch
+  // Same-origin static media/icons/manifest → Stale-While-Revalidate
   if (
     request.destination === 'image' ||
     request.destination === 'font' ||
@@ -87,7 +87,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Document navigation → Network First with offline cache fallback (never serve stale HTML when online)
+  // Document navigation → Network First with /mobile-app/ offline fallback
   if (request.destination === 'document' || request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -101,14 +101,24 @@ self.addEventListener('fetch', (event) => {
         .catch(() =>
           caches
             .match(request)
-            .then((cached) => cached || caches.match('/dashboard/') || caches.match('/'))
+            .then(
+              (cached) =>
+                cached ||
+                caches.match('/mobile-app/') ||
+                caches.match('/mobile-app') ||
+                caches.match('/dashboard/') ||
+                caches.match('/')
+            )
             .then(
               (fallback) =>
                 fallback ||
-                new Response('Offline - অনুগ্রহ করে ইন্টারনেট সংযোগ পরীক্ষা করুন।', {
-                  status: 503,
-                  headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-                })
+                new Response(
+                  'Offline - অনুগ্রহ করে ইন্টারনেট সংযোগ চালু করে পুনরায় চেষ্টা করুন।',
+                  {
+                    status: 503,
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                  }
+                )
             )
         )
     );
@@ -116,7 +126,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('sync', (event) => {
-  if (event.tag === 'sync-marks') {
+  if (event.tag === 'sync-marks' || event.tag === 'sync-attendance') {
     event.waitUntil(Promise.resolve());
   }
 });

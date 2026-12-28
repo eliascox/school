@@ -5,12 +5,28 @@ $BUILD_DIR = "$REPO_DIR\android_apk_build"
 $WEB_OUT_DIR = "$REPO_DIR\apps\web\out"
 $ASSETS_WWW_DIR = "$BUILD_DIR\assets\www"
 
-$SDK_DIR = "C:\Users\QC\AppData\Local\Android\Sdk"
-$BUILD_TOOLS = "$SDK_DIR\build-tools\36.0.0"
-$PLATFORM_JAR = "$SDK_DIR\platforms\android-34\android.jar"
-$JAVAC = "C:\src\jdk-17\jdk-17.0.20.1+1\bin\javac.exe"
-$KEYTOOL = "C:\src\jdk-17\jdk-17.0.20.1+1\bin\keytool.exe"
-$JAR = "C:\src\jdk-17\jdk-17.0.20.1+1\bin\jar.exe"
+$SDK_DIR = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { "C:\Users\QC\AppData\Local\Android\Sdk" }
+$buildToolsRoot = Join-Path $SDK_DIR "build-tools"
+$BUILD_TOOLS = if (Test-Path $buildToolsRoot) {
+    Get-ChildItem $buildToolsRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+} else {
+    "$SDK_DIR\build-tools\36.0.0"
+}
+$platformsRoot = Join-Path $SDK_DIR "platforms"
+$PLATFORM_JAR = if (Test-Path $platformsRoot) {
+    $plat = Get-ChildItem $platformsRoot -Directory | Sort-Object Name -Descending | Select-Object -First 1 -ExpandProperty FullName
+    if ($plat) { Join-Path $plat "android.jar" } else { "$SDK_DIR\platforms\android-34\android.jar" }
+} else {
+    "$SDK_DIR\platforms\android-34\android.jar"
+}
+$jdkBin = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin" } else { "C:\src\jdk-17\jdk-17.0.20.1+1\bin" }
+if (-not (Test-Path (Join-Path $jdkBin "javac.exe")) -and (Test-Path "C:\src\jdk-17")) {
+    $jdkDir = Get-ChildItem "C:\src\jdk-17" -Directory | Select-Object -First 1 -ExpandProperty FullName
+    if ($jdkDir) { $jdkBin = Join-Path $jdkDir "bin" }
+}
+$JAVAC = Join-Path $jdkBin "javac.exe"
+$KEYTOOL = Join-Path $jdkBin "keytool.exe"
+$JAR = Join-Path $jdkBin "jar.exe"
 
 Set-Location $BUILD_DIR
 
@@ -95,19 +111,34 @@ Write-Host "Asset integrity OK: POSIX paths verified (0 backslashes), assets/www
 
 $apkItem = Get-Item final-signed.apk
 $apkSizeMb = [Math]::Round($apkItem.Length / 1MB, 2)
-$manifestVersion = ([xml](Get-Content "$BUILD_DIR\AndroidManifest.xml")).manifest.versionName
-Write-Host "SUCCESS! Generated signed BHS APP APK v$manifestVersion`: $($apkItem.FullName), Size: $($apkItem.Length) bytes ($apkSizeMb MB)"
+$manifestXml = [xml](Get-Content "$BUILD_DIR\AndroidManifest.xml")
+$manifestVersion = $manifestXml.manifest.versionName
+$manifestVersionCode = [int]$manifestXml.manifest.versionCode
+$sha256 = (Get-FileHash final-signed.apk -Algorithm SHA256).Hash
+Write-Host "SUCCESS! Generated signed BHS APP APK v$manifestVersion ($manifestVersionCode): $($apkItem.FullName), Size: $($apkItem.Length) bytes ($apkSizeMb MB)"
 
-# Copy signed APK to web downloads (single clean bhs-app.apk in public & out)
+# Copy signed APK + metadata to web downloads (single clean bhs-app.apk in public & out)
+$metaJson = @{
+    version = $manifestVersion
+    versionCode = $manifestVersionCode
+    fileName = "bhs-app.apk"
+    sizeBytes = $apkItem.Length
+    sizeLabel = "$apkSizeMb MB"
+    sha256 = $sha256
+    updatedAt = (Get-Date).ToUniversalTime().ToString("o")
+} | ConvertTo-Json -Depth 3
+
 $webDownloads = "$REPO_DIR\apps\web\public\downloads"
 New-Item -ItemType Directory -Force $webDownloads | Out-Null
 Remove-Item -Force -ErrorAction SilentlyContinue "$webDownloads\school-app.apk", "$webDownloads\baraitoli-school.apk"
 Copy-Item final-signed.apk "$webDownloads\bhs-app.apk" -Force
+Set-Content -Path "$webDownloads\bhs-app-meta.json" -Value $metaJson -Encoding UTF8
 
 $outDownloads = "$WEB_OUT_DIR\downloads"
 if (Test-Path $WEB_OUT_DIR) {
     New-Item -ItemType Directory -Force $outDownloads | Out-Null
     Remove-Item -Force -ErrorAction SilentlyContinue "$outDownloads\school-app.apk", "$outDownloads\baraitoli-school.apk"
     Copy-Item final-signed.apk "$outDownloads\bhs-app.apk" -Force
+    Set-Content -Path "$outDownloads\bhs-app-meta.json" -Value $metaJson -Encoding UTF8
 }
-Write-Host "Copied zero-404 BHS APP APK v$manifestVersion to public/downloads/bhs-app.apk and out/downloads/bhs-app.apk"
+Write-Host "Copied zero-404 BHS APP APK v$manifestVersion and bhs-app-meta.json to public/downloads and out/downloads"
