@@ -13,7 +13,11 @@ import {
   Info,
   X,
 } from 'lucide-react';
-import { MobileAppConfig, DEFAULT_MOBILE_APP_CONFIG } from '@/services/landingPageService';
+import {
+  MobileAppConfig,
+  DEFAULT_MOBILE_APP_CONFIG,
+  normalizeMobileAppConfig,
+} from '@/services/landingPageService';
 import { SchoolSettings } from '@/services/settingsService';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import QRCodeLib from 'qrcode';
@@ -39,13 +43,9 @@ export default function PublicMobileAppSection({
   const [generatedQr, setGeneratedQr] = useState<string>('');
   const [qrMode, setQrMode] = useState<'webapp' | 'apk'>('webapp');
 
-  const cfg = appConfig || DEFAULT_MOBILE_APP_CONFIG;
+  const cfg = normalizeMobileAppConfig(appConfig);
   const schoolName = settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
-  const rawApkUrl = cfg.apkDownloadUrl || '/downloads/bhs-app.apk';
-  const apkUrl =
-    rawApkUrl === '/downloads/school-app.apk' || rawApkUrl === '/downloads/baraitoli-school.apk'
-      ? '/downloads/bhs-app.apk'
-      : rawApkUrl;
+  const apkUrl = cfg.apkDownloadUrl || '/downloads/bhs-app.apk';
   const cleanEyebrow = (cfg.eyebrow || 'অফিশিয়াল মোবাইল অ্যাপ')
     .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '')
     .trim();
@@ -108,7 +108,8 @@ export default function PublicMobileAppSection({
                   <span>{cleanEyebrow || 'অফিশিয়াল মোবাইল অ্যাপ'}</span>
                 </span>
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  {cfg.version || 'v1.2.0'} • {cfg.fileSize || '18.4 MB'}
+                  {cfg.version || DEFAULT_MOBILE_APP_CONFIG.version} •{' '}
+                  {cfg.fileSize || DEFAULT_MOBILE_APP_CONFIG.fileSize}
                 </span>
               </div>
 

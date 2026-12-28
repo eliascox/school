@@ -594,6 +594,49 @@ export const DEFAULT_ACADEMIC_CONFIG: AcademicConfig = {
   ]
 };
 
+const LEGACY_MOBILE_APP_VERSIONS = new Set([
+  '১.২.০ (v1.2.0)',
+  'v1.2.0',
+  '1.2.0',
+]);
+const LEGACY_MOBILE_APP_SIZES = new Set([
+  '১৮.৪ মেগাবাইট (18.4 MB)',
+  '18.4 MB',
+]);
+const LEGACY_MOBILE_APP_DATES = new Set([
+  'অক্টোবর ২০২৬',
+]);
+
+export function normalizeMobileAppConfig(
+  raw?: Partial<MobileAppConfig> | null
+): MobileAppConfig {
+  if (!raw) return { ...DEFAULT_MOBILE_APP_CONFIG };
+  const merged: MobileAppConfig = {
+    ...DEFAULT_MOBILE_APP_CONFIG,
+    ...raw,
+  };
+  if (
+    !merged.apkDownloadUrl ||
+    merged.apkDownloadUrl === '/downloads/school-app.apk' ||
+    merged.apkDownloadUrl === '/downloads/baraitoli-school.apk'
+  ) {
+    merged.apkDownloadUrl = DEFAULT_MOBILE_APP_CONFIG.apkDownloadUrl;
+  }
+  const cleanVer = String(merged.version || '').trim();
+  if (!cleanVer || LEGACY_MOBILE_APP_VERSIONS.has(cleanVer)) {
+    merged.version = DEFAULT_MOBILE_APP_CONFIG.version;
+  }
+  const cleanSize = String(merged.fileSize || '').trim();
+  if (!cleanSize || LEGACY_MOBILE_APP_SIZES.has(cleanSize)) {
+    merged.fileSize = DEFAULT_MOBILE_APP_CONFIG.fileSize;
+  }
+  const cleanDate = String(merged.releaseDate || '').trim();
+  if (!cleanDate || LEGACY_MOBILE_APP_DATES.has(cleanDate)) {
+    merged.releaseDate = DEFAULT_MOBILE_APP_CONFIG.releaseDate;
+  }
+  return merged;
+}
+
 export const DEFAULT_GALLERY_CONFIG: GalleryConfig = {
   enabled: true,
   eyebrow: 'ক্যাম্পাস লাইফ ও স্মৃতি',
@@ -1521,14 +1564,7 @@ class LandingPageService {
     if (!parsed.gallery) {
       parsed.gallery = DEFAULT_GALLERY_CONFIG;
     }
-    if (!parsed.mobileApp) {
-      parsed.mobileApp = DEFAULT_MOBILE_APP_CONFIG;
-    } else if (
-      parsed.mobileApp.apkDownloadUrl === '/downloads/school-app.apk' ||
-      parsed.mobileApp.apkDownloadUrl === '/downloads/baraitoli-school.apk'
-    ) {
-      parsed.mobileApp = { ...parsed.mobileApp, apkDownloadUrl: '/downloads/bhs-app.apk' };
-    }
+    parsed.mobileApp = normalizeMobileAppConfig(parsed.mobileApp);
     // Only initialize default slides if slides property is completely missing (not if user intentionally deleted them)
     if (!parsed.hero) {
       parsed.hero = { ...DEFAULT_LANDING_CONFIG.hero };
