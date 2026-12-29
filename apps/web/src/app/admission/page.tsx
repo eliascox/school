@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import {
   UserPlus,
@@ -72,38 +72,136 @@ const CLASS_DISPLAY_MAP: Record<string, { bn: string; en: string }> = {
   '10th': { bn: '১০ম শ্রেণি', en: 'Class 10' },
 };
 
+interface ProSelectOption {
+  value: string;
+  label: string;
+}
+
 function ProSelect({
   id,
   value,
+  options,
   onChange,
-  children,
   ariaLabel,
-  className = '',
+  placeholder,
+  compact = false,
 }: {
   id?: string;
   value: string;
-  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
-  children: React.ReactNode;
+  options: ProSelectOption[];
+  onChange: (nextValue: string) => void;
   ariaLabel?: string;
-  className?: string;
+  placeholder?: string;
+  compact?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (ev: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(ev.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleEsc = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [open]);
+
+  const selected = options.find((opt) => opt.value === value);
+  const displayLabel = selected?.label || placeholder || options[0]?.label || '';
+  const isPlaceholder = !selected || (!selected.value && Boolean(placeholder));
+
   return (
-    <div className="relative group">
-      <select
+    <div ref={containerRef} className="relative">
+      <button
         id={id}
+        type="button"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
         aria-label={ariaLabel}
-        value={value}
-        onChange={onChange}
-        className={`w-full h-10 pl-3 pr-9 appearance-none bg-white dark:bg-slate-950 border border-slate-300/90 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 rounded-lg text-[13px] font-medium text-slate-900 dark:text-white outline-none transition cursor-pointer ${className}`}
+        onClick={() => setOpen((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!open) {
+              setOpen(true);
+              return;
+            }
+            const idx = Math.max(0, options.findIndex((o) => o.value === value));
+            const nextIdx =
+              e.key === 'ArrowDown'
+                ? (idx + 1) % options.length
+                : (idx - 1 + options.length) % options.length;
+            if (options[nextIdx]) onChange(options[nextIdx].value);
+          }
+        }}
+        className={`w-full ${
+          compact ? 'h-8.5 text-xs' : 'h-10 text-[13px]'
+        } px-3 flex items-center justify-between gap-2 bg-white dark:bg-slate-950 border ${
+          open
+            ? 'border-[#0B5D3B] ring-2 ring-[#0B5D3B]/15'
+            : 'border-slate-300/90 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600'
+        } rounded-lg font-medium text-left outline-none transition cursor-pointer`}
       >
-        {children}
-      </select>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 group-hover:text-slate-600 group-focus-within:text-[#0B5D3B] dark:text-slate-500 dark:group-focus-within:text-emerald-400 transition-colors"
-      >
-        <ChevronDown className="w-4 h-4 stroke-[2.2]" />
-      </span>
+        <span
+          className={`truncate ${
+            isPlaceholder
+              ? 'text-slate-400 dark:text-slate-500'
+              : 'text-slate-900 dark:text-white'
+          }`}
+        >
+          {displayLabel}
+        </span>
+        <span
+          aria-hidden="true"
+          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 transition-all ${
+            open
+              ? 'bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-400 rotate-180'
+              : 'bg-slate-100/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400'
+          }`}
+        >
+          <ChevronDown className="w-3.5 h-3.5 stroke-[2.3]" />
+        </span>
+      </button>
+
+      {open && (
+        <ul
+          role="listbox"
+          className="absolute left-0 right-0 mt-1.5 z-50 max-h-56 overflow-auto rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg shadow-slate-900/10 py-1"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <li key={`${opt.value}-${opt.label}`} role="option" aria-selected={active}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-3 py-2 text-left text-[13px] flex items-center justify-between gap-2 transition cursor-pointer ${
+                    active
+                      ? 'bg-emerald-50/90 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 font-bold'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {active && <Check className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0 stroke-[2.5]" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -1126,23 +1224,21 @@ export default function PublicOnlineAdmissionPage() {
                         <ProSelect
                           id="adm-group"
                           value={group}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setGroup(
-                              e.target.value as
-                                | 'সাধারণ'
-                                | 'বিজ্ঞান'
-                                | 'মানবিক'
-                                | 'ব্যবসায় শিক্ষা'
+                              val as 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা'
                             )
                           }
-                        >
-                          <option value="সাধারণ">{isBn ? 'সাধারণ' : 'General'}</option>
-                          <option value="বিজ্ঞান">{isBn ? 'বিজ্ঞান (Science)' : 'Science'}</option>
-                          <option value="মানবিক">{isBn ? 'মানবিক (Humanities)' : 'Humanities'}</option>
-                          <option value="ব্যবসায় শিক্ষা">
-                            {isBn ? 'ব্যবসায় শিক্ষা (Business)' : 'Business Studies'}
-                          </option>
-                        </ProSelect>
+                          options={[
+                            { value: 'সাধারণ', label: isBn ? 'সাধারণ' : 'General' },
+                            { value: 'বিজ্ঞান', label: isBn ? 'বিজ্ঞান (Science)' : 'Science' },
+                            { value: 'মানবিক', label: isBn ? 'মানবিক (Humanities)' : 'Humanities' },
+                            {
+                              value: 'ব্যবসায় শিক্ষা',
+                              label: isBn ? 'ব্যবসায় শিক্ষা (Business)' : 'Business Studies',
+                            },
+                          ]}
+                        />
                       </div>
 
                       <div>
@@ -1152,14 +1248,12 @@ export default function PublicOnlineAdmissionPage() {
                         <ProSelect
                           id="adm-optional"
                           value={optionalSubject}
-                          onChange={(e) => setOptionalSubject(e.target.value)}
-                        >
-                          {optionalSubjectOptions.map((opt) => (
-                            <option key={opt.code || opt.name} value={opt.name}>
-                              {opt.name}
-                            </option>
-                          ))}
-                        </ProSelect>
+                          onChange={(val) => setOptionalSubject(val)}
+                          options={optionalSubjectOptions.map((opt) => ({
+                            value: opt.name,
+                            label: opt.name,
+                          }))}
+                        />
                       </div>
                     </div>
                   )}
@@ -1185,14 +1279,15 @@ export default function PublicOnlineAdmissionPage() {
                       <div className="w-48">
                         <ProSelect
                           value={stipendCategory}
-                          onChange={(e) => setStipendCategory(e.target.value)}
+                          onChange={(val) => setStipendCategory(val)}
                           ariaLabel={isBn ? 'উপবৃত্তি ক্যাটাগরি' : 'Stipend category'}
-                          className="!h-8.5 !text-xs"
-                        >
-                          <option value="সাধারণ উপবৃত্তি">সাধারণ উপবৃত্তি</option>
-                          <option value="মেধাভিত্তিক উপবৃত্তি">মেধাভিত্তিক উপবৃত্তি</option>
-                          <option value="বিশেষ সহায়তা">বিশেষ সহায়তা</option>
-                        </ProSelect>
+                          compact
+                          options={[
+                            { value: 'সাধারণ উপবৃত্তি', label: 'সাধারণ উপবৃত্তি' },
+                            { value: 'মেধাভিত্তিক উপবৃত্তি', label: 'মেধাভিত্তিক উপবৃত্তি' },
+                            { value: 'বিশেষ সহায়তা', label: 'বিশেষ সহায়তা' },
+                          ]}
+                        />
                       </div>
                     )}
                   </div>
@@ -1333,12 +1428,13 @@ export default function PublicOnlineAdmissionPage() {
                       <ProSelect
                         id="adm-gender"
                         value={gender}
-                        onChange={(e) => setGender(e.target.value as 'পুরুষ' | 'নারী' | 'অন্যান্য')}
-                      >
-                        <option value="পুরুষ">{isBn ? 'ছাত্র' : 'Male'}</option>
-                        <option value="নারী">{isBn ? 'ছাত্রী' : 'Female'}</option>
-                        <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
-                      </ProSelect>
+                        onChange={(val) => setGender(val as 'পুরুষ' | 'নারী' | 'অন্যান্য')}
+                        options={[
+                          { value: 'পুরুষ', label: isBn ? 'ছাত্র' : 'Male' },
+                          { value: 'নারী', label: isBn ? 'ছাত্রী' : 'Female' },
+                          { value: 'অন্যান্য', label: isBn ? 'অন্যান্য' : 'Other' },
+                        ]}
+                      />
                     </div>
 
                     <div className="sm:col-span-3">
@@ -1348,23 +1444,19 @@ export default function PublicOnlineAdmissionPage() {
                       <ProSelect
                         id="adm-religion"
                         value={religion}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setReligion(
-                            e.target.value as
-                              | 'ইসলাম'
-                              | 'হিন্দু'
-                              | 'খ্রিস্টান'
-                              | 'বৌদ্ধ'
-                              | 'অন্যান্য'
+                            val as 'ইসলাম' | 'হিন্দু' | 'খ্রিস্টান' | 'বৌদ্ধ' | 'অন্যান্য'
                           )
                         }
-                      >
-                        <option value="ইসলাম">{isBn ? 'ইসলাম' : 'Islam'}</option>
-                        <option value="হিন্দু">{isBn ? 'হিন্দু' : 'Hinduism'}</option>
-                        <option value="বৌদ্ধ">{isBn ? 'বৌদ্ধ' : 'Buddhism'}</option>
-                        <option value="খ্রিস্টান">{isBn ? 'খ্রিস্টান' : 'Christianity'}</option>
-                        <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
-                      </ProSelect>
+                        options={[
+                          { value: 'ইসলাম', label: isBn ? 'ইসলাম' : 'Islam' },
+                          { value: 'হিন্দু', label: isBn ? 'হিন্দু' : 'Hinduism' },
+                          { value: 'বৌদ্ধ', label: isBn ? 'বৌদ্ধ' : 'Buddhism' },
+                          { value: 'খ্রিস্টান', label: isBn ? 'খ্রিস্টান' : 'Christianity' },
+                          { value: 'অন্যান্য', label: isBn ? 'অন্যান্য' : 'Other' },
+                        ]}
+                      />
                     </div>
 
                     <div className="sm:col-span-2">
@@ -1374,15 +1466,16 @@ export default function PublicOnlineAdmissionPage() {
                       <ProSelect
                         id="adm-blood"
                         value={bloodGroup}
-                        onChange={(e) => setBloodGroup(e.target.value)}
-                      >
-                        <option value="">{isBn ? 'বাছুন' : 'Select'}</option>
-                        {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
-                          <option key={bg} value={bg}>
-                            {bg}
-                          </option>
-                        ))}
-                      </ProSelect>
+                        onChange={(val) => setBloodGroup(val)}
+                        placeholder={isBn ? 'বাছুন' : 'Select'}
+                        options={[
+                          { value: '', label: isBn ? 'বাছুন' : 'Select' },
+                          ...['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => ({
+                            value: bg,
+                            label: bg,
+                          })),
+                        ]}
+                      />
                     </div>
 
                     <div className="col-span-2 sm:col-span-4">

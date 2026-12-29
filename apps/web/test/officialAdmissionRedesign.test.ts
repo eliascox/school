@@ -136,7 +136,7 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(publicSrc).toContain('max-w-6xl');
     expect(publicSrc).toContain('lg:grid-cols-12');
     expect(publicSrc).toContain('ProSelect');
-    expect(publicSrc).toContain('appearance-none');
+    expect(publicSrc).toContain('role="combobox"');
     expect(publicSrc).toContain('ChevronDown');
     expect(publicSrc).not.toContain('নতুন ভর্তি');
     expect(publicSrc).not.toContain('পছন্দসই শাখা');
