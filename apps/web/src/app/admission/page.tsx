@@ -16,6 +16,11 @@ import {
   Search,
   ClipboardCheck,
   FileText,
+  ChevronDown,
+  Phone,
+  ShieldCheck,
+  Check,
+  User,
 } from 'lucide-react';
 import QRCode from 'qrcode';
 import { showToast } from '@/components/ui/ToastProvider';
@@ -47,16 +52,16 @@ import {
   computeAdmissionStepCompletion,
   OnlineApplicationRecord,
 } from '@/lib/admissionUtils';
-import { toBanglaDigits } from '@/lib/resultPortalUtils';
+import { normalizeRollDigits, toBanglaDigits } from '@/lib/resultPortalUtils';
 import { findSubmittedAdmissionApplications } from '@/lib/publicLandingUtils';
 import { PublicPortalHeader, PublicPortalFooter } from '@/components/public/PublicPortalShell';
 
-const CLASS_OPTIONS: Array<{ value: string; bn: string; en: string }> = [
-  { value: '6th', bn: '৬ষ্ঠ শ্রেণি', en: 'Class 6' },
-  { value: '7th', bn: '৭ম শ্রেণি', en: 'Class 7' },
-  { value: '8th', bn: '৮ম শ্রেণি', en: 'Class 8' },
-  { value: '9th', bn: '৯ম শ্রেণি', en: 'Class 9' },
-  { value: '10th', bn: '১০ম শ্রেণি', en: 'Class 10' },
+const CLASS_OPTIONS: Array<{ value: string; bn: string; shortBn: string; en: string }> = [
+  { value: '6th', bn: '৬ষ্ঠ শ্রেণি', shortBn: '৬ষ্ঠ', en: 'Class 6' },
+  { value: '7th', bn: '৭ম শ্রেণি', shortBn: '৭ম', en: 'Class 7' },
+  { value: '8th', bn: '৮ম শ্রেণি', shortBn: '৮ম', en: 'Class 8' },
+  { value: '9th', bn: '৯ম শ্রেণি', shortBn: '৯ম', en: 'Class 9' },
+  { value: '10th', bn: '১০ম শ্রেণি', shortBn: '১০ম', en: 'Class 10' },
 ];
 
 const CLASS_DISPLAY_MAP: Record<string, { bn: string; en: string }> = {
@@ -66,6 +71,42 @@ const CLASS_DISPLAY_MAP: Record<string, { bn: string; en: string }> = {
   '9th': { bn: '৯ম শ্রেণি', en: 'Class 9' },
   '10th': { bn: '১০ম শ্রেণি', en: 'Class 10' },
 };
+
+function ProSelect({
+  id,
+  value,
+  onChange,
+  children,
+  ariaLabel,
+  className = '',
+}: {
+  id?: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  children: React.ReactNode;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div className="relative group">
+      <select
+        id={id}
+        aria-label={ariaLabel}
+        value={value}
+        onChange={onChange}
+        className={`w-full h-10 pl-3 pr-9 appearance-none bg-white dark:bg-slate-950 border border-slate-300/90 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 rounded-lg text-[13px] font-medium text-slate-900 dark:text-white outline-none transition cursor-pointer ${className}`}
+      >
+        {children}
+      </select>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400 group-hover:text-slate-600 group-focus-within:text-[#0B5D3B] dark:text-slate-500 dark:group-focus-within:text-emerald-400 transition-colors"
+      >
+        <ChevronDown className="w-4 h-4 stroke-[2.2]" />
+      </span>
+    </div>
+  );
+}
 
 function SectionTitle({
   step,
@@ -621,14 +662,17 @@ export default function PublicOnlineAdmissionPage() {
   const schoolAddress = isBn
     ? schoolSettings?.address?.trim() || 'বরইতলী, চকরিয়া, কক্সবাজার'
     : getEnglishAddress(schoolSettings, "Baraitali, Chakaria, Cox's Bazar");
+  const schoolPhone = schoolSettings?.phone?.trim() || '01309-106184';
   const birthRegDigitCount = normalizeNumericField(birthRegNo).length;
+  const selectedClassLabel =
+    CLASS_DISPLAY_MAP[selectedClass]?.[isBn ? 'bn' : 'en'] || selectedClass;
+  const progressPercent = Math.round((stepStatus.completedCount / 4) * 100);
 
-  // Compact, uniform, refined form controls (38px height, crisp 8px radius, balanced proportions)
+  // Uniform 40px refined controls matching ProSelect height & radius
   const inputClass =
-    'w-full h-9.5 px-3 bg-white dark:bg-slate-950 border border-slate-300/90 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 rounded-lg text-[13px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition';
-  const selectClass = `${inputClass} cursor-pointer`;
+    'w-full h-10 px-3 bg-white dark:bg-slate-950 border border-slate-300/90 dark:border-slate-700 hover:border-slate-400 dark:hover:border-slate-600 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 rounded-lg text-[13px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition';
   const labelClass =
-    'block text-[12px] font-bold text-slate-700 dark:text-slate-300 mb-1';
+    'block text-[12px] font-bold text-slate-700 dark:text-slate-300 mb-1.5';
 
   // ── IF ONLINE ADMISSION IS SUSPENDED ──
   if (schoolSettings && schoolSettings.onlineAdmissionEnabled === false) {
@@ -691,34 +735,38 @@ export default function PublicOnlineAdmissionPage() {
         maxWidthClass="max-w-6xl"
       />
 
-      {/* ── CLEAN COMPACT PAGE HEADER ── */}
+      {/* ── FULL SITE-WIDTH PAGE HEADER (Aligned pixel-for-pixel with Navbar max-w-6xl) ── */}
       {!showBlankFormModal && (
         <section className="bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 print:hidden">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400">
+              <div className="flex items-center gap-2 text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
+                <span className="w-2 h-2 rounded-full bg-[#0B5D3B] dark:bg-emerald-400" />
                 <span>
                   {isBn
-                    ? `শিক্ষাবর্ষ ${defaultSessionYear}`
-                    : `Session ${normalizeNumericField(defaultSessionYear)}`}
+                    ? `ভর্তি শিক্ষাবর্ষ ${defaultSessionYear}`
+                    : `Admission Session ${normalizeNumericField(defaultSessionYear)}`}
                 </span>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
                 <span className="truncate text-slate-500 dark:text-slate-400">{schoolName}</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white mt-0.5">
+              <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white mt-0.5">
                 {isBn ? 'অনলাইন ভর্তি আবেদন' : 'Online Student Admission'}
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                {schoolAddress}
+                {schoolAddress} —{' '}
+                {isBn
+                  ? 'সঠিক তথ্য পূরণ করে অনলাইনে আবেদন জমা দিন ও তাৎক্ষণিক A4 কপি সংগ্রহ করুন।'
+                  : 'Complete your admission application and download your official A4 form.'}
               </p>
             </div>
 
             {!isSubmitted && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                 <div
                   role="tablist"
                   aria-label={isBn ? 'ভর্তি পোর্টাল ট্যাব' : 'Admission portal tabs'}
-                  className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700"
+                  className="inline-flex items-center p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700"
                 >
                   <button
                     id="admission-tab-apply"
@@ -728,14 +776,14 @@ export default function PublicOnlineAdmissionPage() {
                     aria-controls="admission-panel-apply"
                     tabIndex={portalTab === 'apply' ? 0 : -1}
                     onClick={() => setPortalTab('apply')}
-                    className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
                       portalTab === 'apply'
                         ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                     }`}
                   >
                     <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isBn ? 'আবেদন' : 'Apply'}</span>
+                    <span>{isBn ? 'আবেদন ফরম' : 'Apply'}</span>
                   </button>
                   <button
                     id="admission-tab-track"
@@ -745,21 +793,21 @@ export default function PublicOnlineAdmissionPage() {
                     aria-controls="admission-panel-track"
                     tabIndex={portalTab === 'track' ? 0 : -1}
                     onClick={() => setPortalTab('track')}
-                    className={`min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1 rounded-md text-xs font-bold transition cursor-pointer ${
                       portalTab === 'track'
                         ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs'
                         : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
                     }`}
                   >
                     <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isBn ? 'আবেদন যাচাই' : 'Track'}</span>
+                    <span>{isBn ? 'আবেদন যাচাই' : 'Verify / Track'}</span>
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setShowBlankFormModal(true)}
-                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-emerald-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 transition cursor-pointer"
+                  className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 hover:bg-emerald-50/70 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 shadow-2xs transition cursor-pointer"
                 >
                   <FileText className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
                   <span>{isBn ? 'ফাঁকা A4 ফরম' : 'Blank A4 Form'}</span>
@@ -770,12 +818,11 @@ export default function PublicOnlineAdmissionPage() {
         </section>
       )}
 
+      {/* ── FULL SITE-WIDTH WORKSPACE (max-w-6xl, 12-Col Responsive Grid) ── */}
       <main
         id="main-content"
         tabIndex={-1}
-        className={`flex-1 w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 print:p-0 print:m-0 print:max-w-none print:w-full ${
-          showBlankFormModal || isSubmitted ? 'max-w-4xl' : 'max-w-3xl'
-        }`}
+        className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 print:p-0 print:m-0 print:max-w-none print:w-full"
       >
         {showBlankFormModal ? (
           <OfficialAdmissionForm
@@ -793,20 +840,20 @@ export default function PublicOnlineAdmissionPage() {
             role="tabpanel"
             id="admission-panel-track"
             aria-labelledby="admission-tab-track"
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs p-5 sm:p-6 space-y-4 print:hidden"
+            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-2xs p-6 sm:p-8 space-y-5 print:hidden"
           >
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                 {isBn ? 'জমাকৃত আবেদন যাচাই ও A4 ফরম ডাউনলোড' : 'Verify Application & Print A4 Form'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 {isBn
-                  ? 'আবেদন আইডি (APP-2026-...) অথবা অভিভাবকের মোবাইল নম্বর দিয়ে অনুসন্ধান করুন।'
+                  ? 'আবেদন আইডি (APP-2026-...) অথবা অভিভাবকের মোবাইল নম্বর লিখে অনুসন্ধান করুন।'
                   : 'Search using your Application ID or guardian mobile number.'}
               </p>
             </div>
 
-            <form onSubmit={handleTrackSearch} className="flex flex-col sm:flex-row gap-2.5">
+            <form onSubmit={handleTrackSearch} className="flex flex-col sm:flex-row gap-3 max-w-2xl">
               <div className="relative flex-1">
                 <label htmlFor="admission-track-query" className="sr-only">
                   {isBn ? 'আবেদন আইডি বা মোবাইল নম্বর' : 'Application ID or Mobile Number'}
@@ -828,15 +875,15 @@ export default function PublicOnlineAdmissionPage() {
               </div>
               <button
                 type="submit"
-                className="h-9.5 px-5 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
+                className="h-10 px-6 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0"
               >
                 <Search className="w-3.5 h-3.5" />
-                <span>{isBn ? 'খুঁজুন' : 'Search'}</span>
+                <span>{isBn ? 'আবেদন খুঁজুন' : 'Search'}</span>
               </button>
             </form>
 
             {hasTracked && trackedResults.length === 0 && (
-              <div className="p-4 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-center space-y-1">
+              <div className="p-4 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-center space-y-1 max-w-2xl">
                 <AlertCircle className="w-5 h-5 text-amber-600 mx-auto" />
                 <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
                   {isBn ? 'কোনো আবেদন খুঁজে পাওয়া যায়নি' : 'No application found'}
@@ -845,14 +892,14 @@ export default function PublicOnlineAdmissionPage() {
             )}
 
             {trackedResults.length > 0 && (
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden max-w-3xl">
                 {trackedResults.map((rec, idx) => {
                   const clsObj = CLASS_DISPLAY_MAP[rec.grade || ''];
                   const clsLabel = clsObj ? (isBn ? clsObj.bn : clsObj.en) : rec.grade;
                   return (
                     <div
                       key={rec.appId || rec.id || idx}
-                      className="p-3.5 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-4 bg-slate-50/60 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -875,7 +922,7 @@ export default function PublicOnlineAdmissionPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenTrackedSlip(rec)}
-                        className="h-9 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold transition cursor-pointer shrink-0"
+                        className="h-9 inline-flex items-center justify-center gap-1.5 px-4 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold transition cursor-pointer shrink-0"
                       >
                         <Printer className="w-3.5 h-3.5" />
                         <span>{isBn ? 'A4 ফরম প্রিন্ট' : 'Print A4 Form'}</span>
@@ -918,7 +965,7 @@ export default function PublicOnlineAdmissionPage() {
                   <button
                     type="button"
                     onClick={handlePrintSlip}
-                    className="h-9.5 px-4 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+                    className="h-10 px-4 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <Printer size={14} />
                     <span>{isBn ? 'A4 ফরম প্রিন্ট / PDF' : 'Print / Save PDF'}</span>
@@ -926,7 +973,7 @@ export default function PublicOnlineAdmissionPage() {
                   <button
                     type="button"
                     onClick={handleResetForm}
-                    className="h-9.5 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+                    className="h-10 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
                   >
                     <UserPlus size={14} />
                     <span>{isBn ? 'নতুন আবেদন' : 'New Application'}</span>
@@ -975,678 +1022,811 @@ export default function PublicOnlineAdmissionPage() {
           </div>
         ) : (
           /* ═══════════════════════════════════════════════════════════ */
-          /* 📝 COMPACT, BALANCED, WELL-ORGANIZED ONLINE ADMISSION FORM  */
+          /* 📝 FULL-WIDTH 12-COL LAYOUT: 8-COL FORM + 4-COL STICKY RAIL */
           /* ═══════════════════════════════════════════════════════════ */
-          <form
+          <div
             id="admission-panel-apply"
             role="tabpanel"
             aria-labelledby="admission-tab-apply"
-            onSubmit={handleSubmitApplication}
-            className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden print:hidden"
+            className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print:hidden"
           >
-            {/* Subtle Compact Top Legend Bar */}
-            <div className="px-5 sm:px-6 py-2.5 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold">
-              <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-                {[
-                  { id: 'admission-step-1', num: isBn ? '১' : '1', label: isBn ? 'শ্রেণি' : 'Class', done: stepStatus.step1Academic },
-                  { id: 'admission-step-2', num: isBn ? '২' : '2', label: isBn ? 'শিক্ষার্থী' : 'Student', done: stepStatus.step2Personal },
-                  { id: 'admission-step-3', num: isBn ? '৩' : '3', label: isBn ? 'পিতা-মাতা' : 'Parents', done: stepStatus.step3Parents },
-                  { id: 'admission-step-4', num: isBn ? '৪' : '4', label: isBn ? 'ঠিকানা' : 'Address', done: stepStatus.step4Address },
-                ].map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() =>
-                      document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                    }
-                    className={`inline-flex items-center gap-1 transition cursor-pointer ${
-                      s.done
-                        ? 'text-[#0B5D3B] dark:text-emerald-400'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
-                    }`}
-                  >
-                    {s.done ? (
-                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                    ) : (
-                      <span>{s.num}.</span>
-                    )}
-                    <span>{s.label}</span>
-                  </button>
-                ))}
-              </div>
-              <span className="font-semibold text-slate-500 dark:text-slate-400">
-                <span className="text-rose-500 font-bold">*</span>{' '}
-                {isBn ? 'আবশ্যক ঘর' : 'Required'}
-              </span>
-            </div>
-
-            {errorNotice && (
-              <div
-                role="alert"
-                aria-live="assertive"
-                className="mx-5 sm:mx-6 mt-4 p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 rounded-lg text-xs font-bold flex items-start gap-2"
-              >
-                <AlertCircle size={16} aria-hidden="true" className="text-rose-600 shrink-0 mt-0.5" />
-                <span>{errorNotice}</span>
-              </div>
-            )}
-
-            <div className="p-5 sm:p-6 space-y-6">
-              {/* ── SECTION 1: CLASS SELECTION (Clean, No New/Old, No Section) ── */}
-              <section id="admission-step-1" className="scroll-mt-24 space-y-3.5">
-                <SectionTitle
-                  step={isBn ? '১' : '1'}
-                  title={isBn ? 'ভর্তিচ্ছু শ্রেণি নির্বাচন' : 'Class Selection'}
-                  done={stepStatus.step1Academic}
-                />
-
-                <div>
-                  <span className={labelClass}>
-                    {isBn ? 'কোন শ্রেণিতে ভর্তি হতে ইচ্ছুক?' : 'Select Class'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </span>
-                  <div className="grid grid-cols-5 gap-2">
-                    {CLASS_OPTIONS.map((cls) => {
-                      const active = selectedClass === cls.value;
-                      return (
-                        <button
-                          key={cls.value}
-                          type="button"
-                          onClick={() => handleSelectClass(cls.value)}
-                          className={`h-9.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                            active
-                              ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
-                              : 'bg-slate-50/70 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:border-[#0B5D3B]/60'
-                          }`}
-                        >
-                          {isBn ? cls.bn.replace(' শ্রেণি', '') : cls.en.replace('Class ', '')}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {isHigherClass && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-group" className={labelClass}>
-                        {isBn ? 'বিভাগ / গ্রুপ (৯ম–১০ম)' : 'Group (Class 9–10)'}
-                      </label>
-                      <select
-                        id="adm-group"
-                        value={group}
-                        onChange={(e) =>
-                          setGroup(
-                            e.target.value as
-                              | 'সাধারণ'
-                              | 'বিজ্ঞান'
-                              | 'মানবিক'
-                              | 'ব্যবসায় শিক্ষা'
-                          )
-                        }
-                        className={selectClass}
-                      >
-                        <option value="সাধারণ">{isBn ? 'সাধারণ' : 'General'}</option>
-                        <option value="বিজ্ঞান">{isBn ? 'বিজ্ঞান (Science)' : 'Science'}</option>
-                        <option value="মানবিক">{isBn ? 'মানবিক (Humanities)' : 'Humanities'}</option>
-                        <option value="ব্যবসায় শিক্ষা">
-                          {isBn ? 'ব্যবসায় শিক্ষা (Business)' : 'Business Studies'}
-                        </option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label htmlFor="adm-optional" className={labelClass}>
-                        {isBn ? '৪র্থ / ঐচ্ছিক বিষয়' : 'Optional Subject'}
-                      </label>
-                      <select
-                        id="adm-optional"
-                        value={optionalSubject}
-                        onChange={(e) => setOptionalSubject(e.target.value)}
-                        className={selectClass}
-                      >
-                        {optionalSubjectOptions.map((opt) => (
-                          <option key={opt.code || opt.name} value={opt.name}>
-                            {opt.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
-                  <label
-                    htmlFor="admissionIsStipend"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none"
-                  >
-                    <input
-                      type="checkbox"
-                      id="admissionIsStipend"
-                      checked={isStipend}
-                      onChange={(e) => setIsStipend(e.target.checked)}
-                      className="w-3.5 h-3.5 accent-[#0B5D3B] rounded cursor-pointer"
-                    />
-                    <span>
-                      {isBn ? 'শিক্ষার্থী উপবৃত্তি সুবিধাভোগী' : 'Stipend beneficiary'}
-                    </span>
-                  </label>
-
-                  {isStipend && (
-                    <select
-                      value={stipendCategory}
-                      onChange={(e) => setStipendCategory(e.target.value)}
-                      aria-label={isBn ? 'উপবৃত্তি ক্যাটাগরি' : 'Stipend category'}
-                      className="h-8 px-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 outline-none"
+            {/* ── LEFT 8 COLUMNS: CLEAN STRUCTURED FORM SHEET ── */}
+            <form
+              onSubmit={handleSubmitApplication}
+              className="lg:col-span-8 bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden"
+            >
+              {/* Subtle Compact Top Step Strip */}
+              <div className="px-5 sm:px-6 py-3 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  {[
+                    { id: 'admission-step-1', num: isBn ? '১' : '1', label: isBn ? 'শ্রেণি' : 'Class', done: stepStatus.step1Academic },
+                    { id: 'admission-step-2', num: isBn ? '২' : '2', label: isBn ? 'শিক্ষার্থী' : 'Student', done: stepStatus.step2Personal },
+                    { id: 'admission-step-3', num: isBn ? '৩' : '3', label: isBn ? 'পিতা-মাতা' : 'Parents', done: stepStatus.step3Parents },
+                    { id: 'admission-step-4', num: isBn ? '৪' : '4', label: isBn ? 'ঠিকানা' : 'Address', done: stepStatus.step4Address },
+                  ].map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() =>
+                        document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }
+                      className={`inline-flex items-center gap-1 transition cursor-pointer ${
+                        s.done
+                          ? 'text-[#0B5D3B] dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                      }`}
                     >
-                      <option value="সাধারণ উপবৃত্তি">সাধারণ উপবৃত্তি</option>
-                      <option value="মেধাভিত্তিক উপবৃত্তি">মেধাভিত্তিক উপবৃত্তি</option>
-                      <option value="বিশেষ সহায়তা">বিশেষ সহায়তা</option>
-                    </select>
-                  )}
+                      {s.done ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <span>{s.num}.</span>
+                      )}
+                      <span>{s.label}</span>
+                    </button>
+                  ))}
                 </div>
-              </section>
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="text-rose-500 font-bold">*</span>{' '}
+                  {isBn ? 'আবশ্যক ঘর' : 'Required'}
+                </span>
+              </div>
 
-              {/* ── SECTION 2: STUDENT DETAILS (Balanced 12-Col Grid + Compact Photo Slot) ── */}
-              <section id="admission-step-2" className="scroll-mt-24 space-y-3.5">
-                <SectionTitle
-                  step={isBn ? '২' : '2'}
-                  title={isBn ? 'শিক্ষার্থীর ব্যক্তিগত তথ্য' : 'Student Information'}
-                  done={stepStatus.step2Personal}
-                />
+              {errorNotice && (
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  className="mx-5 sm:mx-6 mt-4 p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 rounded-lg text-xs font-bold flex items-start gap-2"
+                >
+                  <AlertCircle size={16} aria-hidden="true" className="text-rose-600 shrink-0 mt-0.5" />
+                  <span>{errorNotice}</span>
+                </div>
+              )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-start">
-                  {/* Left: Name + DOB + Birth Reg */}
-                  <div className="sm:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-name-bn" className={labelClass}>
-                        {isBn ? 'নাম (বাংলায়)' : 'Full Name (Bangla)'}{' '}
-                        <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="adm-name-bn"
-                        type="text"
-                        required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder={isBn ? 'যেমন: মোঃ আরমান হোসেন' : 'Full name in Bangla'}
-                        className={inputClass}
-                      />
+              <div className="p-5 sm:p-6 space-y-6">
+                {/* ── SECTION 1: CLASS SELECTION ── */}
+                <section id="admission-step-1" className="scroll-mt-24 space-y-3.5">
+                  <SectionTitle
+                    step={isBn ? '১' : '1'}
+                    title={isBn ? 'ভর্তিচ্ছু শ্রেণি নির্বাচন' : 'Class Selection'}
+                    done={stepStatus.step1Academic}
+                  />
+
+                  <div>
+                    <span className={labelClass}>
+                      {isBn ? 'কোন শ্রেণিতে ভর্তি হতে ইচ্ছুক?' : 'Select Class'}{' '}
+                      <span className="text-rose-500">*</span>
+                    </span>
+                    <div className="grid grid-cols-5 gap-2">
+                      {CLASS_OPTIONS.map((cls) => {
+                        const active = selectedClass === cls.value;
+                        return (
+                          <button
+                            key={cls.value}
+                            type="button"
+                            onClick={() => handleSelectClass(cls.value)}
+                            className={`h-10 rounded-lg text-xs sm:text-[13px] font-bold border transition cursor-pointer ${
+                              active
+                                ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                                : 'bg-slate-50/70 dark:bg-slate-950 text-slate-700 dark:text-slate-200 border-slate-300/80 dark:border-slate-700 hover:border-[#0B5D3B]/60'
+                            }`}
+                          >
+                            {isBn ? cls.shortBn : cls.en.replace('Class ', '')}
+                          </button>
+                        );
+                      })}
                     </div>
+                  </div>
 
-                    <div>
-                      <label htmlFor="adm-name-en" className={labelClass}>
-                        {isBn ? 'নাম (English)' : 'Full Name (English)'}
-                      </label>
-                      <input
-                        id="adm-name-en"
-                        type="text"
-                        value={fullNameEn}
-                        onChange={(e) => setFullNameEn(e.target.value.toUpperCase())}
-                        placeholder="MD. ARMAN HOSSAIN"
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="adm-dob" className={labelClass}>
-                        {isBn ? 'জন্ম তারিখ' : 'Date of Birth'}{' '}
-                        <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="adm-dob"
-                        type="date"
-                        required
-                        value={dob}
-                        onChange={(e) => setDob(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label
-                          htmlFor="adm-breg"
-                          className="text-[12px] font-bold text-slate-700 dark:text-slate-300"
+                  {isHigherClass && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="adm-group" className={labelClass}>
+                          {isBn ? 'বিভাগ / গ্রুপ (৯ম–১০ম)' : 'Group (Class 9–10)'}
+                        </label>
+                        <ProSelect
+                          id="adm-group"
+                          value={group}
+                          onChange={(e) =>
+                            setGroup(
+                              e.target.value as
+                                | 'সাধারণ'
+                                | 'বিজ্ঞান'
+                                | 'মানবিক'
+                                | 'ব্যবসায় শিক্ষা'
+                            )
+                          }
                         >
-                          {isBn ? 'জন্ম নিবন্ধন নং' : 'Birth Reg. No.'}{' '}
+                          <option value="সাধারণ">{isBn ? 'সাধারণ' : 'General'}</option>
+                          <option value="বিজ্ঞান">{isBn ? 'বিজ্ঞান (Science)' : 'Science'}</option>
+                          <option value="মানবিক">{isBn ? 'মানবিক (Humanities)' : 'Humanities'}</option>
+                          <option value="ব্যবসায় শিক্ষা">
+                            {isBn ? 'ব্যবসায় শিক্ষা (Business)' : 'Business Studies'}
+                          </option>
+                        </ProSelect>
+                      </div>
+
+                      <div>
+                        <label htmlFor="adm-optional" className={labelClass}>
+                          {isBn ? '৪র্থ / ঐচ্ছিক বিষয়' : 'Optional Subject'}
+                        </label>
+                        <ProSelect
+                          id="adm-optional"
+                          value={optionalSubject}
+                          onChange={(e) => setOptionalSubject(e.target.value)}
+                        >
+                          {optionalSubjectOptions.map((opt) => (
+                            <option key={opt.code || opt.name} value={opt.name}>
+                              {opt.name}
+                            </option>
+                          ))}
+                        </ProSelect>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                    <label
+                      htmlFor="admissionIsStipend"
+                      className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        id="admissionIsStipend"
+                        checked={isStipend}
+                        onChange={(e) => setIsStipend(e.target.checked)}
+                        className="w-4 h-4 accent-[#0B5D3B] rounded cursor-pointer"
+                      />
+                      <span>
+                        {isBn ? 'শিক্ষার্থী উপবৃত্তি সুবিধাভোগী' : 'Stipend beneficiary'}
+                      </span>
+                    </label>
+
+                    {isStipend && (
+                      <div className="w-48">
+                        <ProSelect
+                          value={stipendCategory}
+                          onChange={(e) => setStipendCategory(e.target.value)}
+                          ariaLabel={isBn ? 'উপবৃত্তি ক্যাটাগরি' : 'Stipend category'}
+                          className="!h-8.5 !text-xs"
+                        >
+                          <option value="সাধারণ উপবৃত্তি">সাধারণ উপবৃত্তি</option>
+                          <option value="মেধাভিত্তিক উপবৃত্তি">মেধাভিত্তিক উপবৃত্তি</option>
+                          <option value="বিশেষ সহায়তা">বিশেষ সহায়তা</option>
+                        </ProSelect>
+                      </div>
+                    )}
+                  </div>
+                </section>
+
+                {/* ── SECTION 2: STUDENT DETAILS ── */}
+                <section id="admission-step-2" className="scroll-mt-24 space-y-4">
+                  <SectionTitle
+                    step={isBn ? '২' : '2'}
+                    title={isBn ? 'শিক্ষার্থীর ব্যক্তিগত তথ্য' : 'Student Information'}
+                    done={stepStatus.step2Personal}
+                  />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+                    <div className="sm:col-span-9 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="adm-name-bn" className={labelClass}>
+                          {isBn ? 'নাম (বাংলায়)' : 'Full Name (Bangla)'}{' '}
                           <span className="text-rose-500">*</span>
                         </label>
-                        <span
-                          className={`text-[10.5px] font-mono font-bold ${
-                            birthRegDigitCount >= 17
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-slate-400'
-                          }`}
-                        >
-                          {isBn ? `${toBanglaDigits(birthRegDigitCount)}/১৭` : `${birthRegDigitCount}/17`}
-                        </span>
+                        <input
+                          id="adm-name-bn"
+                          type="text"
+                          required
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder={isBn ? 'যেমন: মোঃ আরমান হোসেন' : 'Full name in Bangla'}
+                          className={inputClass}
+                        />
                       </div>
+
+                      <div>
+                        <label htmlFor="adm-name-en" className={labelClass}>
+                          {isBn ? 'নাম (English)' : 'Full Name (English)'}
+                        </label>
+                        <input
+                          id="adm-name-en"
+                          type="text"
+                          value={fullNameEn}
+                          onChange={(e) => setFullNameEn(e.target.value.toUpperCase())}
+                          placeholder="MD. ARMAN HOSSAIN"
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="adm-dob" className={labelClass}>
+                          {isBn ? 'জন্ম তারিখ' : 'Date of Birth'}{' '}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="adm-dob"
+                          type="date"
+                          required
+                          value={dob}
+                          onChange={(e) => setDob(e.target.value)}
+                          className={inputClass}
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label
+                            htmlFor="adm-breg"
+                            className="text-[12px] font-bold text-slate-700 dark:text-slate-300"
+                          >
+                            {isBn ? 'জন্ম নিবন্ধন নং' : 'Birth Reg. No.'}{' '}
+                            <span className="text-rose-500">*</span>
+                          </label>
+                          <span
+                            className={`text-[10.5px] font-mono font-bold ${
+                              birthRegDigitCount >= 17
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {isBn ? `${toBanglaDigits(birthRegDigitCount)}/১৭` : `${birthRegDigitCount}/17`}
+                          </span>
+                        </div>
+                        <input
+                          id="adm-breg"
+                          type="text"
+                          required
+                          value={birthRegNo}
+                          onChange={(e) => setBirthRegNo(e.target.value)}
+                          placeholder={isBn ? '১৭ সংখ্যার নম্বর' : '17-digit number'}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Right: Compact Clean Passport Photo Tile */}
+                    <div className="sm:col-span-3 flex flex-col items-center">
+                      <span className={`${labelClass} text-center w-full`}>
+                        {isBn ? 'পাসপোর্ট ছবি' : 'Photo'}
+                      </span>
+                      <div className="relative w-24 h-[112px] rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#0B5D3B] bg-slate-50/70 dark:bg-slate-950 flex flex-col items-center justify-center overflow-hidden transition group">
+                        <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer p-2 text-center">
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handlePhotoChange}
+                            className="sr-only"
+                          />
+                          {photo ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={photo} alt="Student" className="w-full h-full object-cover" />
+                          ) : (
+                            <>
+                              <Camera size={18} className="text-slate-400 group-hover:text-[#0B5D3B] transition mb-1" />
+                              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-tight">
+                                {isBn ? 'ছবি দিন' : 'Upload'}
+                              </span>
+                              <span className="text-[9.5px] text-slate-400 mt-0.5">300×360</span>
+                            </>
+                          )}
+                        </label>
+                        {photo && (
+                          <button
+                            type="button"
+                            onClick={() => setPhoto('')}
+                            aria-label={isBn ? 'ছবি মুছুন' : 'Remove photo'}
+                            className="absolute top-1 right-1 w-5 h-5 rounded bg-rose-600/90 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Uniform Symmetrical 12-Col Row with ProSelect Custom Icons */}
+                  <div className="grid grid-cols-2 sm:grid-cols-12 gap-4 items-start">
+                    <div className="sm:col-span-3">
+                      <label htmlFor="adm-gender" className={labelClass}>
+                        {isBn ? 'লিঙ্গ' : 'Gender'} <span className="text-rose-500">*</span>
+                      </label>
+                      <ProSelect
+                        id="adm-gender"
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value as 'পুরুষ' | 'নারী' | 'অন্যান্য')}
+                      >
+                        <option value="পুরুষ">{isBn ? 'ছাত্র' : 'Male'}</option>
+                        <option value="নারী">{isBn ? 'ছাত্রী' : 'Female'}</option>
+                        <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
+                      </ProSelect>
+                    </div>
+
+                    <div className="sm:col-span-3">
+                      <label htmlFor="adm-religion" className={labelClass}>
+                        {isBn ? 'ধর্ম' : 'Religion'} <span className="text-rose-500">*</span>
+                      </label>
+                      <ProSelect
+                        id="adm-religion"
+                        value={religion}
+                        onChange={(e) =>
+                          setReligion(
+                            e.target.value as
+                              | 'ইসলাম'
+                              | 'হিন্দু'
+                              | 'খ্রিস্টান'
+                              | 'বৌদ্ধ'
+                              | 'অন্যান্য'
+                          )
+                        }
+                      >
+                        <option value="ইসলাম">{isBn ? 'ইসলাম' : 'Islam'}</option>
+                        <option value="হিন্দু">{isBn ? 'হিন্দু' : 'Hinduism'}</option>
+                        <option value="বৌদ্ধ">{isBn ? 'বৌদ্ধ' : 'Buddhism'}</option>
+                        <option value="খ্রিস্টান">{isBn ? 'খ্রিস্টান' : 'Christianity'}</option>
+                        <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
+                      </ProSelect>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label htmlFor="adm-blood" className={labelClass}>
+                        {isBn ? 'রক্তের গ্রুপ' : 'Blood'}
+                      </label>
+                      <ProSelect
+                        id="adm-blood"
+                        value={bloodGroup}
+                        onChange={(e) => setBloodGroup(e.target.value)}
+                      >
+                        <option value="">{isBn ? 'বাছুন' : 'Select'}</option>
+                        {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                          <option key={bg} value={bg}>
+                            {bg}
+                          </option>
+                        ))}
+                      </ProSelect>
+                    </div>
+
+                    <div className="col-span-2 sm:col-span-4">
+                      <label htmlFor="adm-mobile" className={labelClass}>
+                        {isBn ? 'অভিভাবকের মোবাইল' : 'Guardian Mobile'}{' '}
+                        <span className="text-rose-500">*</span>
+                      </label>
                       <input
-                        id="adm-breg"
-                        type="text"
+                        id="adm-mobile"
+                        type="tel"
                         required
-                        value={birthRegNo}
-                        onChange={(e) => setBirthRegNo(e.target.value)}
-                        placeholder={isBn ? '১৭ সংখ্যার নম্বর' : '17-digit number'}
+                        value={mobile}
+                        onChange={(e) => setMobile(e.target.value)}
+                        placeholder="01XXXXXXXXX"
+                        className={`${inputClass} font-mono`}
+                      />
+                      <p className="mt-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                        {isBn
+                          ? 'নিশ্চিতকরণ SMS এই নম্বরে যাবে'
+                          : 'Confirmation SMS sent here'}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                {/* ── SECTION 3: PARENTS INFORMATION ── */}
+                <section id="admission-step-3" className="scroll-mt-24 space-y-4">
+                  <SectionTitle
+                    step={isBn ? '৩' : '3'}
+                    title={isBn ? 'পিতা ও মাতার তথ্য' : "Parents' Information"}
+                    done={stepStatus.step3Parents}
+                  />
+
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="adm-father-bn" className={labelClass}>
+                          {isBn ? 'পিতার নাম (বাংলায়)' : "Father's Name (Bangla)"}{' '}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="adm-father-bn"
+                          type="text"
+                          required
+                          value={fatherName}
+                          onChange={(e) => setFatherName(e.target.value)}
+                          placeholder={isBn ? 'পিতার পূর্ণ নাম' : "Father's full name"}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-father-en" className={labelClass}>
+                          {isBn ? 'পিতার নাম (English)' : "Father's Name (English)"}
+                        </label>
+                        <input
+                          id="adm-father-en"
+                          type="text"
+                          value={fatherNameEn}
+                          onChange={(e) => setFatherNameEn(e.target.value.toUpperCase())}
+                          placeholder="FATHER'S NAME"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label htmlFor="adm-father-mob" className={labelClass}>
+                          {isBn ? 'পিতার মোবাইল' : "Father's Mobile"}
+                        </label>
+                        <input
+                          id="adm-father-mob"
+                          type="tel"
+                          value={fatherMobile}
+                          onChange={(e) => setFatherMobile(e.target.value)}
+                          placeholder="01XXXXXXXXX"
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-father-occ" className={labelClass}>
+                          {isBn ? 'পিতার পেশা' : 'Occupation'}
+                        </label>
+                        <input
+                          id="adm-father-occ"
+                          type="text"
+                          value={fatherOcc}
+                          onChange={(e) => setFatherOcc(e.target.value)}
+                          placeholder={isBn ? 'ব্যবসা / চাকরি / কৃষি' : 'Occupation'}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-father-nid" className={labelClass}>
+                          {isBn ? 'পিতার এনআইডি নং' : "Father's NID"}
+                        </label>
+                        <input
+                          id="adm-father-nid"
+                          type="text"
+                          value={fatherNid}
+                          onChange={(e) => setFatherNid(e.target.value)}
+                          placeholder={isBn ? 'জাতীয় পরিচয়পত্র নম্বর' : 'NID number'}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-100 dark:border-slate-800" />
+
+                  <div className="space-y-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label htmlFor="adm-mother-bn" className={labelClass}>
+                          {isBn ? 'মাতার নাম (বাংলায়)' : "Mother's Name (Bangla)"}{' '}
+                          <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          id="adm-mother-bn"
+                          type="text"
+                          required
+                          value={motherName}
+                          onChange={(e) => setMotherName(e.target.value)}
+                          placeholder={isBn ? 'মাতার পূর্ণ নাম' : "Mother's full name"}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-mother-en" className={labelClass}>
+                          {isBn ? 'মাতার নাম (English)' : "Mother's Name (English)"}
+                        </label>
+                        <input
+                          id="adm-mother-en"
+                          type="text"
+                          value={motherNameEn}
+                          onChange={(e) => setMotherNameEn(e.target.value.toUpperCase())}
+                          placeholder="MOTHER'S NAME"
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label htmlFor="adm-mother-mob" className={labelClass}>
+                          {isBn ? 'মাতার মোবাইল' : "Mother's Mobile"}
+                        </label>
+                        <input
+                          id="adm-mother-mob"
+                          type="tel"
+                          value={motherMobile}
+                          onChange={(e) => setMotherMobile(e.target.value)}
+                          placeholder="01XXXXXXXXX"
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-mother-occ" className={labelClass}>
+                          {isBn ? 'মাতার পেশা' : 'Occupation'}
+                        </label>
+                        <input
+                          id="adm-mother-occ"
+                          type="text"
+                          value={motherOcc}
+                          onChange={(e) => setMotherOcc(e.target.value)}
+                          placeholder={isBn ? 'গৃহিণী / শিক্ষিকা / চাকরি' : 'Occupation'}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="adm-mother-nid" className={labelClass}>
+                          {isBn ? 'মাতার এনআইডি নং' : "Mother's NID"}
+                        </label>
+                        <input
+                          id="adm-mother-nid"
+                          type="text"
+                          value={motherNid}
+                          onChange={(e) => setMotherNid(e.target.value)}
+                          placeholder={isBn ? 'জাতীয় পরিচয়পত্র নম্বর' : 'NID number'}
+                          className={`${inputClass} font-mono`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                {/* ── SECTION 4: STRUCTURED ADDRESS ── */}
+                <section id="admission-step-4" className="scroll-mt-24">
+                  <SectionTitle
+                    step={isBn ? '৪' : '4'}
+                    title={isBn ? 'বর্তমান ও স্থায়ী ঠিকানা' : 'Residential Address'}
+                    done={stepStatus.step4Address}
+                  />
+                  <AddressFieldsGroup
+                    present={presentAddress}
+                    permanent={permanentAddress}
+                    isSameAddress={isSameAddress}
+                    onChangePresent={setPresentAddress}
+                    onChangePermanent={setPermanentAddress}
+                    onToggleSameAddress={setIsSameAddress}
+                    lang={lang}
+                    compact={true}
+                    requiredPresentVillage={true}
+                    requiredPermanentVillage={!isSameAddress}
+                    idPrefix="public-adm"
+                  />
+                </section>
+
+                {/* ── SECTION 5: PREVIOUS SCHOOL (OPTIONAL) ── */}
+                <section>
+                  <SectionTitle
+                    step={isBn ? '৫' : '5'}
+                    title={isBn ? 'পূর্ববর্তী শিক্ষা প্রতিষ্ঠান' : 'Previous School'}
+                    optionalLabel={isBn ? 'ঐচ্ছিক' : 'Optional'}
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                    <div className="sm:col-span-6">
+                      <label htmlFor="adm-prev-school" className={labelClass}>
+                        {isBn ? 'বিদ্যালয়ের নাম' : 'School Name'}
+                      </label>
+                      <input
+                        id="adm-prev-school"
+                        type="text"
+                        value={prevSchoolName}
+                        onChange={(e) => setPrevSchoolName(e.target.value)}
+                        placeholder={isBn ? 'পূর্বে অধ্যয়নকৃত বিদ্যালয়ের নাম' : 'Previous school name'}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label htmlFor="adm-prev-class" className={labelClass}>
+                        {isBn ? 'শ্রেণি / ফলাফল (GPA)' : 'Class / GPA'}
+                      </label>
+                      <input
+                        id="adm-prev-class"
+                        type="text"
+                        value={prevGpa}
+                        onChange={(e) => setPrevGpa(e.target.value)}
+                        placeholder={isBn ? 'যেমন: ৫ম / GPA 5.00' : 'e.g. Class 5 / GPA 5.00'}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="adm-prev-roll" className={labelClass}>
+                        {isBn ? 'পূর্বের রোল' : 'Roll'}
+                      </label>
+                      <input
+                        id="adm-prev-roll"
+                        type="text"
+                        value={prevRoll}
+                        onChange={(e) => setPrevRoll(e.target.value)}
+                        placeholder={isBn ? 'রোল' : 'Roll'}
                         className={`${inputClass} font-mono`}
                       />
                     </div>
                   </div>
+                </section>
+              </div>
 
-                  {/* Right: Compact Clean Passport Photo Tile */}
-                  <div className="sm:col-span-3 flex flex-col items-center sm:items-end">
-                    <span className={`${labelClass} w-full sm:text-center`}>
-                      {isBn ? 'পাসপোর্ট ছবি' : 'Photo'}
-                    </span>
-                    <div className="relative w-24 h-[106px] sm:mx-auto rounded-lg border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#0B5D3B] bg-slate-50/70 dark:bg-slate-950 flex flex-col items-center justify-center overflow-hidden transition group">
-                      <label className="w-full h-full flex flex-col items-center justify-center cursor-pointer p-2 text-center">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handlePhotoChange}
-                          className="sr-only"
-                        />
-                        {photo ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={photo} alt="Student" className="w-full h-full object-cover" />
-                        ) : (
-                          <>
-                            <Camera size={18} className="text-slate-400 group-hover:text-[#0B5D3B] transition mb-1" />
-                            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 leading-tight">
-                              {isBn ? 'ছবি দিন' : 'Upload'}
-                            </span>
-                            <span className="text-[9.5px] text-slate-400 mt-0.5">300×360</span>
-                          </>
-                        )}
-                      </label>
-                      {photo && (
-                        <button
-                          type="button"
-                          onClick={() => setPhoto('')}
-                          aria-label={isBn ? 'ছবি মুছুন' : 'Remove photo'}
-                          className="absolute top-1 right-1 w-5 h-5 rounded bg-rose-600/90 text-white flex items-center justify-center cursor-pointer"
-                        >
-                          <X size={11} />
-                        </button>
+              {/* ── CLEAN DECLARATION & SUBMIT FOOTER ── */}
+              <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={declaredCorrect}
+                    onChange={(e) => setDeclaredCorrect(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#0B5D3B] cursor-pointer shrink-0"
+                  />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    {isBn
+                      ? 'আমি অঙ্গীকার করছি যে উপরে প্রদত্ত সকল তথ্য সম্পূর্ণ সত্য ও সঠিক।'
+                      : 'I declare that all information provided above is true and accurate.'}
+                  </span>
+                </label>
+
+                <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleResetForm}
+                    className="w-full sm:w-auto h-10 px-4 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1.5 transition cursor-pointer order-2 sm:order-1"
+                  >
+                    <RotateCcw size={13} />
+                    <span>{isBn ? 'ফরম রিসেট' : 'Reset'}</span>
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting || !declaredCorrect}
+                    className="w-full sm:w-auto h-10 px-6 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-extrabold text-[13px] shadow-xs transition active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 order-1 sm:order-2"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <RefreshCw size={15} className="animate-spin" />
+                        <span>{isBn ? 'জমা দেওয়া হচ্ছে...' : 'Submitting...'}</span>
+                      </>
+                    ) : (
+                      <span>{isBn ? 'ভর্তি আবেদন জমা দিন' : 'Submit Admission Application'}</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {/* ── RIGHT 4 COLUMNS: STICKY LIVE PREVIEW & ADMISSION GUIDE RAIL ── */}
+            <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+              {/* Card 1: Live Application Summary & Progress */}
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+                <div className="px-4 py-3 bg-[#0B5D3B] text-white flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold tracking-wide">
+                    {isBn ? 'আবেদনের সারসংক্ষেপ' : 'Application Summary'}
+                  </span>
+                  <span className="text-[11px] font-bold bg-white/15 px-2 py-0.5 rounded-md">
+                    {isBn ? `${toBanglaDigits(progressPercent)}%` : `${progressPercent}%`}
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-4">
+                  {/* Live Student Card */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden flex items-center justify-center shrink-0">
+                      {photo ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={photo} alt="Preview" className="w-full h-full object-cover" />
+                      ) : (
+                        <User className="w-5 h-5 text-slate-400" />
                       )}
                     </div>
-                  </div>
-                </div>
-
-                {/* Uniform Symmetrical 12-Col Row: Gender | Religion | Blood | Guardian Mobile */}
-                <div className="grid grid-cols-2 sm:grid-cols-12 gap-3.5 items-start">
-                  <div className="sm:col-span-2">
-                    <label htmlFor="adm-gender" className={labelClass}>
-                      {isBn ? 'লিঙ্গ' : 'Gender'} <span className="text-rose-500">*</span>
-                    </label>
-                    <select
-                      id="adm-gender"
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value as 'পুরুষ' | 'নারী' | 'অন্যান্য')}
-                      className={selectClass}
-                    >
-                      <option value="পুরুষ">{isBn ? 'ছাত্র' : 'Male'}</option>
-                      <option value="নারী">{isBn ? 'ছাত্রী' : 'Female'}</option>
-                      <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-3">
-                    <label htmlFor="adm-religion" className={labelClass}>
-                      {isBn ? 'ধর্ম' : 'Religion'} <span className="text-rose-500">*</span>
-                    </label>
-                    <select
-                      id="adm-religion"
-                      value={religion}
-                      onChange={(e) =>
-                        setReligion(
-                          e.target.value as
-                            | 'ইসলাম'
-                            | 'হিন্দু'
-                            | 'খ্রিস্টান'
-                            | 'বৌদ্ধ'
-                            | 'অন্যান্য'
-                        )
-                      }
-                      className={selectClass}
-                    >
-                      <option value="ইসলাম">{isBn ? 'ইসলাম' : 'Islam'}</option>
-                      <option value="হিন্দু">{isBn ? 'হিন্দু' : 'Hinduism'}</option>
-                      <option value="বৌদ্ধ">{isBn ? 'বৌদ্ধ' : 'Buddhism'}</option>
-                      <option value="খ্রিস্টান">{isBn ? 'খ্রিস্টান' : 'Christianity'}</option>
-                      <option value="অন্যান্য">{isBn ? 'অন্যান্য' : 'Other'}</option>
-                    </select>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <label htmlFor="adm-blood" className={labelClass}>
-                      {isBn ? 'রক্তের গ্রুপ' : 'Blood'}
-                    </label>
-                    <select
-                      id="adm-blood"
-                      value={bloodGroup}
-                      onChange={(e) => setBloodGroup(e.target.value)}
-                      className={selectClass}
-                    >
-                      <option value="">{isBn ? 'বাছুন' : 'Select'}</option>
-                      {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
-                        <option key={bg} value={bg}>
-                          {bg}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="col-span-2 sm:col-span-5">
-                    <label htmlFor="adm-mobile" className={labelClass}>
-                      {isBn ? 'অভিভাবকের মোবাইল নম্বর' : 'Guardian Mobile'}{' '}
-                      <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="adm-mobile"
-                      type="tel"
-                      required
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value)}
-                      placeholder="01XXXXXXXXX"
-                      className={`${inputClass} font-mono`}
-                    />
-                    <p className="mt-0.5 text-[10.5px] text-slate-500 dark:text-slate-400">
-                      {isBn
-                        ? 'এই নম্বরে নিশ্চিতকরণ SMS পাঠানো হবে'
-                        : 'Confirmation SMS will be sent here'}
-                    </p>
-                  </div>
-                </div>
-              </section>
-
-              {/* ── SECTION 3: PARENTS INFORMATION (Crisp Compact Stacked Blocks) ── */}
-              <section id="admission-step-3" className="scroll-mt-24 space-y-4">
-                <SectionTitle
-                  step={isBn ? '৩' : '3'}
-                  title={isBn ? 'পিতা ও মাতার তথ্য' : "Parents' Information"}
-                  done={stepStatus.step3Parents}
-                />
-
-                {/* Father Block */}
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-father-bn" className={labelClass}>
-                        {isBn ? 'পিতার নাম (বাংলায়)' : "Father's Name (Bangla)"}{' '}
-                        <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="adm-father-bn"
-                        type="text"
-                        required
-                        value={fatherName}
-                        onChange={(e) => setFatherName(e.target.value)}
-                        placeholder={isBn ? 'পিতার পূর্ণ নাম' : "Father's full name"}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-father-en" className={labelClass}>
-                        {isBn ? 'পিতার নাম (English)' : "Father's Name (English)"}
-                      </label>
-                      <input
-                        id="adm-father-en"
-                        type="text"
-                        value={fatherNameEn}
-                        onChange={(e) => setFatherNameEn(e.target.value.toUpperCase())}
-                        placeholder="FATHER'S NAME"
-                        className={inputClass}
-                      />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                        {fullName.trim() || (isBn ? 'শিক্ষার্থীর নাম' : 'Student Name')}
+                      </p>
+                      <p className="text-xs font-semibold text-[#0B5D3B] dark:text-emerald-400">
+                        {selectedClassLabel}
+                        {isHigherClass ? ` • ${group}` : ''}
+                      </p>
+                      <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        {mobile.trim() || (isBn ? 'অভিভাবকের মোবাইল' : 'Guardian Mobile')}
+                      </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-father-mob" className={labelClass}>
-                        {isBn ? 'পিতার মোবাইল' : "Father's Mobile"}
-                      </label>
-                      <input
-                        id="adm-father-mob"
-                        type="tel"
-                        value={fatherMobile}
-                        onChange={(e) => setFatherMobile(e.target.value)}
-                        placeholder="01XXXXXXXXX"
-                        className={`${inputClass} font-mono`}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-father-occ" className={labelClass}>
-                        {isBn ? 'পিতার পেশা' : 'Occupation'}
-                      </label>
-                      <input
-                        id="adm-father-occ"
-                        type="text"
-                        value={fatherOcc}
-                        onChange={(e) => setFatherOcc(e.target.value)}
-                        placeholder={isBn ? 'ব্যবসা / চাকরি / কৃষি' : 'Occupation'}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-father-nid" className={labelClass}>
-                        {isBn ? 'পিতার এনআইডি নং' : "Father's NID"}
-                      </label>
-                      <input
-                        id="adm-father-nid"
-                        type="text"
-                        value={fatherNid}
-                        onChange={(e) => setFatherNid(e.target.value)}
-                        placeholder={isBn ? 'জাতীয় পরিচয়পত্র নম্বর' : 'NID number'}
-                        className={`${inputClass} font-mono`}
-                      />
-                    </div>
-                  </div>
-                </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800" />
-
-                {/* Mother Block */}
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-mother-bn" className={labelClass}>
-                        {isBn ? 'মাতার নাম (বাংলায়)' : "Mother's Name (Bangla)"}{' '}
-                        <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        id="adm-mother-bn"
-                        type="text"
-                        required
-                        value={motherName}
-                        onChange={(e) => setMotherName(e.target.value)}
-                        placeholder={isBn ? 'মাতার পূর্ণ নাম' : "Mother's full name"}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-mother-en" className={labelClass}>
-                        {isBn ? 'মাতার নাম (English)' : "Mother's Name (English)"}
-                      </label>
-                      <input
-                        id="adm-mother-en"
-                        type="text"
-                        value={motherNameEn}
-                        onChange={(e) => setMotherNameEn(e.target.value.toUpperCase())}
-                        placeholder="MOTHER'S NAME"
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    <div>
-                      <label htmlFor="adm-mother-mob" className={labelClass}>
-                        {isBn ? 'মাতার মোবাইল' : "Mother's Mobile"}
-                      </label>
-                      <input
-                        id="adm-mother-mob"
-                        type="tel"
-                        value={motherMobile}
-                        onChange={(e) => setMotherMobile(e.target.value)}
-                        placeholder="01XXXXXXXXX"
-                        className={`${inputClass} font-mono`}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-mother-occ" className={labelClass}>
-                        {isBn ? 'মাতার পেশা' : 'Occupation'}
-                      </label>
-                      <input
-                        id="adm-mother-occ"
-                        type="text"
-                        value={motherOcc}
-                        onChange={(e) => setMotherOcc(e.target.value)}
-                        placeholder={isBn ? 'গৃহিণী / শিক্ষিকা / চাকরি' : 'Occupation'}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="adm-mother-nid" className={labelClass}>
-                        {isBn ? 'মাতার এনআইডি নং' : "Mother's NID"}
-                      </label>
-                      <input
-                        id="adm-mother-nid"
-                        type="text"
-                        value={motherNid}
-                        onChange={(e) => setMotherNid(e.target.value)}
-                        placeholder={isBn ? 'জাতীয় পরিচয়পত্র নম্বর' : 'NID number'}
-                        className={`${inputClass} font-mono`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* ── SECTION 4: COMPACT STRUCTURED ADDRESS ── */}
-              <section id="admission-step-4" className="scroll-mt-24">
-                <SectionTitle
-                  step={isBn ? '৪' : '4'}
-                  title={isBn ? 'বর্তমান ও স্থায়ী ঠিকানা' : 'Residential Address'}
-                  done={stepStatus.step4Address}
-                />
-                <AddressFieldsGroup
-                  present={presentAddress}
-                  permanent={permanentAddress}
-                  isSameAddress={isSameAddress}
-                  onChangePresent={setPresentAddress}
-                  onChangePermanent={setPermanentAddress}
-                  onToggleSameAddress={setIsSameAddress}
-                  lang={lang}
-                  compact={true}
-                  requiredPresentVillage={true}
-                  requiredPermanentVillage={!isSameAddress}
-                  idPrefix="public-adm"
-                />
-              </section>
-
-              {/* ── SECTION 5: PREVIOUS SCHOOL (OPTIONAL) ── */}
-              <section>
-                <SectionTitle
-                  step={isBn ? '৫' : '5'}
-                  title={isBn ? 'পূর্ববর্তী শিক্ষা প্রতিষ্ঠান' : 'Previous School'}
-                  optionalLabel={isBn ? 'ঐচ্ছিক' : 'Optional'}
-                />
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-                  <div className="sm:col-span-6">
-                    <label htmlFor="adm-prev-school" className={labelClass}>
-                      {isBn ? 'বিদ্যালয়ের নাম' : 'School Name'}
-                    </label>
-                    <input
-                      id="adm-prev-school"
-                      type="text"
-                      value={prevSchoolName}
-                      onChange={(e) => setPrevSchoolName(e.target.value)}
-                      placeholder={isBn ? 'পূর্বে অধ্যয়নকৃত বিদ্যালয়ের নাম' : 'Previous school name'}
-                      className={inputClass}
+                  {/* Subtle Progress Bar */}
+                  <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#0B5D3B] transition-all duration-300"
+                      style={{ width: `${progressPercent}%` }}
                     />
                   </div>
-                  <div className="sm:col-span-4">
-                    <label htmlFor="adm-prev-class" className={labelClass}>
-                      {isBn ? 'শ্রেণি / ফলাফল (GPA)' : 'Class / GPA'}
-                    </label>
-                    <input
-                      id="adm-prev-class"
-                      type="text"
-                      value={prevGpa}
-                      onChange={(e) => setPrevGpa(e.target.value)}
-                      placeholder={isBn ? 'যেমন: ৫ম / GPA 5.00' : 'e.g. Class 5 / GPA 5.00'}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label htmlFor="adm-prev-roll" className={labelClass}>
-                      {isBn ? 'পূর্বের রোল' : 'Roll'}
-                    </label>
-                    <input
-                      id="adm-prev-roll"
-                      type="text"
-                      value={prevRoll}
-                      onChange={(e) => setPrevRoll(e.target.value)}
-                      placeholder={isBn ? 'রোল' : 'Roll'}
-                      className={`${inputClass} font-mono`}
-                    />
-                  </div>
+
+                  {/* Step Checklist */}
+                  <ul className="space-y-2 text-xs">
+                    {[
+                      { id: 'admission-step-1', label: isBn ? 'ভর্তিচ্ছু শ্রেণি নির্বাচন' : 'Class Selection', done: stepStatus.step1Academic },
+                      { id: 'admission-step-2', label: isBn ? 'শিক্ষার্থীর ব্যক্তিগত তথ্য' : 'Student Information', done: stepStatus.step2Personal },
+                      { id: 'admission-step-3', label: isBn ? 'পিতা ও মাতার বিবরণী' : "Parents' Information", done: stepStatus.step3Parents },
+                      { id: 'admission-step-4', label: isBn ? 'বর্তমান ও স্থায়ী ঠিকানা' : 'Residential Address', done: stepStatus.step4Address },
+                    ].map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                          }
+                          className="w-full flex items-center justify-between gap-2 text-left py-0.5 hover:text-[#0B5D3B] transition cursor-pointer"
+                        >
+                          <span
+                            className={`font-semibold ${
+                              item.done
+                                ? 'text-slate-800 dark:text-slate-200'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {item.label}
+                          </span>
+                          <span
+                            className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                              item.done
+                                ? 'bg-emerald-100 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-400'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            <Check className="w-3 h-3 stroke-[2.6]" />
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              </section>
-            </div>
+              </div>
 
-            {/* ── CLEAN DECLARATION & SUBMIT FOOTER ── */}
-            <div className="px-5 sm:px-6 py-4 bg-slate-50/80 dark:bg-slate-800/40 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
-              <p className="text-[11.5px] text-slate-600 dark:text-slate-400">
-                <strong className="text-slate-800 dark:text-slate-200">
-                  {isBn ? 'ভর্তির দিন সাথে আনতে হবে:' : 'Bring on admission day:'}
-                </strong>{' '}
-                {isBn
-                  ? 'জন্ম নিবন্ধন কপি, ছাড়পত্র (TC), পিতা-মাতার এনআইডি কপি ও ২ কপি পাসপোর্ট ছবি।'
-                  : "Birth certificate, TC (if applicable), Parents' NID copies & 2 passport photos."}
-              </p>
+              {/* Card 2: Required Documents Checklist */}
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                  <ShieldCheck className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+                  <span>{isBn ? 'ভর্তির সময় প্রয়োজনীয় কাগজপত্র' : 'Required Documents'}</span>
+                </div>
+                <ul className="space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  {[
+                    isBn ? '১৭ ডিজিটের ডিজিটাল জন্ম নিবন্ধন কপি' : '17-digit Birth Certificate copy',
+                    isBn ? 'পূর্ববর্তী বিদ্যালয়ের ছাড়পত্র (TC, প্রযোজ্য ক্ষেত্রে)' : 'Transfer Certificate (TC, if applicable)',
+                    isBn ? 'পিতা ও মাতার জাতীয় পরিচয়পত্রের কপি' : "Father's & Mother's NID copies",
+                    isBn ? 'সদ্য তোলা ২ কপি পাসপোর্ট সাইজ রঙিন ছবি' : '2 recent passport-size color photos',
+                  ].map((doc, idx) => (
+                    <li key={idx} className="flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#0B5D3B] mt-1.5 shrink-0" />
+                      <span>{doc}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={declaredCorrect}
-                  onChange={(e) => setDeclaredCorrect(e.target.checked)}
-                  className="w-4 h-4 rounded accent-[#0B5D3B] cursor-pointer shrink-0"
-                />
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {isBn
-                    ? 'আমি অঙ্গীকার করছি যে উপরে প্রদত্ত সকল তথ্য সম্পূর্ণ সত্য ও সঠিক।'
-                    : 'I declare that all information provided above is true and accurate.'}
-                </span>
-              </label>
-
-              <div className="pt-1 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+              {/* Card 3: Quick Blank Print & Office Contact */}
+              <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 shadow-xs p-4 space-y-3">
+                <div className="space-y-1">
+                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    {isBn ? 'হাতে লিখে ফরম জমা দিতে চান?' : 'Prefer a paper form?'}
+                  </p>
+                  <p className="text-[11.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    {isBn
+                      ? 'এখান থেকেই অফিশিয়াল এক-পাতার ফাঁকা A4 ভর্তি ফরম ডাউনলোড বা প্রিন্ট করতে পারবেন।'
+                      : 'Download or print the official single-page blank A4 admission form directly.'}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={handleResetForm}
-                  className="w-full sm:w-auto h-9.5 px-4 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1.5 transition cursor-pointer order-2 sm:order-1"
+                  onClick={() => setShowBlankFormModal(true)}
+                  className="w-full h-9.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <RotateCcw size={13} />
-                  <span>{isBn ? 'ফরম রিসেট' : 'Reset'}</span>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>{isBn ? 'ফাঁকা A4 ফরম প্রিন্ট করুন' : 'Print Blank A4 Form'}</span>
                 </button>
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting || !declaredCorrect}
-                  className="w-full sm:w-auto h-10 px-6 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white font-extrabold text-[13px] shadow-xs transition active:scale-[0.98] inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 order-1 sm:order-2"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <RefreshCw size={15} className="animate-spin" />
-                      <span>{isBn ? 'জমা দেওয়া হচ্ছে...' : 'Submitting...'}</span>
-                    </>
-                  ) : (
-                    <span>{isBn ? 'ভর্তি আবেদন জমা দিন' : 'Submit Admission Application'}</span>
-                  )}
-                </button>
+                {schoolPhone && (
+                  <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                    <span className="text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-[#0B5D3B]" />
+                      {isBn ? 'ভর্তি সহায়তা:' : 'Helpdesk:'}
+                    </span>
+                    <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                      {isBn ? toBanglaDigits(schoolPhone) : normalizeRollDigits(schoolPhone)}
+                    </span>
+                  </div>
+                )}
               </div>
-            </div>
-          </form>
+            </aside>
+          </div>
         )}
       </main>
 

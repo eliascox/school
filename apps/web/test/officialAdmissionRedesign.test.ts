@@ -120,7 +120,7 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(formSrc).toContain('প্রধান শিক্ষক (স্বাক্ষর ও সীল)');
   });
 
-  it('delivers a unique, compact Public Online Admission Portal without new/old or section clutter', () => {
+  it('delivers a unique, full-width Public Online Admission Portal with custom ProSelect dropdowns', () => {
     const publicSrc = fs.readFileSync(
       path.join(SRC_DIR, 'app', 'admission', 'page.tsx'),
       'utf8'
@@ -133,6 +133,11 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(publicSrc).toContain('admission-step-1');
     expect(publicSrc).toContain('admission-step-4');
     expect(publicSrc).toContain('CLASS_OPTIONS');
+    expect(publicSrc).toContain('max-w-6xl');
+    expect(publicSrc).toContain('lg:grid-cols-12');
+    expect(publicSrc).toContain('ProSelect');
+    expect(publicSrc).toContain('appearance-none');
+    expect(publicSrc).toContain('ChevronDown');
     expect(publicSrc).not.toContain('নতুন ভর্তি');
     expect(publicSrc).not.toContain('পছন্দসই শাখা');
     expect(publicSrc).not.toContain('vibrant-gradient-text');
