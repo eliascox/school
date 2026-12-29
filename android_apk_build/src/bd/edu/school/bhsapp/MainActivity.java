@@ -8,12 +8,15 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
 import android.graphics.Bitmap;
+import android.graphics.Insets;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -38,12 +41,14 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * BHS APP v3.5.0 — Live-First Hybrid Official Android Container
+ * BHS APP v3.5.1 — Live-First Hybrid Official Android Container
  *
  * - Online: loads `https://baraitalihs.vercel.app/mobile-app/` directly (same-origin /api/*,
  *   HttpOnly cookies, Supabase Auth, teacher/guardian login, OTP recovery & instant web updates).
  * - Offline fallback: unconditionally intercepts `BUILTIN_HOST` (`assets/www/mobile-app/index.html`)
  *   even when falling back from `LIVE_MODE` so users never hit `ERR_INTERNET_DISCONNECTED` or 404.
+ * - Native Android 7–15 WindowInsets (status bar, 3-button/gesture navigation bar & IME keyboard)
+ *   so the bottom navigation bar NEVER gets overlapped by system buttons on any Android phone.
  * - Persistent CookieManager (`setAcceptCookie(true)` + `flush()` on pause) for seamless re-entry.
  * - Native 1-tap `tel:` phone dialer (`ACTION_DIAL`), SMS, Mailto, WhatsApp, and file upload.
  */
@@ -75,6 +80,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applySystemBarInsets();
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
@@ -88,6 +94,55 @@ public class MainActivity extends Activity {
         setupWebView();
         setupListeners();
         loadPortalUrl();
+    }
+
+    private void applySystemBarInsets() {
+        final View rootView = findViewById(R.id.rootContainer);
+        if (rootView != null) {
+            rootView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    int left = 0;
+                    int top = 0;
+                    int right = 0;
+                    int bottom = 0;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        Insets bars = insets.getInsets(
+                            WindowInsets.Type.systemBars() | WindowInsets.Type.ime()
+                        );
+                        left = bars.left;
+                        top = bars.top;
+                        right = bars.right;
+                        bottom = bars.bottom;
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT_WATCH) {
+                        left = insets.getSystemWindowInsetLeft();
+                        top = insets.getSystemWindowInsetTop();
+                        right = insets.getSystemWindowInsetRight();
+                        bottom = insets.getSystemWindowInsetBottom();
+                    }
+                    v.setPadding(left, top, right, bottom);
+                    return insets;
+                }
+            });
+            rootView.requestApplyInsets();
+        }
+
+        // Crisp dark system Back/Home/Recents icons on white Android navigation bar
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsAppearance(
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                );
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            View decor = getWindow().getDecorView();
+            if (decor != null) {
+                int flags = decor.getSystemUiVisibility();
+                decor.setSystemUiVisibility(flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            }
+        }
     }
 
     private boolean isUsingBuiltinMode() {
@@ -123,7 +178,7 @@ public class MainActivity extends Activity {
         );
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null && !defaultUa.contains("BHSApp/")) {
-            settings.setUserAgentString(defaultUa + " BHSApp/3.5.0");
+            settings.setUserAgentString(defaultUa + " BHSApp/3.5.1");
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {

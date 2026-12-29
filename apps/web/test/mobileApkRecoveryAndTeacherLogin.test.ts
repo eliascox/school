@@ -181,13 +181,26 @@ describe('Mobile APK Audit, Password Recovery & All-Teacher APK Login Fixes', ()
       'utf8',
     );
 
-    expect(manifest).toContain('android:versionCode="9"');
-    expect(manifest).toContain('android:versionName="3.5.0"');
-    expect(mainActivity).toContain('BHSApp/3.5.0');
+    expect(manifest).toContain('android:versionCode="10"');
+    expect(manifest).toContain('android:versionName="3.5.1"');
+    expect(mainActivity).toContain('BHSApp/3.5.1');
     expect(mainActivity).toContain('setAcceptCookie(true)');
     expect(mainActivity).toContain('CookieManager.getInstance().flush()');
     // Offline fallback bug fixed: shouldInterceptRequest must NOT bail out before checking BUILTIN_HOST
     expect(mainActivity).not.toContain('if (!isUsingBuiltinMode() || request == null');
+    // Native Android status/navigation bar + IME WindowInsets protection (prevents bottom nav overlap on Android 14/15)
+    expect(mainActivity).toContain('setOnApplyWindowInsetsListener');
+    expect(mainActivity).toContain('WindowInsets.Type.systemBars()');
+
+    // Mobile app shell MUST lock to exact viewport (fixed inset-0 / 100dvh) with flex-flow shrink-0 bottom nav + safe-area-inset-bottom
+    const mobilePageSrc = fs.readFileSync(
+      path.resolve(__dirname, '../src/app/mobile-app/page.tsx'),
+      'utf8',
+    );
+    expect(mobilePageSrc).toContain('h-[100dvh]');
+    expect(mobilePageSrc).toContain('min-h-0');
+    expect(mobilePageSrc).toContain('env(safe-area-inset-bottom)');
+    expect(mobilePageSrc).not.toContain('absolute bottom-0 left-0 right-0');
 
     // Teacher self-password change inside Mobile APK must ask for & pass currentPassword!
     const toolsSrc = fs.readFileSync(

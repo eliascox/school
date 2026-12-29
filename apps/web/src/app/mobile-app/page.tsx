@@ -305,9 +305,9 @@ export default function PublicMobileAppPage() {
   const isTeacherWorkspaceActive = Boolean(isTeacherSession);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-start sm:py-6 sm:px-4 font-sans bg-[#F4F7F6] sm:bg-[#EBF2EE] dark:bg-slate-950">
-      {/* Full-bleed native app on phones; sleek Figma frame only on desktop preview */}
-      <div className="w-full sm:max-w-[430px] min-h-screen sm:min-h-[840px] sm:max-h-[920px] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
+    <div className="fixed inset-0 sm:static sm:inset-auto h-[100dvh] sm:h-auto sm:min-h-screen w-full flex flex-col items-center justify-start sm:justify-center sm:py-6 sm:px-4 font-sans bg-[#F4F7F6] sm:bg-[#EBF2EE] dark:bg-slate-950 overflow-hidden sm:overflow-visible">
+      {/* Full-bleed viewport-locked native app on phones; sleek Figma frame only on desktop preview */}
+      <div className="w-full sm:max-w-[430px] h-full sm:h-[840px] sm:max-h-[90dvh] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
         <AppAutoUpdateWatcher
           onResumeSync={() => {
             firebaseSyncService
@@ -473,7 +473,7 @@ export default function PublicMobileAppPage() {
             </header>
 
             {/* Scrollable Role-Routed App Main Body */}
-            <main className="flex-1 overflow-y-auto p-3.5 space-y-4 pb-24">
+            <main className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain p-3.5 pb-6 space-y-4">
               {isAdminWorkspaceActive && session ? (
                 <AdminMobileWorkspace
                   session={session}
@@ -518,11 +518,11 @@ export default function PublicMobileAppPage() {
               )}
             </main>
 
-            {/* ROLE-SEPARATED BOTTOM NAVIGATION BAR */}
+            {/* ROLE-SEPARATED BOTTOM NAVIGATION BAR (Docked cleanly inside 100dvh flex flow with safe-area padding) */}
             {isAdminWorkspaceActive ? (
               <nav
                 aria-label="অ্যাডমিন মোবাইল নেভিগেশন"
-                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-2.5 shadow-[0_-10px_28px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-0.5 z-20"
+                className="shrink-0 w-full bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_22px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-1 z-20 select-none"
               >
                 {(
                   [
@@ -551,12 +551,16 @@ export default function PublicMobileAppPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setAdminTab(item.id)}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer ${
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer active:scale-95 ${
                         isActive
-                          ? 'bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 font-black'
-                          : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-semibold'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/75 text-[#0B5D3B] dark:text-emerald-300 font-black'
+                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 font-semibold'
                       }`}
                     >
+                      {isActive && (
+                        <span className="w-6 h-[2.5px] rounded-full bg-[#0B5D3B] dark:bg-emerald-400 absolute top-0.5 left-1/2 -translate-x-1/2" />
+                      )}
                       <div className="relative">
                         <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.4 : 1.9} />
                         {item.badgeCount && item.badgeCount > 0 ? (
@@ -567,7 +571,7 @@ export default function PublicMobileAppPage() {
                           <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900 absolute -top-0.5 -right-1" />
                         ) : null}
                       </div>
-                      <span className="text-[9.5px] leading-none mt-0.5 truncate max-w-full">
+                      <span className="text-[10px] leading-tight mt-0.5 truncate max-w-full">
                         {item.label}
                       </span>
                     </button>
@@ -577,7 +581,7 @@ export default function PublicMobileAppPage() {
             ) : isTeacherWorkspaceActive ? (
               <nav
                 aria-label="শিক্ষক মোবাইল নেভিগেশন"
-                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-2.5 shadow-[0_-10px_28px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-0.5 z-20"
+                className="shrink-0 w-full bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_22px_rgba(4,57,39,0.08)] grid grid-cols-5 gap-1 z-20 select-none"
               >
                 {(
                   [
@@ -601,12 +605,16 @@ export default function PublicMobileAppPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setTeacherTab(item.id)}
-                      className={`relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer ${
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-2xl transition-all cursor-pointer active:scale-95 ${
                         isActive
-                          ? 'bg-emerald-50 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 font-black'
-                          : 'text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-semibold'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/75 text-[#0B5D3B] dark:text-emerald-300 font-black'
+                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 font-semibold'
                       }`}
                     >
+                      {isActive && (
+                        <span className="w-6 h-[2.5px] rounded-full bg-[#0B5D3B] dark:bg-emerald-400 absolute top-0.5 left-1/2 -translate-x-1/2" />
+                      )}
                       <div className="relative">
                         <Icon className="w-[19px] h-[19px]" strokeWidth={isActive ? 2.4 : 1.9} />
                         {item.badgeCount && item.badgeCount > 0 ? (
@@ -617,7 +625,7 @@ export default function PublicMobileAppPage() {
                           <span className="w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white dark:ring-slate-900 absolute -top-0.5 -right-1" />
                         ) : null}
                       </div>
-                      <span className="text-[9.5px] leading-none mt-0.5 truncate max-w-full">
+                      <span className="text-[10px] leading-tight mt-0.5 truncate max-w-full">
                         {item.label}
                       </span>
                     </button>
@@ -627,7 +635,7 @@ export default function PublicMobileAppPage() {
             ) : (
               <nav
                 aria-label="শিক্ষার্থী মোবাইল নেভিগেশন"
-                className="absolute bottom-0 left-0 right-0 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 py-2 flex items-center justify-around z-20"
+                className="shrink-0 w-full bg-white/98 dark:bg-slate-900/98 backdrop-blur-xl border-t border-slate-200/90 dark:border-slate-800 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_22px_rgba(4,57,39,0.08)] grid grid-cols-6 gap-0.5 z-20 select-none"
               >
                 {(
                   [
@@ -640,7 +648,7 @@ export default function PublicMobileAppPage() {
                   ] as Array<{
                     id: GuardianAppTab;
                     label: string;
-                    icon: React.ComponentType<{ className?: string }>;
+                    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
                   }>
                 ).map((item) => {
                   const Icon = item.icon;
@@ -650,12 +658,20 @@ export default function PublicMobileAppPage() {
                       key={item.id}
                       type="button"
                       onClick={() => setGuardianTab(item.id)}
-                      className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl transition cursor-pointer ${
-                        active ? 'text-[#0B5D3B] dark:text-emerald-300 font-black' : 'text-slate-400 font-semibold'
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-2xl transition-all cursor-pointer active:scale-95 ${
+                        active
+                          ? 'bg-emerald-50 dark:bg-emerald-950/75 text-[#0B5D3B] dark:text-emerald-300 font-black'
+                          : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 font-semibold'
                       }`}
                     >
-                      <Icon className="w-5 h-5" />
-                      <span className="text-[10px]">{item.label}</span>
+                      {active && (
+                        <span className="w-5 h-[2.5px] rounded-full bg-[#0B5D3B] dark:bg-emerald-400 absolute top-0.5 left-1/2 -translate-x-1/2" />
+                      )}
+                      <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 1.9} />
+                      <span className="text-[9.5px] leading-tight mt-0.5 truncate max-w-full">
+                        {item.label}
+                      </span>
                     </button>
                   );
                 })}

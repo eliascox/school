@@ -332,7 +332,7 @@ export const DEFAULT_MOBILE_APP_CONFIG: MobileAppConfig = {
   apkDownloadUrl: '/downloads/bhs-app.apk',
   playStoreUrl: 'https://play.google.com/store',
   appStoreUrl: 'https://www.apple.com/app-store/',
-  version: '৩.৫.০ (v3.5.0)',
+  version: '৩.৫.১ (v3.5.1)',
   fileSize: 'প্রায় ৫.০ মেগাবাইট (5.0 MB)',
   releaseDate: 'ডিসেম্বর ২০২৬',
   rating: '৪.৯',
@@ -604,6 +604,9 @@ const LEGACY_MOBILE_APP_VERSIONS = new Set([
   '৩.৪.০ (v3.4.0)',
   'v3.4.0',
   '3.4.0',
+  '৩.৫.০ (v3.5.0)',
+  'v3.5.0',
+  '3.5.0',
 ]);
 const LEGACY_MOBILE_APP_SIZES = new Set([
   '১৮.৪ মেগাবাইট (18.4 MB)',

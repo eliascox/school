@@ -383,7 +383,7 @@ export default function MobileAppLoginView({
       : 'অভিভাবক ও শিক্ষার্থী পোর্টাল';
 
   return (
-    <div className="flex-1 flex flex-col bg-[#F4F7F6] overflow-y-auto">
+    <div className="flex-1 min-h-0 flex flex-col bg-[#F4F7F6] overflow-y-auto overscroll-y-contain">
       {/* Top Deep-Emerald Figma Brand Header */}
       <div className="relative overflow-hidden bg-gradient-to-br from-[#043927] via-[#0B5D3B] to-[#0D6E52] text-white px-5 pt-5 pb-11 shrink-0">
         {/* Decorative Translucent Figma Rings */}
@@ -450,7 +450,7 @@ export default function MobileAppLoginView({
       </div>
 
       {/* Elevated Crisp White Figma Auth Sheet */}
-      <div className="relative z-20 -mt-5 flex-1 rounded-t-[28px] bg-white px-5 pt-5 pb-7 shadow-[0_-12px_32px_-12px_rgba(4,57,39,0.2)] flex flex-col justify-between gap-5">
+      <div className="relative z-20 -mt-5 flex-1 rounded-t-[28px] bg-white px-5 pt-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] shadow-[0_-12px_32px_-12px_rgba(4,57,39,0.2)] flex flex-col justify-between gap-5">
         <div className="space-y-4">
           {/* 3-Role Segmented Switcher */}
           <div

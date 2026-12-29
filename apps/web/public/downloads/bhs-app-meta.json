@@ -1,9 +1,9 @@
 ﻿{
     "sizeLabel":  "4.99 MB",
-    "version":  "3.5.0",
-    "updatedAt":  "2026-12-29T10:14:16.3943407Z",
-    "sha256":  "17CEF1538C1138CAE5ABF0ABD9F8D746646E2CC53A2BDAE8D4236937749550F2",
-    "versionCode":  9,
+    "version":  "3.5.1",
+    "updatedAt":  "2026-12-29T10:58:44.8894275Z",
+    "sha256":  "9833DE77E39386C9BF544803ECD0C8BD96EBDCE7C0A36D3F56E05BE8549F3AFF",
+    "versionCode":  10,
     "fileName":  "bhs-app.apk",
-    "sizeBytes":  5232288
+    "sizeBytes":  5232290
 }

@@ -47,7 +47,7 @@ export default function PublicMobileAppSection({
   const schoolName = settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়';
   const rawApkUrl = cfg.apkDownloadUrl || '/downloads/bhs-app.apk';
   const apkUrl =
-    rawApkUrl === '/downloads/bhs-app.apk' ? '/downloads/bhs-app.apk?v=3.5.0' : rawApkUrl;
+    rawApkUrl === '/downloads/bhs-app.apk' ? '/downloads/bhs-app.apk?v=3.5.1' : rawApkUrl;
   const cleanEyebrow = (cfg.eyebrow || 'অফিশিয়াল মোবাইল অ্যাপ')
     .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\s]+/u, '')
     .trim();
