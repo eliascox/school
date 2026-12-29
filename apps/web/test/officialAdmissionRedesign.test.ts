@@ -120,14 +120,14 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(formSrc).toContain('প্রধান শিক্ষক (স্বাক্ষর ও সীল)');
   });
 
-  it('delivers a unique, full-width Public Online Admission Portal with custom ProSelect dropdowns', () => {
+  it('delivers a 4-step Online Admission Wizard with Review Table, Auto-Draft persistence, and custom ProSelect dropdowns', () => {
     const publicSrc = fs.readFileSync(
       path.join(SRC_DIR, 'app', 'admission', 'page.tsx'),
       'utf8'
     );
+    expect(publicSrc).toContain('ADMISSION_DRAFT_STORAGE_KEY');
+    expect(publicSrc).toContain('ReviewGroupCard');
     expect(publicSrc).toContain('AddressFieldsGroup');
-    expect(publicSrc).toContain('variant="pill"');
-    expect(publicSrc).toContain('PillFieldset');
     expect(publicSrc).toContain('showBlankFormModal');
     expect(publicSrc).toContain('fatherNameEn');
     expect(publicSrc).toContain('motherNameEn');
@@ -135,11 +135,14 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(publicSrc).toContain('admission-step-4');
     expect(publicSrc).toContain('CLASS_OPTIONS');
     expect(publicSrc).toContain('max-w-6xl');
-    expect(publicSrc).toContain('lg:grid-cols-12');
+    expect(publicSrc).toContain('lg:grid-cols-[285px_1fr]');
     expect(publicSrc).toContain('ProSelect');
     expect(publicSrc).toContain('role="combobox"');
     expect(publicSrc).toContain('ChevronDown');
-    expect(publicSrc).not.toContain('নতুন ভর্তি');
+    expect(publicSrc).toContain('পরবর্তী ধাপ');
+    expect(publicSrc).toContain('সব তথ্য যাচাই ও চূড়ান্ত জমা');
+    expect(publicSrc).toContain('key="wizard-next-step"');
+    expect(publicSrc).toContain('key="wizard-final-submit"');
     expect(publicSrc).not.toContain('পছন্দসই শাখা');
     expect(publicSrc).not.toContain('vibrant-gradient-text');
     expect(publicSrc).not.toContain('#12307e');
