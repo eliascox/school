@@ -34,6 +34,7 @@ import {
 } from '@/components/students/studentTypes';
 import { StudentTcModal, StudentTcSubmitPayload } from '@/components/students/StudentTcModal';
 import { normalizePromotionSessionYear } from '@/lib/promotionUtils';
+import { buildAddressPatch, extractStudentAddressState } from '@/lib/addressUtils';
 
 type StudentItem = StudentRecord;
 
@@ -564,7 +565,16 @@ function StudentListPageContent() {
   const switchView = (targetView: ViewState, student: StudentItem | null = null) => {
     setSelectedStudent(student);
     if (student && targetView === 'edit') {
-      setEditFormData({ ...student });
+      const addrState = extractStudentAddressState(student, {
+        lang: currentLang,
+        applyDefaultsWhenEmpty: true,
+      });
+      const addrPatch = buildAddressPatch(
+        addrState.present,
+        addrState.permanent,
+        addrState.isSameAddress
+      );
+      setEditFormData({ ...student, ...addrPatch });
     }
 
     if (typeof window !== 'undefined') {
@@ -949,6 +959,14 @@ function StudentListPageContent() {
                   mobile: selectedStudent.mobile,
                   currentAddress: selectedStudent.currentAddress,
                   permanentAddress: selectedStudent.permanentAddress,
+                  village: selectedStudent.village,
+                  postOffice: selectedStudent.postOffice,
+                  upazila: selectedStudent.upazila,
+                  district: selectedStudent.district,
+                  permanentVillage: selectedStudent.permanentVillage,
+                  permanentPostOffice: selectedStudent.permanentPostOffice,
+                  permanentUpazila: selectedStudent.permanentUpazila,
+                  permanentDistrict: selectedStudent.permanentDistrict,
                   prevSchoolName: selectedStudent.prevSchoolName,
                   prevGpa: selectedStudent.prevGpa,
                   photo: selectedStudent.photo,

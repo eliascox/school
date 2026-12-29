@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Pencil,
@@ -17,6 +17,12 @@ import {
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
 import { useAcademicSetupSync } from '@/lib/academicSetupSync';
 import { AppLanguage } from '@/services/languageService';
+import AddressFieldsGroup from '@/components/AddressFieldsGroup';
+import {
+  StructuredAddressParts,
+  areAddressPartsEqual,
+  buildAddressPatch,
+} from '@/lib/addressUtils';
 import { StudentRecord } from './studentTypes';
 
 interface StudentEditFormViewProps<T extends StudentRecord> {
@@ -38,6 +44,53 @@ export function StudentEditFormView<T extends StudentRecord>({
 }: StudentEditFormViewProps<T>) {
   const is9or10 = editFormData.grade === '9th' || editFormData.grade === '10th';
   const { sectionsForGrade, groupsForGrade } = useAcademicSetupSync(editFormData.grade || '6th');
+
+  const presentParts: StructuredAddressParts = {
+    village: editFormData.village ?? '',
+    postOffice: editFormData.postOffice ?? '',
+    upazila: editFormData.upazila ?? '',
+    district: editFormData.district ?? '',
+  };
+  const permanentParts: StructuredAddressParts = {
+    village: editFormData.permanentVillage ?? editFormData.village ?? '',
+    postOffice: editFormData.permanentPostOffice ?? editFormData.postOffice ?? '',
+    upazila: editFormData.permanentUpazila ?? editFormData.upazila ?? '',
+    district: editFormData.permanentDistrict ?? editFormData.district ?? '',
+  };
+
+  const [isSameAddress, setIsSameAddress] = useState<boolean>(() =>
+    areAddressPartsEqual(presentParts, permanentParts)
+  );
+
+  useEffect(() => {
+    setIsSameAddress(
+      areAddressPartsEqual(
+        {
+          village: editFormData.village ?? '',
+          postOffice: editFormData.postOffice ?? '',
+          upazila: editFormData.upazila ?? '',
+          district: editFormData.district ?? '',
+        },
+        {
+          village: editFormData.permanentVillage ?? editFormData.village ?? '',
+          postOffice: editFormData.permanentPostOffice ?? editFormData.postOffice ?? '',
+          upazila: editFormData.permanentUpazila ?? editFormData.upazila ?? '',
+          district: editFormData.permanentDistrict ?? editFormData.district ?? '',
+        }
+      )
+    );
+    // Re-evaluate only when switching which student is being edited
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editFormData.id]);
+
+  const applyAddressUpdate = (
+    nextPresent: StructuredAddressParts,
+    nextPermanent: StructuredAddressParts,
+    nextSame: boolean
+  ) => {
+    const patch = buildAddressPatch(nextPresent, nextPermanent, nextSame);
+    setEditFormData((prev) => (prev ? ({ ...prev, ...patch } as T) : null));
+  };
 
   return (
     <div className="space-y-6">
@@ -450,30 +503,21 @@ export function StudentEditFormView<T extends StudentRecord>({
           {/* Section 4: Address */}
           <div className="bg-amber-50/50 dark:bg-amber-950/50 p-5 rounded-2xl border border-amber-100 dark:border-amber-800/60 space-y-4">
             <h3 className="text-xs font-black text-amber-900 dark:text-amber-200 uppercase tracking-wider flex items-center gap-2 border-b border-amber-200/60 dark:border-amber-800/60 pb-2">
-              <Building2 size={15} /> ৪. ঠিকানা
+              <Building2 size={15} /> {currentLang === 'en' ? '4. Address' : '৪. ঠিকানা'}
             </h3>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-bold">
-              <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">বর্তমান ঠিকানা</label>
-                <input
-                  type="text"
-                  value={editFormData.currentAddress || ''}
-                  onChange={(e) => setEditFormData({ ...editFormData, currentAddress: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">স্থায়ী ঠিকানা</label>
-                <input
-                  type="text"
-                  value={editFormData.permanentAddress || ''}
-                  onChange={(e) => setEditFormData({ ...editFormData, permanentAddress: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 text-slate-900 dark:text-white"
-                />
-              </div>
-            </div>
+            <AddressFieldsGroup
+              present={presentParts}
+              permanent={permanentParts}
+              isSameAddress={isSameAddress}
+              onChangeAddress={({ present, permanent, isSameAddress: nextSame }) => {
+                setIsSameAddress(nextSame);
+                applyAddressUpdate(present, permanent, nextSame);
+              }}
+              lang={currentLang}
+              accentTone="amber"
+              idPrefix="admin-edit"
+            />
           </div>
 
           {/* Form Footer Action */}

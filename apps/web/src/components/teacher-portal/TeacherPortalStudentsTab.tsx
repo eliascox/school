@@ -18,6 +18,12 @@ import type { ClassTeacherAssignment } from '@/services/teacherRBACService';
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { showToast } from '@/components/ui/ToastProvider';
+import AddressFieldsGroup from '@/components/AddressFieldsGroup';
+import {
+  DEFAULT_STUDENT_ADDRESS_BN,
+  buildAddressPatch,
+  extractStudentAddressState,
+} from '@/lib/addressUtils';
 import {
   formatClassIdBn,
   gradeLabel,
@@ -48,6 +54,15 @@ const EMPTY_FORM: StudentBasicEditForm = {
   bloodGroup: '',
   currentAddress: '',
   permanentAddress: '',
+  village: DEFAULT_STUDENT_ADDRESS_BN.village,
+  postOffice: DEFAULT_STUDENT_ADDRESS_BN.postOffice,
+  upazila: DEFAULT_STUDENT_ADDRESS_BN.upazila,
+  district: DEFAULT_STUDENT_ADDRESS_BN.district,
+  permanentVillage: DEFAULT_STUDENT_ADDRESS_BN.village,
+  permanentPostOffice: DEFAULT_STUDENT_ADDRESS_BN.postOffice,
+  permanentUpazila: DEFAULT_STUDENT_ADDRESS_BN.upazila,
+  permanentDistrict: DEFAULT_STUDENT_ADDRESS_BN.district,
+  isSameAddress: true,
   photo: '',
   remarks: '',
 };
@@ -113,6 +128,15 @@ export default function TeacherPortalStudentsTab({
 
   const handleOpenEditStudent = (st: Student) => {
     if (!isClassTeacher) return; // Strict RBAC guard
+    const addrState = extractStudentAddressState(st, {
+      lang: 'bn',
+      applyDefaultsWhenEmpty: true,
+    });
+    const addrPatch = buildAddressPatch(
+      addrState.present,
+      addrState.permanent,
+      addrState.isSameAddress
+    );
     setEditStudent(st);
     setEditForm({
       name: st.name || '',
@@ -124,8 +148,8 @@ export default function TeacherPortalStudentsTab({
       gender: st.gender || 'পুরুষ',
       religion: st.religion || 'ইসলাম',
       bloodGroup: st.bloodGroup || '',
-      currentAddress: st.currentAddress || '',
-      permanentAddress: st.permanentAddress || '',
+      ...addrPatch,
+      isSameAddress: addrState.isSameAddress,
       photo: st.photo || '',
       remarks: st.remarks || '',
     });
@@ -139,9 +163,28 @@ export default function TeacherPortalStudentsTab({
       return;
     }
 
+    const addrPatch = buildAddressPatch(
+      {
+        village: editForm.village,
+        postOffice: editForm.postOffice,
+        upazila: editForm.upazila,
+        district: editForm.district,
+      },
+      {
+        village: editForm.permanentVillage,
+        postOffice: editForm.permanentPostOffice,
+        upazila: editForm.permanentUpazila,
+        district: editForm.permanentDistrict,
+      },
+      editForm.isSameAddress
+    );
+
     const res = studentService.updateStudentBasicInfo(
       editStudent.id,
-      editForm,
+      {
+        ...editForm,
+        ...addrPatch,
+      },
       teacherName || 'শ্রেণি শিক্ষক'
     );
 
@@ -739,42 +782,28 @@ export default function TeacherPortalStudentsTab({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="edit-st-curr-addr" className="block text-slate-700 dark:text-slate-300 mb-1">
-                    বর্তমান ঠিকানা
-                  </label>
-                  <input
-                    id="edit-st-curr-addr"
-                    type="text"
-                    value={editForm.currentAddress}
-                    onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        currentAddress: e.target.value,
-                      })
-                    }
-                    className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="edit-st-perm-addr" className="block text-slate-700 dark:text-slate-300 mb-1">
-                    স্থায়ী ঠিকানা
-                  </label>
-                  <input
-                    id="edit-st-perm-addr"
-                    type="text"
-                    value={editForm.permanentAddress}
-                    onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        permanentAddress: e.target.value,
-                      })
-                    }
-                    className="w-full h-11 sm:h-10 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B]"
-                  />
-                </div>
-              </div>
+              <AddressFieldsGroup
+                present={{
+                  village: editForm.village,
+                  postOffice: editForm.postOffice,
+                  upazila: editForm.upazila,
+                  district: editForm.district,
+                }}
+                permanent={{
+                  village: editForm.permanentVillage,
+                  postOffice: editForm.permanentPostOffice,
+                  upazila: editForm.permanentUpazila,
+                  district: editForm.permanentDistrict,
+                }}
+                isSameAddress={editForm.isSameAddress}
+                onChangeAddress={({ present, permanent, isSameAddress: nextSame }) => {
+                  const patch = buildAddressPatch(present, permanent, nextSame);
+                  setEditForm((prev) => ({ ...prev, ...patch, isSameAddress: nextSame }));
+                }}
+                lang="bn"
+                compact={true}
+                idPrefix="teacher-edit"
+              />
 
               <div>
                 <label htmlFor="edit-st-remarks" className="block text-slate-700 dark:text-slate-300 mb-1">

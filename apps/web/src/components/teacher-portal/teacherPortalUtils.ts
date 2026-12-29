@@ -66,6 +66,15 @@ export interface StudentBasicEditForm {
   bloodGroup: string;
   currentAddress: string;
   permanentAddress: string;
+  village: string;
+  postOffice: string;
+  upazila: string;
+  district: string;
+  permanentVillage: string;
+  permanentPostOffice: string;
+  permanentUpazila: string;
+  permanentDistrict: string;
+  isSameAddress: boolean;
   photo: string;
   remarks: string;
 }

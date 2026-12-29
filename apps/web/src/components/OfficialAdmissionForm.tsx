@@ -8,6 +8,7 @@ import {
   getEnglishSchoolName,
 } from '@/services/settingsService';
 import { languageService } from '@/services/languageService';
+import { resolveDisplayAddress } from '@/lib/addressUtils';
 
 export interface AdmissionFormData {
   appId?: string;
@@ -37,6 +38,14 @@ export interface AdmissionFormData {
   mobile?: string;
   currentAddress?: string;
   permanentAddress?: string;
+  village?: string;
+  postOffice?: string;
+  upazila?: string;
+  district?: string;
+  permanentVillage?: string;
+  permanentPostOffice?: string;
+  permanentUpazila?: string;
+  permanentDistrict?: string;
   prevSchoolName?: string;
   prevGpa?: string;
   photo?: string;
@@ -348,11 +357,19 @@ export default function OfficialAdmissionForm({
             <div className="p-2.5 space-y-1 divide-y divide-slate-200">
               <div className="pt-0.5">
                 <span className="text-slate-600 block text-[10px]">বর্তমান ঠিকানা:</span>
-                <strong className="text-slate-900 text-[11px] block truncate">{isBlank ? 'গ্রাম: ____________ ডাকঘর: ____________ উপজেলা: ____________ জেলা: ____________' : (data?.currentAddress || '—')}</strong>
+                <strong className="text-slate-900 text-[11px] block leading-snug break-words">
+                  {isBlank
+                    ? 'গ্রাম: ____________ ডাকঘর: ____________ উপজেলা: ____________ জেলা: ____________'
+                    : resolveDisplayAddress(data, 'present', isEn ? 'en' : 'bn')}
+                </strong>
               </div>
               <div className="pt-1">
                 <span className="text-slate-600 block text-[10px]">স্থায়ী ঠিকানা:</span>
-                <strong className="text-slate-900 text-[11px] block truncate">{isBlank ? 'গ্রাম: ____________ ডাকঘর: ____________ উপজেলা: ____________ জেলা: ____________' : (data?.permanentAddress || data?.currentAddress || '—')}</strong>
+                <strong className="text-slate-900 text-[11px] block leading-snug break-words">
+                  {isBlank
+                    ? 'গ্রাম: ____________ ডাকঘর: ____________ উপজেলা: ____________ জেলা: ____________'
+                    : resolveDisplayAddress(data, 'permanent', isEn ? 'en' : 'bn')}
+                </strong>
               </div>
               <div className="pt-1">
                 <span className="text-slate-600 block text-[10px]">পূর্ববর্তী বিদ্যালয়ের নাম:</span>

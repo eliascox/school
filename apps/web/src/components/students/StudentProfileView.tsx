@@ -24,6 +24,7 @@ import { CertificateRecord, certificateService } from '@/services/certificateSer
 import { settingsService } from '@/services/settingsService';
 import { studentService } from '@/services/studentService';
 import OfficialCertificateDoc from '@/components/OfficialCertificateDoc';
+import { resolveDisplayAddress } from '@/lib/addressUtils';
 import { StudentRecord } from './studentTypes';
 
 interface StudentProfileViewProps {
@@ -357,11 +358,15 @@ export function StudentProfileView({
                 <div className="space-y-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">বর্তমান ঠিকানা</span>
-                    <span>{selectedStudent.currentAddress || '—'}</span>
+                    <span className="leading-relaxed">
+                      {resolveDisplayAddress(selectedStudent, 'present', 'bn')}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 block uppercase">স্থায়ী ঠিকানা</span>
-                    <span>{selectedStudent.permanentAddress || selectedStudent.currentAddress || '—'}</span>
+                    <span className="leading-relaxed">
+                      {resolveDisplayAddress(selectedStudent, 'permanent', 'bn')}
+                    </span>
                   </div>
                   <div className="pt-2 flex items-center gap-3 border-t border-amber-200/60 dark:border-amber-800/60">
                     {qrCodeUrl && (

@@ -37,6 +37,15 @@ import { smsService } from '@/services/smsService';
 import { showToast } from '@/components/ui/ToastProvider';
 import { teacherAuthService } from '@/services/teacherAuthService';
 import OfficialAdmissionForm, { AdmissionFormData } from '@/components/OfficialAdmissionForm';
+import AddressFieldsGroup from '@/components/AddressFieldsGroup';
+import {
+  StructuredAddressParts,
+  buildAddressPatch,
+  createDefaultAddressParts,
+  extractStudentAddressState,
+  formatStructuredAddress,
+  syncUntouchedAddressDefaultsForLang,
+} from '@/lib/addressUtils';
 import { autoCropAndCompressStudentPhoto } from '@/lib/imageUtils';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import {
@@ -120,9 +129,13 @@ export default function AdmissionPage() {
   const [motherNid, setMotherNid] = useState('');
   const [motherOcc, setMotherOcc] = useState('');
 
-  const [currentAddress, setCurrentAddress] = useState('');
-  const [permanentAddress, setPermanentAddress] = useState('');
-  const [isSameAddress, setIsSameAddress] = useState(false);
+  const [presentAddress, setPresentAddress] = useState<StructuredAddressParts>(() =>
+    createDefaultAddressParts('bn')
+  );
+  const [permanentAddress, setPermanentAddress] = useState<StructuredAddressParts>(() =>
+    createDefaultAddressParts('bn')
+  );
+  const [isSameAddress, setIsSameAddress] = useState<boolean>(true);
 
   const [isSuccess, setIsSuccess] = useState(false);
   const [admittedStudent, setAdmittedStudent] = useState<AdmissionFormData | null>(null);
@@ -158,6 +171,10 @@ export default function AdmissionPage() {
     setSchoolSettings(current);
     const initialLang = languageService.getLanguage() || (current.language as AppLanguage) || 'bn';
     setLang(initialLang);
+    if (initialLang !== 'bn') {
+      setPresentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, initialLang));
+      setPermanentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, initialLang));
+    }
     setShowClassSelection(current.showClassSelection);
     setShowSectionSelection(current.showSectionSelection);
     setShowRollInput(current.showRollInput);
@@ -170,7 +187,12 @@ export default function AdmissionPage() {
 
     const unsubSettings = settingsService.subscribe((s) => {
       setSchoolSettings(s);
-      if (s.language) setLang(s.language as AppLanguage);
+      if (s.language) {
+        const nextLang = s.language as AppLanguage;
+        setLang(nextLang);
+        setPresentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, nextLang));
+        setPermanentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, nextLang));
+      }
       setShowClassSelection(s.showClassSelection);
       setShowSectionSelection(s.showSectionSelection);
       setShowRollInput(s.showRollInput);
@@ -178,6 +200,8 @@ export default function AdmissionPage() {
 
     const unsubLang = languageService.subscribe((l) => {
       setLang(l);
+      setPresentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, l));
+      setPermanentAddress((prev) => syncUntouchedAddressDefaultsForLang(prev, l));
     });
 
     const handleOpenBlankModal = () => {
@@ -264,10 +288,6 @@ export default function AdmissionPage() {
     return () => unsub();
   }, [selectedClass, group]);
 
-  useEffect(() => {
-    if (isSameAddress) setPermanentAddress(currentAddress);
-  }, [currentAddress, isSameAddress]);
-
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -306,6 +326,28 @@ export default function AdmissionPage() {
       return;
     }
 
+    if (!presentAddress.village.trim()) {
+      showToast(
+        isBn
+          ? 'অনুগ্রহ করে শিক্ষার্থীর বর্তমান ঠিকানার গ্রাম লিখুন!'
+          : 'Please enter the student village in Present Address!',
+        'warning'
+      );
+      scrollToStep('admission-step-4');
+      return;
+    }
+    if (!isSameAddress && !permanentAddress.village.trim()) {
+      showToast(
+        isBn
+          ? 'অনুগ্রহ করে শিক্ষার্থীর স্থায়ী ঠিকানার গ্রাম লিখুন!'
+          : 'Please enter the village in Permanent Address!',
+        'warning'
+      );
+      scrollToStep('admission-step-4');
+      return;
+    }
+
+    const addressPatch = buildAddressPatch(presentAddress, permanentAddress, isSameAddress);
     const normalizedInputRoll = normalizeNumericField(effectiveRollInput);
     const resolvedRoll = (normalizedInputRoll || autoRollInfo.nextRollFormatted).padStart(2, '0');
 
@@ -332,8 +374,7 @@ export default function AdmissionPage() {
       guardian: fatherName.trim() || motherName.trim() || 'অভিভাবক',
       mobile: cleanPhone,
       birthRegNo: normalizeNumericField(birthRegNo) || birthRegNo.trim(),
-      currentAddress: currentAddress.trim(),
-      permanentAddress: (isSameAddress ? currentAddress : permanentAddress).trim(),
+      ...addressPatch,
       prevSchoolName: prevSchoolName.trim(),
       prevGpa: prevGpa.trim(),
       remarks: prevSchoolName.trim()
@@ -411,6 +452,16 @@ export default function AdmissionPage() {
       group: appGroup,
     });
 
+    const appAddrState = extractStudentAddressState(app, {
+      lang,
+      applyDefaultsWhenEmpty: false,
+    });
+    const appAddressPatch = buildAddressPatch(
+      appAddrState.present,
+      appAddrState.permanent,
+      appAddrState.isSameAddress
+    );
+
     const newStudentPayload = {
       name: (app.name || '').trim() || 'নতুন শিক্ষার্থী',
       nameEn: app.nameEn?.trim() || undefined,
@@ -434,8 +485,10 @@ export default function AdmissionPage() {
       guardian: app.guardian || app.fatherName || app.motherName || 'অভিভাবক',
       mobile: normalizeNumericField(app.mobile) || app.mobile || '',
       birthRegNo: normalizeNumericField(app.birthRegNo) || app.birthRegNo || '',
-      currentAddress: app.currentAddress || '',
-      permanentAddress: app.permanentAddress || app.currentAddress || '',
+      ...appAddressPatch,
+      currentAddress: appAddressPatch.currentAddress || app.currentAddress || '',
+      permanentAddress:
+        appAddressPatch.permanentAddress || app.permanentAddress || app.currentAddress || '',
       remarks: app.prevSchoolName
         ? `অনলাইন ভর্তি (${app.appId || ''}) · পূর্বতন প্রতিষ্ঠান: ${app.prevSchoolName} (GPA: ${app.prevGpa || 'N/A'})`
         : `অনলাইন ভর্তি (${app.appId || ''})`,
@@ -517,12 +570,17 @@ export default function AdmissionPage() {
     setMotherName('');
     setMotherNid('');
     setMotherOcc('');
-    setCurrentAddress('');
-    setPermanentAddress('');
-    setIsSameAddress(false);
+    setPresentAddress(createDefaultAddressParts(lang));
+    setPermanentAddress(createDefaultAddressParts(lang));
+    setIsSameAddress(true);
     setIsSuccess(false);
     setAdmittedStudent(null);
   };
+
+  const composedCurrentAddress = useMemo(
+    () => formatStructuredAddress(presentAddress),
+    [presentAddress]
+  );
 
   const stepStatus = useMemo(
     () =>
@@ -535,9 +593,21 @@ export default function AdmissionPage() {
         birthRegNo,
         fatherName,
         motherName,
-        currentAddress,
+        currentAddress: composedCurrentAddress,
+        presentVillage: presentAddress.village,
       }),
-    [selectedClass, section, fullName, mobile, dob, birthRegNo, fatherName, motherName, currentAddress]
+    [
+      selectedClass,
+      section,
+      fullName,
+      mobile,
+      dob,
+      birthRegNo,
+      fatherName,
+      motherName,
+      composedCurrentAddress,
+      presentAddress.village,
+    ]
   );
 
   const filteredOnlineApps = useMemo(
@@ -1669,16 +1739,6 @@ export default function AdmissionPage() {
                     <span>{isBn ? 'পূর্ববর্তী বিদ্যালয় ও ঠিকানা বিবরণী' : 'Previous School & Address'}</span>
                   </h2>
                 </div>
-
-                <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-[#0B5D3B] dark:text-emerald-400 select-none">
-                  <input
-                    type="checkbox"
-                    checked={isSameAddress}
-                    onChange={(e) => setIsSameAddress(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#0B5D3B] cursor-pointer"
-                  />
-                  <span>{isBn ? 'বর্তমান ও স্থায়ী ঠিকানা একই' : 'Same as current address'}</span>
-                </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1706,45 +1766,20 @@ export default function AdmissionPage() {
                     className={inputClass}
                   />
                 </div>
-
-                <div>
-                  <label className={labelClass}>
-                    {isBn ? 'বর্তমান ঠিকানা (গ্রাম/রোড, ডাকঘর, উপজেলা, জেলা)' : 'Current Address'}{' '}
-                    <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={currentAddress}
-                    onChange={(e) => setCurrentAddress(e.target.value)}
-                    placeholder={isBn ? 'গ্রাম/রোড, ডাকঘর, উপজেলা, জেলা' : 'Village/Road, PO, Upazila, District'}
-                    className={inputClass}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelClass}>
-                    {isBn ? 'স্থায়ী ঠিকানা' : 'Permanent Address'} <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required={!isSameAddress}
-                    disabled={isSameAddress}
-                    value={permanentAddress}
-                    onChange={(e) => setPermanentAddress(e.target.value)}
-                    placeholder={
-                      isSameAddress
-                        ? isBn
-                          ? 'বর্তমান ঠিকানার অনুরূপ'
-                          : 'Same as current address'
-                        : isBn
-                        ? 'গ্রাম/রোড, ডাকঘর, উপজেলা, জেলা'
-                        : 'Permanent Address'
-                    }
-                    className={isSameAddress ? disabledClass : inputClass}
-                  />
-                </div>
               </div>
+
+              <AddressFieldsGroup
+                present={presentAddress}
+                permanent={permanentAddress}
+                isSameAddress={isSameAddress}
+                onChangePresent={setPresentAddress}
+                onChangePermanent={setPermanentAddress}
+                onToggleSameAddress={setIsSameAddress}
+                lang={lang}
+                requiredPresentVillage={true}
+                requiredPermanentVillage={!isSameAddress}
+                idPrefix="dash-adm"
+              />
             </section>
 
             {/* ── CLEAN BOTTOM SUBMIT BAR ── */}

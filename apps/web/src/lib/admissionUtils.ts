@@ -30,6 +30,14 @@ export interface OnlineApplicationRecord {
   prevGpa?: string;
   currentAddress?: string;
   permanentAddress?: string;
+  village?: string;
+  postOffice?: string;
+  upazila?: string;
+  district?: string;
+  permanentVillage?: string;
+  permanentPostOffice?: string;
+  permanentUpazila?: string;
+  permanentDistrict?: string;
   photo?: string;
   appliedAt?: string;
   status?: string;
@@ -53,6 +61,9 @@ export interface PublicAdmissionValidationInput {
   fatherName: string;
   motherName: string;
   currentAddress: string;
+  presentVillage?: string;
+  permanentVillage?: string;
+  isSameAddress?: boolean;
   declaredCorrect: boolean;
 }
 
@@ -110,7 +121,26 @@ export function validatePublicAdmissionFields(
       scrollSectionId: 'admission-step-3',
     };
   }
-  if (!input.currentAddress.trim()) {
+  if (input.presentVillage !== undefined) {
+    if (!input.presentVillage.trim()) {
+      return {
+        valid: false,
+        errorMessage: 'অনুগ্রহ করে শিক্ষার্থীর বর্তমান ঠিকানার গ্রাম লিখুন।',
+        scrollSectionId: 'admission-step-4',
+      };
+    }
+    if (
+      input.isSameAddress === false &&
+      input.permanentVillage !== undefined &&
+      !input.permanentVillage.trim()
+    ) {
+      return {
+        valid: false,
+        errorMessage: 'অনুগ্রহ করে শিক্ষার্থীর স্থায়ী ঠিকানার গ্রাম লিখুন।',
+        scrollSectionId: 'admission-step-4',
+      };
+    }
+  } else if (!input.currentAddress.trim()) {
     return {
       valid: false,
       errorMessage: 'বর্তমান ঠিকানা প্রদান করুন।',
@@ -145,6 +175,7 @@ export function computeAdmissionStepCompletion(fields: {
   fatherName: string;
   motherName: string;
   currentAddress: string;
+  presentVillage?: string;
 }): AdmissionStepCompletion {
   const step1Academic = Boolean(fields.selectedClass && fields.section);
   const step2Personal = Boolean(
@@ -154,7 +185,10 @@ export function computeAdmissionStepCompletion(fields: {
       normalizeNumericField(fields.birthRegNo).length >= 10
   );
   const step3Parents = Boolean(fields.fatherName.trim() || fields.motherName.trim());
-  const step4Address = Boolean(fields.currentAddress.trim());
+  const step4Address =
+    fields.presentVillage !== undefined
+      ? Boolean(fields.presentVillage.trim())
+      : Boolean(fields.currentAddress.trim());
 
   const completedCount = [step1Academic, step2Personal, step3Parents, step4Address].filter(
     Boolean
