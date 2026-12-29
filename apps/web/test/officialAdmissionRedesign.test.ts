@@ -103,11 +103,15 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     // Ensure we do NOT copy ExamAssist navy+yellow clone styling
     expect(formSrc).not.toContain('#12307e');
     expect(formSrc).not.toContain('#ffc83d');
+    // Form title pill positioned below school name, prominent class checkboxes, separate full-width addresses, no new/old clutter
+    expect(formSrc).toContain('oaf-form-title-pill');
+    expect(formSrc).toContain('oaf-choice-lg');
+    expect(formSrc).toContain('oaf-addr-stack');
+    expect(formSrc).not.toContain('নতুন ভর্তি');
     expect(formSrc).toContain('oaf-page');
     expect(formSrc).toContain('oaf-frame');
     expect(formSrc).toContain('oaf-digits');
     expect(formSrc).toContain('oaf-digit-gap');
-    expect(formSrc).toContain('oaf-addr-grid');
     expect(formSrc).toContain('oaf-dual-footer-panel');
     // 4 signature slots
     expect(formSrc).toContain('শিক্ষার্থীর স্বাক্ষর');
@@ -116,19 +120,21 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(formSrc).toContain('প্রধান শিক্ষক (স্বাক্ষর ও সীল)');
   });
 
-  it('delivers a unique, simple unified-sheet Public Online Admission Portal with blank A4 print', () => {
+  it('delivers a unique, compact Public Online Admission Portal without new/old or section clutter', () => {
     const publicSrc = fs.readFileSync(
       path.join(SRC_DIR, 'app', 'admission', 'page.tsx'),
       'utf8'
     );
     expect(publicSrc).toContain('AddressFieldsGroup');
-    expect(publicSrc).toContain('admissionType');
+    expect(publicSrc).toContain('compact={true}');
     expect(publicSrc).toContain('showBlankFormModal');
     expect(publicSrc).toContain('fatherNameEn');
     expect(publicSrc).toContain('motherNameEn');
     expect(publicSrc).toContain('admission-step-1');
     expect(publicSrc).toContain('admission-step-4');
     expect(publicSrc).toContain('CLASS_OPTIONS');
+    expect(publicSrc).not.toContain('নতুন ভর্তি');
+    expect(publicSrc).not.toContain('পছন্দসই শাখা');
     expect(publicSrc).not.toContain('vibrant-gradient-text');
     expect(publicSrc).not.toContain('#12307e');
   });

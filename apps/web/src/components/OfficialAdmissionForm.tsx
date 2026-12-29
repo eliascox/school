@@ -86,10 +86,20 @@ interface OfficialAdmissionFormProps {
 
 const DEFAULT_PUBLIC_ORIGIN = 'https://baraitalihs.vercel.app';
 
-function CheckChoice({ checked = false, label }: { checked?: boolean; label: string }) {
+function CheckChoice({
+  checked = false,
+  label,
+  large = false,
+}: {
+  checked?: boolean;
+  label: string;
+  large?: boolean;
+}) {
   return (
-    <span className="oaf-choice">
-      <span className={`oaf-box ${checked ? 'oaf-box-on' : ''}`}>
+    <span className={`oaf-choice ${large ? 'oaf-choice-lg' : ''}`}>
+      <span
+        className={`oaf-box ${large ? 'oaf-box-lg' : ''} ${checked ? 'oaf-box-on' : ''}`}
+      >
         {checked ? '✓' : ''}
       </span>
       <span>{label}</span>
@@ -202,7 +212,6 @@ export default function OfficialAdmissionForm({
   const gradeCode = isBlank ? '' : resolveAdmissionGradeCode(data?.grade || data?.gradeBn);
   const groupCode = isBlank ? '' : resolveAdmissionGroupCode(data?.group);
   const genderCode = isBlank ? '' : resolveAdmissionGenderCode(data?.gender);
-  const admissionType = isBlank ? '' : data?.admissionType || 'new';
 
   const birthRegBoxes = useMemo(
     () => splitBirthRegDigits(isBlank ? '' : data?.birthRegNo, 17),
@@ -232,11 +241,11 @@ export default function OfficialAdmissionForm({
   }, [isBlank, data?.prevClass, data?.prevGpa]);
 
   const classOptions: Array<{ code: '6th' | '7th' | '8th' | '9th' | '10th'; bn: string; en: string }> = [
-    { code: '6th', bn: '৬ষ্ঠ', en: 'VI' },
-    { code: '7th', bn: '৭ম', en: 'VII' },
-    { code: '8th', bn: '৮ম', en: 'VIII' },
-    { code: '9th', bn: '৯ম', en: 'IX' },
-    { code: '10th', bn: '১০ম', en: 'X' },
+    { code: '6th', bn: '৬ষ্ঠ', en: '6' },
+    { code: '7th', bn: '৭ম', en: '7' },
+    { code: '8th', bn: '৮ম', en: '8' },
+    { code: '9th', bn: '৯ম', en: '9' },
+    { code: '10th', bn: '১০ম', en: '10' },
   ];
 
   const groupOptions: Array<{ code: 'science' | 'business' | 'humanities' | 'general'; bn: string; en: string }> = [
@@ -283,13 +292,13 @@ export default function OfficialAdmissionForm({
           margin: 0 auto;
           background: #ffffff;
           color: #1e293b;
-          padding: 9mm 11mm 8.5mm;
+          padding: 7.5mm 10.5mm 7mm;
           box-sizing: border-box;
           box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 1px 4px rgba(15, 23, 42, 0.06);
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          font-size: 12px;
+          font-size: 12.2px;
           line-height: 1.32;
         }
         .oaf-frame {
@@ -298,7 +307,7 @@ export default function OfficialAdmissionForm({
           border: 1px solid #cbd5e1;
           border-top: 3.5px solid #0B5D3B;
           border-radius: 3px;
-          padding: 6.5mm 7.5mm 5.5mm;
+          padding: 5.2mm 7.5mm 4.2mm;
           display: flex;
           flex-direction: column;
           overflow: hidden;
@@ -333,19 +342,19 @@ export default function OfficialAdmissionForm({
           flex: 1;
         }
 
-        /* 1. Editorial Header: Logo Left | Title Center | Passport Photo Right */
+        /* 1. Editorial Header: Logo Left | School Identity + Form Title Pill Below | Passport Photo Right */
         .oaf-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          padding-bottom: 5mm;
+          padding-bottom: 4.5mm;
           border-bottom: 1.5px solid #0B5D3B;
         }
         .oaf-logo-ring {
-          width: 72px;
-          height: 72px;
-          flex: 0 0 72px;
+          width: 74px;
+          height: 74px;
+          flex: 0 0 74px;
           border-radius: 9999px;
           border: 1px solid #d5e5dc;
           background: #ffffff;
@@ -359,37 +368,35 @@ export default function OfficialAdmissionForm({
           text-align: center;
           min-width: 0;
         }
-        .oaf-eyebrow {
-          display: inline-block;
-          font-size: 9.5px;
-          font-weight: 700;
-          letter-spacing: 1.2px;
-          text-transform: uppercase;
-          color: #0B5D3B;
-          background: #eff7f3;
-          border: 1px solid #cde4d7;
-          border-radius: 9999px;
-          padding: 1.5px 10px;
-          margin-bottom: 3px;
-        }
         .oaf-inst-name {
-          font-size: 21.5px;
+          font-size: 22.5px;
           font-weight: 800;
           color: #0f172a;
           letter-spacing: 0.25px;
           line-height: 1.15;
         }
         .oaf-inst-addr {
-          font-size: 11px;
+          font-size: 11.2px;
           color: #475569;
           font-weight: 500;
           margin-top: 2px;
         }
         .oaf-inst-meta {
-          font-size: 10.5px;
+          font-size: 10.6px;
           color: #334155;
           font-weight: 600;
-          margin-top: 1px;
+          margin-top: 1.5px;
+        }
+        .oaf-form-title-pill {
+          display: inline-block;
+          margin-top: 6px;
+          font-size: 12.2px;
+          font-weight: 800;
+          letter-spacing: 0.6px;
+          color: #ffffff;
+          background: #0B5D3B;
+          border-radius: 9999px;
+          padding: 3px 18px;
         }
         .oaf-photo-slot {
           width: 28mm;
@@ -412,23 +419,23 @@ export default function OfficialAdmissionForm({
           line-height: 1.3;
         }
 
-        /* 2. Compact Application Control Strip */
+        /* 2. Application Meta & Prominent Class Selection Strip */
         .oaf-meta-strip {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 10px;
-          padding: 4.5px 9px;
-          margin-top: 4px;
+          gap: 12px;
+          padding: 5px 10px;
+          margin-top: 4.5px;
           background: #f5f9f7;
           border: 1px solid #d7e6de;
           border-radius: 3px;
-          font-size: 11px;
+          font-size: 11.4px;
         }
         .oaf-meta-item {
           display: inline-flex;
           align-items: baseline;
-          gap: 4px;
+          gap: 5px;
           color: #334155;
           font-weight: 600;
           white-space: nowrap;
@@ -442,10 +449,10 @@ export default function OfficialAdmissionForm({
           align-items: center;
           flex-wrap: wrap;
           justify-content: space-between;
-          gap: 8px;
-          padding: 5px 2px 3px;
-          border-bottom: 1px solid #e2e8f0;
-          margin-bottom: 2px;
+          gap: 12px;
+          padding: 6.5px 4px 5.5px;
+          border-bottom: 1px solid #d8e2dc;
+          margin-bottom: 3px;
         }
 
         /* 3. Original Numbered Pill + Extending Hairline Section Header */
@@ -453,21 +460,21 @@ export default function OfficialAdmissionForm({
           display: flex;
           align-items: center;
           gap: 7px;
-          margin: 5.5px 0 3.5px;
+          margin: 6.5px 0 4px;
         }
         .oaf-sec-num {
-          font-size: 9.5px;
+          font-size: 10px;
           font-weight: 800;
           color: #ffffff;
           background: #0B5D3B;
           border-radius: 3px;
-          padding: 1px 5.5px;
+          padding: 1.5px 6px;
           line-height: 1.35;
           letter-spacing: 0.3px;
           flex-shrink: 0;
         }
         .oaf-sec-label {
-          font-size: 12px;
+          font-size: 12.4px;
           font-weight: 800;
           color: #0f172a;
           letter-spacing: 0.15px;
@@ -485,35 +492,42 @@ export default function OfficialAdmissionForm({
           background: #cbd5e1;
         }
 
-        /* 4. Clean Solid-Baseline Field Rows */
+        /* 4. Comfortable Handwriting Solid-Baseline Field Rows */
         .oaf-row {
           display: flex;
           align-items: flex-end;
-          gap: 10px;
-          min-height: 7.2mm;
-          margin-bottom: 0.6mm;
+          gap: 12px;
+          min-height: 7.55mm;
+          margin-bottom: 0.7mm;
         }
         .oaf-field {
           display: flex;
           align-items: flex-end;
-          gap: 5px;
+          gap: 6px;
           min-width: 0;
         }
         .oaf-lbl {
           color: #475569;
-          font-size: 11px;
+          font-size: 11.4px;
           font-weight: 600;
           white-space: nowrap;
           flex: 0 0 auto;
           padding-bottom: 1.5px;
         }
+        .oaf-lbl-lg {
+          color: #0f172a;
+          font-size: 12.8px;
+          font-weight: 800;
+          white-space: nowrap;
+          flex: 0 0 auto;
+        }
         .oaf-line {
           flex: 1;
-          min-width: 16px;
+          min-width: 18px;
           border-bottom: 1px solid #94a3b8;
-          min-height: 5.5mm;
-          padding: 0 3px 1px;
-          font-size: 11.6px;
+          min-height: 6.2mm;
+          padding: 0 4px 1px;
+          font-size: 11.8px;
           font-weight: 700;
           color: #0f172a;
           white-space: nowrap;
@@ -522,29 +536,39 @@ export default function OfficialAdmissionForm({
         }
         .oaf-mono {
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11.2px;
+          font-size: 11.4px;
           letter-spacing: 0.15px;
         }
         .oaf-choices {
           display: inline-flex;
           align-items: center;
           flex-wrap: wrap;
-          gap: 9px;
+          gap: 10px;
           padding-bottom: 1px;
+        }
+        .oaf-choices-lg {
+          gap: 13px;
+          padding-bottom: 0;
         }
         .oaf-choice {
           display: inline-flex;
           align-items: center;
-          gap: 3.5px;
-          font-size: 11.2px;
+          gap: 4px;
+          font-size: 11.5px;
           font-weight: 600;
           color: #1e293b;
           white-space: nowrap;
         }
+        .oaf-choice-lg {
+          gap: 5px;
+          font-size: 14px;
+          font-weight: 800;
+          color: #0f172a;
+        }
         .oaf-box {
-          width: 11.5px;
-          height: 11.5px;
-          border: 1.25px solid #0B5D3B;
+          width: 12px;
+          height: 12px;
+          border: 1.3px solid #0B5D3B;
           border-radius: 2px;
           display: inline-flex;
           align-items: center;
@@ -555,6 +579,13 @@ export default function OfficialAdmissionForm({
           background: #ffffff;
           color: #0B5D3B;
           flex-shrink: 0;
+        }
+        .oaf-box-lg {
+          width: 14.5px;
+          height: 14.5px;
+          border-width: 1.6px;
+          border-radius: 2.5px;
+          font-size: 11px;
         }
         .oaf-box-on {
           background: #0B5D3B;
@@ -567,15 +598,15 @@ export default function OfficialAdmissionForm({
           align-items: center;
         }
         .oaf-digits span {
-          width: 5.8mm;
-          height: 5.8mm;
+          width: 5.9mm;
+          height: 6.1mm;
           border: 1px solid #94a3b8;
           margin-left: -1px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11px;
+          font-size: 11.5px;
           font-weight: 700;
           color: #0f172a;
           background: #ffffff;
@@ -592,25 +623,23 @@ export default function OfficialAdmissionForm({
           border-radius: 2px 0 0 2px;
         }
 
-        /* 6. Side-by-Side 2-Column Address Split */
-        .oaf-addr-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 14px;
-          padding-top: 1px;
+        /* 6. Full-Width Stacked Present & Permanent Address Blocks (Pen-Friendly!) */
+        .oaf-addr-stack {
+          display: flex;
+          flex-direction: column;
+          gap: 3.5px;
         }
-        .oaf-addr-col {
-          position: relative;
-        }
-        .oaf-addr-col + .oaf-addr-col {
-          padding-left: 12px;
-          border-left: 1px solid #e2e8f0;
+        .oaf-addr-block {
+          padding: 3.5px 6px 4.5px;
+          border-left: 2.5px solid #0B5D3B;
+          background: #fafcfb;
+          border-radius: 0 3px 3px 0;
         }
         .oaf-addr-tag {
-          font-size: 10.5px;
+          font-size: 10.8px;
           font-weight: 800;
           color: #0B5D3B;
-          margin-bottom: 1.5px;
+          margin-bottom: 1px;
           letter-spacing: 0.2px;
         }
 
@@ -619,19 +648,19 @@ export default function OfficialAdmissionForm({
           display: grid;
           grid-template-columns: 1.28fr 1fr;
           gap: 8px;
-          margin-top: 6px;
+          margin-top: 7px;
         }
         .oaf-decl-card {
           border: 1px solid #d7e6de;
           background: #fafcfb;
           border-radius: 4px;
-          padding: 5.5px 8.5px;
-          font-size: 10px;
+          padding: 6px 9px;
+          font-size: 10.3px;
           color: #334155;
-          line-height: 1.38;
+          line-height: 1.4;
         }
         .oaf-card-heading {
-          font-size: 10.2px;
+          font-size: 10.5px;
           font-weight: 800;
           color: #0B5D3B;
           margin-bottom: 2px;
@@ -639,11 +668,11 @@ export default function OfficialAdmissionForm({
         .oaf-doc-tags {
           display: flex;
           flex-wrap: wrap;
-          gap: 3px 9px;
-          margin-top: 4px;
-          padding-top: 3.5px;
+          gap: 3px 10px;
+          margin-top: 4.5px;
+          padding-top: 4px;
           border-top: 1px dashed #cbd5e1;
-          font-size: 9.8px;
+          font-size: 10px;
           font-weight: 600;
           color: #1e293b;
         }
@@ -651,7 +680,7 @@ export default function OfficialAdmissionForm({
           border: 1px solid #cbd5e1;
           background: #f8fafc;
           border-radius: 4px;
-          padding: 5.5px 8px;
+          padding: 6px 8.5px;
           display: flex;
           align-items: center;
           gap: 8px;
@@ -661,15 +690,15 @@ export default function OfficialAdmissionForm({
           min-width: 0;
         }
         .oaf-office-qr {
-          width: 54px;
-          flex: 0 0 54px;
+          width: 56px;
+          flex: 0 0 56px;
           display: flex;
           flex-direction: column;
           align-items: center;
         }
         .oaf-office-qr-box {
-          width: 50px;
-          height: 50px;
+          width: 52px;
+          height: 52px;
           border: 1px solid #cbd5e1;
           border-radius: 3px;
           padding: 2px;
@@ -679,7 +708,7 @@ export default function OfficialAdmissionForm({
           justify-content: center;
         }
         .oaf-office-qr-lbl {
-          font-size: 7.5px;
+          font-size: 7.8px;
           font-weight: 700;
           color: #475569;
           margin-top: 2px;
@@ -687,7 +716,7 @@ export default function OfficialAdmissionForm({
           line-height: 1.1;
         }
 
-        /* 8. Signatures & Minimal Footer */
+        /* 8. Balanced Signatures & Minimal Footer (Zero Excessive Dead Space) */
         .oaf-bottom {
           margin-top: auto;
           padding-top: 8mm;
@@ -699,9 +728,9 @@ export default function OfficialAdmissionForm({
         }
         .oaf-sig-col {
           border-top: 1px solid #334155;
-          padding-top: 3px;
+          padding-top: 3.5px;
           text-align: center;
-          font-size: 10px;
+          font-size: 10.3px;
           font-weight: 600;
           color: #1e293b;
           line-height: 1.25;
@@ -760,15 +789,15 @@ export default function OfficialAdmissionForm({
       `}</style>
 
       {/* ─── SIMPLE SCREEN TOOLBAR ─── */}
-      <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+      <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-slate-900 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs">
         <div className="flex items-center gap-2.5">
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition cursor-pointer"
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition cursor-pointer"
             >
-              <ArrowLeft size={15} />
+              <ArrowLeft size={14} />
               <span>{isEn ? 'Back' : 'ফিরে যান'}</span>
             </button>
           )}
@@ -783,16 +812,16 @@ export default function OfficialAdmissionForm({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <div
             role="group"
             aria-label={isEn ? 'Form Language' : 'ফরমের ভাষা'}
-            className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+            className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
           >
             <button
               type="button"
               onClick={() => setFormLang('bn')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[32px] px-3 rounded-md text-xs font-bold transition cursor-pointer ${
                 !isEn
                   ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -803,7 +832,7 @@ export default function OfficialAdmissionForm({
             <button
               type="button"
               onClick={() => setFormLang('en')}
-              className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
+              className={`min-h-[32px] px-3 rounded-md text-xs font-bold transition cursor-pointer ${
                 isEn
                   ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
@@ -816,7 +845,7 @@ export default function OfficialAdmissionForm({
           {showOnlineApplyLink && isBlank && (
             <Link
               href="/admission"
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold transition"
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold transition"
             >
               <Globe size={14} className="text-[#0B5D3B]" />
               <span>{isEn ? 'Online Form' : 'অনলাইন ফরম'}</span>
@@ -826,9 +855,9 @@ export default function OfficialAdmissionForm({
           <button
             type="button"
             onClick={handlePrint}
-            className="min-h-[38px] inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-extrabold shadow-xs transition active:scale-[0.98] cursor-pointer"
+            className="min-h-[36px] inline-flex items-center gap-2 px-4 py-1.5 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-extrabold shadow-xs transition active:scale-[0.98] cursor-pointer"
           >
-            <Printer size={15} />
+            <Printer size={14} />
             <span>{isEn ? 'Print / Save PDF' : 'প্রিন্ট / PDF ডাউনলোড'}</span>
           </button>
         </div>
@@ -844,7 +873,7 @@ export default function OfficialAdmissionForm({
             )}
 
             <div className="oaf-content">
-              {/* ── 1. BESPOKE EDITORIAL HEADER (Logo | School Identity | Passport Photo) ── */}
+              {/* ── 1. BESPOKE EDITORIAL HEADER (School Identity FIRST, Form Title Pill BELOW) ── */}
               <div className="oaf-header">
                 <div className="oaf-logo-ring">
                   {schoolLogo ? (
@@ -853,7 +882,7 @@ export default function OfficialAdmissionForm({
                       src={schoolLogo}
                       alt={schoolName}
                       onError={() => setLogoFailed(true)}
-                      className="w-[60px] h-[60px] object-contain"
+                      className="w-[62px] h-[62px] object-contain"
                     />
                   ) : (
                     <School size={36} className="text-[#0B5D3B]" />
@@ -861,12 +890,12 @@ export default function OfficialAdmissionForm({
                 </div>
 
                 <div className="oaf-title-block">
-                  <div className="oaf-eyebrow">
-                    {isEn ? 'Student Admission Form' : 'শিক্ষার্থী ভর্তি আবেদন ফরম'}
-                  </div>
                   <div className={`oaf-inst-name ${isEn ? 'uppercase' : ''}`}>{schoolName}</div>
                   <div className="oaf-inst-addr">{schoolAddress}</div>
                   {metaLineText && <div className="oaf-inst-meta">{metaLineText}</div>}
+                  <div className="oaf-form-title-pill">
+                    {isEn ? 'STUDENT ADMISSION FORM' : 'শিক্ষার্থী ভর্তি আবেদন ফরম'}
+                  </div>
                 </div>
 
                 <div className="oaf-photo-slot">
@@ -886,52 +915,44 @@ export default function OfficialAdmissionForm({
                 </div>
               </div>
 
-              {/* ── 2. APPLICATION META & CLASS SELECTION STRIP ── */}
+              {/* ── 2. APPLICATION META STRIP (Clean, No New/Old Clutter) ── */}
               <div className="oaf-meta-strip">
                 <span className="oaf-meta-item">
-                  <span>{isEn ? 'Session:' : 'শিক্ষাবর্ষ:'}</span>
+                  <span>{isEn ? 'Academic Session:' : 'শিক্ষাবর্ষ:'}</span>
                   <span className="oaf-meta-val">{sessionLabel}</span>
                 </span>
                 <span className="oaf-meta-item">
-                  <span>{isEn ? 'Form No:' : 'ফরম নং:'}</span>
+                  <span>{isEn ? 'Form No.:' : 'ফরম নং:'}</span>
                   <span className="oaf-mono font-bold text-slate-900">
-                    {val(data?.appId) || '__________________'}
+                    {val(data?.appId) || '________________________'}
                   </span>
                 </span>
                 <span className="oaf-meta-item">
                   <span>{isEn ? 'Date:' : 'তারিখ:'}</span>
                   <span className="oaf-mono font-bold text-slate-900">
-                    {formattedDate || '____ / ____ / ______'}
+                    {formattedDate || '____ / ____ / ________'}
                   </span>
-                </span>
-                <span className="oaf-choices">
-                  <CheckChoice
-                    checked={admissionType === 'new'}
-                    label={isEn ? 'New' : 'নতুন ভর্তি'}
-                  />
-                  <CheckChoice
-                    checked={admissionType === 'old'}
-                    label={isEn ? 'Re-admission' : 'পুরাতন'}
-                  />
                 </span>
               </div>
 
+              {/* ── PROMINENT LARGE CLASS & GROUP CHECKBOX BAR ── */}
               <div className="oaf-class-bar">
-                <div className="oaf-field" style={{ flex: '0 0 auto' }}>
-                  <span className="oaf-lbl">{isEn ? 'Class:' : 'শ্রেণি:'}</span>
-                  <div className="oaf-choices">
+                <div className="oaf-field" style={{ flex: '0 0 auto', alignItems: 'center' }}>
+                  <span className="oaf-lbl-lg">{isEn ? 'Class:' : 'শ্রেণি:'}</span>
+                  <div className="oaf-choices oaf-choices-lg">
                     {classOptions.map((c) => (
                       <CheckChoice
                         key={c.code}
                         checked={gradeCode === c.code}
                         label={isEn ? c.en : c.bn}
+                        large
                       />
                     ))}
                   </div>
                 </div>
 
-                <div className="oaf-field" style={{ flex: '0 0 auto' }}>
-                  <span className="oaf-lbl">{isEn ? 'Group (IX-X):' : 'বিভাগ:'}</span>
+                <div className="oaf-field" style={{ flex: '0 0 auto', alignItems: 'center' }}>
+                  <span className="oaf-lbl">{isEn ? 'Group (9–10):' : 'বিভাগ (৯ম–১০ম):'}</span>
                   <div className="oaf-choices">
                     {groupOptions.map((g) => (
                       <CheckChoice
@@ -941,11 +962,6 @@ export default function OfficialAdmissionForm({
                       />
                     ))}
                   </div>
-                </div>
-
-                <div className="oaf-field" style={{ flex: '0 1 82px' }}>
-                  <span className="oaf-lbl">{isEn ? 'Sec:' : 'শাখা:'}</span>
-                  <span className="oaf-line text-center">{val(data?.section)}</span>
                 </div>
               </div>
 
@@ -1015,7 +1031,7 @@ export default function OfficialAdmissionForm({
                 />
               </div>
 
-              <div className="oaf-row" style={{ alignItems: 'center', marginTop: '1mm' }}>
+              <div className="oaf-row" style={{ alignItems: 'center', marginTop: '0.8mm' }}>
                 <div className="oaf-field" style={{ flex: '1 1 0%', alignItems: 'center' }}>
                   <span className="oaf-lbl">
                     {isEn ? 'Birth Reg. No. (17 Digits):' : 'জন্ম নিবন্ধন নম্বর (১৭ ডিজিট):'}
@@ -1116,61 +1132,69 @@ export default function OfficialAdmissionForm({
                 />
               </div>
 
-              {/* ── 5. SECTION 03: SIDE-BY-SIDE PRESENT & PERMANENT ADDRESS ── */}
+              {/* ── 5. SECTION 03: FULL-WIDTH SEPARATE PRESENT & PERMANENT ADDRESS ── */}
               <SectionRule
                 num={isEn ? '03' : '০৩'}
                 title={isEn ? 'Residential Address' : 'বর্তমান ও স্থায়ী ঠিকানা'}
               />
 
-              <div className="oaf-addr-grid">
-                <div className="oaf-addr-col">
+              <div className="oaf-addr-stack">
+                <div className="oaf-addr-block">
                   <div className="oaf-addr-tag">
                     {isEn ? 'Present Address' : 'বর্তমান ঠিকানা'}
                   </div>
-                  <div className="oaf-row" style={{ minHeight: '6.8mm' }}>
+                  <div className="oaf-row" style={{ minHeight: '7.1mm' }}>
                     <LineField
-                      label={isEn ? 'Village:' : 'গ্রাম/এলাকা:'}
+                      label={isEn ? 'Village / Area:' : 'গ্রাম / এলাকা:'}
                       value={addressFields.present.village}
+                      grow={1.2}
                     />
                     <LineField
-                      label={isEn ? 'Post:' : 'ডাকঘর:'}
+                      label={isEn ? 'Post Office:' : 'ডাকঘর:'}
                       value={addressFields.present.postOffice}
+                      grow={1}
                     />
                   </div>
-                  <div className="oaf-row" style={{ minHeight: '6.8mm', marginBottom: 0 }}>
+                  <div className="oaf-row" style={{ minHeight: '7.1mm', marginBottom: 0 }}>
                     <LineField
-                      label={isEn ? 'Upazila:' : 'উপজেলা:'}
+                      label={isEn ? 'Upazila / Thana:' : 'উপজেলা / থানা:'}
                       value={addressFields.present.upazila}
+                      grow={1.2}
                     />
                     <LineField
                       label={isEn ? 'District:' : 'জেলা:'}
                       value={addressFields.present.district}
+                      grow={1}
                     />
                   </div>
                 </div>
 
-                <div className="oaf-addr-col">
+                <div className="oaf-addr-block">
                   <div className="oaf-addr-tag">
                     {isEn ? 'Permanent Address' : 'স্থায়ী ঠিকানা'}
                   </div>
-                  <div className="oaf-row" style={{ minHeight: '6.8mm' }}>
+                  <div className="oaf-row" style={{ minHeight: '7.1mm' }}>
                     <LineField
-                      label={isEn ? 'Village:' : 'গ্রাম/এলাকা:'}
+                      label={isEn ? 'Village / Area:' : 'গ্রাম / এলাকা:'}
                       value={addressFields.permanent.village}
+                      grow={1.2}
                     />
                     <LineField
-                      label={isEn ? 'Post:' : 'ডাকঘর:'}
+                      label={isEn ? 'Post Office:' : 'ডাকঘর:'}
                       value={addressFields.permanent.postOffice}
+                      grow={1}
                     />
                   </div>
-                  <div className="oaf-row" style={{ minHeight: '6.8mm', marginBottom: 0 }}>
+                  <div className="oaf-row" style={{ minHeight: '7.1mm', marginBottom: 0 }}>
                     <LineField
-                      label={isEn ? 'Upazila:' : 'উপজেলা:'}
+                      label={isEn ? 'Upazila / Thana:' : 'উপজেলা / থানা:'}
                       value={addressFields.permanent.upazila}
+                      grow={1.2}
                     />
                     <LineField
                       label={isEn ? 'District:' : 'জেলা:'}
                       value={addressFields.permanent.district}
+                      grow={1}
                     />
                   </div>
                 </div>
@@ -1231,7 +1255,7 @@ export default function OfficialAdmissionForm({
                     <div className="oaf-card-heading">
                       {isEn ? 'For Office Use Only' : 'দাপ্তরিক ব্যবহারের জন্য'}
                     </div>
-                    <div className="oaf-row" style={{ minHeight: '6.2mm' }}>
+                    <div className="oaf-row" style={{ minHeight: '6.5mm' }}>
                       <LineField
                         label={isEn ? 'Roll:' : 'রোল:'}
                         value={formattedRoll}
@@ -1245,7 +1269,7 @@ export default function OfficialAdmissionForm({
                         mono
                       />
                     </div>
-                    <div className="oaf-row" style={{ minHeight: '6.2mm', marginBottom: 0 }}>
+                    <div className="oaf-row" style={{ minHeight: '6.5mm', marginBottom: 0 }}>
                       <LineField
                         label={isEn ? 'Amount:' : 'টাকা:'}
                         value=""
