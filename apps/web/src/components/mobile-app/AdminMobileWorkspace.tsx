@@ -53,6 +53,7 @@ import {
 import AdminMobileDashboard, { AdminManageSubTab } from './AdminMobileDashboard';
 import AutoSaveAttendancePanel from './AutoSaveAttendancePanel';
 import RapidMarksEntryPanel from './RapidMarksEntryPanel';
+import AppVersionUpdateCard from './AppVersionUpdateCard';
 
 const toBnDigit = (num: number | string) => {
   const bn = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
@@ -981,6 +982,9 @@ export default function AdminMobileWorkspace({
               {passBusy ? 'সংরক্ষণ হচ্ছে...' : 'পাসওয়ার্ড আপডেট করুন'}
             </button>
           </form>
+
+          {/* App Version & Manual Auto-Update Check Card */}
+          <AppVersionUpdateCard />
 
           {/* Android APK Native Server / Connection Settings Link */}
           <a

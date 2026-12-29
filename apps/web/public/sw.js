@@ -1,7 +1,7 @@
-// SchoolPro Service Worker v8 — Safe Next.js App Router & Auto-Updating BHS APP PWA
-// Never intercepts /_next/static, /_next/data, ?_rsc= flight requests, /api/*, or cross-origin traffic.
-const STATIC_CACHE = 'schoolpro-static-v8';
-const DYNAMIC_CACHE = 'schoolpro-dynamic-v8';
+// SchoolPro Service Worker v9 — Safe Next.js App Router & Auto-Updating BHS APP PWA
+// Never intercepts /_next/static, /_next/data, ?_rsc= flight requests, /api/*, /downloads/*, /app-version.json, or cross-origin traffic.
+const STATIC_CACHE = 'schoolpro-static-v9';
+const DYNAMIC_CACHE = 'schoolpro-dynamic-v9';
 
 const PRECACHE_URLS = [
   '/manifest.json',
@@ -53,11 +53,12 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin requests
   if (url.origin !== self.location.origin) return;
 
-  // NEVER intercept Next.js hashed chunks, RSC flight payloads, downloads, or API endpoints
+  // NEVER intercept Next.js hashed chunks, RSC flight payloads, update manifests, downloads, or API endpoints
   if (
     url.pathname.startsWith('/_next/') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/downloads/') ||
+    url.pathname === '/app-version.json' ||
     url.searchParams.has('_rsc') ||
     request.headers.get('RSC') === '1'
   ) {

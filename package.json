@@ -13,6 +13,7 @@
     "test": "npm run test --workspaces --if-present",
     "serve": "node apps/web/server.js",
     "build:desktop-exe": "npm run build --workspace=web && npm run dist --workspace=desktop",
+    "release:mobile-apk": "powershell -ExecutionPolicy Bypass -Command \"Remove-Item Env:VERCEL -ErrorAction SilentlyContinue; npm run build --workspace=web; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ./android_apk_build/build_apk.ps1\"",
     "license:keygen": "node scripts/generate-license.mjs",
     "deploy:hosting": "npm run build --workspace=web && npx firebase-tools deploy --only hosting"
   },

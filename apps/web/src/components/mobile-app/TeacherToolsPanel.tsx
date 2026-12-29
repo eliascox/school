@@ -24,6 +24,7 @@ import {
 } from '@/services/routineService';
 import { homeworkService, HomeworkAssignment } from '@/services/homeworkService';
 import { localDateKey } from '@/lib/dateUtils';
+import AppVersionUpdateCard from './AppVersionUpdateCard';
 
 export type TeacherToolSubTab = 'routine' | 'homework' | 'notices';
 
@@ -578,6 +579,9 @@ export default function TeacherToolsPanel({
               {passBusy ? 'আপডেট হচ্ছে...' : 'পাসওয়ার্ড আপডেট করুন'}
             </button>
           </form>
+
+          {/* App Version & Manual Auto-Update Check Card */}
+          <AppVersionUpdateCard />
         </div>
       )}
     </div>

@@ -14,10 +14,13 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -30,40 +33,64 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLDecoder;
+import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * BHS APP v3.5.1 — Live-First Hybrid Official Android Container
+ * BHS APP v3.6.0 — Live-First Auto-Updating Official Android Container
  *
- * - Online: loads `https://baraitalihs.vercel.app/mobile-app/` directly (same-origin /api/*,
- *   HttpOnly cookies, Supabase Auth, teacher/guardian login, OTP recovery & instant web updates).
+ * - Layer 1 (Instant Web/UI OTA): Online loads `https://baraitalihs.vercel.app/mobile-app/`
+ *   directly; `BhsNativeBridge.clearWebCache()` lets `AppAutoUpdateWatcher` flush stale WebView
+ *   disk caches immediately on new Vercel deployments for 0-tap automatic UI/feature updates.
+ * - Layer 2 (Native In-App APK Self-Updater): Periodically checks `/downloads/bhs-app-meta.json`
+ *   (UTF-8 BOM-safe), downloads newer APKs with live progress, enforces fail-closed SHA-256
+ *   verification, requests `ACTION_MANAGE_UNKNOWN_APP_SOURCES` if needed on Android 8+, and
+ *   launches the official Android upgrade installer via scoped `BhsApkFileProvider`.
  * - Offline fallback: unconditionally intercepts `BUILTIN_HOST` (`assets/www/mobile-app/index.html`)
  *   even when falling back from `LIVE_MODE` so users never hit `ERR_INTERNET_DISCONNECTED` or 404.
- * - Native Android 7–15 WindowInsets (status bar, 3-button/gesture navigation bar & IME keyboard)
- *   so the bottom navigation bar NEVER gets overlapped by system buttons on any Android phone.
- * - Persistent CookieManager (`setAcceptCookie(true)` + `flush()` on pause) for seamless re-entry.
- * - Native 1-tap `tel:` phone dialer (`ACTION_DIAL`), SMS, Mailto, WhatsApp, and file upload.
+ * - Native Android 7-15 WindowInsets (status bar, 3-button/gesture navigation bar & IME keyboard).
  */
 public class MainActivity extends Activity {
 
+    private static final int APP_VERSION_CODE = 11;
+    private static final String APP_VERSION_NAME = "3.6.0";
+    private static final String APP_USER_AGENT_TAG = "BHSApp/3.6.0(11)";
+
     private static final String PREFS_NAME = "BhsAppPrefsV5";
     private static final String KEY_SERVER_URL = "server_url";
+    private static final String KEY_LAST_UPDATE_CHECK = "last_apk_update_check_ms";
+    private static final long UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+
     private static final String LIVE_MODE = "live://baraitalihs";
     private static final String BUILTIN_MODE = "builtin://bhsapp";
     private static final String LIVE_HOST = "baraitalihs.vercel.app";
     private static final String DEFAULT_LIVE_URL = "https://" + LIVE_HOST + "/mobile-app/";
+    private static final String APK_META_URL = "https://" + LIVE_HOST + "/downloads/bhs-app-meta.json";
+    private static final String APK_DOWNLOAD_URL = "https://" + LIVE_HOST + "/downloads/bhs-app.apk";
     private static final String BUILTIN_HOST = "bhsedu-e0906.firebaseapp.com";
     private static final String DEFAULT_BUILTIN_URL = "https://" + BUILTIN_HOST + "/mobile-app/";
     private static final String ASSETS_WWW_PREFIX = "www/";
+
     private static final int FILE_CHOOSER_RESULT_CODE = 1001;
+    private static final int UNKNOWN_SOURCES_REQUEST_CODE = 1002;
+    private static final int MAX_REDIRECTS = 5;
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -75,6 +102,10 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileUploadCallback;
     private SharedPreferences prefs;
     private long lastBackPressAt = 0L;
+
+    private volatile boolean updateInProgress = false;
+    private boolean pendingInstallAfterPermission = false;
+    private AlertDialog updateProgressDialog;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -94,6 +125,9 @@ public class MainActivity extends Activity {
         setupWebView();
         setupListeners();
         loadPortalUrl();
+
+        // Background throttled check for rare native APK container updates
+        checkForNativeApkUpdate(false);
     }
 
     private void applySystemBarInsets() {
@@ -161,6 +195,53 @@ public class MainActivity extends Activity {
         return LIVE_MODE.equalsIgnoreCase(saved.trim());
     }
 
+    private boolean isTrustedWebOrigin() {
+        if (webView == null) return false;
+        String currentUrl = webView.getUrl();
+        if (currentUrl == null || currentUrl.trim().isEmpty()) return false;
+        Uri uri = Uri.parse(currentUrl);
+        String scheme = uri.getScheme();
+        String host = uri.getHost();
+        if (host == null || !"https".equalsIgnoreCase(scheme)) return false;
+        return LIVE_HOST.equalsIgnoreCase(host) || BUILTIN_HOST.equalsIgnoreCase(host);
+    }
+
+    private class BhsNativeBridge {
+        @JavascriptInterface
+        public int getAppVersionCode() {
+            return APP_VERSION_CODE;
+        }
+
+        @JavascriptInterface
+        public String getAppVersionName() {
+            return APP_VERSION_NAME;
+        }
+
+        @JavascriptInterface
+        public void clearWebCache() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (isTrustedWebOrigin() && webView != null) {
+                        webView.clearCache(true);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void startNativeApkUpdate() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (isTrustedWebOrigin()) {
+                        checkForNativeApkUpdate(true);
+                    }
+                }
+            });
+        }
+    }
+
     private void setupWebView() {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -178,8 +259,10 @@ public class MainActivity extends Activity {
         );
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null && !defaultUa.contains("BHSApp/")) {
-            settings.setUserAgentString(defaultUa + " BHSApp/3.5.1");
+            settings.setUserAgentString(defaultUa + " " + APP_USER_AGENT_TAG);
         }
+
+        webView.addJavascriptInterface(new BhsNativeBridge(), "BhsNativeBridge");
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
@@ -257,6 +340,12 @@ public class MainActivity extends Activity {
                     return true;
                 }
 
+                // Native In-App APK Update deep link
+                if (url.startsWith("bhsapp://check-update")) {
+                    checkForNativeApkUpdate(true);
+                    return true;
+                }
+
                 // 1-Tap Absentee Guardian & Teacher Phone Dialer (ACTION_DIAL needs zero scary permissions)
                 if (url.startsWith("tel:")) {
                     try {
@@ -320,6 +409,419 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    private boolean isValidSha256Hex(String value) {
+        if (value == null || value.length() != 64) return false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex) return false;
+        }
+        return true;
+    }
+
+    private HttpURLConnection openHttpsConnectionFollowingRedirects(String initialUrl) throws IOException {
+        String currentUrl = initialUrl;
+        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
+            URL url = new URL(currentUrl);
+            if (!"https".equalsIgnoreCase(url.getProtocol())) {
+                throw new IOException("Blocked non-HTTPS update URL");
+            }
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(12000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", APP_USER_AGENT_TAG);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.connect();
+
+            int code = conn.getResponseCode();
+            if (
+                code == HttpURLConnection.HTTP_MOVED_PERM ||
+                code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                code == HttpURLConnection.HTTP_SEE_OTHER ||
+                code == 307 ||
+                code == 308
+            ) {
+                String location = conn.getHeaderField("Location");
+                conn.disconnect();
+                if (location == null || location.trim().isEmpty()) {
+                    throw new IOException("Empty redirect Location header");
+                }
+                URL next = new URL(url, location);
+                currentUrl = next.toString();
+                continue;
+            }
+            return conn;
+        }
+        throw new IOException("Too many redirects while fetching APK update");
+    }
+
+    private void checkForNativeApkUpdate(final boolean userInitiated) {
+        if (isFinishing()) return;
+        if (updateInProgress) {
+            if (userInitiated) {
+                Toast.makeText(this, "আপডেট যাচাই চলছে...", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+        if (!isNetworkAvailable()) {
+            if (userInitiated) {
+                Toast.makeText(this, "ইন্টারনেট সংযোগ চালু করে পুনরায় চেষ্টা করুন", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        if (!userInitiated) {
+            long lastCheck = prefs.getLong(KEY_LAST_UPDATE_CHECK, 0L);
+            if (now - lastCheck < UPDATE_CHECK_INTERVAL_MS) {
+                return;
+            }
+        }
+
+        updateInProgress = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                try {
+                    String metaUrl = APK_META_URL + "?t=" + System.currentTimeMillis();
+                    conn = openHttpsConnectionFollowingRedirects(metaUrl);
+                    int status = conn.getResponseCode();
+                    if (status != HttpURLConnection.HTTP_OK) {
+                        throw new IOException("Meta HTTP " + status);
+                    }
+
+                    BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(conn.getInputStream(), "UTF-8")
+                    );
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        sb.append(line);
+                    }
+                    reader.close();
+
+                    String rawJson = sb.toString();
+                    // Defensively strip UTF-8 BOM if present
+                    if (rawJson.startsWith("\uFEFF")) {
+                        rawJson = rawJson.substring(1);
+                    }
+
+                    JSONObject meta = new JSONObject(rawJson);
+                    final int remoteVersionCode = meta.optInt("versionCode", 0);
+                    final String remoteVersion = meta.optString("version", "").trim();
+                    final String expectedSha256 = meta.optString("sha256", "").trim().toLowerCase(Locale.US);
+                    final String sizeLabel = meta.optString("sizeLabel", "").trim();
+
+                    prefs.edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply();
+
+                    // Fail-closed: refuse updates without a valid 64-char SHA-256 checksum
+                    if (
+                        remoteVersionCode > APP_VERSION_CODE &&
+                        !remoteVersion.isEmpty() &&
+                        isValidSha256Hex(expectedSha256)
+                    ) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isFinishing()) {
+                                    updateInProgress = false;
+                                    return;
+                                }
+                                showNativeApkUpdateDialog(remoteVersion, expectedSha256, sizeLabel);
+                            }
+                        });
+                    } else {
+                        updateInProgress = false;
+                        if (userInitiated) {
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (!isFinishing()) {
+                                        Toast.makeText(
+                                            MainActivity.this,
+                                            "আপনি BHS APP-এর সর্বশেষ ভার্সন (v" + APP_VERSION_NAME + ") ব্যবহার করছেন",
+                                            Toast.LENGTH_SHORT
+                                        ).show();
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception e) {
+                    updateInProgress = false;
+                    if (userInitiated) {
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!isFinishing()) {
+                                    Toast.makeText(
+                                        MainActivity.this,
+                                        "আপডেট সার্ভারের সাথে সংযোগ করা যায়নি",
+                                        Toast.LENGTH_SHORT
+                                    ).show();
+                                }
+                            }
+                        });
+                    }
+                } finally {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void showNativeApkUpdateDialog(
+        final String remoteVersion,
+        final String expectedSha256,
+        final String sizeLabel
+    ) {
+        String sizePart = sizeLabel.isEmpty() ? "" : " (" + sizeLabel + ")";
+        new AlertDialog.Builder(this)
+            .setTitle("BHS APP নতুন ভার্সন পাওয়া গেছে")
+            .setMessage(
+                "নতুন ভার্সন v" + remoteVersion + sizePart +
+                " প্রস্তুত। এখনই আপডেট করলে আপনার লগইন ও সব তথ্য অক্ষুণ্ণ থাকবে।"
+            )
+            .setCancelable(true)
+            .setPositiveButton("এখনই আপডেট করুন", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    downloadAndVerifyApk(remoteVersion, expectedSha256);
+                }
+            })
+            .setNegativeButton("পরে", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface dialog, int which) {
+                    updateInProgress = false;
+                }
+            })
+            .setOnCancelListener(new DialogInterface.OnCancelListener() {
+                @Override
+                public void onCancel(DialogInterface dialog) {
+                    updateInProgress = false;
+                }
+            })
+            .show();
+    }
+
+    private void dismissUpdateProgressDialog() {
+        if (updateProgressDialog != null) {
+            try {
+                if (updateProgressDialog.isShowing()) {
+                    updateProgressDialog.dismiss();
+                }
+            } catch (Exception ignored) {
+                // Ignore window detach race
+            }
+            updateProgressDialog = null;
+        }
+    }
+
+    private void downloadAndVerifyApk(final String remoteVersion, final String expectedSha256) {
+        int padPx = (int) TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, 20, getResources().getDisplayMetrics()
+        );
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(padPx, padPx, padPx, padPx);
+
+        final TextView statusText = new TextView(this);
+        statusText.setText("BHS APP v" + remoteVersion + " ডাউনলোড হচ্ছে... 0%");
+        box.addView(statusText);
+
+        final ProgressBar dlBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        dlBar.setMax(100);
+        dlBar.setProgress(0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.topMargin = padPx / 2;
+        dlBar.setLayoutParams(lp);
+        box.addView(dlBar);
+
+        dismissUpdateProgressDialog();
+        updateProgressDialog = new AlertDialog.Builder(this)
+            .setTitle("অ্যাপ আপডেট ডাউনলোড হচ্ছে")
+            .setView(box)
+            .setCancelable(false)
+            .create();
+        updateProgressDialog.show();
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection conn = null;
+                File tmpFile = null;
+                try {
+                    String dlUrl = APK_DOWNLOAD_URL + "?v=" + Uri.encode(remoteVersion)
+                        + "&t=" + System.currentTimeMillis();
+                    conn = openHttpsConnectionFollowingRedirects(dlUrl);
+                    int status = conn.getResponseCode();
+                    if (status != HttpURLConnection.HTTP_OK) {
+                        throw new IOException("APK HTTP " + status);
+                    }
+
+                    long totalBytes = conn.getContentLength();
+                    File updateDir = BhsApkFileProvider.getUpdateDir(MainActivity.this);
+                    if (!updateDir.exists() && !updateDir.mkdirs()) {
+                        throw new IOException("Could not create update cache directory");
+                    }
+                    tmpFile = new File(updateDir, "bhs-app-update.tmp");
+                    if (tmpFile.exists()) {
+                        tmpFile.delete();
+                    }
+
+                    MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+                    InputStream in = conn.getInputStream();
+                    FileOutputStream out = new FileOutputStream(tmpFile);
+
+                    byte[] buffer = new byte[16384];
+                    long downloaded = 0L;
+                    int lastPercent = -1;
+                    int read;
+                    try {
+                        while ((read = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, read);
+                            sha256.update(buffer, 0, read);
+                            downloaded += read;
+                            if (totalBytes > 0) {
+                                final int pct = (int) Math.min(100L, (downloaded * 100L) / totalBytes);
+                                if (pct != lastPercent) {
+                                    lastPercent = pct;
+                                    runOnUiThread(new Runnable() {
+                                        @Override
+                                        public void run() {
+                                            dlBar.setIndeterminate(false);
+                                            dlBar.setProgress(pct);
+                                            statusText.setText(
+                                                "BHS APP v" + remoteVersion + " ডাউনলোড হচ্ছে... " + pct + "%"
+                                            );
+                                        }
+                                    });
+                                }
+                            }
+                        }
+                        out.flush();
+                    } finally {
+                        out.close();
+                        in.close();
+                    }
+
+                    // Fail-Closed SHA-256 verification before ever invoking Android installer
+                    byte[] digestBytes = sha256.digest();
+                    StringBuilder hex = new StringBuilder(64);
+                    for (byte b : digestBytes) {
+                        hex.append(String.format(Locale.US, "%02x", b & 0xff));
+                    }
+                    String actualSha256 = hex.toString();
+
+                    if (!isValidSha256Hex(expectedSha256) || !expectedSha256.equalsIgnoreCase(actualSha256)) {
+                        if (tmpFile.exists()) tmpFile.delete();
+                        throw new SecurityException("SHA-256 verification mismatch");
+                    }
+
+                    File finalApk = BhsApkFileProvider.getUpdateApkFile(MainActivity.this);
+                    if (finalApk.exists()) {
+                        finalApk.delete();
+                    }
+                    if (!tmpFile.renameTo(finalApk)) {
+                        if (tmpFile.exists()) tmpFile.delete();
+                        throw new IOException("Could not finalize verified APK file");
+                    }
+
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            dismissUpdateProgressDialog();
+                            updateInProgress = false;
+                            if (!isFinishing()) {
+                                launchApkUpgradeInstaller();
+                            }
+                        }
+                    });
+                } catch (final Exception e) {
+                    if (tmpFile != null && tmpFile.exists()) {
+                        tmpFile.delete();
+                    }
+                    final boolean isSecurityError = e instanceof SecurityException;
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            dismissUpdateProgressDialog();
+                            updateInProgress = false;
+                            if (!isFinishing()) {
+                                new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("আপডেট ব্যর্থ হয়েছে")
+                                    .setMessage(
+                                        isSecurityError
+                                            ? "ডাউনলোড করা ফাইলের নিরাপত্তা যাচাই (SHA-256) ব্যর্থ হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।"
+                                            : "নেটওয়ার্ক সমস্যার কারণে APK ডাউনলোড সম্পন্ন হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+                                    )
+                                    .setPositiveButton("ঠিক আছে", null)
+                                    .show();
+                            }
+                        }
+                    });
+                } finally {
+                    if (conn != null) {
+                        conn.disconnect();
+                    }
+                }
+            }
+        }).start();
+    }
+
+    private void launchApkUpgradeInstaller() {
+        File apkFile = BhsApkFileProvider.getUpdateApkFile(this);
+        if (!apkFile.exists() || !apkFile.isFile()) {
+            Toast.makeText(this, "আপডেট ফাইল পাওয়া যায়নি", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallAfterPermission = true;
+            new AlertDialog.Builder(this)
+                .setTitle("অ্যাপ আপডেট অনুমতি প্রয়োজন")
+                .setMessage(
+                    "BHS APP আপগ্রেড করতে ফোনের সেটিংস থেকে 'Allow from this source' চালু করুন। ফিরে এলেই আপডেট চালু হবে।"
+                )
+                .setPositiveButton("সেটিংস খুলুন", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        Intent permIntent = new Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName())
+                        );
+                        startActivityForResult(permIntent, UNKNOWN_SOURCES_REQUEST_CODE);
+                    }
+                })
+                .setNegativeButton("বাতিল", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        pendingInstallAfterPermission = false;
+                    }
+                })
+                .show();
+            return;
+        }
+
+        try {
+            Uri apkUri = BhsApkFileProvider.getUpdateApkUri();
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, BhsApkFileProvider.APK_MIME_TYPE);
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(installIntent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Android ইনস্টলার চালু করা যায়নি", Toast.LENGTH_LONG).show();
+        }
     }
 
     private WebResourceResponse serveBundledAsset(String rawPath, boolean isMainFrame) {
@@ -547,6 +1049,19 @@ public class MainActivity extends Activity {
                 fileUploadCallback.onReceiveValue(results);
                 fileUploadCallback = null;
             }
+        } else if (requestCode == UNKNOWN_SOURCES_REQUEST_CODE) {
+            if (pendingInstallAfterPermission) {
+                pendingInstallAfterPermission = false;
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                    launchApkUpgradeInstaller();
+                } else {
+                    Toast.makeText(
+                        this,
+                        "আপডেট ইনস্টল করতে 'Allow from this source' চালু করুন",
+                        Toast.LENGTH_LONG
+                    ).show();
+                }
+            }
         }
         super.onActivityResult(requestCode, resultCode, data);
     }
@@ -557,6 +1072,12 @@ public class MainActivity extends Activity {
             CookieManager.getInstance().flush();
         }
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissUpdateProgressDialog();
+        super.onDestroy();
     }
 
     @Override

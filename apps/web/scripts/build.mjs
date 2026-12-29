@@ -126,8 +126,66 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
+function resolveWebAppVersion() {
+  const manifestPath = path.resolve(webRoot, '..', '..', 'android_apk_build', 'AndroidManifest.xml');
+  try {
+    if (fs.existsSync(manifestPath)) {
+      const xml = fs.readFileSync(manifestPath, 'utf8');
+      const match = xml.match(/android:versionName="([^"]+)"/);
+      if (match && match[1]) return match[1].trim();
+    }
+  } catch {
+    // Fallback below
+  }
+  return '3.6.0';
+}
+
+function resolveShortGitSha() {
+  const vercelSha = String(process.env.VERCEL_GIT_COMMIT_SHA || '').trim();
+  if (vercelSha.length >= 7) return vercelSha.slice(0, 7);
+  try {
+    const res = spawnSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: webRoot,
+      encoding: 'utf8',
+    });
+    if (res.status === 0 && res.stdout) {
+      const sha = res.stdout.trim();
+      if (sha) return sha;
+    }
+  } catch {
+    // Fallback below
+  }
+  return 'local';
+}
+
+function generateAppVersionManifest() {
+  const now = new Date();
+  const stamp = now.toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  const shortSha = resolveShortGitSha();
+  const webVersion = resolveWebAppVersion();
+  const buildId = process.env.NEXT_PUBLIC_APP_BUILD_ID || `${stamp}-${shortSha}`;
+
+  const payload = {
+    buildId,
+    builtAt: now.toISOString(),
+    webVersion,
+  };
+
+  const publicDir = path.join(webRoot, 'public');
+  fs.mkdirSync(publicDir, { recursive: true });
+  const manifestFile = path.join(publicDir, 'app-version.json');
+  // Node utf8 write is strictly BOM-free (safe for Android JSONObject & browser fetch)
+  fs.writeFileSync(manifestFile, JSON.stringify(payload, null, 2) + '\n', 'utf8');
+
+  process.env.NEXT_PUBLIC_APP_BUILD_ID = buildId;
+  process.env.NEXT_PUBLIC_APP_WEB_VERSION = webVersion;
+  console.log(`[build.mjs] Generated public/app-version.json -> buildId=${buildId}, webVersion=${webVersion}`);
+}
+
 async function main() {
   try {
+    generateAppVersionManifest();
+
     // Next.js "output: export" forbids dynamic App Router API routes at build time.
     // For static export builds (Firebase Hosting / Electron / server.js out/),
     // park src/app/api temporarily and restore it immediately after build.

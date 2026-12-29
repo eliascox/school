@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="bd.edu.school.bhsapp"
-    android:versionCode="10"
-    android:versionName="3.5.1">
+    android:versionCode="11"
+    android:versionName="3.6.0">
 
     <uses-sdk
         android:minSdkVersion="24"
@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Android 11+ (API 30+) package visibility for 1-tap Absentee Guardian & Teacher Phone Call / SMS -->
     <queries>
@@ -51,5 +52,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name=".BhsApkFileProvider"
+            android:authorities="bd.edu.school.bhsapp.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

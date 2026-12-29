@@ -61,6 +61,7 @@ if ($LASTEXITCODE -ne 0) { throw "AAPT2 link failed" }
 Write-Host "=== 5. Compiling Java sources (bd.edu.school.bhsapp) ==="
 $javaFiles = @(
     "$BUILD_DIR\gen\bd\edu\school\bhsapp\R.java",
+    "$BUILD_DIR\src\bd\edu\school\bhsapp\BhsApkFileProvider.java",
     "$BUILD_DIR\src\bd\edu\school\bhsapp\MainActivity.java"
 )
 & $JAVAC -encoding UTF-8 -source 8 -target 8 -bootclasspath $PLATFORM_JAR -cp "$PLATFORM_JAR;gen" -d bin\classes $javaFiles
@@ -132,13 +133,15 @@ $webDownloads = "$REPO_DIR\apps\web\public\downloads"
 New-Item -ItemType Directory -Force $webDownloads | Out-Null
 Remove-Item -Force -ErrorAction SilentlyContinue "$webDownloads\school-app.apk", "$webDownloads\baraitoli-school.apk"
 Copy-Item final-signed.apk "$webDownloads\bhs-app.apk" -Force
-Set-Content -Path "$webDownloads\bhs-app-meta.json" -Value $metaJson -Encoding UTF8
+# Strictly write BOM-free UTF-8 JSON so Android org.json.JSONObject parses cleanly
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText("$webDownloads\bhs-app-meta.json", $metaJson, $utf8NoBom)
 
 $outDownloads = "$WEB_OUT_DIR\downloads"
 if (Test-Path $WEB_OUT_DIR) {
     New-Item -ItemType Directory -Force $outDownloads | Out-Null
     Remove-Item -Force -ErrorAction SilentlyContinue "$outDownloads\school-app.apk", "$outDownloads\baraitoli-school.apk"
     Copy-Item final-signed.apk "$outDownloads\bhs-app.apk" -Force
-    Set-Content -Path "$outDownloads\bhs-app-meta.json" -Value $metaJson -Encoding UTF8
+    [System.IO.File]::WriteAllText("$outDownloads\bhs-app-meta.json", $metaJson, $utf8NoBom)
 }
 Write-Host "Copied zero-404 BHS APP APK v$manifestVersion and bhs-app-meta.json to public/downloads and out/downloads"

@@ -181,9 +181,9 @@ describe('Mobile APK Audit, Password Recovery & All-Teacher APK Login Fixes', ()
       'utf8',
     );
 
-    expect(manifest).toContain('android:versionCode="10"');
-    expect(manifest).toContain('android:versionName="3.5.1"');
-    expect(mainActivity).toContain('BHSApp/3.5.1');
+    expect(manifest).toContain('android:versionCode="11"');
+    expect(manifest).toContain('android:versionName="3.6.0"');
+    expect(mainActivity).toContain('BHSApp/3.6.0(11)');
     expect(mainActivity).toContain('setAcceptCookie(true)');
     expect(mainActivity).toContain('CookieManager.getInstance().flush()');
     // Offline fallback bug fixed: shouldInterceptRequest must NOT bail out before checking BUILTIN_HOST

@@ -309,6 +309,7 @@ export default function PublicMobileAppPage() {
       {/* Full-bleed viewport-locked native app on phones; sleek Figma frame only on desktop preview */}
       <div className="w-full sm:max-w-[430px] h-full sm:h-[840px] sm:max-h-[90dvh] sm:rounded-[40px] flex flex-col overflow-hidden relative bg-[#F4F7F6] dark:bg-slate-950 sm:border-[5px] sm:border-[#0B5D3B]/15 dark:sm:border-slate-800 sm:shadow-[0_30px_80px_-20px_rgba(4,57,39,0.28)]">
         <AppAutoUpdateWatcher
+          hasUnsavedChanges={adminHasUnsavedMarks || teacherHasUnsavedMarks}
           onResumeSync={() => {
             firebaseSyncService
               .ensureWorkspaceHydratedFromCloud({ reason: 'mobile-app-resume' })

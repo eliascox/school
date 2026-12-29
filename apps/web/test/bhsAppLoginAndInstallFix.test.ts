@@ -61,14 +61,15 @@ describe('BHS APP Login, PWA Install & Offline Fallback Fix', () => {
     expect(icons.some((i) => i.src === '/icons/icon-maskable-512x512.png' && i.type === 'image/png' && i.purpose === 'maskable')).toBe(true);
   });
 
-  it('ships valid sw.js v8 with SKIP_WAITING auto-update that never intercepts /api/ or /_next/ and falls back to /mobile-app/', () => {
+  it('ships valid sw.js v9 with SKIP_WAITING auto-update that never intercepts /api/, /_next/, or /app-version.json and falls back to /mobile-app/', () => {
     const swPath = path.resolve(__dirname, '../public/sw.js');
     const sw = fs.readFileSync(swPath, 'utf8');
-    expect(sw).toContain('schoolpro-static-v8');
+    expect(sw).toContain('schoolpro-static-v9');
     expect(sw).toContain('SKIP_WAITING');
     expect(sw).toContain('/mobile-app/');
     expect(sw).toContain("url.pathname.startsWith('/api/')");
     expect(sw).toContain("url.pathname.startsWith('/_next/')");
+    expect(sw).toContain("url.pathname === '/app-version.json'");
   });
 
   it('removes all landing page (href="/") links from the mobile app login and shell', () => {
