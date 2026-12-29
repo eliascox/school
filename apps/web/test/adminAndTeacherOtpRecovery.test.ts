@@ -87,7 +87,7 @@ describe('Admin & Teacher Real SMS-Only 6-Digit OTP Password Recovery (Zero Auto
     expect(reset.success).toBe(true);
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://schoolpro-api.vercel.app/api/auth/otp-reset',
+      'https://schoolpro-api.vercel.app/api/auth/otp-reset/',
       expect.objectContaining({ method: 'POST' }),
     );
   });

@@ -340,6 +340,31 @@ export default function TeacherMobileWorkspace({
 
   return (
     <div className="space-y-3.5">
+      {/* Must-Change Temporary Password Reminder Banner for Teachers */}
+      {!isAdmin && session.mustChangePassword && (
+        <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-800 flex items-center justify-between gap-2.5 shadow-2xs">
+          <div className="min-w-0">
+            <p className="text-[11.5px] font-black text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+              <span>অস্থায়ী পাসওয়ার্ড পরিবর্তন করুন</span>
+            </p>
+            <p className="text-[10.5px] font-semibold text-amber-800 dark:text-amber-300/90 mt-0.5">
+              নিরাপত্তার জন্য আপনার নিজস্ব গোপন পাসওয়ার্ড সেট করে নিন।
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setToolSubTab('notices');
+              onTabChange('more');
+            }}
+            className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-black shrink-0 cursor-pointer transition"
+          >
+            সেট করুন
+          </button>
+        </div>
+      )}
+
       {/* Compact Context Sub-Header on Sub-Tabs */}
       {activeTab !== 'home' && (
         <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-900 rounded-2xl px-3 py-2.5 border border-slate-200/90 dark:border-slate-800 shadow-2xs">

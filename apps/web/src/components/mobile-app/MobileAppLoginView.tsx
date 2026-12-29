@@ -136,19 +136,12 @@ export default function MobileAppLoginView({
 
     setLoginBusy(true);
     try {
-      if (cleanId.includes('@')) {
-        setLoginError('অ্যাডমিন ইমেইল দিয়ে প্রবেশ করতে উপরের "অ্যাডমিন" ট্যাব ব্যবহার করুন।');
-        setRoleTab('admin');
-        setAdminIdentifier(cleanId);
-        return;
-      }
-
       const res = await teacherAuthService.loginWithRoleAccount(cleanId, cleanPass);
       if (!res.success) {
         if (res.requiresSetup) {
           setRoleTab('admin');
           setLoginError(
-            'নিরাপত্তার স্বার্থে নতুন ডিভাইস থেকে কেউ নিজ থেকে অ্যাডমিন পাসওয়ার্ড সেট করতে পারবেন না। অনুগ্রহ করে অ্যাডমিন ট্যাবে Firebase Email ও Password দিয়ে লগইন করুন।'
+            'নিরাপত্তার স্বার্থে নতুন ডিভাইস থেকে কেউ নিজ থেকে অ্যাডমিন পাসওয়ার্ড সেট করতে পারবেন না। অনুগ্রহ করে অ্যাডমিন ট্যাবে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।'
           );
           return;
         }
@@ -271,7 +264,7 @@ export default function MobileAppLoginView({
     try {
       // 1. Live cloud verification via /api/public/student-portal (works even with empty phone localStorage!)
       try {
-        const res = await fetch(buildApiUrl('/api/public/student-portal'), {
+        const res = await fetch(buildApiUrl('/api/public/student-portal/'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(
@@ -592,9 +585,19 @@ export default function MobileAppLoginView({
               </div>
 
               {loginError && (
-                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                  <span>{loginError}</span>
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>{loginError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOtpModal(true)}
+                    className="w-full py-2 px-3 rounded-xl bg-white border border-rose-200 hover:bg-rose-100/70 text-[#0B5D3B] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>SMS OTP দিয়ে নতুন পিন সেট / পাসওয়ার্ড রিকভার করুন</span>
+                  </button>
                 </div>
               )}
 
@@ -719,9 +722,19 @@ export default function MobileAppLoginView({
               </div>
 
               {loginError && (
-                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
-                  <span>{loginError}</span>
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                    <span>{loginError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowOtpModal(true)}
+                    className="w-full py-2 px-3 rounded-xl bg-white border border-rose-200 hover:bg-rose-100/70 text-[#0B5D3B] font-extrabold text-[11px] flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Lock className="w-3.5 h-3.5" />
+                    <span>SMS OTP দিয়ে নতুন পিন সেট / পাসওয়ার্ড রিকভার করুন</span>
+                  </button>
                 </div>
               )}
 

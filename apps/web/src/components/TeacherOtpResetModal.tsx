@@ -369,7 +369,7 @@ export default function TeacherOtpResetModal({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              👑 প্রধান শিক্ষক / অ্যাডমিন
+              👑 অ্যাডমিন / একাউন্স
             </button>
           </div>
         )}
@@ -587,6 +587,11 @@ export default function TeacherOtpResetModal({
                   {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              {/[০-৯]/.test(newPassword) && (
+                <p className="text-[11px] font-bold text-amber-700">
+                  ⚠️ বাংলা সংখ্যা টাইপ হয়েছে — সব ডিভাইসে সহজ লগইনের জন্য ইংরেজি সংখ্যা (0-9) ব্যবহার করুন।
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">

@@ -38,12 +38,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * BHS APP v3.4.0 — Live-First Hybrid Official Android Container
+ * BHS APP v3.5.0 — Live-First Hybrid Official Android Container
  *
  * - Online: loads `https://baraitalihs.vercel.app/mobile-app/` directly (same-origin /api/*,
- *   HttpOnly cookies, Supabase Auth, teacher/guardian login & instant future web updates).
- * - Offline fallback: serves bundled `assets/www/mobile-app/index.html` cleanly and never
- *   leaves users stuck on a blank 404 screen.
+ *   HttpOnly cookies, Supabase Auth, teacher/guardian login, OTP recovery & instant web updates).
+ * - Offline fallback: unconditionally intercepts `BUILTIN_HOST` (`assets/www/mobile-app/index.html`)
+ *   even when falling back from `LIVE_MODE` so users never hit `ERR_INTERNET_DISCONNECTED` or 404.
+ * - Persistent CookieManager (`setAcceptCookie(true)` + `flush()` on pause) for seamless re-entry.
  * - Native 1-tap `tel:` phone dialer (`ACTION_DIAL`), SMS, Mailto, WhatsApp, and file upload.
  */
 public class MainActivity extends Activity {
@@ -122,11 +123,16 @@ public class MainActivity extends Activity {
         );
         String defaultUa = settings.getUserAgentString();
         if (defaultUa != null && !defaultUa.contains("BHSApp/")) {
-            settings.setUserAgentString(defaultUa + " BHSApp/3.4.0");
+            settings.setUserAgentString(defaultUa + " BHSApp/3.5.0");
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
+        } else {
+            CookieManager.getInstance().setAcceptCookie(true);
         }
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -165,20 +171,21 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!isUsingBuiltinMode() || request == null || request.getUrl() == null) {
+                if (request == null || request.getUrl() == null) {
                     return super.shouldInterceptRequest(view, request);
                 }
 
                 Uri uri = request.getUrl();
                 String host = uri.getHost();
+                // Always serve bundled offline assets for BUILTIN_HOST — even when LIVE_MODE falls back offline!
                 if (host == null || !BUILTIN_HOST.equalsIgnoreCase(host)) {
-                    // Let Firebase Cloud Firestore / Google APIs / external images go straight to network
+                    // Let live Vercel app, Supabase Cloud, Google APIs & external media go straight to network
                     return super.shouldInterceptRequest(view, request);
                 }
 
                 String rawPath = uri.getPath();
                 if (rawPath != null && (rawPath.startsWith("/__/") || rawPath.startsWith("/api/"))) {
-                    // Never return 404 for Firebase auth helper paths or live API requests
+                    // Never return 404 for auth helper paths or live API requests
                     return super.shouldInterceptRequest(view, request);
                 }
 
@@ -234,10 +241,13 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame() && !isUsingBuiltinMode()) {
+                if (request != null && request.isForMainFrame()) {
+                    Uri reqUri = request.getUrl();
+                    String reqHost = reqUri != null ? reqUri.getHost() : null;
+                    boolean alreadyOnBuiltin = reqHost != null && BUILTIN_HOST.equalsIgnoreCase(reqHost);
                     int code = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? error.getErrorCode() : -1;
-                    if (code != WebViewClient.ERROR_UNSUPPORTED_SCHEME) {
-                        if (isUsingLiveMode() && !isNetworkAvailable()) {
+                    if (code != WebViewClient.ERROR_UNSUPPORTED_SCHEME && !alreadyOnBuiltin) {
+                        if (isUsingLiveMode()) {
                             // Graceful automatic offline fallback to bundled assets/www/mobile-app/
                             webView.loadUrl(DEFAULT_BUILTIN_URL);
                         } else {
@@ -484,6 +494,14 @@ public class MainActivity extends Activity {
             }
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    @Override
+    protected void onPause() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            CookieManager.getInstance().flush();
+        }
+        super.onPause();
     }
 
     @Override

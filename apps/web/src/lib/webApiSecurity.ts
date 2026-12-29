@@ -367,7 +367,8 @@ export function buildCorsHeaders(
 
   return {
     'Access-Control-Allow-Origin': origin,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
     'Access-Control-Allow-Headers':
       'Content-Type, Authorization, x-sms-proxy-secret, x-device-token, x-payment-secret',
     'Access-Control-Max-Age': '86400',

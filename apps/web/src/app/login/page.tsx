@@ -47,6 +47,7 @@ import TeacherOtpResetModal from '@/components/TeacherOtpResetModal';
 import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { shouldAutoResumeLoginPage } from '@/components/auth/firebaseAuthState';
+import { getSupabaseBrowserClient } from '@/lib/supabaseClient';
 
 const SPLIT_INPUT_CLASS =
   'w-full pl-11 pr-4 py-3 rounded-xl bg-[#F8FAFC] border border-slate-200/90 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#0B5D3B] focus:outline-none focus:ring-4 focus:ring-emerald-600/10 transition-all';
@@ -90,6 +91,12 @@ function LoginForm() {
   const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
   const [sendingResetEmail, setSendingResetEmail] = useState(false);
 
+  // Supabase Email Password Recovery Mode (when user returns from email reset link)
+  const [isEmailRecoveryMode, setIsEmailRecoveryMode] = useState(false);
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
+  const [recoverySaving, setRecoverySaving] = useState(false);
+
   useEffect(() => {
     setMounted(true);
     const settings = settingsService.getSettings();
@@ -116,6 +123,21 @@ function LoginForm() {
       setShowFirebaseRecovery(true);
     }
 
+    // Detect Supabase Email Password Recovery link (`?recovery=1` or `#type=recovery` or `PASSWORD_RECOVERY` event)
+    const hashStr = typeof window !== 'undefined' ? window.location.hash || '' : '';
+    const isRecoveryReturn =
+      searchParams.get('recovery') === '1' || hashStr.includes('type=recovery');
+    if (isRecoveryReturn) {
+      setIsEmailRecoveryMode(true);
+    }
+
+    const sbClient = getSupabaseBrowserClient();
+    const authSub = sbClient?.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsEmailRecoveryMode(true);
+      }
+    });
+
     if (typeof window !== 'undefined') {
       const rememberedCloud = firebaseSyncService.getRememberedCloudAuthMeta();
       const savedUser = localStorage.getItem('sms_remember_identifier');
@@ -130,6 +152,7 @@ function LoginForm() {
 
       // Auto-resume already-signed-in verified Firebase Cloud session (any of the 4 roles!)
       if (
+        !isRecoveryReturn &&
         roleParam !== 'teacher' &&
         roleParam !== 'switch' &&
         searchParams.get('loggedOut') !== '1' &&
@@ -149,11 +172,13 @@ function LoginForm() {
     return () => {
       unsubscribe();
       window.removeEventListener('storage', handleStorage);
+      authSub?.data?.subscription?.unsubscribe();
     };
   }, [searchParams, router]);
 
   // React immediately once root FirebaseAuthProvider settles a verified session
   useEffect(() => {
+    if (isEmailRecoveryMode) return;
     if (
       !shouldAutoResumeLoginPage({
         roleParam: searchParams.get('role'),
@@ -182,9 +207,47 @@ function LoginForm() {
     firebaseAuth.status,
     firebaseAuth.isAdmin,
     isLoading,
+    isEmailRecoveryMode,
     searchParams,
     router,
   ]);
+
+  const handleCompleteEmailRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+    const cleanNew = recoveryNewPassword.trim();
+    if (cleanNew.length < 6) {
+      setErrorMessage('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।');
+      return;
+    }
+    if (cleanNew !== recoveryConfirmPassword.trim()) {
+      setErrorMessage('দুটি পাসওয়ার্ড মেলেনি! পুনরায় যাচাই করুন।');
+      return;
+    }
+    const sbClient = getSupabaseBrowserClient();
+    if (!sbClient) {
+      setErrorMessage('ক্লাউড রিকভারি সেশন পাওয়া যায়নি।');
+      return;
+    }
+    setRecoverySaving(true);
+    try {
+      const { data, error } = await sbClient.auth.updateUser({ password: cleanNew });
+      if (error) {
+        setErrorMessage(error.message || 'পাসওয়ার্ড আপডেট করা যায়নি। পুনরায় রিসেট লিংক নিন।');
+        return;
+      }
+      await teacherAuthService.syncVerifiedAdminOfflinePasswordHash(cleanNew, data?.user?.email);
+      setIsEmailRecoveryMode(false);
+      setRecoveryNewPassword('');
+      setRecoveryConfirmPassword('');
+      setSuccessMessage('অভিনন্দন! আপনার নতুন অ্যাডমিন পাসওয়ার্ড সফলভাবে সেট হয়েছে। এখন লগইন করুন।');
+    } catch {
+      setErrorMessage('পাসওয়ার্ড রিসেট সম্পন্ন করতে সমস্যা হয়েছে।');
+    } finally {
+      setRecoverySaving(false);
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     setIsCapsLockOn(e.getModifierState('CapsLock'));
@@ -511,6 +574,56 @@ function LoginForm() {
                   <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                   <span className="font-semibold leading-relaxed">{successMessage}</span>
                 </div>
+              )}
+
+              {/* Supabase Email Recovery Password Reset Card */}
+              {isEmailRecoveryMode && (
+                <form
+                  onSubmit={handleCompleteEmailRecovery}
+                  className="mb-5 p-4 rounded-2xl bg-emerald-50 border-2 border-[#0B5D3B]/30 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-black text-[#064E3B] flex items-center gap-1.5">
+                      <KeyRound className="w-4 h-4 text-[#0B5D3B]" />
+                      <span>নতুন অ্যাডমিন পাসওয়ার্ড সেট করুন</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setIsEmailRecoveryMode(false)}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+                    >
+                      বাতিল
+                    </button>
+                  </div>
+                  <p className="text-[11.5px] font-medium text-emerald-900">
+                    আপনার ইমেইল রিকভারি লিংক যাচাই হয়েছে। নিচে নতুন শক্তিশালী পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর) সেট করুন:
+                  </p>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={recoveryNewPassword}
+                    onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                    placeholder="নতুন পাসওয়ার্ড লিখুন (কমপক্ষে ৬ অক্ষর)"
+                    className={SPLIT_INPUT_CLASS.replace('pl-11', 'pl-3.5')}
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={recoveryConfirmPassword}
+                    onChange={(e) => setRecoveryConfirmPassword(e.target.value)}
+                    placeholder="পুনরায় নতুন পাসওয়ার্ড লিখুন"
+                    className={SPLIT_INPUT_CLASS.replace('pl-11', 'pl-3.5')}
+                  />
+                  <button
+                    type="submit"
+                    disabled={recoverySaving}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#064E3B] text-white font-extrabold text-xs cursor-pointer disabled:opacity-60"
+                  >
+                    {recoverySaving ? 'সংরক্ষণ হচ্ছে...' : 'নতুন পাসওয়ার্ড সংরক্ষণ করুন'}
+                  </button>
+                </form>
               )}
 
               {/* Unified Smart Form */}

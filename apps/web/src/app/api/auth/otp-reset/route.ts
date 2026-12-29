@@ -12,6 +12,7 @@ import {
   checkOtpRequestRateLimit,
   createSealedOtpChallenge,
   dispatchOutboundGatewayRequest,
+  evaluateSmsGatewayDelivery,
   generateSixDigitOtp,
   loadPreEnteredDirectoryFromFirestore,
   loadServerSmsGatewayConfig,
@@ -39,23 +40,6 @@ function isWeakAdminPassword(cleanPass: string): boolean {
     lower === 'password' ||
     lower === 'qwerty' ||
     (lower.startsWith('admin') && cleanPass.length <= 8)
-  );
-}
-
-function isGatewayDeliveryFailureText(text: string): boolean {
-  const lower = (text || '').trim().toLowerCase();
-  if (!lower) return true;
-  return (
-    lower.includes('invalid api') ||
-    lower.includes('invalid key') ||
-    lower.includes('insufficient balance') ||
-    lower.includes('unauthorized') ||
-    lower.includes('ip not allowed') ||
-    lower.includes('ip blocked') ||
-    lower.includes('"response_code":1002') ||
-    lower.includes('"response_code":1005') ||
-    lower.includes('"response_code":1007') ||
-    lower.includes('"response_code":1015')
   );
 }
 
@@ -206,19 +190,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!dispatchRes.ok || isGatewayDeliveryFailureText(dispatchRes.text)) {
+    const delivery = evaluateSmsGatewayDelivery(
+      gateway.provider,
+      dispatchRes.ok,
+      dispatchRes.status,
+      dispatchRes.text,
+    );
+    if (!delivery.delivered) {
       return NextResponse.json(
         {
           success: false,
-          error:
-            'SMS গেটওয়ে OTP পাঠাতে ব্যর্থ হয়েছে। অনুগ্রহ করে গেটওয়ের API Key, ব্যালেন্স এবং IP অনুমোদন যাচাই করুন।',
+          gatewayErrorCode: delivery.errorCode,
+          error: delivery.userMessageBn,
         },
         { status: 502, headers: cors }
       );
     }
 
+    const effectiveRole: OtpResetRole = matched.resolvedRole || role;
     const sealed = createSealedOtpChallenge({
       role,
+      targetRole: effectiveRole,
       targetId: matched.targetId,
       phone: cleanPhone,
       otp,
@@ -323,7 +315,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (role === 'admin') {
+  const effectiveTargetRole: OtpResetRole = verify.targetRole || role;
+
+  if (effectiveTargetRole === 'admin') {
     const updateRes = await updateFirebaseAuthPasswordAdmin(verify.targetId, newPassword);
     if (!updateRes.ok) {
       return NextResponse.json(
@@ -345,7 +339,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  if (role === 'staff') {
+  if (effectiveTargetRole === 'staff') {
     const secureHash = await hashPassword(newPassword);
     const patchedStaff = await patchFirestoreDocumentAdmin('staff_accounts', verify.targetId, {
       passwordHash: secureHash,
@@ -370,10 +364,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // Teacher password/PIN PBKDF2 update directly in Cloud Firestore `teachers/{id}`
+  // Teacher password/PIN PBKDF2 update directly in Cloud Supabase/Firestore `teachers/{id}`
   const secureHash = await hashPassword(newPassword);
   const patched = await patchFirestoreDocumentAdmin('teachers', verify.targetId, {
     passwordHash: secureHash,
+    password: '',
     mustChangePassword: false,
     updatedAt: new Date(),
   });

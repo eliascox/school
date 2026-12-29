@@ -130,9 +130,11 @@ export function normalizePhoneNumber(raw?: string): string {
   const toAscii = raw.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
   // Extract digits only
   let digits = toAscii.replace(/\D/g, '');
-  // Strip Bangladesh country code if present (+880 or 880)
+  // Strip Bangladesh country code if present (+880 or 880) and restore dropped leading zero (10-digit Excel numbers)
   if (digits.startsWith('8801') && digits.length === 13) {
     digits = digits.slice(2);
+  } else if (digits.length === 10 && digits.startsWith('1')) {
+    digits = `0${digits}`;
   }
   return digits;
 }
@@ -661,7 +663,7 @@ export const teacherAuthService = {
     if (typeof window !== 'undefined' && typeof fetch === 'function') {
       try {
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const loginUrl = buildApiUrl('/api/auth/teacher-login', { settingsBackendUrl: apiBackendUrl });
+        const loginUrl = buildApiUrl('/api/auth/teacher-login/', { settingsBackendUrl: apiBackendUrl });
         const remoteRes = await fetch(loginUrl, {
           method: 'POST',
           credentials: 'include',
@@ -1046,7 +1048,7 @@ export const teacherAuthService = {
       try {
         onSyncProgress?.({ step: 'ইউজার ও রোল যাচাই হচ্ছে...', percent: 20 });
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const staffLoginUrl = buildApiUrl('/api/auth/staff-login', {
+        const staffLoginUrl = buildApiUrl('/api/auth/staff-login/', {
           settingsBackendUrl: apiBackendUrl,
         });
 
@@ -1065,8 +1067,11 @@ export const teacherAuthService = {
             id: string;
             name: string;
             designation?: string;
+            subject?: string;
             username?: string;
             mobile?: string;
+            email?: string;
+            isClassTeacherOf?: string;
             role: SessionRole;
             mustChangePassword?: boolean;
           };
@@ -1096,6 +1101,40 @@ export const teacherAuthService = {
             } catch {
               cloudWarning = 'Firebase ক্লাউড সেশন যুক্ত করা যায়নি।';
             }
+          }
+
+          // Cache authenticated teacher profile immediately for Mobile APK & fresh devices
+          if (user.role === 'teacher') {
+            try {
+              const teacherProfile = {
+                id: user.id,
+                name: user.name || 'শিক্ষক',
+                designation: user.designation || 'সহকারী শিক্ষক',
+                subject: user.subject || 'সাধারণ',
+                subjectSpecialty: user.subject || '',
+                phone: user.mobile || '',
+                mobile: user.mobile || '',
+                email: user.email || '',
+                isClassTeacherOf: user.isClassTeacherOf,
+                status: 'active',
+                staffCategory: 'teacher',
+                mustChangePassword: Boolean(user.mustChangePassword),
+              };
+              const mergeIntoKey = (storageKey: string) => {
+                const raw = localStorage.getItem(storageKey);
+                const parsed = raw ? JSON.parse(raw) : [];
+                const existing = Array.isArray(parsed)
+                  ? parsed.find((t: any) => t?.id === teacherProfile.id)
+                  : null;
+                const mergedRec = existing ? { ...existing, ...teacherProfile } : teacherProfile;
+                const nextList = Array.isArray(parsed)
+                  ? [...parsed.filter((t: any) => t?.id !== teacherProfile.id), mergedRec]
+                  : [mergedRec];
+                localStorage.setItem(storageKey, JSON.stringify(nextList));
+              };
+              mergeIntoKey('sms_rbac_teachers');
+              mergeIntoKey('sms_teachers_list');
+            } catch {}
           }
 
           // Cache PBKDF2 verifier locally for future offline resilience on this PC/phone
@@ -1141,6 +1180,12 @@ export const teacherAuthService = {
                   reason: `post-${user.role}-login`,
                 })
               )
+              .then(() => {
+                try {
+                  window.dispatchEvent(new Event('storage'));
+                  window.dispatchEvent(new CustomEvent('sms_workspace_synced'));
+                } catch {}
+              })
               .catch(() => {});
           }
 
@@ -1303,7 +1348,7 @@ export const teacherAuthService = {
         const { firebaseSyncService } = await import('./firebaseSyncService');
         const token = await firebaseSyncService.ensureAuthToken().catch(() => null);
         if (token) {
-          const apiUrl = buildApiUrl('/api/auth/teacher-password', {
+          const apiUrl = buildApiUrl('/api/auth/teacher-password/', {
             settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
           });
           if (canSendAuthTokenToUrl(apiUrl)) {
@@ -1508,7 +1553,7 @@ export const teacherAuthService = {
     if (typeof window !== 'undefined' && typeof fetch === 'function') {
       try {
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+        const otpUrl = buildApiUrl('/api/auth/otp-reset/', { settingsBackendUrl: apiBackendUrl });
         const serverRes = await fetch(otpUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1545,7 +1590,9 @@ export const teacherAuthService = {
           };
         }
 
-        if (serverRes.status >= 400 && serverRes.status < 500 && serverData?.error) {
+        // Surface real server 4xx & 5xx errors (e.g. BulkSMSBD 1032 IP block / 1007 low balance)
+        // instead of swallowing them and showing a misleading local "not registered" message!
+        if (serverRes.status !== 404 && serverData?.error) {
           return { success: false, message: serverData.error };
         }
       } catch {
@@ -1761,7 +1808,7 @@ export const teacherAuthService = {
     if (typeof window !== 'undefined' && typeof fetch === 'function') {
       try {
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+        const otpUrl = buildApiUrl('/api/auth/otp-reset/', { settingsBackendUrl: apiBackendUrl });
         const serverRes = await fetch(otpUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1791,7 +1838,9 @@ export const teacherAuthService = {
           };
         }
 
-        if (serverRes.status >= 400 && serverRes.status < 500 && serverData?.error) {
+        // Surface real server 4xx & 5xx errors (e.g. BulkSMSBD 1032 IP block / 1007 low balance)
+        // instead of falling through to empty phone localStorage and claiming teacher is unregistered!
+        if (serverRes.status !== 404 && serverData?.error) {
           return { success: false, message: serverData.error };
         }
       } catch {
@@ -1919,7 +1968,7 @@ export const teacherAuthService = {
 
     try {
       const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-      const otpUrl = buildApiUrl('/api/auth/otp-reset', { settingsBackendUrl: apiBackendUrl });
+      const otpUrl = buildApiUrl('/api/auth/otp-reset/', { settingsBackendUrl: apiBackendUrl });
       const res = await fetch(otpUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1937,6 +1986,7 @@ export const teacherAuthService = {
         message?: string;
         error?: string;
         loginId?: string;
+        teacherId?: string;
       } | null;
 
       if (!res.ok || !data?.success) {
@@ -1948,6 +1998,7 @@ export const teacherAuthService = {
       }
 
       // Keep local device cache synchronized immediately after server reset succeeds
+      // (updates local PBKDF2 hash directly — works while logged out and for 4+ char teacher PINs!)
       if (params.role === 'admin') {
         await teacherAuthService.setAdminPassword(cleanPass);
         teacherAuthService.clearFailedAttempts('admin');
@@ -1955,9 +2006,29 @@ export const teacherAuthService = {
         teacherAuthService.clearFailedAttempts(cleanDigits);
         teacherAuthService.clearFailedAttempts('admin_otp_recovery');
       } else {
-        const localTeacher = teacherAuthService.findTeacherByPhone(cleanDigits);
-        if (localTeacher) {
-          await teacherAuthService.setTeacherPassword(localTeacher.id, cleanPass);
+        try {
+          const localTeacher = teacherAuthService.findTeacherByPhone(cleanDigits);
+          const targetTid = data.teacherId || localTeacher?.id;
+          if (targetTid && typeof window !== 'undefined') {
+            const secureHash = await hashPassword(cleanPass);
+            const patchLocalCache = (key: string) => {
+              const raw = localStorage.getItem(key);
+              if (!raw) return;
+              const list = JSON.parse(raw);
+              if (!Array.isArray(list)) return;
+              const next = list.map((t: any) =>
+                t?.id === targetTid
+                  ? { ...t, passwordHash: secureHash, password: '', mustChangePassword: false }
+                  : t,
+              );
+              localStorage.setItem(key, JSON.stringify(next));
+            };
+            patchLocalCache('sms_rbac_teachers');
+            patchLocalCache('sms_teachers_list');
+            window.dispatchEvent(new Event('storage'));
+          }
+        } catch {
+          // Non-fatal: server Supabase hash is already authoritative
         }
         teacherAuthService.clearFailedAttempts(cleanDigits);
       }
@@ -1996,8 +2067,27 @@ export const teacherAuthService = {
     const record = JSON.parse(storedRaw);
     const teacherId = record.teacherId;
 
-    // Update password securely
-    await teacherAuthService.setTeacherPassword(teacherId, cleanPass);
+    // Update password hash directly in local cache (works while logged out and for 4+ char teacher PINs)
+    const secureHash = await hashPassword(cleanPass);
+    const patchLocalTeacher = (key: string) => {
+      const raw = localStorage.getItem(key);
+      if (!raw) return;
+      try {
+        const list = JSON.parse(raw);
+        if (!Array.isArray(list)) return;
+        const next = list.map((t: any) =>
+          t?.id === teacherId
+            ? { ...t, passwordHash: secureHash, password: '', mustChangePassword: false }
+            : t,
+        );
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {}
+    };
+    patchLocalTeacher('sms_rbac_teachers');
+    patchLocalTeacher('sms_teachers_list');
+    try {
+      window.dispatchEvent?.(new Event('storage'));
+    } catch {}
 
     // Clear OTP & any brute-force lockout from storage
     localStorage.removeItem(`sms_teacher_otp_${cleanDigits}`);
@@ -2030,7 +2120,7 @@ export const teacherAuthService = {
         if (existing) return true;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const refreshUrl = buildApiUrl('/api/auth/cloud-refresh', {
+        const refreshUrl = buildApiUrl('/api/auth/cloud-refresh/', {
           settingsBackendUrl: apiBackendUrl,
         });
         const res = await fetch(refreshUrl, {
@@ -2079,7 +2169,7 @@ export const teacherAuthService = {
         try {
           const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
           return fetch(
-            buildApiUrl('/api/auth/cloud-refresh', { settingsBackendUrl: apiBackendUrl }),
+            buildApiUrl('/api/auth/cloud-refresh/', { settingsBackendUrl: apiBackendUrl }),
             { method: 'DELETE', credentials: 'include' }
           ).catch(() => {});
         } catch {

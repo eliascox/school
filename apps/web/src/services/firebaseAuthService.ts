@@ -328,7 +328,7 @@ function createSupabaseAuthBackedService(): FirebaseAuthService {
     }
     try {
       const redirectTo =
-        typeof window !== 'undefined' ? `${window.location.origin}/login` : undefined;
+        typeof window !== 'undefined' ? `${window.location.origin}/login/?recovery=1` : undefined;
       const { error } = await client.auth.resetPasswordForEmail(
         emailCheck.normalizedEmail,
         redirectTo ? { redirectTo } : undefined

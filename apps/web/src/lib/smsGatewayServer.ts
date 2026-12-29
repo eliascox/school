@@ -439,11 +439,171 @@ export function checkOtpRequestRateLimit(
   return { allowed: true };
 }
 
+export interface SmsGatewayDeliveryAssessment {
+  delivered: boolean;
+  errorCode?: string;
+  rawError?: string;
+  userMessageBn: string;
+}
+
+const BULKSMSBD_ERROR_MAP_BN: Record<number, string> = {
+  1001: 'অবৈধ মোবাইল নম্বর (BulkSMSBD কোড 1001)। সঠিক ১১ ডিজিটের নম্বর দিন।',
+  1002: 'SMS গেটওয়ের Sender ID সঠিক নয় বা নিষ্ক্রিয় (কোড 1002)। ড্যাশবোর্ড → SMS সেটিংস যাচাই করুন।',
+  1003: 'SMS গেটওয়ের প্রয়োজনীয় তথ্য (API Key / Sender ID) অসম্পূর্ণ (কোড 1003)। ড্যাশবোর্ড → SMS সেটিংসে Sender ID সংরক্ষণ করুন।',
+  1005: 'SMS গেটওয়ের অভ্যন্তরীণ ত্রুটি হয়েছে (কোড 1005)। কিছুক্ষণ পর পুনরায় চেষ্টা করুন।',
+  1006: 'SMS গেটওয়ে অ্যাকাউন্টের ব্যালেন্স ভ্যালিডেশন ব্যর্থ হয়েছে (কোড 1006)।',
+  1007: 'SMS গেটওয়ে অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই (কোড 1007)। অনুগ্রহ করে SMS রিচার্জ করুন।',
+  1011: 'SMS গেটওয়ে ইউজার আইডি পাওয়া যায়নি (কোড 1011)।',
+  1012: 'SMS গেটওয়ে অ্যাকাউন্ট স্থগিত বা নিষ্ক্রিয় রয়েছে (কোড 1012)।',
+  1013: 'Sender ID-তে সঠিক গেটওয়ে অনুমোদন নেই (কোড 1013)।',
+  1014: 'Sender Type পাওয়া যায়নি (কোড 1014)।',
+  1015: 'Sender ID-র সাথে ভ্যালিড গেটওয়ে যুক্ত নেই (কোড 1015)।',
+  1016: 'Sender ID-র প্রাইস ইনফো পাওয়া যায়নি (কোড 1016)।',
+  1017: 'Sender ID-র রেট কনফিগারেশন পাওয়া যায়নি (কোড 1017)।',
+  1019: 'এই অ্যাকাউন্টের প্রাইস প্ল্যান নিষ্ক্রিয় রয়েছে (কোড 1019)।',
+  1020: 'প্যারেন্ট অ্যাকাউন্ট পাওয়া যায়নি (কোড 1020)।',
+  1021: 'প্যারেন্ট অ্যাকাউন্টের রেট পাওয়া যায়নি (কোড 1021)।',
+  1031: 'আপনার BulkSMSBD অ্যাকাউন্ট এখনো ভেরিফায়েড নয় (কোড 1031)।',
+  1032: 'BulkSMSBD-তে সার্ভারের IP হোয়াইটলিস্ট করা নেই (কোড 1032: IP Not Whitelisted)। BulkSMSBD ড্যাশবোর্ড থেকে IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে যুক্ত করুন।',
+};
+
+/**
+ * Provider-aware delivery verification for live Bangladesh SMS gateways.
+ * BulkSMSBD returns HTTP 200 even on errors (e.g. response_code 1032 IP Not Whitelisted or 1007 Low Balance),
+ * where ONLY response_code === 202 indicates the SMS was accepted for delivery.
+ */
+export function evaluateSmsGatewayDelivery(
+  provider: LiveSmsProvider,
+  httpOk: boolean,
+  httpStatus: number,
+  responseText: string,
+): SmsGatewayDeliveryAssessment {
+  const raw = String(responseText || '').trim();
+  const lower = raw.toLowerCase();
+
+  if (!httpOk || !raw) {
+    return {
+      delivered: false,
+      errorCode: httpStatus ? `HTTP_${httpStatus}` : 'EMPTY_RESPONSE',
+      rawError: raw || `HTTP ${httpStatus}`,
+      userMessageBn:
+        'SMS গেটওয়ে সার্ভার থেকে সাড়া পাওয়া যায়নি। অনুগ্রহ করে গেটওয়ে সংযোগ ও ব্যালেন্স যাচাই করুন।',
+    };
+  }
+
+  let parsedJson: Record<string, unknown> | null = null;
+  if (raw.startsWith('{') || raw.startsWith('[')) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        parsedJson = obj as Record<string, unknown>;
+      }
+    } catch {
+      // Fall through to plain-text evaluation
+    }
+  }
+
+  if (provider === 'bulksmsbd') {
+    const rawCode = parsedJson?.response_code;
+    const numericCode =
+      rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== ''
+        ? Number(rawCode)
+        : Number.NaN;
+    if (Number.isFinite(numericCode)) {
+      if (numericCode === 202) {
+        return {
+          delivered: true,
+          userMessageBn: 'SMS সফলভাবে গেটওয়েতে জমা হয়েছে।',
+        };
+      }
+      const errMsg = String(parsedJson?.error_message || '').trim();
+      return {
+        delivered: false,
+        errorCode: String(numericCode),
+        rawError: errMsg || raw.slice(0, 200),
+        userMessageBn:
+          BULKSMSBD_ERROR_MAP_BN[numericCode] ||
+          `SMS গেটওয়ে (BulkSMSBD) OTP পাঠাতে ব্যর্থ হয়েছে (কোড ${numericCode}${errMsg ? `: ${errMsg}` : ''})।`,
+      };
+    }
+    if (lower.includes('submitted successfully') || lower.includes('"response_code":202')) {
+      return { delivered: true, userMessageBn: 'SMS সফলভাবে গেটওয়েতে জমা হয়েছে।' };
+    }
+  }
+
+  if (parsedJson) {
+    const statusStr = String(parsedJson.status || '').trim().toLowerCase();
+    const errMsg = String(parsedJson.error_message || parsedJson.error || '').trim();
+    const rawCode = parsedJson.response_code ?? parsedJson.error_code;
+    const numericCode =
+      rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== ''
+        ? Number(rawCode)
+        : Number.NaN;
+    if (
+      statusStr === 'error' ||
+      statusStr === 'failed' ||
+      (errMsg.length > 0 && statusStr !== 'success' && numericCode !== 202) ||
+      (Number.isFinite(numericCode) && numericCode >= 1000)
+    ) {
+      return {
+        delivered: false,
+        errorCode: Number.isFinite(numericCode) ? String(numericCode) : 'GATEWAY_ERROR',
+        rawError: errMsg || raw.slice(0, 200),
+        userMessageBn:
+          (Number.isFinite(numericCode) && BULKSMSBD_ERROR_MAP_BN[numericCode]) ||
+          `SMS গেটওয়ে OTP পাঠাতে ব্যর্থ হয়েছে (${errMsg || 'API Key, ব্যালেন্স ও IP অনুমোদন যাচাই করুন'})।`,
+      };
+    }
+  }
+
+  const genericFailurePatterns: Array<{ pattern: RegExp; code: string; msgBn: string }> = [
+    {
+      pattern: /ip\s*not\s*(whitelisted|allowed)|ip\s*blocked/i,
+      code: 'IP_BLOCKED',
+      msgBn:
+        'SMS গেটওয়েতে সার্ভারের IP অনুমোদিত (Whitelisted) নয়। গেটওয়ে প্যানেলে IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে সেট করুন।',
+    },
+    {
+      pattern: /insufficient\s*balance|low\s*balance|no\s*credit/i,
+      code: 'LOW_BALANCE',
+      msgBn: 'SMS গেটওয়ে অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই। অনুগ্রহ করে SMS রিচার্জ করুন।',
+    },
+    {
+      pattern: /invalid\s*(api|key|token|sender)|unauthorized/i,
+      code: 'INVALID_CREDENTIALS',
+      msgBn: 'SMS গেটওয়ের API Key বা Sender ID সঠিক নয়। ড্যাশবোর্ড → SMS সেটিংস যাচাই করুন।',
+    },
+    {
+      pattern: /"response_code"\s*:\s*(1001|1002|1003|1005|1006|1007|1011|1012|1013|1014|1015|1016|1017|1019|1020|1021|1031|1032)/i,
+      code: 'GATEWAY_REJECTED',
+      msgBn:
+        'SMS গেটওয়ে OTP পাঠাতে ব্যর্থ হয়েছে। অনুগ্রহ করে গেটওয়ের API Key, Sender ID, ব্যালেন্স এবং IP অনুমোদন যাচাই করুন।',
+    },
+  ];
+
+  for (const check of genericFailurePatterns) {
+    if (check.pattern.test(raw)) {
+      return {
+        delivered: false,
+        errorCode: check.code,
+        rawError: raw.slice(0, 200),
+        userMessageBn: check.msgBn,
+      };
+    }
+  }
+
+  return {
+    delivered: true,
+    userMessageBn: 'SMS সফলভাবে গেটওয়েতে পাঠানো হয়েছে।',
+  };
+}
+
 export type OtpResetRole = 'admin' | 'teacher' | 'staff';
 
 interface SealedOtpPayload {
   nonce: string;
   role: OtpResetRole;
+  targetRole?: OtpResetRole;
   targetId: string;
   phoneHash: string;
   otpHash: string;
@@ -452,6 +612,7 @@ interface SealedOtpPayload {
 
 export function createSealedOtpChallenge(params: {
   role: OtpResetRole;
+  targetRole?: OtpResetRole;
   targetId: string;
   phone: string;
   otp: string;
@@ -473,6 +634,9 @@ export function createSealedOtpChallenge(params: {
   const payload: SealedOtpPayload = {
     nonce,
     role: params.role,
+    ...(params.targetRole && params.targetRole !== params.role
+      ? { targetRole: params.targetRole }
+      : {}),
     targetId: params.targetId,
     phoneHash,
     otpHash,
@@ -502,6 +666,7 @@ export function verifySealedOtpChallenge(params: {
 }): {
   valid: boolean;
   targetId?: string;
+  targetRole?: OtpResetRole;
   nonce?: string;
   locked?: boolean;
   remainingAttempts?: number;
@@ -582,7 +747,12 @@ export function verifySealedOtpChallenge(params: {
   }
 
   memoryAttemptTracker.delete(payload.nonce);
-  return { valid: true, targetId: payload.targetId, nonce: payload.nonce };
+  return {
+    valid: true,
+    targetId: payload.targetId,
+    targetRole: payload.targetRole || payload.role,
+    nonce: payload.nonce,
+  };
 }
 
 export interface PreEnteredTeacherLite {
@@ -614,6 +784,7 @@ export function matchPreEnteredRecipient(params: {
 }): {
   allowed: boolean;
   targetId?: string;
+  resolvedRole?: OtpResetRole;
   recipientName?: string;
   error?: string;
 } {
@@ -625,12 +796,15 @@ export function matchPreEnteredRecipient(params: {
     };
   }
 
-  if (params.role === 'staff') {
-    const matchedStaff = (params.staffAccounts || []).find((s) => {
+  const findActiveStaffByPhone = () =>
+    (params.staffAccounts || []).find((s) => {
       if (s.active === false) return false;
       const m = normalizeBdPhone(s.mobile);
       return Boolean(m && m === cleanPhone);
     });
+
+  if (params.role === 'staff') {
+    const matchedStaff = findActiveStaffByPhone();
     if (!matchedStaff) {
       return {
         allowed: false,
@@ -641,12 +815,31 @@ export function matchPreEnteredRecipient(params: {
     return {
       allowed: true,
       targetId: matchedStaff.id,
+      resolvedRole: 'staff',
       recipientName: matchedStaff.name || matchedStaff.username || 'স্টাফ অ্যাকাউন্ট',
     };
   }
 
   if (params.role === 'admin') {
     const registeredAdmin = normalizeBdPhone(params.adminRecoveryPhone);
+    if (registeredAdmin && cleanPhone === registeredAdmin) {
+      return {
+        allowed: true,
+        targetId: params.adminUid || DESIGNATED_FIREBASE_ADMIN_UID,
+        resolvedRole: 'admin',
+        recipientName: 'প্রধান শিক্ষক / অ্যাডমিন',
+      };
+    }
+    // Also allow active Admin / Super Admin / Accounts users stored in `staff_accounts` to recover via Admin tab
+    const matchedStaff = findActiveStaffByPhone();
+    if (matchedStaff) {
+      return {
+        allowed: true,
+        targetId: matchedStaff.id,
+        resolvedRole: 'staff',
+        recipientName: matchedStaff.name || matchedStaff.username || 'অ্যাডমিন / স্টাফ',
+      };
+    }
     if (!registeredAdmin) {
       return {
         allowed: false,
@@ -654,16 +847,9 @@ export function matchPreEnteredRecipient(params: {
           'সিস্টেমে অ্যাডমিনের নিবন্ধিত রিকভারি মোবাইল নম্বর সেট করা নেই। ড্যাশবোর্ড সেটিংসে অ্যাডমিনের মোবাইল নম্বর সংরক্ষণ করুন।',
       };
     }
-    if (cleanPhone !== registeredAdmin) {
-      return {
-        allowed: false,
-        error: 'এই মোবাইল নম্বরটি পূর্বে নিবন্ধিত অ্যাডমিন নম্বরের সাথে মেলেনি!',
-      };
-    }
     return {
-      allowed: true,
-      targetId: params.adminUid || DESIGNATED_FIREBASE_ADMIN_UID,
-      recipientName: 'প্রধান শিক্ষক / অ্যাডমিন',
+      allowed: false,
+      error: 'এই মোবাইল নম্বরটি পূর্বে নিবন্ধিত অ্যাডমিন বা স্টাফ নম্বরের সাথে মেলেনি!',
     };
   }
 
@@ -688,6 +874,7 @@ export function matchPreEnteredRecipient(params: {
   return {
     allowed: true,
     targetId: matched.id,
+    resolvedRole: 'teacher',
     recipientName: matched.name || 'শিক্ষক',
   };
 }

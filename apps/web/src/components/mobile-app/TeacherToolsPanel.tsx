@@ -91,6 +91,7 @@ export default function TeacherToolsPanel({
   const [hwFeedback, setHwFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Password Change state
+  const [currentPass, setCurrentPass] = useState('');
   const [newPass, setNewPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [passFeedback, setPassFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -173,6 +174,10 @@ export default function TeacherToolsPanel({
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPassFeedback(null);
+    if (!isAdmin && !currentPass.trim()) {
+      setPassFeedback({ type: 'error', text: 'আপনার বর্তমান / অস্থায়ী পাসওয়ার্ডটি লিখুন।' });
+      return;
+    }
     if (newPass.trim().length < 6) {
       setPassFeedback({ type: 'error', text: 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' });
       return;
@@ -189,10 +194,16 @@ export default function TeacherToolsPanel({
       } else if (session.teacherId || teacherProfile?.id) {
         const res = await teacherAuthService.setTeacherPassword(
           session.teacherId || teacherProfile!.id,
-          newPass.trim()
+          newPass.trim(),
+          { currentPassword: currentPass.trim() }
         );
         setPassFeedback({ type: res.success ? 'success' : 'error', text: res.message });
+        if (res.success && session.mustChangePassword) {
+          teacherAuthService.setSession({ ...session, mustChangePassword: false });
+          onDataChanged?.();
+        }
       }
+      setCurrentPass('');
       setNewPass('');
       setConfirmPass('');
     } finally {
@@ -517,8 +528,19 @@ export default function TeacherToolsPanel({
           >
             <h3 className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
-              <span>পাসওয়ার্ড পরিবর্তন করুন</span>
+              <span>নিজের পাসওয়ার্ড পরিবর্তন করুন</span>
             </h3>
+            {!isAdmin && (
+              <input
+                type="password"
+                required
+                value={currentPass}
+                onChange={(e) => setCurrentPass(e.target.value)}
+                placeholder="বর্তমান পাসওয়ার্ড / অস্থায়ী পিন"
+                aria-label="বর্তমান পাসওয়ার্ড"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
+              />
+            )}
             <input
               type="password"
               required
@@ -526,6 +548,7 @@ export default function TeacherToolsPanel({
               value={newPass}
               onChange={(e) => setNewPass(e.target.value)}
               placeholder="নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"
+              aria-label="নতুন পাসওয়ার্ড"
               className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
             />
             <input
@@ -535,6 +558,7 @@ export default function TeacherToolsPanel({
               value={confirmPass}
               onChange={(e) => setConfirmPass(e.target.value)}
               placeholder="পুনরায় নতুন পাসওয়ার্ড লিখুন"
+              aria-label="নতুন পাসওয়ার্ড নিশ্চিত করুন"
               className="w-full px-3 py-2.5 rounded-xl bg-[#F4F7F6] dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B]"
             />
             {passFeedback && (

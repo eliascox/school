@@ -10,6 +10,7 @@ import {
 import { studentService } from '@/services/studentService';
 import { noticeService } from '@/services/noticeService';
 import { teacherRBACService } from '@/services/teacherRBACService';
+import { BHS_APP_APK_URL, BHS_APP_VERSION_LABEL } from '@/lib/pwaInstallUtils';
 import QRCodeLib from 'qrcode';
 
 const toBnDigit = (num: number | string) => {
@@ -30,6 +31,7 @@ export default function DashboardMobileAppHub() {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [apkMeta, setApkMeta] = useState<{ version?: string; sizeLabel?: string; updatedAt?: string } | null>(null);
 
   const loadStats = () => {
     setStudentCount(studentService.getAllStudents().length);
@@ -51,17 +53,25 @@ export default function DashboardMobileAppHub() {
         setDeferredPrompt(e);
       };
       window.addEventListener('beforeinstallprompt', onPrompt);
+      fetch('/downloads/bhs-app-meta.json', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((meta) => {
+          if (meta && typeof meta === 'object') setApkMeta(meta);
+        })
+        .catch(() => {});
       return () => window.removeEventListener('beforeinstallprompt', onPrompt);
     }
   }, []);
 
   const normalizedOrigin = baseOrigin.trim().replace(/\/$/, '') || (typeof window !== 'undefined' ? window.location.origin : '');
+  const liveVersionLabel = apkMeta?.version ? `v${apkMeta.version}` : BHS_APP_VERSION_LABEL;
+  const apkHref = `${BHS_APP_APK_URL}`;
   const targetUrl =
     qrTarget === 'app'
-      ? `${normalizedOrigin}/mobile-app`
+      ? `${normalizedOrigin}/mobile-app/`
       : qrTarget === 'teacher'
-      ? `${normalizedOrigin}/dashboard/teacher-portal`
-      : `${normalizedOrigin}/downloads/bhs-app.apk`;
+      ? `${normalizedOrigin}/dashboard/teacher-portal/`
+      : `${normalizedOrigin}${apkHref}`;
 
   useEffect(() => {
     if (!targetUrl || typeof window === 'undefined') return;
@@ -121,7 +131,7 @@ export default function DashboardMobileAppHub() {
         <div className="space-y-2 max-w-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>BHS APP — অফিশিয়াল মোবাইল অ্যাপ ও PWA কন্ট্রোল হাব (v3.0)</span>
+            <span>BHS APP — অফিশিয়াল মোবাইল অ্যাপ ও PWA কন্ট্রোল হাব ({liveVersionLabel}{apkMeta?.sizeLabel ? ` • ${apkMeta.sizeLabel}` : ''})</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             শিক্ষার্থী, অভিভাবক ও শিক্ষক মোবাইল অ্যাপ পোর্টাল
@@ -151,12 +161,12 @@ export default function DashboardMobileAppHub() {
           </Link>
 
           <a
-            href="/downloads/bhs-app.apk"
+            href={apkHref}
             download="bhs-app.apk"
             className="px-4 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-md transition"
           >
             <Download className="w-4 h-4" />
-            <span>BHS APP APK (v3.0)</span>
+            <span>BHS APP APK ({liveVersionLabel})</span>
           </a>
         </div>
       </div>
@@ -359,12 +369,12 @@ export default function DashboardMobileAppHub() {
               </button>
 
               <a
-                href="/downloads/bhs-app.apk"
+                href={apkHref}
                 download="bhs-app.apk"
                 className="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm transition"
               >
                 <Download className="w-4 h-4 text-emerald-400" />
-                <span>BHS APP APK (Android)</span>
+                <span>BHS APP APK ({liveVersionLabel})</span>
               </a>
             </div>
           </div>

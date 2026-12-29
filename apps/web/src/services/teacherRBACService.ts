@@ -254,12 +254,42 @@ class TeacherRBACService {
     let warning: string | undefined;
     try {
       const { firebaseSyncService } = await import('./firebaseSyncService');
-      const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed(teachers[idx]);
-      cloudSynced = syncRes.ok;
-      if (!syncRes.ok) {
-        warning =
-          syncRes.error ||
-          'লোকালি সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — শিক্ষক নতুন পাসওয়ার্ডে লগইন করতে পারবেন না!';
+      const { buildApiUrl, canSendAuthTokenToUrl } = await import('@/lib/apiOrigin');
+      const { settingsService } = await import('./settingsService');
+      const token = await firebaseSyncService.ensureAuthToken().catch(() => null);
+      if (token && typeof window !== 'undefined' && typeof fetch === 'function') {
+        const apiUrl = buildApiUrl('/api/auth/teacher-password/', {
+          settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
+        });
+        if (canSendAuthTokenToUrl(apiUrl)) {
+          const serverRes = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              targetTeacherId: teacherId,
+              newPassword: newRawPassword.trim(),
+            }),
+          });
+          const serverJson = (await serverRes.json().catch(() => null)) as {
+            success?: boolean;
+            error?: string;
+          } | null;
+          if (serverRes.ok && serverJson?.success) {
+            cloudSynced = true;
+          }
+        }
+      }
+      if (!cloudSynced) {
+        const syncRes = await firebaseSyncService.syncTeacherToCloudDetailed(teachers[idx]);
+        cloudSynced = syncRes.ok;
+        if (!syncRes.ok) {
+          warning =
+            syncRes.error ||
+            'লোকালি সেভ হয়েছে, কিন্তু ক্লাউডে সিঙ্ক হয়নি — শিক্ষক নতুন পাসওয়ার্ডে লগইন করতে পারবেন না!';
+        }
       }
     } catch {
       warning =
