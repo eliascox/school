@@ -12,6 +12,7 @@ import {
   isSafeOutboundProxyUrl,
   loadServerSmsGatewayConfig,
   normalizeBdPhone,
+  sanitizeVoicePresets,
   writeLocalSmsVault,
   type LiveSmsProvider,
   type ServerSmsGatewayConfig,
@@ -63,21 +64,45 @@ export async function GET(req: NextRequest) {
       })
     : null;
 
+  const hasApiKey = Boolean(config?.apiKey);
+  const relayActive = Boolean(config?.outboundProxyUrl);
+
   return NextResponse.json(
     {
       success: true,
       configured: Boolean(config),
       source: config?.source || null,
       provider: config?.provider || null,
+      hasApiKey,
       maskedApiKey: config ? maskApiKey(config.apiKey) : '',
       senderId: config?.senderId || '',
       brandName: config?.brandName || '',
+      customApiUrl: config?.customApiUrl || '',
       outboundProxyUrl: config?.outboundProxyUrl || '',
       hasOutboundProxySecret: Boolean(config?.outboundProxySecret),
+      relayActive,
       adminRecoveryPhone: config?.adminRecoveryPhone || '',
+      defaultAbsentVoiceCode: config?.defaultAbsentVoiceCode || '',
+      voicePresets: config?.voicePresets || [],
       serviceAccountConfigured: isServiceAccountConfigured(),
       isVercel: Boolean(process.env.VERCEL),
-      outboundIp: ipInfo,
+      outboundIp: ipInfo?.ip ?? null,
+      outboundIpInfo: ipInfo,
+      config: config
+        ? {
+            provider: config.provider,
+            senderId: config.senderId,
+            brandName: config.brandName || '',
+            customApiUrl: config.customApiUrl || '',
+            outboundProxyUrl: config.outboundProxyUrl || '',
+            adminRecoveryPhone: config.adminRecoveryPhone || '',
+            defaultAbsentVoiceCode: config.defaultAbsentVoiceCode || '',
+            voicePresets: config.voicePresets || [],
+            hasApiKey,
+            maskedApiKey: maskApiKey(config.apiKey),
+            hasOutboundProxySecret: Boolean(config.outboundProxySecret),
+          }
+        : null,
     },
     { status: 200, headers: cors }
   );
@@ -115,9 +140,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const apiKey = String(body.apiKey || '').trim();
-  const customApiUrl = String(body.customApiUrl || '').trim();
-  if (provider !== 'custom_api' && !apiKey) {
+  const existingConfig = await loadServerSmsGatewayConfig().catch(() => null);
+  const incomingApiKey = String(body.apiKey || '').trim();
+  const resolvedApiKey =
+    incomingApiKey && incomingApiKey !== 'SERVER_MANAGED'
+      ? incomingApiKey
+      : existingConfig && existingConfig.provider === provider
+        ? existingConfig.apiKey
+        : '';
+
+  const customApiUrl = String(body.customApiUrl || body.customEndpointUrl || '').trim();
+  if (provider !== 'custom_api' && !resolvedApiKey) {
     return NextResponse.json(
       { success: false, error: 'SMS Gateway API Key আবশ্যক।' },
       { status: 400, headers: cors }
@@ -141,16 +174,35 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const incomingRelaySecret = String(body.outboundProxySecret || '').trim();
+  const resolvedRelaySecret =
+    incomingRelaySecret ||
+    (outboundProxyUrl && existingConfig?.outboundProxySecret
+      ? existingConfig.outboundProxySecret
+      : '');
+
+  const voicePresets =
+    body.voicePresets !== undefined
+      ? sanitizeVoicePresets(body.voicePresets)
+      : existingConfig?.voicePresets || [];
+
+  const defaultAbsentVoiceCode =
+    body.defaultAbsentVoiceCode !== undefined
+      ? String(body.defaultAbsentVoiceCode || '').trim().slice(0, 64)
+      : existingConfig?.defaultAbsentVoiceCode || '';
+
   const normalizedConfig: ServerSmsGatewayConfig = {
     provider,
-    apiKey,
+    apiKey: resolvedApiKey,
     senderId: String(body.senderId || (provider === 'bulksmsdhaka' ? '1234' : '')).trim(),
     brandName: String(body.brandName || 'Boraitoli HS').trim(),
     customApiUrl: customApiUrl || undefined,
     outboundProxyUrl: outboundProxyUrl || undefined,
-    outboundProxySecret: String(body.outboundProxySecret || '').trim() || undefined,
+    outboundProxySecret: resolvedRelaySecret || undefined,
     adminRecoveryPhone: normalizeBdPhone(String(body.adminRecoveryPhone || '')) || undefined,
     adminUid: authCheck.uid,
+    defaultAbsentVoiceCode: defaultAbsentVoiceCode || undefined,
+    voicePresets,
   };
 
   let persistedCloud = false;
@@ -165,6 +217,8 @@ export async function POST(req: NextRequest) {
       outboundProxySecret: normalizedConfig.outboundProxySecret || '',
       adminRecoveryPhone: normalizedConfig.adminRecoveryPhone || '',
       adminUid: normalizedConfig.adminUid || '',
+      defaultAbsentVoiceCode: normalizedConfig.defaultAbsentVoiceCode || '',
+      voicePresets: normalizedConfig.voicePresets || [],
       updatedAt: new Date(),
     });
   }
@@ -176,7 +230,10 @@ export async function POST(req: NextRequest) {
       success: true,
       persistedCloud,
       persistedLocalVault,
-      message: 'সার্ভার SMS গেটওয়ে কনফিগারেশন সংরক্ষিত হয়েছে।',
+      maskedApiKey: maskApiKey(normalizedConfig.apiKey),
+      voicePresets: normalizedConfig.voicePresets || [],
+      defaultAbsentVoiceCode: normalizedConfig.defaultAbsentVoiceCode || '',
+      message: 'সার্ভার SMS ও ভয়েস গেটওয়ে কনফিগারেশন ক্লাউড ভল্টে সংরক্ষিত হয়েছে।',
     },
     { status: 200, headers: cors }
   );

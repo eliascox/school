@@ -372,6 +372,74 @@ export const attendanceService = {
     };
   },
 
+  dispatchAbsentVoiceCalls: async (params: {
+    date: string;
+    absentees: StudentAttendanceRecord[];
+    voiceCode: string;
+    voiceLabel?: string;
+    schoolName: string;
+    performedBy?: string;
+  }): Promise<{
+    success: boolean;
+    acceptedCount: number;
+    batchCount: number;
+    duplicateCount: number;
+    skippedNoPhone: number;
+    campaignIds: string[];
+    message: string;
+    error?: string;
+  }> => {
+    const valid = params.absentees.filter(
+      (s) => s.mobile && s.mobile.replace(/\D/g, '').length >= 11,
+    );
+    const skippedNoPhone = params.absentees.length - valid.length;
+
+    if (valid.length === 0) {
+      return {
+        success: false,
+        acceptedCount: 0,
+        batchCount: 0,
+        duplicateCount: 0,
+        skippedNoPhone,
+        campaignIds: [],
+        message: 'অনুপস্থিত শিক্ষার্থীদের কারও বৈধ ১১ ডিজিটের অভিভাবক মোবাইল নম্বর নেই।',
+        error: 'NO_VALID_NUMBERS',
+      };
+    }
+
+    const res = await smsService.sendVoiceBroadcast({
+      voiceCode: params.voiceCode,
+      voiceLabel: params.voiceLabel || 'অনুপস্থিতি সতর্কতা ভয়েস',
+      title: `${params.schoolName} অনুপস্থিতি কল (${params.date})`,
+      recipients: valid.map((s) => ({
+        name: s.guardian || s.name,
+        mobile: s.mobile,
+      })),
+      dedupeSiblings: true,
+    });
+
+    auditTrailService.addLog({
+      action: 'GUARDIAN_ABSENT_VOICE_BROADCAST',
+      category: 'Notification',
+      details: `${params.date}: অনুপস্থিত ${params.absentees.length} জনের মধ্যে ${res.totalAccepted} জন অভিভাবককে ভয়েস কল (কোড: ${params.voiceCode}) পাঠানো হয়েছে।`,
+      performedBy: params.performedBy || 'অ্যাডমিন',
+      status: res.success ? 'Success' : 'Failed',
+    });
+
+    return {
+      success: res.success,
+      acceptedCount: res.totalAccepted,
+      batchCount: res.batchCount,
+      duplicateCount: res.duplicateCount,
+      skippedNoPhone,
+      campaignIds: res.campaignIds,
+      message: res.success
+        ? `${res.totalAccepted} জন অভিভাবকের নম্বরে অনুপস্থিতির ভয়েস কল পাঠানো হয়েছে${skippedNoPhone > 0 ? ` (${skippedNoPhone} জনের সঠিক নম্বর ছিল না)` : ''}।`
+        : res.message,
+      error: res.error,
+    };
+  },
+
   parseStudentQrPayload: (rawPayload: string): ParsedQrStudentToken | null => {
     const trimmed = String(rawPayload || '').trim();
     if (!trimmed) return null;

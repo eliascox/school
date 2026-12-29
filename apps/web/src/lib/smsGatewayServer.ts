@@ -13,6 +13,14 @@ import {
 
 export type LiveSmsProvider = 'bulksmsdhaka' | 'bulksmsbd' | 'greenweb' | 'custom_api';
 
+export interface VoiceCodePreset {
+  id: string;
+  label: string;
+  voiceCode: string;
+  category: 'absent' | 'due_fee' | 'notice' | 'meeting' | 'custom';
+  description?: string;
+}
+
 export interface ServerSmsGatewayConfig {
   provider: LiveSmsProvider;
   apiKey: string;
@@ -23,6 +31,8 @@ export interface ServerSmsGatewayConfig {
   outboundProxySecret?: string;
   adminRecoveryPhone?: string;
   adminUid?: string;
+  defaultAbsentVoiceCode?: string;
+  voicePresets?: VoiceCodePreset[];
   source?: 'firestore' | 'env' | 'local-vault';
 }
 
@@ -153,8 +163,42 @@ export function resolveLiveGatewayFromEnv(
     outboundProxySecret: (env.SMS_OUTBOUND_PROXY_SECRET || '').trim() || undefined,
     adminRecoveryPhone: normalizeBdPhone(env.ADMIN_RECOVERY_PHONE) || undefined,
     adminUid: (env.ADMIN_FIREBASE_UID || DESIGNATED_FIREBASE_ADMIN_UID).trim(),
+    defaultAbsentVoiceCode: (env.BULKSMSDHAKA_ABSENT_VOICE_CODE || '').trim() || undefined,
     source: 'env',
   };
+}
+
+export function sanitizeVoicePresets(raw: unknown): VoiceCodePreset[] {
+  if (!Array.isArray(raw)) return [];
+  const allowedCategories = new Set<VoiceCodePreset['category']>([
+    'absent',
+    'due_fee',
+    'notice',
+    'meeting',
+    'custom',
+  ]);
+  const out: VoiceCodePreset[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const voiceCode = String(obj.voiceCode ?? obj.voicecode ?? '').trim().slice(0, 64);
+    const label = String(obj.label || '').trim().slice(0, 120);
+    if (!voiceCode || !label) continue;
+    const id = String(obj.id || `vp_${voiceCode}`).trim().slice(0, 64);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const rawCat = String(obj.category || 'custom').trim() as VoiceCodePreset['category'];
+    out.push({
+      id,
+      label,
+      voiceCode,
+      category: allowedCategories.has(rawCat) ? rawCat : 'custom',
+      description: String(obj.description || '').trim().slice(0, 240) || undefined,
+    });
+    if (out.length >= 25) break;
+  }
+  return out;
 }
 
 export function readLocalSmsVault(): ServerSmsGatewayConfig | null {
@@ -175,6 +219,8 @@ export function readLocalSmsVault(): ServerSmsGatewayConfig | null {
       outboundProxySecret: parsed.outboundProxySecret?.trim() || undefined,
       adminRecoveryPhone: normalizeBdPhone(parsed.adminRecoveryPhone) || undefined,
       adminUid: (parsed.adminUid || DESIGNATED_FIREBASE_ADMIN_UID).trim(),
+      defaultAbsentVoiceCode: parsed.defaultAbsentVoiceCode?.trim() || undefined,
+      voicePresets: sanitizeVoicePresets(parsed.voicePresets),
       source: 'local-vault',
     };
   } catch {
@@ -224,6 +270,11 @@ export async function loadServerSmsGatewayConfig(): Promise<ServerSmsGatewayConf
           adminUid: String(
             doc?.adminUid || process.env.ADMIN_FIREBASE_UID || DESIGNATED_FIREBASE_ADMIN_UID
           ).trim(),
+          defaultAbsentVoiceCode:
+            String(
+              doc?.defaultAbsentVoiceCode || process.env.BULKSMSDHAKA_ABSENT_VOICE_CODE || ''
+            ).trim() || undefined,
+          voicePresets: sanitizeVoicePresets(doc?.voicePresets),
           source: 'firestore',
         };
       }
@@ -280,10 +331,18 @@ export function buildLiveSmsTargetUrl(
   throw new Error('Unsupported or unconfigured live SMS provider');
 }
 
+export interface OutboundGatewayRequestOptions {
+  method?: 'GET' | 'POST';
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+}
+
 export async function dispatchOutboundGatewayRequest(
   targetUrl: string,
   relay?: { outboundProxyUrl?: string; outboundProxySecret?: string },
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  options?: OutboundGatewayRequestOptions
 ): Promise<{ ok: boolean; status: number; text: string; viaRelay: boolean }> {
   // Always enforce SSRF protection on the target SMS gateway URL itself (especially for custom_api)
   if (!isSafeOutboundProxyUrl(targetUrl)) {
@@ -295,6 +354,16 @@ export async function dispatchOutboundGatewayRequest(
     };
   }
 
+  const method = options?.method === 'POST' ? 'POST' : 'GET';
+  const forwardHeaders: Record<string, string> = {};
+  if (options?.headers) {
+    for (const [k, v] of Object.entries(options.headers)) {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        forwardHeaders[k] = String(v);
+      }
+    }
+  }
+  const timeoutMs = options?.timeoutMs ?? 15_000;
   const proxyUrl = (relay?.outboundProxyUrl || '').trim();
 
   if (proxyUrl) {
@@ -313,8 +382,13 @@ export async function dispatchOutboundGatewayRequest(
     const res = await fetchFn(proxyUrl, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ targetUrl, method: 'GET' }),
-      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({
+        targetUrl,
+        method,
+        ...(Object.keys(forwardHeaders).length > 0 ? { headers: forwardHeaders } : {}),
+        ...(method === 'POST' && options?.body !== undefined ? { body: options.body } : {}),
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const raw = await res.text();
     try {
@@ -334,9 +408,11 @@ export async function dispatchOutboundGatewayRequest(
   }
 
   const res = await fetchFn(targetUrl, {
-    method: 'GET',
+    method,
     cache: 'no-store',
-    signal: AbortSignal.timeout(10_000),
+    ...(Object.keys(forwardHeaders).length > 0 ? { headers: forwardHeaders } : {}),
+    ...(method === 'POST' && options?.body !== undefined ? { body: options.body } : {}),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   return { ok: res.ok, status: res.status, text, viaRelay: false };
@@ -467,10 +543,228 @@ const BULKSMSBD_ERROR_MAP_BN: Record<number, string> = {
   1032: 'BulkSMSBD-তে সার্ভারের IP হোয়াইটলিস্ট করা নেই (কোড 1032: IP Not Whitelisted)। BulkSMSBD ড্যাশবোর্ড থেকে IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে যুক্ত করুন।',
 };
 
+const BULKSMSDHAKA_ERROR_MAP_BN: Record<string, string> = {
+  INSUFFICIENT_BALANCE:
+    'BulkSMSDhaka অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই। অনুগ্রহ করে ব্যালেন্স রিচার্জ করুন।',
+  '2001':
+    'BulkSMSDhaka অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স নেই (কোড 2001)। অনুগ্রহ করে ব্যালেন্স রিচার্জ করুন।',
+  IP_NOT_WHITELISTED:
+    'BulkSMSDhaka-তে সার্ভারের IP অনুমোদিত (Whitelisted) নয়। BulkSMSDhaka প্যানেল থেকে IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে যুক্ত করুন।',
+  IP_BLOCKED:
+    'BulkSMSDhaka-তে সার্ভারের IP ব্লক রয়েছে। BulkSMSDhaka প্যানেল থেকে IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে যুক্ত করুন।',
+  UNAUTHORIZED_IP:
+    'BulkSMSDhaka-তে সার্ভারের IP অনুমোদিত নয়। IP Whitelist বন্ধ করুন অথবা স্থায়ী IP রিলে সেট করুন।',
+  INVALID_API_KEY:
+    'BulkSMSDhaka API Key সঠিক নয়। ড্যাশবোর্ড → SMS গেটওয়ে সেটিংসে সঠিক API Key সংরক্ষণ করুন।',
+  UNAUTHENTICATED:
+    'BulkSMSDhaka API Key যাচাই ব্যর্থ হয়েছে। অনুগ্রহ করে সঠিক API Key সংরক্ষণ করুন।',
+  UNAUTHORIZED:
+    'BulkSMSDhaka API Key বা অ্যাকাউন্ট অনুমোদন ব্যর্থ হয়েছে।',
+  INVALID_SENDER_ID:
+    'BulkSMSDhaka Caller ID / Sender ID সঠিক বা অনুমোদিত নয়। নন-মাস্কিংয়ের জন্য 1234 ব্যবহার করুন।',
+  '1011':
+    'BulkSMSDhaka Sender ID অনুমোদিত নয় (কোড 1011)। নন-মাস্কিংয়ের জন্য 1234 ব্যবহার করুন।',
+  '1020':
+    'একসাথে সর্বোচ্চ ৫০০টি নম্বরে ভয়েস কল পাঠানো যায় (কোড 1020)। অনুগ্রহ করে ছোট ব্যাচে পাঠান।',
+  '1021':
+    'বাংলাদেশ সময় রাত ১০:০০টা থেকে সকাল ৮:০০টার মধ্যে ভয়েস কল পাঠানো নিষিদ্ধ (কোড 1021)। সকাল ৮:০০টার পর পুনরায় চেষ্টা করুন।',
+};
+
+export interface ParsedLiveBalanceResult {
+  ok: boolean;
+  balance?: number;
+  currency?: string;
+  errorCode?: string;
+  errorBn?: string;
+  raw?: string;
+}
+
+export function parseLiveBalanceResponse(
+  provider: LiveSmsProvider,
+  responseText: string,
+): ParsedLiveBalanceResult {
+  const raw = String(responseText || '').trim().replace(/^\uFEFF/, '');
+  if (!raw) {
+    return {
+      ok: false,
+      errorCode: 'EMPTY_RESPONSE',
+      errorBn: 'গেটওয়ে থেকে ব্যালেন্সের কোনো উত্তর পাওয়া যায়নি।',
+      raw,
+    };
+  }
+
+  let parsed: Record<string, unknown> | null = null;
+  if (raw.startsWith('{') || raw.startsWith('[')) {
+    try {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        parsed = obj as Record<string, unknown>;
+      }
+    } catch {
+      // Plain text fallback below
+    }
+  }
+
+  if (parsed) {
+    const errObj =
+      parsed.error && typeof parsed.error === 'object'
+        ? (parsed.error as Record<string, unknown>)
+        : null;
+    const isExplicitFailure =
+      parsed.success === false ||
+      String(parsed.Success || parsed.success || '').toLowerCase() === 'false' ||
+      String(parsed.status || '').toLowerCase() === 'error' ||
+      Boolean(errObj);
+
+    if (isExplicitFailure) {
+      const errCode = String(
+        errObj?.code || parsed.response_code || parsed.Status || parsed.status || 'BALANCE_ERROR',
+      ).trim();
+      const errMsg = String(errObj?.message || parsed.error_message || parsed.Message || parsed.message || '').trim();
+      const mapped =
+        BULKSMSDHAKA_ERROR_MAP_BN[errCode.toUpperCase()] ||
+        BULKSMSDHAKA_ERROR_MAP_BN[errCode] ||
+        (/ip/i.test(errMsg) ? BULKSMSDHAKA_ERROR_MAP_BN.IP_NOT_WHITELISTED : '') ||
+        (/key|auth|token/i.test(errMsg) ? BULKSMSDHAKA_ERROR_MAP_BN.INVALID_API_KEY : '');
+      return {
+        ok: false,
+        errorCode: errCode,
+        errorBn: mapped || `ব্যালেন্স আনা যায়নি (${errMsg || errCode})।`,
+        raw: raw.slice(0, 240),
+      };
+    }
+
+    // BulkSMSDhaka v2: { success: true, data: { balance: 96.16, currency: "BDT" } }
+    const dataObj =
+      parsed.data && typeof parsed.data === 'object'
+        ? (parsed.data as Record<string, unknown>)
+        : null;
+    const rawBal =
+      dataObj?.balance ??
+      dataObj?.Balance ??
+      parsed.balance ??
+      parsed.Balance ??
+      parsed.credit ??
+      parsed.Credit;
+
+    if (rawBal !== undefined && rawBal !== null && String(rawBal).trim() !== '') {
+      const numeric = parseFloat(String(rawBal).replace(/,/g, '').replace(/[^\d.-]/g, ''));
+      if (Number.isFinite(numeric)) {
+        const rounded = Math.round(numeric * 100) / 100;
+        const currency = String(dataObj?.currency || parsed.currency || 'BDT').trim() || 'BDT';
+        return { ok: true, balance: rounded, currency, raw: raw.slice(0, 240) };
+      }
+    }
+
+    // BulkSMSBD returns error response_code without balance
+    if (provider === 'bulksmsbd' && parsed.response_code && Number(parsed.response_code) !== 202) {
+      const numCode = Number(parsed.response_code);
+      return {
+        ok: false,
+        errorCode: String(numCode),
+        errorBn:
+          BULKSMSBD_ERROR_MAP_BN[numCode] ||
+          `BulkSMSBD ব্যালেন্স যাচাই ব্যর্থ (কোড ${numCode})।`,
+        raw: raw.slice(0, 240),
+      };
+    }
+  }
+
+  // Plain-text error detection (IP blocked / invalid key)
+  if (/ip\s*not\s*(whitelisted|allowed)|ip\s*blocked/i.test(raw)) {
+    return {
+      ok: false,
+      errorCode: 'IP_NOT_WHITELISTED',
+      errorBn: BULKSMSDHAKA_ERROR_MAP_BN.IP_NOT_WHITELISTED,
+      raw: raw.slice(0, 240),
+    };
+  }
+  if (/invalid\s*(api|key|token)|unauthorized/i.test(raw)) {
+    return {
+      ok: false,
+      errorCode: 'INVALID_API_KEY',
+      errorBn: BULKSMSDHAKA_ERROR_MAP_BN.INVALID_API_KEY,
+      raw: raw.slice(0, 240),
+    };
+  }
+
+  // GreenWeb / plain numeric balance (e.g. "245.50" or "Balance: 1,200.50 BDT")
+  const numMatch = raw.match(/(\d[\d,]*(?:\.\d+)?)/);
+  if (numMatch && numMatch[1] && !/error|fail|denied|invalid/i.test(raw)) {
+    const val = parseFloat(numMatch[1].replace(/,/g, ''));
+    if (Number.isFinite(val)) {
+      return { ok: true, balance: Math.round(val * 100) / 100, currency: 'BDT', raw: raw.slice(0, 240) };
+    }
+  }
+
+  return {
+    ok: false,
+    errorCode: 'UNPARSEABLE_BALANCE',
+    errorBn: 'গেটওয়ের ব্যালেন্স উত্তর পড়া যায়নি। API Key ও গেটওয়ে নির্বাচন যাচাই করুন।',
+    raw: raw.slice(0, 240),
+  };
+}
+
+export function validateBdVoiceNumbers(rawInput: string[] | string): {
+  valid: string[];
+  duplicateCount: number;
+  invalidCount: number;
+  invalidSamples: string[];
+} {
+  const items = Array.isArray(rawInput)
+    ? rawInput
+    : String(rawInput || '')
+        .split(/[\s,;\n\r]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+  const valid: string[] = [];
+  const seen = new Set<string>();
+  const invalidSamples: string[] = [];
+  let duplicateCount = 0;
+  let invalidCount = 0;
+
+  for (const raw of items) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) continue;
+    const normalized = normalizeBdPhone(trimmed);
+    if (!/^01[3-9]\d{8}$/.test(normalized)) {
+      invalidCount += 1;
+      if (invalidSamples.length < 5) invalidSamples.push(trimmed);
+      continue;
+    }
+    if (seen.has(normalized)) {
+      duplicateCount += 1;
+      continue;
+    }
+    seen.add(normalized);
+    valid.push(normalized);
+  }
+
+  return { valid, duplicateCount, invalidCount, invalidSamples };
+}
+
+export function chunkVoiceNumbers(numbers: string[], maxPerBatch = 500): string[][] {
+  const size = Math.max(1, Math.min(500, Math.floor(maxPerBatch)));
+  const chunks: string[][] = [];
+  for (let i = 0; i < numbers.length; i += size) {
+    chunks.push(numbers.slice(i, i + size));
+  }
+  return chunks;
+}
+
 /**
- * Provider-aware delivery verification for live Bangladesh SMS gateways.
- * BulkSMSBD returns HTTP 200 even on errors (e.g. response_code 1032 IP Not Whitelisted or 1007 Low Balance),
- * where ONLY response_code === 202 indicates the SMS was accepted for delivery.
+ * BulkSMSDhaka Voice API refuses calls between 10:00 PM and 8:00 AM Bangladesh Time (Asia/Dhaka, UTC+6)
+ * with status code 1021.
+ */
+export function isBangladeshVoiceQuietHours(now: Date = new Date()): boolean {
+  const bdHour = (now.getUTCHours() + 6) % 24;
+  return bdHour >= 22 || bdHour < 8;
+}
+
+/**
+ * Provider-aware delivery verification for live Bangladesh SMS & Voice gateways.
+ * Parses JSON error payloads even when HTTP status is 4xx/5xx (BulkSMSDhaka v2) or HTTP 200 (BulkSMSBD / Voice v1).
  */
 export function evaluateSmsGatewayDelivery(
   provider: LiveSmsProvider,
@@ -478,18 +772,8 @@ export function evaluateSmsGatewayDelivery(
   httpStatus: number,
   responseText: string,
 ): SmsGatewayDeliveryAssessment {
-  const raw = String(responseText || '').trim();
+  const raw = String(responseText || '').trim().replace(/^\uFEFF/, '');
   const lower = raw.toLowerCase();
-
-  if (!httpOk || !raw) {
-    return {
-      delivered: false,
-      errorCode: httpStatus ? `HTTP_${httpStatus}` : 'EMPTY_RESPONSE',
-      rawError: raw || `HTTP ${httpStatus}`,
-      userMessageBn:
-        'SMS গেটওয়ে সার্ভার থেকে সাড়া পাওয়া যায়নি। অনুগ্রহ করে গেটওয়ে সংযোগ ও ব্যালেন্স যাচাই করুন।',
-    };
-  }
 
   let parsedJson: Record<string, unknown> | null = null;
   if (raw.startsWith('{') || raw.startsWith('[')) {
@@ -501,6 +785,92 @@ export function evaluateSmsGatewayDelivery(
     } catch {
       // Fall through to plain-text evaluation
     }
+  }
+
+  // 1. BulkSMSDhaka v2 JSON & v1 Voice/SMS JSON evaluation (works for both HTTP 200 & HTTP 4xx/5xx!)
+  if (provider === 'bulksmsdhaka' && parsedJson) {
+    const errObj =
+      parsedJson.error && typeof parsedJson.error === 'object'
+        ? (parsedJson.error as Record<string, unknown>)
+        : null;
+    const statusRaw = String(parsedJson.status ?? parsedJson.Status ?? '').trim();
+    const statusLower = statusRaw.toLowerCase();
+    const successField = parsedJson.success ?? parsedJson.Success;
+    const isExplicitFalse =
+      successField === false ||
+      String(successField || '').toLowerCase() === 'false' ||
+      statusLower === 'error' ||
+      statusLower === 'failed' ||
+      Boolean(errObj);
+
+    const errCodeRaw = String(
+      errObj?.code ??
+        (isExplicitFalse ? statusRaw : '') ??
+        parsedJson.error_code ??
+        parsedJson.response_code ??
+        '',
+    ).trim();
+    const errCodeUpper = errCodeRaw.toUpperCase();
+    const errMsg = String(
+      errObj?.message || parsedJson.error_message || parsedJson.Message || parsedJson.message || '',
+    ).trim();
+
+    if (
+      isExplicitFalse ||
+      errCodeRaw === '1020' ||
+      errCodeRaw === '1021' ||
+      errCodeRaw === '2001' ||
+      errCodeRaw === '1011' ||
+      !httpOk
+    ) {
+      const resolvedCode = errCodeRaw || (httpStatus ? `HTTP_${httpStatus}` : 'GATEWAY_ERROR');
+      const mapped =
+        BULKSMSDHAKA_ERROR_MAP_BN[errCodeUpper] ||
+        BULKSMSDHAKA_ERROR_MAP_BN[resolvedCode] ||
+        (/1021|10:00\s*pm|8:00\s*am/i.test(errMsg) ? BULKSMSDHAKA_ERROR_MAP_BN['1021'] : '') ||
+        (/1020|max\s*500/i.test(errMsg) ? BULKSMSDHAKA_ERROR_MAP_BN['1020'] : '') ||
+        (/ip\s*not\s*(whitelisted|allowed)|ip\s*blocked/i.test(errMsg)
+          ? BULKSMSDHAKA_ERROR_MAP_BN.IP_NOT_WHITELISTED
+          : '') ||
+        (/insufficient|balance/i.test(errMsg) ? BULKSMSDHAKA_ERROR_MAP_BN.INSUFFICIENT_BALANCE : '') ||
+        (/invalid.*key|unauthorized|unauthenticated/i.test(errMsg)
+          ? BULKSMSDHAKA_ERROR_MAP_BN.INVALID_API_KEY
+          : '');
+      return {
+        delivered: false,
+        errorCode: resolvedCode,
+        rawError: errMsg || raw.slice(0, 200),
+        userMessageBn:
+          mapped ||
+          `BulkSMSDhaka গেটওয়ে ব্যর্থ হয়েছে (${errMsg || resolvedCode})।`,
+      };
+    }
+
+    if (
+      successField === true ||
+      String(successField || '').toLowerCase() === 'true' ||
+      statusRaw === '100' ||
+      statusRaw === '1000' ||
+      statusRaw === '0' ||
+      parsedJson.data !== undefined ||
+      parsedJson.campaign_id !== undefined ||
+      parsedJson.message_id !== undefined
+    ) {
+      return {
+        delivered: true,
+        userMessageBn: 'BulkSMSDhaka গেটওয়েতে সফলভাবে জমা হয়েছে।',
+      };
+    }
+  }
+
+  if (!httpOk || !raw) {
+    return {
+      delivered: false,
+      errorCode: httpStatus ? `HTTP_${httpStatus}` : 'EMPTY_RESPONSE',
+      rawError: raw || `HTTP ${httpStatus}`,
+      userMessageBn:
+        'SMS গেটওয়ে সার্ভার থেকে সাড়া পাওয়া যায়নি। অনুগ্রহ করে গেটওয়ে সংযোগ, API Key ও ব্যালেন্স যাচাই করুন।',
+    };
   }
 
   if (provider === 'bulksmsbd') {

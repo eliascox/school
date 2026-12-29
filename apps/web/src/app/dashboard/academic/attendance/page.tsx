@@ -9,6 +9,7 @@ import {
   Filter, 
   Building2, 
   Send,
+  PhoneCall,
   QrCode,
   Download,
   FileText,
@@ -18,6 +19,7 @@ import { studentService } from '@/services/studentService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
 import { teacherRBACService, ClassTeacherAssignment } from '@/services/teacherRBACService';
 import { attendanceService, StudentAttendanceRecord } from '@/services/attendanceService';
+import { smsService } from '@/services/smsService';
 import { settingsService, type SchoolSettings } from '@/services/settingsService';
 import { languageService } from '@/services/languageService';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
@@ -601,32 +603,73 @@ export default function AttendancePage() {
             
             <div className="flex flex-wrap items-center gap-2">
               {centralAbsenteeList.length > 0 && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const absentOnly = centralAbsenteeList.filter((s) => s.status === 'Absent');
-                    const validCount = absentOnly.filter((s) => s.mobile && s.mobile.replace(/\D/g, '').length >= 11).length;
-                    const ok = await confirmDialog({
-                      title: 'অভিভাবকদের অনুপস্থিতির SMS পাঠাবেন?',
-                      message: `${selectedDate} তারিখে মোট ${absentOnly.length} জন অনুপস্থিত শিক্ষার্থীর মধ্যে ${validCount} জন অভিভাবকের বৈধ মোবাইল নম্বরে SMS সতর্কবার্তা পাঠানো হবে। এতে আনুমানিক ${validCount}টি SMS ক্রেডিট খরচ হবে।`,
-                      confirmLabel: 'নিশ্চিত ও SMS পাঠান',
-                    });
-                    if (!ok) return;
-                    const settings = settingsService.getSettings();
-                    const res = await attendanceService.dispatchAbsentAlerts({
-                      date: selectedDate,
-                      absentees: absentOnly,
-                      sendSms: true,
-                      sendPush: true,
-                      schoolName: settings.schoolName || 'স্মার্ট স্কুল',
-                      performedBy: session?.teacherName || session?.role,
-                    });
-                    showToast(res.message, 'success');
-                  }}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Send size={13} /> অভিভাবককে অনুপস্থিতি এলার্ট SMS
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const absentOnly = centralAbsenteeList.filter((s) => s.status === 'Absent');
+                      const validCount = absentOnly.filter((s) => s.mobile && s.mobile.replace(/\D/g, '').length >= 11).length;
+                      const ok = await confirmDialog({
+                        title: 'অভিভাবকদের অনুপস্থিতির SMS পাঠাবেন?',
+                        message: `${selectedDate} তারিখে মোট ${absentOnly.length} জন অনুপস্থিত শিক্ষার্থীর মধ্যে ${validCount} জন অভিভাবকের বৈধ মোবাইল নম্বরে SMS সতর্কবার্তা পাঠানো হবে।`,
+                        confirmLabel: 'নিশ্চিত ও SMS পাঠান',
+                      });
+                      if (!ok) return;
+                      const settings = settingsService.getSettings();
+                      const res = await attendanceService.dispatchAbsentAlerts({
+                        date: selectedDate,
+                        absentees: absentOnly,
+                        sendSms: true,
+                        sendPush: true,
+                        schoolName: settings.schoolName || 'স্মার্ট স্কুল',
+                        performedBy: session?.teacherName || session?.role,
+                      });
+                      showToast(res.message, res.smsSentCount > 0 ? 'success' : 'warning');
+                    }}
+                    className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Send size={13} /> অভিভাবককে অনুপস্থিতি এলার্ট SMS
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const absentOnly = centralAbsenteeList.filter((s) => s.status === 'Absent');
+                      const validCount = absentOnly.filter((s) => s.mobile && s.mobile.replace(/\D/g, '').length >= 11).length;
+                      const smsCfg = smsService.getConfig();
+                      const voiceCode = (
+                        smsCfg.defaultAbsentVoiceCode ||
+                        smsCfg.voicePresets?.[0]?.voiceCode ||
+                        ''
+                      ).trim();
+                      if (!voiceCode) {
+                        showToast(
+                          'অনুপস্থিতি ভয়েস কোড (voicecode) সেট করা নেই। ড্যাশবোর্ড → SMS ও ভয়েস → অ্যাক্টিভ গেটওয়ে সেটিংসে অনুমোদিত Voice Code সংরক্ষণ করুন।',
+                          'warning',
+                        );
+                        return;
+                      }
+                      const ok = await confirmDialog({
+                        title: 'অনুপস্থিত শিক্ষার্থীদের বাল্ক ভয়েস কল (IVR) পাঠাবেন?',
+                        message: `${selectedDate} তারিখে ${absentOnly.length} জন অনুপস্থিত শিক্ষার্থীর মধ্যে ${validCount} জন অভিভাবকের বৈধ নম্বরে Voice Code "${voiceCode}" দিয়ে অটোমেটেড ভয়েস কল পাঠানো হবে।`,
+                        confirmLabel: 'বাল্ক ভয়েস কল পাঠান',
+                      });
+                      if (!ok) return;
+                      const settings = settingsService.getSettings();
+                      const res = await attendanceService.dispatchAbsentVoiceCalls({
+                        date: selectedDate,
+                        absentees: absentOnly,
+                        voiceCode,
+                        schoolName: settings.schoolName || 'স্মার্ট স্কুল',
+                        performedBy: session?.teacherName || session?.role,
+                      });
+                      showToast(res.message, res.success ? 'success' : 'error');
+                    }}
+                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <PhoneCall size={13} /> বাল্ক ভয়েস কল (IVR)
+                  </button>
+                </>
               )}
               <button
                 onClick={() => {
@@ -680,12 +723,62 @@ export default function AttendancePage() {
                         </td>
                         <td className="p-2.5 text-slate-600 dark:text-slate-400 italic">{st.reason || 'উল্লেখ নেই'}</td>
                         <td className="p-2.5 text-center">
-                          <button
-                            onClick={() => showToast(`${st.guardian} (${st.mobile}) নম্বরে অনুপস্থিত নোটিশ পাঠানো হয়েছে!`, 'success')}
-                            className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold rounded-lg transition cursor-pointer"
-                          >
-                            SMS পাঠান
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!st.mobile || st.mobile.replace(/\D/g, '').length < 11) {
+                                  showToast('এই শিক্ষার্থীর বৈধ অভিভাবক মোবাইল নম্বর নেই।', 'warning');
+                                  return;
+                                }
+                                const schoolName = settingsService.getSettings().schoolName || 'বিদ্যালয়';
+                                const res = await smsService.sendSMS({
+                                  recipient: st.mobile,
+                                  recipientName: st.guardian || st.name,
+                                  message: `${schoolName}: সম্মানিত অভিভাবক, আজ (${selectedDate}) আপনার সন্তান ${st.name} (শ্রেণি: ${gradeName}, রোল: ${st.roll}) বিদ্যালয়ে অনুপস্থিত রয়েছে।`,
+                                });
+                                showToast(
+                                  res.sentCount > 0
+                                    ? `${st.guardian || st.name} (${st.mobile}) নম্বরে অনুপস্থিতি SMS পাঠানো হয়েছে!`
+                                    : res.errorMessage || 'SMS পাঠাতে ব্যর্থ হয়েছে।',
+                                  res.sentCount > 0 ? 'success' : 'error',
+                                );
+                              }}
+                              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-bold rounded-lg transition cursor-pointer"
+                            >
+                              SMS
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const smsCfg = smsService.getConfig();
+                                const voiceCode = (
+                                  smsCfg.defaultAbsentVoiceCode ||
+                                  smsCfg.voicePresets?.[0]?.voiceCode ||
+                                  ''
+                                ).trim();
+                                if (!voiceCode) {
+                                  showToast(
+                                    'ভয়েস কোড সেট করা নেই। SMS ও ভয়েস → অ্যাক্টিভ গেটওয়ে সেটিংসে Voice Code দিন।',
+                                    'warning',
+                                  );
+                                  return;
+                                }
+                                const schoolName = settingsService.getSettings().schoolName || 'বিদ্যালয়';
+                                const res = await attendanceService.dispatchAbsentVoiceCalls({
+                                  date: selectedDate,
+                                  absentees: [st],
+                                  voiceCode,
+                                  schoolName,
+                                  performedBy: session?.teacherName || session?.role,
+                                });
+                                showToast(res.message, res.success ? 'success' : 'error');
+                              }}
+                              className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold rounded-lg transition cursor-pointer inline-flex items-center gap-1"
+                            >
+                              <PhoneCall size={11} /> ভয়েস
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

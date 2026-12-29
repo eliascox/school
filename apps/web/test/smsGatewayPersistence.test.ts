@@ -89,7 +89,7 @@ describe('Permanent SMS Gateway Persistence, Firestore Rules, and Zero Auto-PIN'
     expect(res.success).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(calledUrl).toBe('https://schoolpro-api.vercel.app/api/sms-proxy');
+    expect(calledUrl).toBe('https://schoolpro-api.vercel.app/api/sms-proxy/');
     expect(calledInit.method).toBe('POST');
   });
 
@@ -147,7 +147,7 @@ describe('Permanent SMS Gateway Persistence, Firestore Rules, and Zero Auto-PIN'
     expect(res.role).toBe('teacher');
     expect(res.teacher?.id).toBe('TCH-CLOUD-1');
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://schoolpro-api.vercel.app/api/auth/teacher-login',
+      'https://schoolpro-api.vercel.app/api/auth/teacher-login/',
       expect.objectContaining({ method: 'POST' }),
     );
     // Ensure cached teacher profile does NOT store plaintext or leaked secret
@@ -177,15 +177,20 @@ describe('Permanent SMS Gateway Persistence, Firestore Rules, and Zero Auto-PIN'
     const settingsTabPath = path.resolve(__dirname, '..', 'src', 'components', 'settings', 'AcademicAndSmsTabs.tsx');
     const settingsTabSrc = fs.readFileSync(settingsTabPath, 'utf8');
     expect(settingsTabSrc).not.toContain("id: 'demo_mode'");
-    expect(settingsTabSrc).toContain('saveConfigToCloud');
-    expect(settingsTabSrc).toContain('checkServerGatewayStatus');
-    expect(settingsTabSrc).toContain('outboundProxyUrl');
-    expect(settingsTabSrc).toContain('apiBackendUrl');
+    expect(settingsTabSrc).toContain('SmsGatewayCommandPanel');
+
+    const commandPanelPath = path.resolve(__dirname, '..', 'src', 'components', 'sms', 'SmsGatewayCommandPanel.tsx');
+    const commandPanelSrc = fs.readFileSync(commandPanelPath, 'utf8');
+    expect(commandPanelSrc).not.toContain("id: 'demo_mode'");
+    expect(commandPanelSrc).toContain('saveConfigToCloud');
+    expect(commandPanelSrc).toContain('checkServerGatewayStatus');
+    expect(commandPanelSrc).toContain('outboundProxyUrl');
+    expect(commandPanelSrc).toContain('apiBackendUrl');
 
     const smsPagePath = path.resolve(__dirname, '..', 'src', 'app', 'dashboard', 'sms', 'page.tsx');
     const smsPageSrc = fs.readFileSync(smsPagePath, 'utf8');
     expect(smsPageSrc).not.toContain("handleSwitchGateway('demo_mode')");
-    expect(smsPageSrc).toContain('saveConfigToCloud');
+    expect(smsPageSrc).toContain('SmsGatewayCommandPanel');
 
     const mobileLoginPath = path.resolve(__dirname, '..', 'src', 'components', 'mobile-app', 'MobileAppLoginView.tsx');
     const mobileLoginSrc = fs.readFileSync(mobileLoginPath, 'utf8');

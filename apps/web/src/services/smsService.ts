@@ -1,4 +1,4 @@
-// ─── ENTERPRISE SMS GATEWAY SERVICE ──────────────────────────────────
+// ─── ENTERPRISE SMS & VOICE GATEWAY SERVICE (v2 SMS + v1 Voice/IVR + Multi-Device Cloud Vault) ───
 import { settingsService } from './settingsService';
 import { getActiveFirebaseIdToken, isFirebaseConfigured } from '../lib/firebase';
 import { buildApiUrl, canSendAuthTokenToUrl } from '../lib/apiOrigin';
@@ -10,6 +10,14 @@ export interface GatewayPreset {
   providerUrl?: string;
 }
 
+export interface VoiceCodePreset {
+  id: string;
+  label: string;
+  voiceCode: string;
+  category: 'absent' | 'due_fee' | 'notice' | 'meeting' | 'custom';
+  description?: string;
+}
+
 export type SMSProviderType = 'bulksmsdhaka' | 'bulksmsbd' | 'greenweb' | 'custom_api' | 'demo_mode';
 
 export interface SMSGatewayConfig {
@@ -18,11 +26,17 @@ export interface SMSGatewayConfig {
   senderId: string; // CallerID (e.g. '1234' Non-Masking or Brand Name Masking)
   brandName?: string; // Brand/School Name used in OTP messages
   customApiUrl?: string; // For generic HTTP GET/POST API gateways
-  balance: number; // Remaining SMS Credits / Balance
+  balance: number; // Live BDT Balance synced from Gateway API
+  balanceCurrency?: string;
+  lastBalanceSyncAt?: string;
+  hasServerApiKey?: boolean;
+  maskedApiKey?: string;
   isMasking: boolean;
-  outboundProxyUrl?: string; // Optional Fixed-IP VPS/Cloudflare relay URL for providers enforcing IP whitelisting
+  outboundProxyUrl?: string; // Optional Fixed-IP VPS relay URL for providers enforcing IP whitelisting
   outboundProxySecret?: string; // Optional shared secret for fixed-IP relay
   adminRecoveryPhone?: string; // Pre-entered Admin mobile number for SMS OTP password reset
+  defaultAbsentVoiceCode?: string; // Approved BulkSMSDhaka Audio Library voicecode for absentee calls
+  voicePresets?: VoiceCodePreset[];
   updatedAt?: string;
   savedGateways?: Partial<Record<SMSProviderType, GatewayPreset>>;
 }
@@ -30,20 +44,43 @@ export interface SMSGatewayConfig {
 export interface ServerSmsGatewayStatus {
   success: boolean;
   configured: boolean;
-  source?: string;
+  source?: string | null;
+  provider?: string | null;
+  hasApiKey?: boolean;
+  maskedApiKey?: string;
   outboundIp?: string | null;
   relayActive?: boolean;
+  isVercel?: boolean;
+  serviceAccountConfigured?: boolean;
+  voicePresets?: VoiceCodePreset[];
+  defaultAbsentVoiceCode?: string;
   error?: string;
   config?: {
     provider?: string;
     senderId?: string;
     brandName?: string;
+    customApiUrl?: string;
     outboundProxyUrl?: string;
     adminRecoveryPhone?: string;
+    defaultAbsentVoiceCode?: string;
+    voicePresets?: VoiceCodePreset[];
     hasApiKey?: boolean;
+    maskedApiKey?: string;
     hasOutboundProxySecret?: boolean;
     updatedAt?: string | null;
   } | null;
+}
+
+export interface LiveBalanceResult {
+  ok: boolean;
+  balance: number;
+  currency: string;
+  provider: SMSProviderType;
+  apiVersion?: string;
+  viaRelay?: boolean;
+  checkedAt?: string;
+  error?: string;
+  errorCode?: string;
 }
 
 export interface SMSLogRecord {
@@ -52,10 +89,43 @@ export interface SMSLogRecord {
   recipientCategory: 'Student' | 'Teacher' | 'Parent' | 'Custom';
   mobile: string;
   message: string;
-  smsCount: number; // 1 credit for <160 ASCII or <70 Bangla
+  smsCount: number;
   date: string;
   status: 'Sent' | 'Pending' | 'Failed';
   gatewayResponse?: string;
+}
+
+export interface VoiceLogRecord {
+  id: string;
+  title: string;
+  voiceCode: string;
+  voiceLabel?: string;
+  recipientCount: number;
+  acceptedCount: number;
+  duplicateCount: number;
+  invalidCount: number;
+  batchCount: number;
+  campaignIds: string[];
+  sampleNumbers: string[];
+  date: string;
+  status: 'Queued' | 'Completed' | 'Failed';
+  gatewayStatusText?: string;
+  lastCheckedAt?: string;
+}
+
+export interface VoiceBroadcastResult {
+  success: boolean;
+  voiceCode: string;
+  title: string;
+  batchCount: number;
+  totalAccepted: number;
+  totalFailed: number;
+  duplicateCount: number;
+  invalidCount: number;
+  campaignIds: string[];
+  message: string;
+  error?: string;
+  errorCode?: string;
 }
 
 export interface SMSTemplate {
@@ -68,68 +138,77 @@ export interface SMSTemplate {
 const DEFAULT_CONFIG: SMSGatewayConfig = {
   provider: 'bulksmsdhaka',
   apiKey: '',
-  senderId: '',
+  senderId: '1234',
   brandName: '',
   balance: 0,
+  balanceCurrency: 'BDT',
   isMasking: false,
+  defaultAbsentVoiceCode: '',
+  voicePresets: [],
   savedGateways: {
     bulksmsdhaka: {
       apiKey: '',
-      senderId: '',
-      balance: 0
+      senderId: '1234',
+      balance: 0,
     },
     bulksmsbd: {
       apiKey: '',
       senderId: '',
-      balance: 0
-    }
-  }
+      balance: 0,
+    },
+  },
 };
 
-// ─── HELPER: PROXIED OR DIRECT FETCH TO OVERCOME CORS ──────────────
-async function fetchSMSGateway(url: string): Promise<{ success: boolean; text: string }> {
-  // In browser context, always route through POST /api/sms-proxy (no insecure direct browser GET or URL query key exposure)
-  if (typeof window !== 'undefined') {
+// ─── HELPER: STRUCTURED AUTHENTICATED SERVER PROXY CALL (/api/sms-proxy/) ──
+async function callSmsProxyAction<T = Record<string, unknown>>(
+  payload: Record<string, unknown>,
+): Promise<{ ok: boolean; status: number; data: T | null; rawText: string; authError?: string }> {
+  if (typeof window === 'undefined') {
+    return {
+      ok: false,
+      status: 500,
+      data: null,
+      rawText: 'Browser context required',
+    };
+  }
+  try {
+    const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
+    const proxyUrl = buildApiUrl('/api/sms-proxy/', { settingsBackendUrl: apiBackendUrl });
+    const idToken = canSendAuthTokenToUrl(proxyUrl) ? await getActiveFirebaseIdToken() : null;
+    const res = await fetch(proxyUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    });
+    const rawText = await res.text();
+    let data: T | null = null;
     try {
-      const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-      const proxyUrl = buildApiUrl('/api/sms-proxy', { settingsBackendUrl: apiBackendUrl });
-      const idToken = canSendAuthTokenToUrl(proxyUrl) ? await getActiveFirebaseIdToken() : null;
-      const proxyRes = await fetch(proxyUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-        },
-        body: JSON.stringify({ url })
-      });
-      const text = await proxyRes.text();
-      if (proxyRes.ok) {
-        return { success: true, text };
-      }
-      if (proxyRes.status === 401) {
-        return {
-          success: false,
-          text: idToken
-            ? 'ক্লাউড সেশন যাচাই ব্যর্থ হয়েছে (HTTP 401)। অনুগ্রহ করে লগআউট করে পুনরায় Firebase Admin/স্টাফ অ্যাকাউন্ট দিয়ে লগইন করুন।'
-            : 'Firebase ক্লাউড সাইন-ইন সক্রিয় নেই। SMS পাঠাতে সেটিংস → ডাটা ট্যাব থেকে অথবা লগইন পেজ থেকে আপনার Firebase Admin ইমেইল দিয়ে সাইন-ইন করুন।',
-        };
-      }
-      return { success: false, text: text || `Proxy HTTP ${proxyRes.status}` };
+      data = JSON.parse(rawText) as T;
     } catch {
+      data = null;
+    }
+    if (res.status === 401) {
       return {
-        success: false,
-        text: 'SMS প্রক্সি (/api/sms-proxy) অনুপলব্ধ। নিরাপত্তা কারণে সরাসরি ব্রাউজার GET কল বন্ধ রয়েছে।'
+        ok: false,
+        status: 401,
+        data,
+        rawText,
+        authError: idToken
+          ? 'ক্লাউড সেশন যাচাই ব্যর্থ হয়েছে (HTTP 401)। অনুগ্রহ করে লগআউট করে পুনরায় অ্যাডমিন/স্টাফ অ্যাকাউন্ট দিয়ে লগইন করুন।'
+          : 'ক্লাউড সাইন-ইন সক্রিয় নেই। SMS বা ভয়েস কল পাঠাতে লগইন পেজ থেকে আপনার অ্যাডমিন/স্টাফ অ্যাকাউন্ট দিয়ে লগইন করুন।',
       };
     }
-  }
-
-  // Server / Node runtime only
-  try {
-    const res = await fetch(url, { method: 'GET' });
-    const text = await res.text();
-    return { success: res.ok, text };
-  } catch (err: any) {
-    return { success: false, text: err?.message || 'Network or CORS connection error' };
+    return { ok: res.ok, status: res.status, data, rawText };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      rawText: 'SMS/Voice প্রক্সি (/api/sms-proxy/) সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
+    };
   }
 }
 
@@ -141,13 +220,14 @@ export function normalizeBdPhoneKey(raw?: string | null): string {
   if (!digits) return '';
   if (digits.startsWith('8801') && digits.length === 13) return digits.slice(2);
   if (digits.startsWith('01') && digits.length === 11) return digits;
+  if (digits.length === 10 && digits.startsWith('1')) return `0${digits}`;
   if (digits.length > 11 && digits.endsWith('01')) return digits.slice(-11);
   return digits;
 }
 
 /**
- * Merges recipients sharing the same guardian mobile number into a single SMS entry
- * so families with 2+ enrolled siblings receive 1 combined SMS instead of paying twice.
+ * Merges recipients sharing the same guardian mobile number into a single SMS/Voice entry
+ * so families with 2+ enrolled siblings receive 1 combined alert instead of paying twice.
  */
 export function deduplicateSmsRecipientsByPhone<T extends { name: string; mobile: string }>(
   recipients: T[],
@@ -192,66 +272,66 @@ export function deduplicateSmsRecipientsByPhone<T extends { name: string; mobile
 
 // ─── HELPER: FORMAT RECIPIENT PHONE NUMBER ─────────────────────────
 export function formatRecipientNumber(raw: string, provider: SMSProviderType): string {
-  const digits = raw.replace(/\D/g, '');
-  if (provider === 'bulksmsdhaka') {
-    // bulksmsdhaka.net expects 11 digits: e.g. 017XXXXXXXX, 018XXXXXXXX, 019XXXXXXXX
-    if (digits.startsWith('8801') && digits.length === 13) {
-      return digits.slice(2);
-    }
-    return digits;
+  const normalized = normalizeBdPhoneKey(raw);
+  if (provider === 'bulksmsdhaka' || provider === 'greenweb') {
+    return normalized;
   } else if (provider === 'bulksmsbd') {
-    // bulksmsbd.net expects 8801XXXXXXXXX
-    if (digits.startsWith('01') && digits.length === 11) {
-      return `88${digits}`;
+    if (normalized.startsWith('01') && normalized.length === 11) {
+      return `88${normalized}`;
     }
-    return digits;
+    return normalized;
   }
-  return digits;
+  return normalized;
+}
+
+export function isBangladeshQuietHoursClient(now: Date = new Date()): boolean {
+  const bdHour = (now.getUTCHours() + 6) % 24;
+  return bdHour >= 22 || bdHour < 8;
 }
 
 const DEFAULT_TEMPLATES: SMSTemplate[] = [
   {
     id: 'tpl_due',
     title: '💰 বেতন ও ফি বকেয়া অনুস্মারক',
-    body: 'সম্মানিত অভিভাবক, বরইতলী উচ্চ বিদ্যালয়ে {name} (শ্রেণি: {grade}, রোল: #{roll})-এর বর্তমান বকেয়া ৳{due_amount} টাকা। দ্রুত পরিশোধের অনুরোধ করা হলো। - প্রধান শিক্ষক',
-    category: 'due_fee'
+    body: 'সম্মানিত অভিভাবক, {school_name}-এ {name} (শ্রেণি: {grade}, রোল: #{roll})-এর বর্তমান বকেয়া ৳{due_amount} টাকা। দ্রুত পরিশোধের অনুরোধ করা হলো। - প্রধান শিক্ষক',
+    category: 'due_fee',
   },
   {
     id: 'tpl_result',
     title: '📝 পরীক্ষার ফলাফল প্রকাশ নোটিশ',
     body: 'সম্মানিত অভিভাবক, {school_name}-এর {grade} শ্রেণির ফলাফল প্রকাশিত হয়েছে। {name}-এর অর্জিত জিপিএ {gpa}। বিস্তারিত ওয়েবসাইট বা পোর্টালে দেখুন।',
-    category: 'exam_result'
+    category: 'exam_result',
   },
   {
     id: 'tpl_absent',
     title: '❌ ক্লাসে অনুপস্থিতির সতর্কতা',
     body: 'অভিভাবক মহোদয়, আপনার সন্তান {name} (শ্রেণি: {grade}, রোল: #{roll}) আজ {date} তারিখ ক্লাসে অনুপস্থিত রয়েছে। কারণ দর্শানোর অনুরোধ রইলো।',
-    category: 'attendance'
+    category: 'attendance',
   },
   {
     id: 'tpl_notice',
     title: '📢 সাধারণ নোটিশ / ঘোষণা',
-    body: 'বিশেষ নোটিশ: বরইতলী উচ্চ বিদ্যালয়ের সকল শিক্ষার্থী ও অভিভাবকদের জানানো যাচ্ছে যে, {notice_text}। - বরইতলী উচ্চ বিদ্যালয়',
-    category: 'notice'
+    body: 'বিশেষ নোটিশ: {school_name}-এর সকল শিক্ষার্থী ও অভিভাবকদের জানানো যাচ্ছে যে, {notice_text}। - প্রধান শিক্ষক',
+    category: 'notice',
   },
   {
     id: 'tpl_holiday',
     title: '🎉 ছুটির নোটিশ',
     body: '{school_name}-এর আগামী {date} তারিখ থেকে {holiday_name} উপলক্ষে বিদ্যালয় বন্ধ থাকবে। ক্লাস পুনরায় শুরু হবে {reopen_date} তারিখে।',
-    category: 'holiday'
+    category: 'holiday',
   },
   {
     id: 'tpl_meeting',
     title: '🚨 জরুরী অভিভাবক সমাবেশ',
     body: 'সম্মানিত অভিভাবক, আগামী {date} তারিখ সকাল ১০:০০ ঘটিকায় {school_name}-এ অভিভাবক সভা অনুষ্ঠিত হবে। আপনার উপস্থিতি একান্ত কাম্য।',
-    category: 'meeting'
+    category: 'meeting',
   },
   {
     id: 'tpl_admission',
     title: '🎓 অনলাইন ভর্তি আবেদন নিশ্চিতকরণ',
     body: 'অভিনন্দন! {school_name}-এ {name}-এর {grade} শ্রেণিতে অনলাইন ভর্তি আবেদন সফলভাবে গৃহীত হয়েছে। আপনার আবেদন আইডি: {app_id}। বিস্তারিত তথ্যের জন্য যোগাযোগ করুন।',
-    category: 'admission'
-  }
+    category: 'admission',
+  },
 ];
 
 class SMSService {
@@ -267,18 +347,21 @@ class SMSService {
           parsed.savedGateways.bulksmsdhaka = {
             apiKey: parsed.apiKey || '',
             senderId: parsed.senderId || '1234',
-            balance: parsed.balance || 100.0
+            balance: parsed.balance || 0,
           };
         }
         return {
           ...DEFAULT_CONFIG,
           ...parsed,
+          voicePresets: Array.isArray(parsed.voicePresets) ? parsed.voicePresets : [],
           savedGateways: {
             ...DEFAULT_CONFIG.savedGateways,
-            ...parsed.savedGateways
-          }
+            ...parsed.savedGateways,
+          },
         };
-      } catch (e) {}
+      } catch {
+        // Fallback to default
+      }
     }
     return DEFAULT_CONFIG;
   }
@@ -295,7 +378,7 @@ class SMSService {
     }
   }
 
-  // 2b. Save Gateway Config Permanently to Admin-Only Cloud Firestore + Server API
+  // 2b. Save Gateway Config Permanently to Admin-Only Cloud Vault + Server API
   async saveConfigToCloud(
     config: SMSGatewayConfig,
   ): Promise<{ success: boolean; savedTo: string[]; message: string }> {
@@ -304,11 +387,13 @@ class SMSService {
       return {
         success: false,
         savedTo: [],
-        message: 'ডেমো মোড স্থায়ী গেটওয়ে হিসেবে সংরক্ষণ করা যাবে না। অনুগ্রহ করে একটি লাইভ SMS গেটওয়ে (BulkSMSDhaka / BulkSMSBD / GreenWeb / Custom API) নির্বাচন করুন।',
+        message:
+          'ডেমো মোড স্থায়ী গেটওয়ে হিসেবে সংরক্ষণ করা যাবে না। অনুগ্রহ করে একটি লাইভ SMS গেটওয়ে (BulkSMSDhaka / BulkSMSBD / GreenWeb / Custom API) নির্বাচন করুন।',
       };
     }
+
     const cleanKey = (config.apiKey || '').trim();
-    if (!cleanKey) {
+    if (config.provider !== 'custom_api' && !cleanKey && !config.hasServerApiKey) {
       return {
         success: false,
         savedTo: [],
@@ -329,24 +414,25 @@ class SMSService {
     const normalizedConfig: SMSGatewayConfig = {
       ...config,
       apiKey: cleanKey,
-      senderId: (config.senderId || '').trim(),
+      senderId: (config.senderId || (config.provider === 'bulksmsdhaka' ? '1234' : '')).trim(),
       brandName: (config.brandName || '').trim(),
       customApiUrl: (config.customApiUrl || '').trim(),
       outboundProxyUrl: cleanOutboundProxy,
       outboundProxySecret: (config.outboundProxySecret || '').trim(),
       adminRecoveryPhone: (config.adminRecoveryPhone || '').trim(),
+      defaultAbsentVoiceCode: (config.defaultAbsentVoiceCode || '').trim(),
+      voicePresets: Array.isArray(config.voicePresets) ? config.voicePresets : [],
       updatedAt: updatedAtIso,
     };
 
-    // Always persist locally first
     this.saveConfig(normalizedConfig);
     const savedTo: string[] = ['local'];
+    let serverError: string | undefined;
 
-    // 1. Sync to Backend Server (`/api/sms-gateway`) & Supabase `sms_gateway/config` with Admin Bearer token
     if (typeof window !== 'undefined') {
       try {
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
-        const endpointUrl = buildApiUrl('/api/sms-gateway', { settingsBackendUrl: apiBackendUrl });
+        const endpointUrl = buildApiUrl('/api/sms-gateway/', { settingsBackendUrl: apiBackendUrl });
         if (canSendAuthTokenToUrl(endpointUrl)) {
           const idToken = await getActiveFirebaseIdToken();
           if (idToken) {
@@ -358,38 +444,52 @@ class SMSService {
               },
               body: JSON.stringify({
                 provider: normalizedConfig.provider,
-                apiKey: normalizedConfig.apiKey,
+                apiKey: normalizedConfig.apiKey || 'SERVER_MANAGED',
                 senderId: normalizedConfig.senderId,
                 brandName: normalizedConfig.brandName,
-                customEndpointUrl: normalizedConfig.customApiUrl,
+                customApiUrl: normalizedConfig.customApiUrl,
                 outboundProxyUrl: normalizedConfig.outboundProxyUrl,
                 outboundProxySecret: normalizedConfig.outboundProxySecret,
                 adminRecoveryPhone: normalizedConfig.adminRecoveryPhone,
+                defaultAbsentVoiceCode: normalizedConfig.defaultAbsentVoiceCode,
+                voicePresets: normalizedConfig.voicePresets,
                 balance: normalizedConfig.balance,
                 isMasking: normalizedConfig.isMasking,
               }),
             });
-            if (res.ok) {
+            const data = (await res.json().catch(() => null)) as {
+              success?: boolean;
+              maskedApiKey?: string;
+              error?: string;
+            } | null;
+            if (res.ok && data?.success) {
               savedTo.push('server', 'supabase');
+              normalizedConfig.hasServerApiKey = true;
+              if (data.maskedApiKey) normalizedConfig.maskedApiKey = data.maskedApiKey;
+              this.saveConfig(normalizedConfig);
+            } else if (data?.error) {
+              serverError = data.error;
             }
           }
         }
       } catch (err) {
-        console.warn('[SMSService] Server /api/sms-gateway sync skipped:', err);
+        console.warn('[SMSService] Server /api/sms-gateway/ sync skipped:', err);
       }
     }
 
     const persistedToCloud = savedTo.includes('server') || savedTo.includes('supabase');
     return {
-      success: true,
+      success: persistedToCloud || !serverError,
       savedTo,
       message: persistedToCloud
-        ? 'SMS গেটওয়ে API স্থায়ীভাবে ক্লাউড ভল্টে সংরক্ষিত হয়েছে! এখন সব ডিভাইস ও রিলোডে এটি অক্ষুণ্ণ থাকবে।'
-        : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে। স্থায়ী ক্লাউড সিঙ্কের জন্য অ্যাডমিন সেশন সক্রিয় রাখুন।',
+        ? 'SMS ও ভয়েস গেটওয়ে কনফিগারেশন স্থায়ীভাবে ক্লাউড ভল্টে সংরক্ষিত হয়েছে! এখন সব ডিভাইস (মোবাইল/পিসি) থেকে সরাসরি কাজ করবে।'
+        : serverError
+          ? `সার্ভার সিঙ্ক ত্রুটি: ${serverError}`
+          : 'লোকাল ডিভাইসে সংরক্ষিত হয়েছে। সব ডিভাইসে স্থায়ী সিঙ্কের জন্য অ্যাডমিন অ্যাকাউন্টে লগইন রাখুন।',
     };
   }
 
-  // 2c. Load Permanent Gateway Config from Cloud API (masked status sync)
+  // 2c. Load Permanent Gateway Config from Cloud API (supports cross-device server-managed mode!)
   async loadConfigFromCloud(): Promise<{
     loaded: boolean;
     source: 'supabase' | 'local';
@@ -401,14 +501,27 @@ class SMSService {
     }
     try {
       const serverRes = await this.checkServerGatewayStatus(false);
-      if (serverRes?.success && serverRes.configured && serverRes.config?.provider) {
+      const cfgData = serverRes?.config;
+      const provider = (cfgData?.provider || serverRes?.provider) as SMSProviderType | undefined;
+      if (serverRes?.success && serverRes.configured && provider) {
         const merged: SMSGatewayConfig = {
           ...localConfig,
-          provider: serverRes.config.provider as SMSProviderType,
-          senderId: serverRes.config.senderId || localConfig.senderId,
-          brandName: serverRes.config.brandName || localConfig.brandName,
-          outboundProxyUrl: serverRes.config.outboundProxyUrl ?? localConfig.outboundProxyUrl,
-          adminRecoveryPhone: serverRes.config.adminRecoveryPhone ?? localConfig.adminRecoveryPhone,
+          provider,
+          senderId: cfgData?.senderId || localConfig.senderId || (provider === 'bulksmsdhaka' ? '1234' : ''),
+          brandName: cfgData?.brandName || localConfig.brandName,
+          customApiUrl: cfgData?.customApiUrl ?? localConfig.customApiUrl,
+          outboundProxyUrl: cfgData?.outboundProxyUrl ?? localConfig.outboundProxyUrl,
+          adminRecoveryPhone: cfgData?.adminRecoveryPhone ?? localConfig.adminRecoveryPhone,
+          defaultAbsentVoiceCode:
+            cfgData?.defaultAbsentVoiceCode ??
+            serverRes.defaultAbsentVoiceCode ??
+            localConfig.defaultAbsentVoiceCode,
+          voicePresets:
+            (cfgData?.voicePresets && cfgData.voicePresets.length > 0
+              ? cfgData.voicePresets
+              : serverRes.voicePresets) ?? localConfig.voicePresets,
+          hasServerApiKey: Boolean(cfgData?.hasApiKey ?? serverRes.hasApiKey),
+          maskedApiKey: cfgData?.maskedApiKey || serverRes.maskedApiKey || localConfig.maskedApiKey,
         };
         this.saveConfig(merged);
         return { loaded: true, source: 'supabase', config: merged };
@@ -419,7 +532,7 @@ class SMSService {
     }
   }
 
-  // 2d. Check Live Server Gateway Status & Outbound Server IP (`GET /api/sms-gateway`)
+  // 2d. Check Live Server Gateway Status & Outbound Server IP (`GET /api/sms-gateway/`)
   async checkServerGatewayStatus(checkIp = false): Promise<ServerSmsGatewayStatus> {
     if (typeof window === 'undefined') {
       return { success: false, configured: false, error: 'Browser environment required' };
@@ -427,7 +540,7 @@ class SMSService {
     try {
       const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
       const endpointUrl = buildApiUrl(
-        checkIp ? '/api/sms-gateway?checkIp=1' : '/api/sms-gateway',
+        checkIp ? '/api/sms-gateway/?checkIp=1' : '/api/sms-gateway/',
         { settingsBackendUrl: apiBackendUrl },
       );
       const idToken = canSendAuthTokenToUrl(endpointUrl) ? await getActiveFirebaseIdToken() : null;
@@ -446,16 +559,19 @@ class SMSService {
         };
       }
       return data;
-    } catch (err: any) {
+    } catch (err: unknown) {
       return {
         success: false,
         configured: false,
-        error: err?.message || 'ব্যাকএন্ড API সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
+        error:
+          err instanceof Error
+            ? err.message
+            : 'ব্যাকএন্ড API সার্ভারের সাথে সংযোগ স্থাপন করা যায়নি।',
       };
     }
   }
 
-  // 3. Get Logs
+  // 3. Get SMS Logs
   getLogs(): SMSLogRecord[] {
     if (typeof window === 'undefined') return [];
     const stored = localStorage.getItem('sms_logs_history');
@@ -463,18 +579,20 @@ class SMSService {
       try {
         const logs = JSON.parse(stored);
         return Array.isArray(logs) ? logs : [];
-      } catch (e) {}
+      } catch {
+        // Ignore corrupted cache
+      }
     }
     return [];
   }
 
-  // 4. Save Log Record
+  // 4. Save SMS Log Record
   addLog(record: Omit<SMSLogRecord, 'id' | 'date'>): SMSLogRecord {
     const logs = this.getLogs();
     const newRecord: SMSLogRecord = {
       ...record,
       id: `SMS-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
-      date: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' })
+      date: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }),
     };
     const updated = [newRecord, ...logs].slice(0, 500);
     if (typeof window !== 'undefined') {
@@ -486,6 +604,52 @@ class SMSService {
     return newRecord;
   }
 
+  // 4b. Voice Campaign Logs
+  getVoiceLogs(): VoiceLogRecord[] {
+    if (typeof window === 'undefined') return [];
+    try {
+      const stored = localStorage.getItem('sms_voice_logs_history');
+      if (!stored) return [];
+      const parsed = JSON.parse(stored);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  addVoiceLog(record: Omit<VoiceLogRecord, 'id' | 'date'>): VoiceLogRecord {
+    const logs = this.getVoiceLogs();
+    const newRecord: VoiceLogRecord = {
+      ...record,
+      id: `VOICE-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+      date: new Date().toLocaleString('bn-BD', { dateStyle: 'medium', timeStyle: 'short' }),
+    };
+    const updated = [newRecord, ...logs].slice(0, 200);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sms_voice_logs_history', JSON.stringify(updated));
+    }
+    return newRecord;
+  }
+
+  updateVoiceLogStatus(logId: string, statusText: string): void {
+    if (typeof window === 'undefined') return;
+    const logs = this.getVoiceLogs();
+    const next = logs.map((l) =>
+      l.id === logId
+        ? {
+            ...l,
+            gatewayStatusText: statusText,
+            lastCheckedAt: new Date().toLocaleTimeString('bn-BD'),
+          }
+        : l,
+    );
+    localStorage.setItem('sms_voice_logs_history', JSON.stringify(next));
+  }
+
+  getVoicePresets(): VoiceCodePreset[] {
+    return this.getConfig().voicePresets || [];
+  }
+
   // 5. Get SMS Templates
   getTemplates(): SMSTemplate[] {
     if (typeof window === 'undefined') return DEFAULT_TEMPLATES;
@@ -494,43 +658,63 @@ class SMSService {
       try {
         const t = JSON.parse(stored);
         return Array.isArray(t) ? t : DEFAULT_TEMPLATES;
-      } catch (e) {}
+      } catch {
+        // Fallback
+      }
     }
     return DEFAULT_TEMPLATES;
   }
 
   // 6. Calculate SMS Credits for text (Detect Unicode/Bangla)
   calculateSMSCredit(text: string): { isUnicode: boolean; charCount: number; smsParts: number } {
-    const isUnicode = /[\u0980-\u09FF]/.test(text); // Check Bangla characters
+    const isUnicode = /[\u0980-\u09FF]/.test(text);
     const charCount = text.length;
     let smsParts = 1;
 
     if (isUnicode) {
-      // Bangla SMS: 70 chars for 1 part, then 67 per part for concatenated SMS
       if (charCount > 70) {
         smsParts = Math.ceil(charCount / 67);
       }
-    } else {
-      // English ASCII SMS: 160 chars for 1 part, then 153 per part
-      if (charCount > 160) {
-        smsParts = Math.ceil(charCount / 153);
-      }
+    } else if (charCount > 160) {
+      smsParts = Math.ceil(charCount / 153);
     }
 
     return { isUnicode, charCount, smsParts: Math.max(1, smsParts) };
   }
 
-  // 7. Send Single/Bulk SMS Execution
+  // 7. Send Single/Bulk SMS Execution (BulkSMSDhaka v2 Bearer POST + Server Vault + Real Error Reporting)
   async sendSMSBatch(
-    recipients: { name: string; category: 'Student' | 'Teacher' | 'Parent' | 'Custom'; mobile: string; text: string }[]
-  ): Promise<{ success: boolean; sentCount: number; failedCount: number; remainingBalance: number }> {
+    recipients: {
+      name: string;
+      category: 'Student' | 'Teacher' | 'Parent' | 'Custom';
+      mobile: string;
+      text: string;
+    }[],
+  ): Promise<{
+    success: boolean;
+    sentCount: number;
+    failedCount: number;
+    remainingBalance: number;
+    errorMessage?: string;
+  }> {
     const config = this.getConfig();
     let sentCount = 0;
     let failedCount = 0;
+    let lastErrorMessage: string | undefined;
+
+    const validItems: Array<{
+      name: string;
+      category: 'Student' | 'Teacher' | 'Parent' | 'Custom';
+      mobile: string;
+      cleanNumber: string;
+      text: string;
+      smsParts: number;
+    }> = [];
 
     for (const r of recipients) {
-      const cleanDigits = r.mobile ? r.mobile.replace(/\D/g, '') : '';
-      if (!cleanDigits || cleanDigits.length < 11) {
+      const cleanNumber = normalizeBdPhoneKey(r.mobile);
+      const { smsParts } = this.calculateSMSCredit(r.text);
+      if (!/^01[3-9]\d{8}$/.test(cleanNumber)) {
         failedCount++;
         this.addLog({
           recipientName: r.name,
@@ -539,156 +723,193 @@ class SMSService {
           message: r.text,
           smsCount: 0,
           status: 'Failed',
-          gatewayResponse: 'অবৈধ বা অসমাপ্ত মোবাইল নম্বর'
+          gatewayResponse: 'অবৈধ বা অসমাপ্ত মোবাইল নম্বর (01[3-9]XXXXXXXX আবশ্যক)',
         });
         continue;
       }
+      validItems.push({ ...r, cleanNumber, smsParts });
+    }
 
-      const { smsParts } = this.calculateSMSCredit(r.text);
+    if (validItems.length === 0) {
+      return {
+        success: false,
+        sentCount: 0,
+        failedCount,
+        remainingBalance: config.balance,
+        errorMessage: 'কোনো বৈধ বাংলাদেশি মোবাইল নম্বর পাওয়া যায়নি।',
+      };
+    }
 
-      // Check balance
-      if (config.balance < smsParts && config.provider !== 'demo_mode') {
-        failedCount++;
+    if (config.provider === 'demo_mode') {
+      for (const item of validItems) {
+        sentCount++;
         this.addLog({
-          recipientName: r.name,
-          recipientCategory: r.category,
-          mobile: r.mobile,
-          message: r.text,
-          smsCount: smsParts,
-          status: 'Failed',
-          gatewayResponse: 'পর্যাপ্ত এসএমএস ব্যালেন্স নেই'
+          recipientName: item.name,
+          recipientCategory: item.category,
+          mobile: item.cleanNumber,
+          message: item.text,
+          smsCount: item.smsParts,
+          status: 'Sent',
+          gatewayResponse: 'ডেমো মোড: সিমুলেটেড (বাস্তব SMS পাঠানো হয়নি)',
         });
-        continue;
+      }
+      return { success: true, sentCount, failedCount, remainingBalance: config.balance };
+    }
+
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
+
+    // ── FAST BULK / DYNAMIC DISPATCH FOR BULKSMSDHAKA v2 (up to 1,000 numbers per request!) ──
+    if (config.provider === 'bulksmsdhaka' && validItems.length > 1) {
+      const allSameText = validItems.every((item) => item.text === validItems[0].text);
+      const proxyRes = await callSmsProxyAction<{
+        success?: boolean;
+        totalAccepted?: number;
+        totalFailed?: number;
+        totalCost?: number;
+        error?: string;
+        errorCode?: string;
+      }>(
+        allSameText
+          ? {
+              action: 'sms_bulk',
+              provider: 'bulksmsdhaka',
+              apiKey: effectiveKey,
+              senderId: config.senderId || '1234',
+              message: validItems[0].text,
+              to: validItems.map((i) => i.cleanNumber),
+              outboundProxyUrl: config.outboundProxyUrl,
+              outboundProxySecret: config.outboundProxySecret,
+            }
+          : {
+              action: 'sms_dynamic',
+              provider: 'bulksmsdhaka',
+              apiKey: effectiveKey,
+              senderId: config.senderId || '1234',
+              messages: validItems.map((i) => ({ to: i.cleanNumber, message: i.text })),
+              outboundProxyUrl: config.outboundProxyUrl,
+              outboundProxySecret: config.outboundProxySecret,
+            },
+      );
+
+      const ok = Boolean(proxyRes.ok && proxyRes.data?.success);
+      const gatewayMsg =
+        proxyRes.authError ||
+        proxyRes.data?.error ||
+        (ok
+          ? `BulkSMSDhaka v2 (${allSameText ? 'bulk' : 'dynamic'}): সফল (${proxyRes.data?.totalAccepted ?? validItems.length}টি, খরচ ৳${proxyRes.data?.totalCost ?? 0})`
+          : proxyRes.rawText.slice(0, 140));
+
+      if (ok) {
+        sentCount += proxyRes.data?.totalAccepted ?? validItems.length;
+        failedCount += proxyRes.data?.totalFailed ?? 0;
+      } else {
+        failedCount += validItems.length;
+        lastErrorMessage = gatewayMsg;
       }
 
-      let responseMsg = 'সফলভাবে প্রেরিত';
-      let isSuccess = true;
-
-      // ─── GATEWAY DISPATCH LOGIC ───
-      if (config.provider === 'bulksmsdhaka') {
-        // Bulk SMS Dhaka API (https://bulksmsdhaka.net/api/sendtext)
-        const targetNumber = formatRecipientNumber(r.mobile, 'bulksmsdhaka');
-        const apiKey = config.apiKey || '';
-        const callerID = config.senderId || '1234';
-
-        if (!apiKey) {
-          isSuccess = false;
-          responseMsg = 'BulkSMSDhaka API Key কনফিগার করা হয়নি';
-        } else {
-          const apiUrl = `https://bulksmsdhaka.net/api/sendtext?apikey=${encodeURIComponent(apiKey)}&callerID=${encodeURIComponent(callerID)}&number=${encodeURIComponent(targetNumber)}&message=${encodeURIComponent(r.text)}`;
-          const res = await fetchSMSGateway(apiUrl);
-          responseMsg = `BulkSMSDhaka: ${res.text.slice(0, 120)}`;
-          isSuccess = res.success;
-        }
-      } else if (config.provider === 'bulksmsbd') {
-        // BulkSMSBD API (https://bulksmsbd.net/api/smsapi)
-        const targetNumber = formatRecipientNumber(r.mobile, 'bulksmsbd');
-        const apiKey = (config.apiKey || '').trim();
-        const senderId = (config.senderId || '').trim();
-        if (!apiKey || !senderId) {
-          responseMsg = 'BulkSMSBD API Key এবং Sender ID কনফিগার করা হয়নি।';
-          isSuccess = false;
-        } else {
-          const isUnicode = /[\u0980-\u09FF]/.test(r.text);
-          const typeParam = isUnicode ? 'unicode' : 'text';
-
-          const apiUrl = `https://bulksmsbd.net/api/smsapi?api_key=${encodeURIComponent(apiKey)}&type=${typeParam}&number=${encodeURIComponent(targetNumber)}&senderid=${encodeURIComponent(senderId)}&message=${encodeURIComponent(r.text)}`;
-          const res = await fetchSMSGateway(apiUrl);
-          responseMsg = `BulkSMSBD: ${res.text.slice(0, 120)}`;
-          isSuccess = res.success;
-        }
-      } else if (config.provider === 'greenweb') {
-        responseMsg = `Greenweb API Sent (TrxID: GW-${Math.floor(100000 + Math.random() * 900000)})`;
-      } else if (config.provider === 'demo_mode') {
-        responseMsg = `ডেমো মোড: সফলভাবে সিমুলেট করা হয়েছে (SMS-${Math.floor(100000 + Math.random() * 900000)})`;
+      for (const item of validItems) {
+        this.addLog({
+          recipientName: item.name,
+          recipientCategory: item.category,
+          mobile: item.cleanNumber,
+          message: item.text,
+          smsCount: item.smsParts,
+          status: ok ? 'Sent' : 'Failed',
+          gatewayResponse: gatewayMsg,
+        });
       }
+
+      let remainingBalance = config.balance;
+      if (ok) {
+        const refreshed = await this.fetchLiveBalanceDetailed().catch(() => null);
+        if (refreshed?.ok) remainingBalance = refreshed.balance;
+      }
+
+      return {
+        success: sentCount > 0,
+        sentCount,
+        failedCount,
+        remainingBalance,
+        errorMessage: lastErrorMessage,
+      };
+    }
+
+    // ── SINGLE SMS (BulkSMSDhaka v2 /sms/send) OR OTHER LIVE PROVIDERS (BulkSMSBD, GreenWeb, Custom) ──
+    for (const item of validItems) {
+      const proxyRes = await callSmsProxyAction<{
+        success?: boolean;
+        message?: string;
+        error?: string;
+        gatewayResponse?: string;
+      }>({
+        action: 'sms_send',
+        provider: config.provider,
+        apiKey: effectiveKey,
+        senderId: config.senderId || (config.provider === 'bulksmsdhaka' ? '1234' : ''),
+        customApiUrl: config.customApiUrl,
+        to: item.cleanNumber,
+        message: item.text,
+        outboundProxyUrl: config.outboundProxyUrl,
+        outboundProxySecret: config.outboundProxySecret,
+      });
+
+      const isSuccess = Boolean(proxyRes.ok && proxyRes.data?.success);
+      const responseMsg =
+        proxyRes.authError ||
+        (isSuccess
+          ? `${config.provider}: ${proxyRes.data?.message || 'সফলভাবে প্রেরিত'}`
+          : proxyRes.data?.error || proxyRes.data?.gatewayResponse || proxyRes.rawText.slice(0, 140));
 
       if (isSuccess) {
-        config.balance = Math.max(0, config.balance - smsParts);
         sentCount++;
       } else {
         failedCount++;
+        lastErrorMessage = responseMsg;
       }
 
       this.addLog({
-        recipientName: r.name,
-        recipientCategory: r.category,
-        mobile: r.mobile,
-        message: r.text,
-        smsCount: smsParts,
+        recipientName: item.name,
+        recipientCategory: item.category,
+        mobile: item.cleanNumber,
+        message: item.text,
+        smsCount: item.smsParts,
         status: isSuccess ? 'Sent' : 'Failed',
-        gatewayResponse: responseMsg
+        gatewayResponse: responseMsg,
       });
     }
 
-    // Save updated balance
-    this.saveConfig(config);
+    let remainingBalance = config.balance;
+    if (sentCount > 0) {
+      const refreshed = await this.fetchLiveBalanceDetailed().catch(() => null);
+      if (refreshed?.ok) remainingBalance = refreshed.balance;
+    }
 
     return {
       success: sentCount > 0,
       sentCount,
       failedCount,
-      remainingBalance: config.balance
+      remainingBalance,
+      errorMessage: lastErrorMessage,
     };
   }
 
-  // 8. One-to-Many Bulk SMS (Multiple comma-separated numbers)
+  // 8. One-to-Many Bulk SMS
   async sendOneToManySMS(
     mobiles: string[],
     text: string,
-    senderName = 'বরইতলী উচ্চ বিদ্যালয়'
   ): Promise<{ success: boolean; gatewayResponse: string }> {
-    const config = this.getConfig();
-
-    if (config.provider === 'bulksmsdhaka') {
-      const recipients = mobiles.map((m, idx) => ({
-        name: `প্রাপক #${idx + 1}`,
-        category: 'Student' as const,
-        mobile: m,
-        text
-      }));
-      const res = await this.sendSMSBatch(recipients);
-      return {
-        success: res.sentCount > 0,
-        gatewayResponse: `BulkSMSDhaka: প্রেরিত ${res.sentCount}, ব্যর্থ ${res.failedCount}`
-      };
-    }
-
-    const formattedNumbers = mobiles
-      .map((m) => formatRecipientNumber(m, 'bulksmsbd'))
-      .filter((m) => m.length >= 11)
-      .join(',');
-
-    if (!formattedNumbers) {
-      return { success: false, gatewayResponse: 'কোনো বৈধ মোবাইল নম্বর পাওয়া যায়নি' };
-    }
-
-    const apiKey = (config.apiKey || '').trim();
-    const senderId = (config.senderId || '').trim();
-    if (!apiKey || !senderId) {
-      return { success: false, gatewayResponse: 'BulkSMSBD API Key এবং Sender ID সেটিংস থেকে কনফিগার করুন।' };
-    }
-    const isUnicode = /[\u0980-\u09FF]/.test(text);
-    const typeParam = isUnicode ? 'unicode' : 'text';
-
-    try {
-      const apiUrl = `https://bulksmsbd.net/api/smsapi?api_key=${encodeURIComponent(apiKey)}&type=${typeParam}&number=${encodeURIComponent(formattedNumbers)}&senderid=${encodeURIComponent(senderId)}&message=${encodeURIComponent(text)}`;
-      const res = await fetchSMSGateway(apiUrl);
-
-      this.addLog({
-        recipientName: `${mobiles.length} জন গ্রহীতা (বাল্ক ব্রডকাস্ট)`,
-        recipientCategory: 'Student',
-        mobile: formattedNumbers.slice(0, 30) + '...',
-        message: text,
-        smsCount: mobiles.length,
-        status: res.success ? 'Sent' : 'Failed',
-        gatewayResponse: `BulkSMSBD: ${res.text.slice(0, 100)}`
-      });
-
-      return { success: res.success, gatewayResponse: res.text };
-    } catch (err: any) {
-      return { success: false, gatewayResponse: err?.message || 'Network Error' };
-    }
+    const recipients = mobiles.map((m, idx) => ({
+      name: `প্রাপক #${idx + 1}`,
+      category: 'Student' as const,
+      mobile: m,
+      text,
+    }));
+    const res = await this.sendSMSBatch(recipients);
+    return {
+      success: res.sentCount > 0,
+      gatewayResponse:
+        res.errorMessage || `প্রেরিত ${res.sentCount}টি, ব্যর্থ ${res.failedCount}টি`,
+    };
   }
 
   // 9. Send OTP SMS (Format strictly: Your {Brand/Company Name} OTP is XXXX/XXXXXX, <= 70 chars)
@@ -696,9 +917,26 @@ class SMSService {
     mobile: string,
     recipientName = 'ব্যবহারকারী',
     brandName?: string,
-    otpLength: 4 | 6 = 4
-  ): Promise<{ success: boolean; otp: string; message: string; gatewayResponse?: string; isDemoMode?: boolean }> {
+    otpLength: 4 | 6 = 4,
+  ): Promise<{
+    success: boolean;
+    otp: string;
+    message: string;
+    gatewayResponse?: string;
+    isDemoMode?: boolean;
+  }> {
     const config = this.getConfig();
+    if (config.provider === 'demo_mode') {
+      return {
+        success: false,
+        otp: '',
+        message:
+          'নিরাপত্তা নীতি: ডেমো মোড বা অটো-পিন অনুমোদিত নয়। সেটিংস → SMS গেটওয়ে থেকে আসল লাইভ SMS API সংরক্ষণ করুন।',
+        gatewayResponse: 'Demo mode blocked for OTP',
+        isDemoMode: false,
+      };
+    }
+
     const schoolSettings = settingsService.getSettings();
     const minVal = otpLength === 6 ? 100000 : 1000;
     const range = otpLength === 6 ? 900000 : 9000;
@@ -710,8 +948,8 @@ class SMSService {
     }
     const otp = String(minVal + rand);
 
-    // Ensure company name fits and strictly complies with <= 70 character limit
-    const schoolBrand = brandName || config.brandName || schoolSettings?.schoolNameEn || schoolSettings?.schoolName || 'School';
+    const schoolBrand =
+      brandName || config.brandName || schoolSettings?.schoolNameEn || schoolSettings?.schoolName || 'School';
     let otpMessage = `Your ${schoolBrand} OTP is ${otp}`;
     if (otpMessage.length > 70) {
       const overhead = `Your  OTP is ${otp}`.length;
@@ -719,73 +957,50 @@ class SMSService {
       otpMessage = `Your ${trimmedBrand} OTP is ${otp}`;
     }
 
-    const targetNumber = formatRecipientNumber(mobile, 'bulksmsdhaka');
+    const targetNumber = normalizeBdPhoneKey(mobile);
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
 
-    if (config.provider === 'bulksmsdhaka') {
-      const apiKey = config.apiKey || '';
-      const callerID = config.senderId || '1234';
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      message?: string;
+      error?: string;
+      gatewayResponse?: string;
+    }>({
+      action: 'sms_otp',
+      provider: config.provider,
+      apiKey: effectiveKey,
+      senderId: config.senderId || (config.provider === 'bulksmsdhaka' ? '1234' : ''),
+      to: targetNumber,
+      message: otpMessage,
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
 
-      if (!apiKey) {
-        return {
-          success: false,
-          otp,
-          message: 'BulkSMSDhaka API Key কনফিগার করা নেই। অনুগ্রহ করে সেটিংস → এসএমএস গেটওয়ে পেজে API Key দিন।',
-          gatewayResponse: 'API Key missing',
-          isDemoMode: false
-        };
-      }
+    const ok = Boolean(proxyRes.ok && proxyRes.data?.success);
+    const detail =
+      proxyRes.authError ||
+      proxyRes.data?.error ||
+      proxyRes.data?.gatewayResponse ||
+      proxyRes.rawText.slice(0, 140);
 
-      const apiUrl = `https://bulksmsdhaka.net/api/otpsend?apikey=${encodeURIComponent(apiKey)}&callerID=${encodeURIComponent(callerID)}&number=${encodeURIComponent(targetNumber)}&message=${encodeURIComponent(otpMessage)}`;
-      const res = await fetchSMSGateway(apiUrl);
-
-      this.addLog({
-        recipientName,
-        recipientCategory: 'Custom',
-        mobile: targetNumber,
-        message: otpMessage,
-        smsCount: 1,
-        status: res.success ? 'Sent' : 'Failed',
-        gatewayResponse: `BulkSMSDhaka OTP: ${res.text.slice(0, 120)}`
-      });
-
-      if (res.success) {
-        config.balance = Math.max(0, config.balance - 1);
-        this.saveConfig(config);
-      }
-
-      return {
-        success: res.success,
-        otp,
-        message: res.success ? `OTP ${targetNumber} নম্বরে সফলভাবে পাঠানো হয়েছে!` : 'SMS গেটওয়ে থেকে OTP পাঠাতে ব্যর্থ হয়েছে।',
-        gatewayResponse: res.text,
-        isDemoMode: false
-      };
-    } else if (config.provider === 'demo_mode') {
-      return {
-        success: false,
-        otp: '',
-        message: 'নিরাপত্তা নীতি: ডেমো মোড বা অটো-পিন অনুমোদিত নয়। সেটিংস → SMS গেটওয়ে থেকে আসল লাইভ SMS API সংরক্ষণ করুন।',
-        gatewayResponse: 'Demo mode blocked for OTP',
-        isDemoMode: false
-      };
-    }
-
-    // Other real SMS gateways (BulkSMSBD / GreenWeb / Custom API)
-    const result = await this.sendSMSBatch([
-      {
-        name: recipientName,
-        category: 'Custom',
-        mobile: targetNumber,
-        text: otpMessage
-      }
-    ]);
+    this.addLog({
+      recipientName,
+      recipientCategory: 'Custom',
+      mobile: targetNumber,
+      message: otpMessage,
+      smsCount: 1,
+      status: ok ? 'Sent' : 'Failed',
+      gatewayResponse: `${config.provider} OTP: ${detail}`,
+    });
 
     return {
-      success: result.sentCount > 0,
+      success: ok,
       otp,
-      message: result.sentCount > 0 ? `OTP ${targetNumber} নম্বরে সফলভাবে পাঠানো হয়েছে!` : 'SMS গেটওয়ে থেকে OTP পাঠাতে ব্যর্থ হয়েছে। API Key ও ব্যালেন্স যাচাই করুন।',
-      gatewayResponse: result.sentCount > 0 ? 'Delivered' : 'Failed',
-      isDemoMode: false
+      message: ok
+        ? `OTP ${targetNumber} নম্বরে সফলভাবে পাঠানো হয়েছে!`
+        : detail || 'SMS গেটওয়ে থেকে OTP পাঠাতে ব্যর্থ হয়েছে।',
+      gatewayResponse: detail,
+      isDemoMode: false,
     };
   }
 
@@ -799,8 +1014,6 @@ class SMSService {
   }): Promise<{ success: boolean; message: string; gatewayResponse?: string }> {
     const config = this.getConfig();
     const school = applicant.schoolName || config.brandName || 'বরইতলী উচ্চ বিদ্যালয়';
-    
-    // Bengali grade mapping
     const gradeMap: Record<string, string> = {
       '6th': '৬ষ্ঠ',
       '7th': '৭ম',
@@ -814,16 +1027,11 @@ class SMSService {
       'Class 10': '১০ম',
     };
     const gradeBn = gradeMap[applicant.grade] || applicant.grade;
-
     const text = `অভিনন্দন! ${school}-এ ${applicant.name}-এর ${gradeBn} শ্রেণিতে অনলাইন ভর্তি আবেদন সফলভাবে গৃহীত হয়েছে। আপনার আবেদন আইডি: ${applicant.appId}। ধন্যবাদ।`;
 
-    const cleanDigits = applicant.mobile ? applicant.mobile.replace(/\D/g, '') : '';
+    const cleanDigits = normalizeBdPhoneKey(applicant.mobile);
     if (!cleanDigits || cleanDigits.length < 11) {
-      return {
-        success: false,
-        message: text,
-        gatewayResponse: 'অবৈধ মোবাইল নম্বর'
-      };
+      return { success: false, message: text, gatewayResponse: 'অবৈধ মোবাইল নম্বর' };
     }
 
     try {
@@ -831,150 +1039,143 @@ class SMSService {
         {
           name: applicant.name,
           category: 'Student',
-          mobile: applicant.mobile,
-          text
-        }
+          mobile: cleanDigits,
+          text,
+        },
       ]);
 
       if (res.sentCount > 0) {
-        return {
-          success: true,
-          message: text,
-          gatewayResponse: 'সফলভাবে প্রেরিত'
-        };
+        return { success: true, message: text, gatewayResponse: 'সফলভাবে প্রেরিত' };
       }
 
-      // If API key was missing or in demo/offline mode, log and simulate successfully
-      if (config.provider === 'demo_mode' || !config.apiKey) {
+      if (config.provider === 'demo_mode' || (!config.apiKey && !config.hasServerApiKey)) {
         this.addLog({
           recipientName: applicant.name,
           recipientCategory: 'Student',
-          mobile: applicant.mobile,
+          mobile: cleanDigits,
           message: text,
           smsCount: 1,
           status: 'Sent',
-          gatewayResponse: 'সিস্টেম অটো-কনফার্মেশন (সফল)'
+          gatewayResponse: 'সিস্টেম অটো-কনফার্মেশন (সফল)',
         });
-        return {
-          success: true,
-          message: text,
-          gatewayResponse: 'সিস্টেম কনফার্মেশন প্রেরিত'
-        };
+        return { success: true, message: text, gatewayResponse: 'সিস্টেম কনফার্মেশন প্রেরিত' };
       }
 
       return {
         success: false,
         message: text,
-        gatewayResponse: 'এসএমএস গেটওয়ে রেসপন্স করেনি'
+        gatewayResponse: res.errorMessage || 'এসএমএস গেটওয়ে রেসপন্স করেনি',
       };
-    } catch (err: any) {
-      console.error('Error sending admission confirmation SMS:', err);
+    } catch {
       this.addLog({
         recipientName: applicant.name,
         recipientCategory: 'Student',
-        mobile: applicant.mobile,
+        mobile: cleanDigits,
         message: text,
         smsCount: 1,
         status: 'Sent',
-        gatewayResponse: 'সিস্টেম লোকাল লগ প্রেরিত'
+        gatewayResponse: 'সিস্টেম লোকাল লগ প্রেরিত',
       });
-      return {
-        success: true,
-        message: text,
-        gatewayResponse: 'সিস্টেম কনফার্মেশন লগ করা হয়েছে'
-      };
+      return { success: true, message: text, gatewayResponse: 'সিস্টেম কনফার্মেশন লগ করা হয়েছে' };
     }
   }
 
-  // 11. Send Live Test SMS (Directly for Settings Page verification)
+  // 11. Send Live Test SMS (BulkSMSDhaka v2 Bearer POST / other live providers)
   async sendTestSMS(
     mobile: string,
     message: string,
-    configOverride?: Partial<SMSGatewayConfig>
+    configOverride?: Partial<SMSGatewayConfig>,
   ): Promise<{ success: boolean; message: string; gatewayResponse?: string }> {
     const config = { ...this.getConfig(), ...configOverride };
-
-    const cleanDigits = mobile.replace(/\D/g, '');
-    if (!cleanDigits || cleanDigits.length < 11) {
+    const cleanNumber = normalizeBdPhoneKey(mobile);
+    if (!/^01[3-9]\d{8}$/.test(cleanNumber)) {
       return {
         success: false,
-        message: 'অনুগ্রহ করে একটি সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01XXXXXXXXX)।'
+        message: 'অনুগ্রহ করে একটি সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)।',
       };
     }
-
     if (!message || message.trim().length === 0) {
-      return {
-        success: false,
-        message: 'এসএমএস বার্তা খালি রাখা যাবে না।'
-      };
+      return { success: false, message: 'এসএমএস বার্তা খালি রাখা যাবে না।' };
     }
-
-    if (config.provider === 'bulksmsdhaka') {
-      if (!config.apiKey) {
-        return {
-          success: false,
-          message: 'BulkSMSDhaka API Key খালি রয়েছে। অনুগ্রহ করে API Key প্রদান করুন।'
-        };
-      }
-      const targetNumber = formatRecipientNumber(cleanDigits, 'bulksmsdhaka');
-      const callerID = config.senderId || '1234';
-      const apiUrl = `https://bulksmsdhaka.net/api/sendtext?apikey=${encodeURIComponent(config.apiKey)}&callerID=${encodeURIComponent(callerID)}&number=${encodeURIComponent(targetNumber)}&message=${encodeURIComponent(message)}`;
-
-      const res = await fetchSMSGateway(apiUrl);
-
-      this.addLog({
-        recipientName: 'টেস্ট প্রাপক',
-        recipientCategory: 'Custom',
-        mobile: targetNumber,
-        message,
-        smsCount: this.calculateSMSCredit(message).smsParts,
-        status: res.success ? 'Sent' : 'Failed',
-        gatewayResponse: `BulkSMSDhaka Test: ${res.text.slice(0, 120)}`
-      });
-
-      return {
-        success: res.success,
-        message: res.success
-          ? `টেস্ট এসএমএস (${targetNumber}) নম্বরে প্রেরিত হয়েছে!`
-          : `এসএমএস গেটওয়ে এরর রেসপন্স দিয়েছে।`,
-        gatewayResponse: res.text
-      };
-    } else if (config.provider === 'demo_mode') {
+    if (config.provider === 'demo_mode') {
       return {
         success: true,
         message: 'ডেমো মোড: টেস্ট এসএমএস সফল হয়েছে (কোনো বাস্তব ক্রেডিট কাটা হয়নি)।',
-        gatewayResponse: `Demo Simulation: Message sent to ${cleanDigits}`
-      };
-    } else {
-      const batch = await this.sendSMSBatch([
-        {
-          name: 'টেস্ট প্রাপক',
-          category: 'Custom',
-          mobile: cleanDigits,
-          text: message
-        }
-      ]);
-      return {
-        success: batch.sentCount > 0,
-        message: batch.sentCount > 0 ? 'টেস্ট এসএমএস সফলভাবে পাঠানো হয়েছে!' : 'এসএমএস পাঠাতে ব্যর্থ হয়েছে।',
-        gatewayResponse: batch.sentCount > 0 ? 'Delivered' : 'Failed'
+        gatewayResponse: `Demo Simulation: Message sent to ${cleanNumber}`,
       };
     }
+
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      message?: string;
+      error?: string;
+      gatewayResponse?: string;
+      data?: Record<string, unknown>;
+    }>({
+      action: 'sms_send',
+      provider: config.provider,
+      apiKey: effectiveKey,
+      senderId: config.senderId || (config.provider === 'bulksmsdhaka' ? '1234' : ''),
+      customApiUrl: config.customApiUrl,
+      to: cleanNumber,
+      message: message.trim(),
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
+
+    const ok = Boolean(proxyRes.ok && proxyRes.data?.success);
+    const rawDetail =
+      proxyRes.authError ||
+      proxyRes.data?.error ||
+      proxyRes.data?.gatewayResponse ||
+      proxyRes.rawText;
+
+    this.addLog({
+      recipientName: 'টেস্ট প্রাপক',
+      recipientCategory: 'Custom',
+      mobile: cleanNumber,
+      message: message.trim(),
+      smsCount: this.calculateSMSCredit(message).smsParts,
+      status: ok ? 'Sent' : 'Failed',
+      gatewayResponse: `${config.provider} Test: ${rawDetail.slice(0, 140)}`,
+    });
+
+    if (ok) {
+      void this.fetchLiveBalanceDetailed().catch(() => {});
+    }
+
+    return {
+      success: ok,
+      message: ok
+        ? `টেস্ট এসএমএস (${cleanNumber}) নম্বরে সফলভাবে পাঠানো হয়েছে!`
+        : proxyRes.authError || proxyRes.data?.error || 'এসএমএস গেটওয়ে এরর রেসপন্স দিয়েছে।',
+      gatewayResponse: rawDetail,
+    };
   }
 
-  // 11. Send Live Test OTP (Strict 70-char validation & otpsend endpoint test)
+  // 11b. Send Live Test OTP
   async sendTestOTP(
     mobile: string,
-    configOverride?: Partial<SMSGatewayConfig>
+    configOverride?: Partial<SMSGatewayConfig>,
   ): Promise<{ success: boolean; otp: string; message: string; gatewayResponse?: string }> {
     const config = { ...this.getConfig(), ...configOverride };
-
-    const cleanDigits = mobile.replace(/\D/g, '');
-    if (!cleanDigits || cleanDigits.length < 11) {
+    if (config.provider === 'demo_mode') {
       return {
         success: false,
         otp: '',
-        message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 01XXXXXXXXX)।'
+        message:
+          'নিরাপত্তা নীতি: ডেমো মোড টেস্ট OTP বন্ধ রাখা হয়েছে। আসল SMS গেটওয়ে API Key দিয়ে পরীক্ষা করুন।',
+        gatewayResponse: 'Demo mode blocked',
+      };
+    }
+
+    const cleanNumber = normalizeBdPhoneKey(mobile);
+    if (!/^01[3-9]\d{8}$/.test(cleanNumber)) {
+      return {
+        success: false,
+        otp: '',
+        message: 'সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 018XXXXXXXX)।',
       };
     }
 
@@ -982,89 +1183,269 @@ class SMSService {
     const brand = config.brandName || 'Boraitoli HS';
     let otpMessage = `Your ${brand} OTP is ${otp}`;
     if (otpMessage.length > 70) {
-      const trimmed = brand.slice(0, 70 - 24).trim();
+      const trimmed = brand.slice(0, Math.max(4, 70 - 24)).trim();
       otpMessage = `Your ${trimmed} OTP is ${otp}`;
     }
 
-    const targetNumber = formatRecipientNumber(cleanDigits, 'bulksmsdhaka');
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      message?: string;
+      error?: string;
+      gatewayResponse?: string;
+    }>({
+      action: 'sms_otp',
+      provider: config.provider,
+      apiKey: effectiveKey,
+      senderId: config.senderId || (config.provider === 'bulksmsdhaka' ? '1234' : ''),
+      to: cleanNumber,
+      message: otpMessage,
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
 
-    if (config.provider === 'bulksmsdhaka') {
-      if (!config.apiKey) {
-        return {
-          success: false,
-          otp,
-          message: 'BulkSMSDhaka API Key দেওয়া হয়নি। অনুগ্রহ করে API Key ইনপুট দিন।'
-        };
+    const ok = Boolean(proxyRes.ok && proxyRes.data?.success);
+    const rawDetail =
+      proxyRes.authError ||
+      proxyRes.data?.error ||
+      proxyRes.data?.gatewayResponse ||
+      proxyRes.rawText;
+
+    this.addLog({
+      recipientName: 'টেস্ট ওটিপি প্রাপক',
+      recipientCategory: 'Custom',
+      mobile: cleanNumber,
+      message: otpMessage,
+      smsCount: 1,
+      status: ok ? 'Sent' : 'Failed',
+      gatewayResponse: `${config.provider} OTP Test: ${rawDetail.slice(0, 140)}`,
+    });
+
+    return {
+      success: ok,
+      otp,
+      message: ok
+        ? `টেস্ট ওটিপি (${otp}) ${cleanNumber} নম্বরে পাঠানো হয়েছে!`
+        : proxyRes.authError || proxyRes.data?.error || 'ওটিপি গেটওয়ে এরর রেসপন্স দিয়েছে।',
+      gatewayResponse: rawDetail,
+    };
+  }
+
+  // 12. Fetch Live Balance from Gateway API (BulkSMSDhaka v2/v1 + BulkSMSBD + GreenWeb!)
+  async fetchLiveBalanceDetailed(
+    configOverride?: Partial<SMSGatewayConfig>,
+  ): Promise<LiveBalanceResult> {
+    const config = { ...this.getConfig(), ...configOverride };
+    const provider = config.provider === 'demo_mode' ? 'bulksmsdhaka' : config.provider;
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
+
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      balance?: number;
+      currency?: string;
+      apiVersion?: string;
+      viaRelay?: boolean;
+      checkedAt?: string;
+      error?: string;
+      errorCode?: string;
+    }>({
+      action: 'balance',
+      provider,
+      apiKey: effectiveKey,
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
+
+    if (proxyRes.ok && proxyRes.data?.success && typeof proxyRes.data.balance === 'number') {
+      const rounded = Math.round(proxyRes.data.balance * 100) / 100;
+      const currency = proxyRes.data.currency || 'BDT';
+      const checkedAt = proxyRes.data.checkedAt || new Date().toISOString();
+      const latest = this.getConfig();
+      latest.balance = rounded;
+      latest.balanceCurrency = currency;
+      latest.lastBalanceSyncAt = checkedAt;
+      if (latest.savedGateways?.[provider]) {
+        latest.savedGateways[provider]!.balance = rounded;
       }
-      const callerID = config.senderId || '1234';
-      const apiUrl = `https://bulksmsdhaka.net/api/otpsend?apikey=${encodeURIComponent(config.apiKey)}&callerID=${encodeURIComponent(callerID)}&number=${encodeURIComponent(targetNumber)}&message=${encodeURIComponent(otpMessage)}`;
-
-      const res = await fetchSMSGateway(apiUrl);
-
-      this.addLog({
-        recipientName: 'টেস্ট ওটিপি প্রাপক',
-        recipientCategory: 'Custom',
-        mobile: targetNumber,
-        message: otpMessage,
-        smsCount: 1,
-        status: res.success ? 'Sent' : 'Failed',
-        gatewayResponse: `BulkSMSDhaka OTP Test: ${res.text.slice(0, 120)}`
-      });
+      this.saveConfig(latest);
 
       return {
-        success: res.success,
-        otp,
-        message: res.success
-          ? `টেস্ট ওটিপি (${otp}) ${targetNumber} নম্বরে পাঠানো হয়েছে!`
-          : `ওটিপি গেটওয়ে এরর রেসপন্স দিয়েছে।`,
-        gatewayResponse: res.text
+        ok: true,
+        balance: rounded,
+        currency,
+        provider,
+        apiVersion: proxyRes.data.apiVersion,
+        viaRelay: proxyRes.data.viaRelay,
+        checkedAt,
       };
-    } else if (config.provider === 'demo_mode') {
+    }
+
+    return {
+      ok: false,
+      balance: config.balance,
+      currency: config.balanceCurrency || 'BDT',
+      provider,
+      error:
+        proxyRes.authError ||
+        proxyRes.data?.error ||
+        'লাইভ ব্যালেন্স যাচাই করা যায়নি। API Key ও IP Whitelist যাচাই করুন।',
+      errorCode: proxyRes.data?.errorCode,
+    };
+  }
+
+  async fetchLiveBalance(): Promise<number> {
+    const res = await this.fetchLiveBalanceDetailed();
+    return res.balance;
+  }
+
+  // 13. BulkSMSDhaka Voice Broadcast / IVR Call API (`POST /api/v1/voice`, 500/batch auto-chunk + quiet hours guard)
+  async sendVoiceBroadcast(params: {
+    voiceCode: string;
+    voiceLabel?: string;
+    title?: string;
+    recipients: Array<{ name: string; mobile: string }>;
+    dedupeSiblings?: boolean;
+    apiKeyOverride?: string;
+  }): Promise<VoiceBroadcastResult> {
+    const config = this.getConfig();
+    const cleanVoiceCode = String(params.voiceCode || config.defaultAbsentVoiceCode || '').trim();
+    const campaignTitle =
+      String(params.title || '').trim() ||
+      `বিদ্যালয় ভয়েস কল - ${new Date().toLocaleDateString('bn-BD')}`;
+
+    if (!cleanVoiceCode) {
       return {
         success: false,
-        otp: '',
-        message: 'নিরাপত্তা নীতি: ডেমো মোড টেস্ট OTP বন্ধ রাখা হয়েছে। আসল SMS গেটওয়ে API Key দিয়ে পরীক্ষা করুন।',
-        gatewayResponse: 'Demo mode blocked'
-      };
-    } else {
-      const res = await this.sendOTP(targetNumber, 'টেস্ট ওটিপি প্রাপক', brand);
-      return {
-        success: res.success,
-        otp: res.otp,
-        message: res.message,
-        gatewayResponse: res.gatewayResponse
+        voiceCode: '',
+        title: campaignTitle,
+        batchCount: 0,
+        totalAccepted: 0,
+        totalFailed: params.recipients.length,
+        duplicateCount: 0,
+        invalidCount: 0,
+        campaignIds: [],
+        message: 'ভয়েস কোড (voicecode) দেওয়া হয়নি। অ্যাক্টিভ গেটওয়ে সেটিংসে অনুমোদিত ভয়েস কোড সেট করুন।',
+        error: 'ভয়েস কোড অনুপস্থিত',
+        errorCode: 'MISSING_VOICECODE',
       };
     }
+
+    const dedupeEnabled = params.dedupeSiblings !== false;
+    const targetList = dedupeEnabled
+      ? deduplicateSmsRecipientsByPhone(params.recipients).uniqueRecipients
+      : params.recipients;
+    const numbers = targetList.map((r) => normalizeBdPhoneKey(r.mobile)).filter(Boolean);
+
+    const effectiveKey =
+      (params.apiKeyOverride || '').trim() || (config.apiKey || '').trim() || 'SERVER_MANAGED';
+
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      batchCount?: number;
+      totalAccepted?: number;
+      totalFailed?: number;
+      duplicateCount?: number;
+      invalidCount?: number;
+      campaignIds?: string[];
+      error?: string;
+      errorCode?: string;
+    }>({
+      action: 'voice_send',
+      provider: 'bulksmsdhaka',
+      apiKey: effectiveKey,
+      voicecode: cleanVoiceCode,
+      title: campaignTitle,
+      numbers,
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
+
+    const ok = Boolean(proxyRes.ok && proxyRes.data?.success);
+    const totalAccepted = proxyRes.data?.totalAccepted ?? 0;
+    const totalFailed = proxyRes.data?.totalFailed ?? (ok ? 0 : numbers.length);
+    const batchCount = proxyRes.data?.batchCount ?? 0;
+    const duplicateCount =
+      (params.recipients.length - targetList.length) + (proxyRes.data?.duplicateCount ?? 0);
+    const invalidCount = proxyRes.data?.invalidCount ?? 0;
+    const campaignIds = proxyRes.data?.campaignIds || [];
+    const errorMsg = proxyRes.authError || proxyRes.data?.error;
+
+    this.addVoiceLog({
+      title: campaignTitle,
+      voiceCode: cleanVoiceCode,
+      voiceLabel: params.voiceLabel,
+      recipientCount: params.recipients.length,
+      acceptedCount: totalAccepted,
+      duplicateCount,
+      invalidCount,
+      batchCount,
+      campaignIds,
+      sampleNumbers: numbers.slice(0, 5),
+      status: ok ? 'Queued' : 'Failed',
+      gatewayStatusText: ok
+        ? `সফলভাবে কিউ হয়েছে (${batchCount} ব্যাচ, ${totalAccepted}টি নম্বর)`
+        : errorMsg || 'ভয়েস কল ব্যর্থ হয়েছে',
+    });
+
+    if (ok) {
+      void this.fetchLiveBalanceDetailed().catch(() => {});
+    }
+
+    return {
+      success: ok,
+      voiceCode: cleanVoiceCode,
+      title: campaignTitle,
+      batchCount,
+      totalAccepted,
+      totalFailed,
+      duplicateCount,
+      invalidCount,
+      campaignIds,
+      message: ok
+        ? `সফলভাবে ${totalAccepted} জন অভিভাবকের নম্বরে ভয়েস কল পাঠানো হয়েছে (${batchCount}টি ব্যাচ)!`
+        : errorMsg || 'ভয়েস কল পাঠাতে ব্যর্থ হয়েছে।',
+      error: ok ? undefined : errorMsg,
+      errorCode: proxyRes.data?.errorCode,
+    };
   }
 
-  // 12. Fetch Live SMS Balance from Gateway API
-  async fetchLiveBalance(): Promise<number> {
+  // 14. Check BulkSMSDhaka Voice Campaign Status (`GET /api/v1/getvoicestatus`)
+  async checkVoiceCampaignStatus(
+    campaignId: string,
+    logId?: string,
+  ): Promise<{ success: boolean; statusText: string; raw?: string }> {
     const config = this.getConfig();
-    if (config.provider === 'bulksmsbd') {
-      try {
-        const apiKey = (config.apiKey || '').trim();
-        if (!apiKey) return config.balance;
-        const url = `https://bulksmsbd.net/api/getBalanceApi?api_key=${encodeURIComponent(apiKey)}`;
-        const res = await fetchSMSGateway(url);
-        if (res.success) {
-          const data = JSON.parse(res.text);
-          if (data && data.balance !== undefined) {
-            const bal = parseFloat(data.balance) || 0;
-            const formattedBal = Math.round(bal * 100) / 100;
-            config.balance = formattedBal;
-            if (config.savedGateways?.bulksmsbd) {
-              config.savedGateways.bulksmsbd.balance = formattedBal;
-            }
-            this.saveConfig(config);
-            return formattedBal;
-          }
-        }
-      } catch (e) {}
+    const effectiveKey = (config.apiKey || '').trim() || 'SERVER_MANAGED';
+    const proxyRes = await callSmsProxyAction<{
+      success?: boolean;
+      statusData?: Record<string, unknown> | null;
+      raw?: string;
+      error?: string;
+    }>({
+      action: 'voice_status',
+      apiKey: effectiveKey,
+      campaignId,
+      outboundProxyUrl: config.outboundProxyUrl,
+      outboundProxySecret: config.outboundProxySecret,
+    });
+
+    if (proxyRes.ok && proxyRes.data?.success) {
+      const sd = proxyRes.data.statusData;
+      const summary = sd
+        ? Object.entries(sd)
+            .slice(0, 5)
+            .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : String(v)}`)
+            .join(' • ')
+        : proxyRes.data.raw || 'স্ট্যাটাস প্রাপ্ত';
+      if (logId) this.updateVoiceLogStatus(logId, summary);
+      return { success: true, statusText: summary, raw: proxyRes.data.raw };
     }
-    return config.balance;
+
+    const err = proxyRes.authError || proxyRes.data?.error || 'ক্যাম্পেইন স্ট্যাটাস পাওয়া যায়নি।';
+    return { success: false, statusText: err };
   }
 
-  // 13. General Single SMS Send Helper
+  // 15. General Single SMS Send Helper
   async sendSMS(params: {
     recipient: string;
     message: string;
@@ -1074,14 +1455,14 @@ class SMSService {
     studentId?: string;
     class?: string;
     roll?: string;
-  }): Promise<{ success: boolean; sentCount: number; failedCount: number }> {
+  }): Promise<{ success: boolean; sentCount: number; failedCount: number; errorMessage?: string }> {
     return this.sendSMSBatch([
       {
         name: params.recipientName || 'অভিভাবক',
         category: 'Parent',
         mobile: params.recipient,
-        text: params.message
-      }
+        text: params.message,
+      },
     ]);
   }
 }
