@@ -131,16 +131,53 @@ class SyncQueueService {
   }
 
   /**
-   * Save item to browser localStorage queue
+   * Save item to browser localStorage queue (compact student payload to avoid 5MB quota overflow)
    */
   private saveToLocalQueue(item: SyncQueueItem) {
     if (typeof window === 'undefined') return;
     try {
-      const existing = this.getLocalQueue();
-      existing.push(item);
+      const compactItem: SyncQueueItem =
+        item.entityType === 'student' && item.payload && typeof item.payload === 'object'
+          ? {
+              ...item,
+              payload:
+                typeof (item.payload as Record<string, unknown>).photo === 'string' &&
+                String((item.payload as Record<string, unknown>).photo).length > 2048
+                  ? { ...(item.payload as Record<string, unknown>), photo: '' }
+                  : item.payload,
+            }
+          : item;
+      const existing = this.getLocalQueue().filter(
+        (q) => !(q.entityType === compactItem.entityType && q.entityId === compactItem.entityId),
+      );
+      existing.push(compactItem);
       localStorage.setItem(STORAGE_KEY_QUEUE, JSON.stringify(existing));
     } catch (e) {
       console.error('[SyncService] Failed to save to local queue:', e);
+    }
+  }
+
+  /**
+   * Remove already cloud-confirmed entities from the local offline queue immediately
+   */
+  public markEntitiesSynced(entityType: SyncEntityType, entityIds: string[]): void {
+    if (typeof window === 'undefined' || !entityIds || entityIds.length === 0) return;
+    try {
+      const idSet = new Set(entityIds.map((id) => String(id)));
+      const current = this.getLocalQueue();
+      const remaining = current.filter(
+        (q) => !(q.entityType === entityType && idSet.has(String(q.entityId))),
+      );
+      if (remaining.length !== current.length) {
+        localStorage.setItem(STORAGE_KEY_QUEUE, JSON.stringify(remaining));
+        if (remaining.length === 0) {
+          localStorage.setItem(STORAGE_KEY_LAST_SYNC, new Date().toISOString());
+          this.lastError = undefined;
+        }
+        this.notifyStatusChange();
+      }
+    } catch {
+      // Ignore storage access errors
     }
   }
 
@@ -324,8 +361,9 @@ class SyncQueueService {
 
     const { firebaseSyncService } = await import('./firebaseSyncService');
     await firebaseSyncService.waitForCloudAuthReady(4000);
-    if (!firebaseSyncService.getCloudAuthUser()) {
-      this.lastError = 'Cloud login not ready yet';
+    const activeToken = await firebaseSyncService.ensureAuthToken().catch(() => null);
+    if (!firebaseSyncService.getCloudAuthUser() && !activeToken) {
+      this.lastError = 'ক্লাউড লগইন সেশন সক্রিয় নয় — পুনরায় লগইন করুন';
       return 0;
     }
 
@@ -347,16 +385,24 @@ class SyncQueueService {
       pushed++;
     };
 
-    // Students first, batched, restoring any missing from the local list.
+    // Students first, in resilient 50-row chunks, restoring studentUid & fields into local list.
     const studentUpserts = items.filter(i => i.entityType === 'student' && i.action !== 'DELETE');
     const studentDeletes = items.filter(i => i.entityType === 'student' && i.action === 'DELETE');
     if (studentUpserts.length > 0) {
-      this.restoreStudentsToLocalList(studentUpserts.map(i => i.payload).filter(Boolean));
-      const ok = await firebaseSyncService.syncStudentsBatchToCloud(
-        studentUpserts.map(i => i.payload).filter(Boolean)
-      );
-      if (ok) studentUpserts.forEach(markDone);
-      else firstError = firstError || 'Student cloud write failed';
+      const allPayloads = studentUpserts.map(i => i.payload).filter(Boolean);
+      this.restoreStudentsToLocalList(allPayloads);
+      const chunkSize = 50;
+      for (let idx = 0; idx < studentUpserts.length; idx += chunkSize) {
+        const chunkItems = studentUpserts.slice(idx, idx + chunkSize);
+        const chunkPayloads = chunkItems.map(i => i.payload).filter(Boolean);
+        const syncRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(chunkPayloads);
+        if (syncRes.ok) {
+          chunkItems.forEach(markDone);
+        } else {
+          firstError = firstError || syncRes.error || 'Student cloud write failed';
+          break;
+        }
+      }
     }
     for (const item of studentDeletes) {
       const ok = await firebaseSyncService.deleteStudent(String(item.entityId));
@@ -459,9 +505,15 @@ class SyncQueueService {
         if (!existing) {
           byId.set(String(p.id), p);
           changed = true;
-        } else if (p.photo && !existing.photo) {
-          existing.photo = p.photo;
-          changed = true;
+        } else {
+          if (p.studentUid && !existing.studentUid) {
+            existing.studentUid = p.studentUid;
+            changed = true;
+          }
+          if (p.photo && !existing.photo) {
+            existing.photo = p.photo;
+            changed = true;
+          }
         }
       }
       if (changed) {

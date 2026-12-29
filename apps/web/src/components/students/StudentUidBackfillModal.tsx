@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, Fingerprint, ShieldCheck, X } from 'lucide-react';
 import { studentService } from '@/services/studentService';
+import { firebaseSyncService } from '@/services/firebaseSyncService';
 import {
   buildStudentUidBackfillPlan,
   type StudentUidBackfillCandidate,
@@ -32,7 +33,7 @@ export function StudentUidBackfillModal({
 
   if (!open) return null;
 
-  const handleApply = () => {
+  const handleApply = async () => {
     const newOnly = plan.assignments.filter((a) => !a.keptExisting);
     if (newOnly.length === 0) {
       showToast('সকল শিক্ষার্থীর স্থায়ী ইউনিক আইডি ইতিমধ্যেই নির্ধারিত আছে।', 'info');
@@ -45,10 +46,20 @@ export function StudentUidBackfillModal({
       const res = studentService.applyStudentUidBackfill(
         newOnly.map((a) => ({ id: a.id, studentUid: a.assignedUid })),
       );
-      showToast(
-        `${res.updatedCount} জন শিক্ষার্থীর স্থায়ী ইউনিক আইডি (যেমন: ${newOnly[0].assignedUid}) সফলভাবে সংরক্ষিত হয়েছে।`,
-        'success',
+      const cloudRes = await firebaseSyncService.syncStudentsBatchToCloudDetailed(
+        res.updatedStudents,
       );
+      if (cloudRes.ok) {
+        showToast(
+          `${res.updatedCount} জন শিক্ষার্থীর স্থায়ী ইউনিক আইডি (যেমন: ${newOnly[0].assignedUid}) সফলভাবে ক্লাউডে সংরক্ষিত হয়েছে!`,
+          'success',
+        );
+      } else {
+        showToast(
+          `${res.updatedCount} জন শিক্ষার্থীর আইডি লোকালে সংরক্ষিত হয়েছে, কিন্তু ক্লাউড সিঙ্ক ব্যর্থ হয়েছে: ${cloudRes.error || 'পুনরায় সিঙ্ক করুন'}`,
+          'warning',
+        );
+      }
       onSaved();
       onClose();
     } catch {

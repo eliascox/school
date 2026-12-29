@@ -6,6 +6,7 @@ import {
   generateNextStudentUid,
   normalizeStudentUid,
 } from '@/lib/studentUidUtils';
+import { formatStructuredAddress } from '@/lib/addressUtils';
 
 export type StudentLifecycleStatus = 'active' | 'tc_issued' | 'alumni' | 'inactive';
 
@@ -53,6 +54,14 @@ export interface Student {
   bloodGroup?: string;
   currentAddress?: string;
   permanentAddress?: string;
+  village?: string;
+  postOffice?: string;
+  upazila?: string;
+  district?: string;
+  permanentVillage?: string;
+  permanentPostOffice?: string;
+  permanentUpazila?: string;
+  permanentDistrict?: string;
   photo?: string;
   remarks?: string;
   isStipend?: boolean;          // উপবৃত্তি প্রাপ্ত কিনা (Stipend Beneficiary Flag)
@@ -573,8 +582,32 @@ export const studentService = {
       gender: data.gender || 'পুরুষ',
       religion: data.religion || 'ইসলাম',
       bloodGroup: data.bloodGroup || 'A+',
-      currentAddress: data.currentAddress || '',
-      permanentAddress: data.permanentAddress || '',
+      currentAddress:
+        data.currentAddress ||
+        formatStructuredAddress({
+          village: data.village,
+          postOffice: data.postOffice,
+          upazila: data.upazila,
+          district: data.district,
+        }),
+      permanentAddress:
+        data.permanentAddress ||
+        formatStructuredAddress({
+          village: data.permanentVillage ?? data.village,
+          postOffice: data.permanentPostOffice ?? data.postOffice,
+          upazila: data.permanentUpazila ?? data.upazila,
+          district: data.permanentDistrict ?? data.district,
+        }) ||
+        data.currentAddress ||
+        '',
+      village: data.village?.trim() ?? '',
+      postOffice: data.postOffice?.trim() ?? '',
+      upazila: data.upazila?.trim() ?? '',
+      district: data.district?.trim() ?? '',
+      permanentVillage: data.permanentVillage?.trim() ?? '',
+      permanentPostOffice: data.permanentPostOffice?.trim() ?? '',
+      permanentUpazila: data.permanentUpazila?.trim() ?? '',
+      permanentDistrict: data.permanentDistrict?.trim() ?? '',
       photo: data.photo || '',
       session: data.session || '২০২৬',
       remarks: data.remarks || '',
@@ -709,6 +742,14 @@ export const studentService = {
       bloodGroup?: string;
       currentAddress?: string;
       permanentAddress?: string;
+      village?: string;
+      postOffice?: string;
+      upazila?: string;
+      district?: string;
+      permanentVillage?: string;
+      permanentPostOffice?: string;
+      permanentUpazila?: string;
+      permanentDistrict?: string;
       photo?: string;
       remarks?: string;
     },
@@ -734,8 +775,54 @@ export const studentService = {
       gender: basicInfo.gender !== undefined ? basicInfo.gender : current.gender,
       religion: basicInfo.religion !== undefined ? basicInfo.religion : current.religion,
       bloodGroup: basicInfo.bloodGroup !== undefined ? basicInfo.bloodGroup : current.bloodGroup,
-      currentAddress: basicInfo.currentAddress !== undefined ? basicInfo.currentAddress.trim() : current.currentAddress,
-      permanentAddress: basicInfo.permanentAddress !== undefined ? basicInfo.permanentAddress.trim() : current.permanentAddress,
+      currentAddress:
+        basicInfo.currentAddress !== undefined
+          ? basicInfo.currentAddress.trim()
+          : (basicInfo.village !== undefined ||
+              basicInfo.postOffice !== undefined ||
+              basicInfo.upazila !== undefined ||
+              basicInfo.district !== undefined)
+          ? formatStructuredAddress({
+              village: basicInfo.village ?? current.village,
+              postOffice: basicInfo.postOffice ?? current.postOffice,
+              upazila: basicInfo.upazila ?? current.upazila,
+              district: basicInfo.district ?? current.district,
+            })
+          : current.currentAddress,
+      permanentAddress:
+        basicInfo.permanentAddress !== undefined
+          ? basicInfo.permanentAddress.trim()
+          : (basicInfo.permanentVillage !== undefined ||
+              basicInfo.permanentPostOffice !== undefined ||
+              basicInfo.permanentUpazila !== undefined ||
+              basicInfo.permanentDistrict !== undefined)
+          ? formatStructuredAddress({
+              village: basicInfo.permanentVillage ?? current.permanentVillage,
+              postOffice: basicInfo.permanentPostOffice ?? current.permanentPostOffice,
+              upazila: basicInfo.permanentUpazila ?? current.permanentUpazila,
+              district: basicInfo.permanentDistrict ?? current.permanentDistrict,
+            })
+          : current.permanentAddress,
+      village: basicInfo.village !== undefined ? basicInfo.village.trim() : current.village,
+      postOffice: basicInfo.postOffice !== undefined ? basicInfo.postOffice.trim() : current.postOffice,
+      upazila: basicInfo.upazila !== undefined ? basicInfo.upazila.trim() : current.upazila,
+      district: basicInfo.district !== undefined ? basicInfo.district.trim() : current.district,
+      permanentVillage:
+        basicInfo.permanentVillage !== undefined
+          ? basicInfo.permanentVillage.trim()
+          : current.permanentVillage,
+      permanentPostOffice:
+        basicInfo.permanentPostOffice !== undefined
+          ? basicInfo.permanentPostOffice.trim()
+          : current.permanentPostOffice,
+      permanentUpazila:
+        basicInfo.permanentUpazila !== undefined
+          ? basicInfo.permanentUpazila.trim()
+          : current.permanentUpazila,
+      permanentDistrict:
+        basicInfo.permanentDistrict !== undefined
+          ? basicInfo.permanentDistrict.trim()
+          : current.permanentDistrict,
       photo: basicInfo.photo !== undefined ? basicInfo.photo : current.photo,
       remarks: basicInfo.remarks !== undefined ? basicInfo.remarks.trim() : current.remarks,
     };
@@ -772,9 +859,9 @@ export const studentService = {
   // Bulk apply collision-free `studentUid` assignments (never modifies internal `id` or `roll`)
   applyStudentUidBackfill: (
     assignments: Array<{ id: string; studentUid: string }>,
-  ): { updatedCount: number } => {
+  ): { updatedCount: number; updatedStudents: Student[] } => {
     if (typeof window === 'undefined' || assignments.length === 0) {
-      return { updatedCount: 0 };
+      return { updatedCount: 0, updatedStudents: [] };
     }
     const map = new Map<string, string>();
     for (const a of assignments) {
@@ -795,6 +882,7 @@ export const studentService = {
       return st;
     });
     if (updatedCount > 0) {
+      markStudentIdsPendingSyncSync(updatedStudents.map((s) => s.id));
       localStorage.setItem('sms_students', JSON.stringify(nextList));
       window.dispatchEvent(new Event('storage'));
       for (const st of updatedStudents) {
@@ -802,7 +890,7 @@ export const studentService = {
       }
       listeners.forEach((fn) => fn());
     }
-    return { updatedCount };
+    return { updatedCount, updatedStudents };
   },
 
   // Delete student by ID

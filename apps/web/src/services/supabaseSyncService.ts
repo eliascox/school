@@ -65,7 +65,7 @@ import {
   flushPendingCloudDomains,
 } from '../lib/cloudOfflineRetryQueue';
 
-const ALLOWED_STUDENT_KEYS = new Set([
+export const ALLOWED_STUDENT_KEYS = new Set([
   'id', 'studentUid', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
   'group', 'optionalSubject', 'guardian', 'fatherName', 'fatherNameEn', 'fatherNid',
   'fatherOcc', 'motherName', 'motherNameEn', 'motherNid', 'motherOcc',
@@ -74,7 +74,10 @@ const ALLOWED_STUDENT_KEYS = new Set([
   'sscRoll', 'prevRoll', 'prevGrade', 'prevGradeBn', 'prevSection', 'prevGroup', 'prevSession',
   'promotionType', 'promotionReason', 'promotionRefNo', 'promotionApprovedBy', 'promotedAt',
   'dob', 'gender', 'religion', 'bloodGroup',
-  'currentAddress', 'permanentAddress', 'remarks', 'isStipend',
+  'currentAddress', 'permanentAddress',
+  'village', 'postOffice', 'upazila', 'district',
+  'permanentVillage', 'permanentPostOffice', 'permanentUpazila', 'permanentDistrict',
+  'remarks', 'isStipend',
   'stipendCategory', 'stipendStatus', 'stipendStartMonth', 'stipendMonth',
   'examMarkAvg', 'prevSchoolName', 'prevGpa', 'appId', 'appliedAt',
   'status', 'tcDate', 'tcCertificateId', 'tcRefNo', 'tcReason',
@@ -96,13 +99,16 @@ const ALLOWED_CERTIFICATE_KEYS = new Set([
   'registrationNo', 'sscRoll', 'reason', 'remarks',
 ]);
 
-const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
+export const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
   'id', 'appId', 'studentName', 'studentNameEn', 'appliedClass',
   'section', 'branch', 'group', 'optionalSubject', 'dob', 'gender',
   'religion', 'bloodGroup', 'fatherName', 'fatherNid', 'fatherOcc',
   'motherName', 'motherNid', 'motherOcc', 'guardian', 'mobile',
   'phone', 'email', 'birthRegNo', 'prevSchoolName', 'prevGpa',
-  'currentAddress', 'permanentAddress', 'appliedAt', 'status',
+  'currentAddress', 'permanentAddress',
+  'village', 'postOffice', 'upazila', 'district',
+  'permanentVillage', 'permanentPostOffice', 'permanentUpazila', 'permanentDistrict',
+  'appliedAt', 'status',
 ]);
 
 export const ALLOWED_LANDING_PAGE_KEYS = new Set([
@@ -931,7 +937,7 @@ class SupabaseSyncService {
       return { ok: false, error: 'ডিভাইস অফলাইনে আছে।' };
     }
     try {
-      const apiUrl = buildApiUrl('/api/workspace/mutate', {
+      const apiUrl = buildApiUrl('/api/workspace/mutate/', {
         settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
       });
       if (!canSendAuthTokenToUrl(apiUrl)) {
@@ -993,7 +999,8 @@ class SupabaseSyncService {
     replace = false
   ): Promise<number> {
     if (!entries || entries.length === 0) return 0;
-    const chunkSize = 200;
+    // Students & large collections upload in crisp 50-row chunks so Vercel functions stay fast & reliable
+    const chunkSize = collectionName === 'students' ? 50 : 150;
     let uploaded = 0;
     for (let i = 0; i < entries.length; i += chunkSize) {
       const slice = entries.slice(i, i + chunkSize);
@@ -1004,7 +1011,7 @@ class SupabaseSyncService {
           replace,
           items: slice,
         },
-        20000
+        25000
       );
       if (!res.ok) {
         throw new Error(res.error || `Supabase batch upload failed for ${collectionName}`);
@@ -1214,7 +1221,7 @@ class SupabaseSyncService {
     if (typeof window === 'undefined' || typeof fetch !== 'function') return null;
     if (typeof navigator !== 'undefined' && !navigator.onLine) return null;
     try {
-      const apiUrl = buildApiUrl('/api/workspace/bootstrap', {
+      const apiUrl = buildApiUrl('/api/workspace/bootstrap/', {
         settingsBackendUrl: settingsService.getSettings().apiBackendUrl,
       });
       if (!canSendAuthTokenToUrl(apiUrl)) return null;
@@ -2136,6 +2143,10 @@ class SupabaseSyncService {
       this.lastOwnStudentWriteAt = Date.now();
       this.clearStudentsPendingCloudSync(ids);
       clearPendingCloudDomain('students');
+      try {
+        const { syncQueueService } = await import('./syncQueueService');
+        syncQueueService.markEntitiesSynced('student', ids);
+      } catch {}
       this.schedulePublicLandingSnapshotSync();
       return { ok: true };
     } catch (err: any) {

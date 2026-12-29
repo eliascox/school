@@ -1068,6 +1068,91 @@ export type SupabaseAdminBatchWriteOp =
       docId: string;
     };
 
+export function resolveBatchStudentUidCollisions(
+  slice: Array<Record<string, unknown>>,
+  occupiedUidToOwnerId: Map<string, string>,
+  existingDocsByStudentId?: Map<string, Record<string, unknown>>,
+): Array<Record<string, unknown>> {
+  const occupied = new Map<string, string>();
+  for (const [uid, owner] of occupiedUidToOwnerId.entries()) {
+    const clean = String(uid || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean) occupied.set(clean, String(owner));
+  }
+
+  const pickFreeUidNear = (desiredUid: string): string => {
+    const digitsOnly = desiredUid.replace(/\D/g, '');
+    const prefix = digitsOnly.length >= 4 ? digitsOnly.slice(0, 4) : '2606';
+    const baseRoll = digitsOnly.length >= 7 ? parseInt(digitsOnly.slice(4, 7), 10) || 1 : 1;
+    const desiredNum = Math.min(999, Math.max(1, baseRoll));
+
+    for (let band = 1; band <= 9; band++) {
+      const n = desiredNum + band * 100;
+      if (n <= 999) {
+        const candidate = `${prefix}${String(n).padStart(3, '0')}`;
+        if (!occupied.has(candidate)) return candidate;
+      }
+    }
+    for (let n = 1; n <= 999; n++) {
+      const candidate = `${prefix}${String(n).padStart(3, '0')}`;
+      if (!occupied.has(candidate)) return candidate;
+    }
+    // Ultra-safe fallback beyond 999 slots
+    for (let extra = 1000; extra <= 9999; extra++) {
+      const candidate = `${prefix}${String(extra)}`;
+      if (!occupied.has(candidate)) return candidate;
+    }
+    return `${prefix}${Date.now().toString().slice(-4)}`;
+  };
+
+  return slice.map((r) => {
+    const rowId = String(r.id || '').trim();
+    const copy = { ...r };
+    const inner =
+      copy.data && typeof copy.data === 'object' && !Array.isArray(copy.data)
+        ? { ...(copy.data as Record<string, unknown>) }
+        : {};
+
+    const rawCandidate = String(copy.student_uid || inner.studentUid || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+
+    if (!rawCandidate) {
+      copy.data = inner;
+      return copy;
+    }
+
+    const currentOwner = occupied.get(rawCandidate);
+    if (!currentOwner || currentOwner === rowId) {
+      // No collision — preserve this student's UID intact!
+      copy.student_uid = rawCandidate;
+      inner.studentUid = rawCandidate;
+      occupied.set(rawCandidate, rowId);
+      copy.data = inner;
+      return copy;
+    }
+
+    // Collided with a DIFFERENT student in DB or earlier in this batch:
+    // 1) If this student already has a distinct UID in DB, preserve it;
+    // 2) Otherwise assign the next free collision-free offset UID (NEVER wipe!)
+    const existingRow = existingDocsByStudentId?.get(rowId);
+    const existingOwnUid = String(existingRow?.studentUid || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '');
+    const resolvedUid =
+      existingOwnUid && (!occupied.has(existingOwnUid) || occupied.get(existingOwnUid) === rowId)
+        ? existingOwnUid
+        : pickFreeUidNear(rawCandidate);
+
+    copy.student_uid = resolvedUid;
+    inner.studentUid = resolvedUid;
+    occupied.set(resolvedUid, rowId);
+    copy.data = inner;
+    return copy;
+  });
+}
+
 export async function commitBatchAdmin(
   ops: SupabaseAdminBatchWriteOp[]
 ): Promise<{ ok: boolean; committed: number; error?: string }> {
@@ -1155,30 +1240,76 @@ export async function commitBatchAdmin(
       const slice = allRows.slice(i, i + chunkSize);
       const { error } = await client.from(table).upsert(slice, { onConflict: 'id' });
       if (error) {
+        const errMsg = String(error.message || '');
+        const isMissingStudentUidColumn =
+          table === 'students' &&
+          errMsg.toLowerCase().includes('student_uid') &&
+          (errMsg.toLowerCase().includes('schema cache') ||
+            errMsg.toLowerCase().includes('does not exist') ||
+            error.code === '42703' ||
+            error.code === 'PGRST204');
+
+        if (isMissingStudentUidColumn) {
+          // SQL migration for top-level column not applied yet: strip ONLY top-level `student_uid`,
+          // while strictly PRESERVING `data.studentUid` inside JSONB so UIDs are NEVER lost!
+          const jsonOnlySlice = slice.map((r) => {
+            const copy = { ...r };
+            delete copy.student_uid;
+            return copy;
+          });
+          const retryRes = await client.from(table).upsert(jsonOnlySlice, { onConflict: 'id' });
+          if (!retryRes.error) {
+            committed += jsonOnlySlice.length;
+            continue;
+          }
+          return {
+            ok: false,
+            committed,
+            error: `Supabase batch upsert failed on ${table} (json-uid fallback): ${retryRes.error.message}`,
+          };
+        }
+
         const isStudentUidConflict =
           table === 'students' &&
           (error.code === '23505' ||
-            String(error.message || '').includes('idx_students_student_uid_unique') ||
-            String(error.message || '').includes('student_uid'));
+            errMsg.includes('idx_students_student_uid_unique') ||
+            errMsg.includes('student_uid'));
         if (isStudentUidConflict) {
-          // Retry preserving existing DB student_uid so a single UID collision never blocks a whole class promotion
-          const safeSlice = slice.map((r) => {
-            const existingRow = existingDocsByTable.get('students')?.get(String(r.id));
-            const copy = { ...r };
-            const inner =
-              copy.data && typeof copy.data === 'object' && !Array.isArray(copy.data)
-                ? { ...(copy.data as Record<string, unknown>) }
-                : {};
-            if (existingRow?.studentUid) {
-              copy.student_uid = String(existingRow.studentUid).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-              inner.studentUid = existingRow.studentUid;
-            } else {
-              delete copy.student_uid;
-              delete inner.studentUid;
+          // Fetch all occupied `id, student_uid` across `public.students` so we preserve EVERY
+          // non-colliding UID and auto-offset ONLY the specific colliding row(s)!
+          const occupiedUidMap = new Map<string, string>();
+          try {
+            const { data: existingUidRows } = await client
+              .from('students')
+              .select('id, student_uid')
+              .not('student_uid', 'is', null)
+              .neq('student_uid', '')
+              .limit(10000);
+            if (Array.isArray(existingUidRows)) {
+              for (const er of existingUidRows as Array<{ id?: unknown; student_uid?: unknown }>) {
+                const uidVal = String(er.student_uid || '')
+                  .trim()
+                  .toUpperCase()
+                  .replace(/[^A-Z0-9]/g, '');
+                if (uidVal && er.id) occupiedUidMap.set(uidVal, String(er.id));
+              }
             }
-            copy.data = inner;
-            return copy;
-          });
+          } catch {
+            // Fall back to existingDocsByTable map below
+          }
+          for (const [idKey, docVal] of (existingDocsByTable.get('students') || new Map()).entries()) {
+            const uidVal = String(docVal?.studentUid || '')
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]/g, '');
+            if (uidVal && !occupiedUidMap.has(uidVal)) occupiedUidMap.set(uidVal, idKey);
+          }
+
+          const safeSlice = resolveBatchStudentUidCollisions(
+            slice,
+            occupiedUidMap,
+            existingDocsByTable.get('students'),
+          );
           const retryRes = await client.from(table).upsert(safeSlice, { onConflict: 'id' });
           if (!retryRes.error) {
             committed += safeSlice.length;
@@ -1187,7 +1318,7 @@ export async function commitBatchAdmin(
           return {
             ok: false,
             committed,
-            error: `Supabase batch upsert failed on ${table} (retry): ${retryRes.error.message}`,
+            error: `Supabase batch upsert failed on ${table} (uid-resolve retry): ${retryRes.error.message}`,
           };
         }
         return {
