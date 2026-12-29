@@ -93,26 +93,30 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     }
   });
 
-  it('delivers the clean single-page A4 OfficialAdmissionForm layout inspired by the reference', () => {
+  it('delivers a unique single-page A4 OfficialAdmissionForm layout with Emerald stationery identity', () => {
     const formSrc = fs.readFileSync(
       path.join(SRC_DIR, 'components', 'OfficialAdmissionForm.tsx'),
       'utf8'
     );
     expect(formSrc).toContain('splitBirthRegDigits');
-    expect(formSrc).toContain('#12307e');
-    expect(formSrc).toContain('#ffc83d');
+    expect(formSrc).toContain('#0B5D3B');
+    // Ensure we do NOT copy ExamAssist navy+yellow clone styling
+    expect(formSrc).not.toContain('#12307e');
+    expect(formSrc).not.toContain('#ffc83d');
     expect(formSrc).toContain('oaf-page');
+    expect(formSrc).toContain('oaf-frame');
     expect(formSrc).toContain('oaf-digits');
-    expect(formSrc).toContain('oaf-notice');
-    expect(formSrc).toContain('oaf-office');
+    expect(formSrc).toContain('oaf-digit-gap');
+    expect(formSrc).toContain('oaf-addr-grid');
+    expect(formSrc).toContain('oaf-dual-footer-panel');
     // 4 signature slots
     expect(formSrc).toContain('শিক্ষার্থীর স্বাক্ষর');
     expect(formSrc).toContain('অভিভাবকের স্বাক্ষর');
-    expect(formSrc).toContain('শ্রেণি শিক্ষকের স্বাক্ষর');
-    expect(formSrc).toContain('প্রধান শিক্ষকের স্বাক্ষর ও সীল');
+    expect(formSrc).toContain('শ্রেণি শিক্ষক');
+    expect(formSrc).toContain('প্রধান শিক্ষক (স্বাক্ষর ও সীল)');
   });
 
-  it('delivers a clean, uncluttered 5-section Public Online Admission Portal with blank form print', () => {
+  it('delivers a unique, simple unified-sheet Public Online Admission Portal with blank A4 print', () => {
     const publicSrc = fs.readFileSync(
       path.join(SRC_DIR, 'app', 'admission', 'page.tsx'),
       'utf8'
@@ -124,7 +128,8 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
     expect(publicSrc).toContain('motherNameEn');
     expect(publicSrc).toContain('admission-step-1');
     expect(publicSrc).toContain('admission-step-4');
-    // Single visible h1, clean structure without flashy gradient text bloat
+    expect(publicSrc).toContain('CLASS_OPTIONS');
     expect(publicSrc).not.toContain('vibrant-gradient-text');
+    expect(publicSrc).not.toContain('#12307e');
   });
 });

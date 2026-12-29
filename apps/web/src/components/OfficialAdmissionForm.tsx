@@ -86,10 +86,10 @@ interface OfficialAdmissionFormProps {
 
 const DEFAULT_PUBLIC_ORIGIN = 'https://baraitalihs.vercel.app';
 
-function FormCheckBox({ checked = false, label }: { checked?: boolean; label: string }) {
+function CheckChoice({ checked = false, label }: { checked?: boolean; label: string }) {
   return (
-    <span className="oaf-cb-item">
-      <span className={`oaf-cb ${checked ? 'oaf-cb-checked' : ''}`}>
+    <span className="oaf-choice">
+      <span className={`oaf-box ${checked ? 'oaf-box-on' : ''}`}>
         {checked ? '✓' : ''}
       </span>
       <span>{label}</span>
@@ -97,7 +97,18 @@ function FormCheckBox({ checked = false, label }: { checked?: boolean; label: st
   );
 }
 
-function DottedField({
+function SectionRule({ num, title, note }: { num: string; title: string; note?: string }) {
+  return (
+    <div className="oaf-sec-head">
+      <span className="oaf-sec-num">{num}</span>
+      <span className="oaf-sec-label">{title}</span>
+      {note && <span className="oaf-sec-note">{note}</span>}
+      <span className="oaf-sec-line" aria-hidden="true" />
+    </div>
+  );
+}
+
+function LineField({
   label,
   value,
   grow = 1,
@@ -111,11 +122,9 @@ function DottedField({
   uppercase?: boolean;
 }) {
   return (
-    <div className="oaf-f" style={{ flex: `${grow} ${grow} 0%` }}>
+    <div className="oaf-field" style={{ flex: `${grow} ${grow} 0%` }}>
       <span className="oaf-lbl">{label}</span>
-      <span
-        className={`oaf-w ${mono ? 'oaf-mono' : ''} ${uppercase ? 'uppercase' : ''}`}
-      >
+      <span className={`oaf-line ${mono ? 'oaf-mono' : ''} ${uppercase ? 'uppercase' : ''}`}>
         {value || ''}
       </span>
     </div>
@@ -139,8 +148,8 @@ export default function OfficialAdmissionForm({
   }, []);
 
   const isEn = formLang === 'en';
-
   const hasConfiguredSchool = Boolean(settings?.schoolName?.trim());
+
   const schoolName = isEn
     ? getEnglishSchoolName(settings, 'Baraitali High School')
     : settings?.schoolName?.trim() || 'বরইতলী উচ্চ বিদ্যালয়';
@@ -150,6 +159,7 @@ export default function OfficialAdmissionForm({
   const eiin = settings?.eiin?.trim() || (hasConfiguredSchool ? '' : '106184');
   const estdYear = settings?.estdYear?.trim() || '';
   const phone = settings?.phone?.trim() || (hasConfiguredSchool ? '' : '01812000109');
+
   const websiteOrigin = useMemo(() => {
     const raw = settings?.website?.trim();
     if (raw && /^https?:\/\//i.test(raw)) {
@@ -168,8 +178,8 @@ export default function OfficialAdmissionForm({
     let active = true;
     QRCode.toDataURL(qrTarget, {
       margin: 1,
-      width: 140,
-      color: { dark: '#12307e', light: '#ffffff' },
+      width: 120,
+      color: { dark: '#0B5D3B', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setAutoQrUrl(url);
@@ -193,6 +203,7 @@ export default function OfficialAdmissionForm({
   const groupCode = isBlank ? '' : resolveAdmissionGroupCode(data?.group);
   const genderCode = isBlank ? '' : resolveAdmissionGenderCode(data?.gender);
   const admissionType = isBlank ? '' : data?.admissionType || 'new';
+
   const birthRegBoxes = useMemo(
     () => splitBirthRegDigits(isBlank ? '' : data?.birthRegNo, 17),
     [isBlank, data?.birthRegNo]
@@ -212,7 +223,7 @@ export default function OfficialAdmissionForm({
   const formattedRoll = useMemo(() => {
     if (isBlank || !data?.roll) return '';
     if (data.roll === 'অপেক্ষমাণ' || data.roll.toLowerCase() === 'pending') return '';
-    return isEn ? data.roll : toBanglaDigits(data.roll);
+    return isEn ? normalizeRollDigits(data.roll) : toBanglaDigits(data.roll);
   }, [isBlank, data?.roll, isEn]);
 
   const prevClassOrGpa = useMemo(() => {
@@ -221,16 +232,16 @@ export default function OfficialAdmissionForm({
   }, [isBlank, data?.prevClass, data?.prevGpa]);
 
   const classOptions: Array<{ code: '6th' | '7th' | '8th' | '9th' | '10th'; bn: string; en: string }> = [
-    { code: '6th', bn: '৬ষ্ঠ', en: '6' },
-    { code: '7th', bn: '৭ম', en: '7' },
-    { code: '8th', bn: '৮ম', en: '8' },
-    { code: '9th', bn: '৯ম', en: '9' },
-    { code: '10th', bn: '১০ম', en: '10' },
+    { code: '6th', bn: '৬ষ্ঠ', en: 'VI' },
+    { code: '7th', bn: '৭ম', en: 'VII' },
+    { code: '8th', bn: '৮ম', en: 'VIII' },
+    { code: '9th', bn: '৯ম', en: 'IX' },
+    { code: '10th', bn: '১০ম', en: 'X' },
   ];
 
   const groupOptions: Array<{ code: 'science' | 'business' | 'humanities' | 'general'; bn: string; en: string }> = [
     { code: 'science', bn: 'বিজ্ঞান', en: 'Science' },
-    { code: 'business', bn: 'ব্যবসায় শিক্ষা', en: 'Business' },
+    { code: 'business', bn: 'ব্যবসায়', en: 'Business' },
     { code: 'humanities', bn: 'মানবিক', en: 'Humanities' },
     { code: 'general', bn: 'সাধারণ', en: 'General' },
   ];
@@ -240,34 +251,30 @@ export default function OfficialAdmissionForm({
     ? ''
     : data?.nationality?.trim() || (isEn ? 'Bangladeshi' : 'বাংলাদেশী');
 
-  const thirdGuardianExtraLabel =
-    !isBlank && (data?.section || data?.optionalSubject)
+  const metaLineText = [
+    eiin ? `EIIN: ${isEn ? normalizeRollDigits(eiin) : toBanglaDigits(eiin)}` : '',
+    estdYear
       ? isEn
-        ? 'Sec / 4th Sub.:'
-        : 'শাখা / ৪র্থ বিষয়:'
-      : isEn
-      ? 'Date of birth:'
-      : 'জন্ম তারিখ:';
-  const thirdGuardianExtraValue =
-    !isBlank && (data?.section || data?.optionalSubject)
-      ? [
-          data?.section ? (isEn ? `Sec ${data.section}` : `শাখা ${data.section}`) : '',
-          data?.optionalSubject || '',
-        ]
-          .filter(Boolean)
-          .join(' • ')
-      : val(data?.guardianDob);
+        ? `Estd: ${normalizeRollDigits(estdYear)}`
+        : `স্থাপিত: ${toBanglaDigits(estdYear)}`
+      : '',
+    phone
+      ? `${isEn ? 'Phone' : 'ফোন'}: ${isEn ? normalizeRollDigits(phone) : toBanglaDigits(phone)}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('  •  ');
 
   return (
     <div className="w-full print:w-full print:m-0 print:p-0">
-      {/* ─── DEDICATED A4 SINGLE-PAGE PRINT & SCREEN STYLES ─── */}
+      {/* ─── BESPOKE SINGLE-PAGE A4 INSTITUTIONAL STATIONERY CSS ─── */}
       <style>{`
         @page {
           size: A4 portrait;
           margin: 0mm !important;
         }
-        .oaf-stage {
-          background: linear-gradient(135deg, #eef2fb 0%, #f7f8fc 52%, #fbf7ea 100%);
+        .oaf-desk {
+          background: #eef2f1;
         }
         .oaf-page {
           position: relative;
@@ -276,23 +283,44 @@ export default function OfficialAdmissionForm({
           margin: 0 auto;
           background: #ffffff;
           color: #1e293b;
-          padding: 9.5mm 11.5mm 8.5mm;
+          padding: 9mm 11mm 8.5mm;
           box-sizing: border-box;
-          box-shadow: 0 12px 34px -8px rgba(18, 48, 126, 0.18), 0 2px 8px rgba(15, 23, 42, 0.08);
+          box-shadow: 0 14px 36px -12px rgba(15, 23, 42, 0.16), 0 1px 4px rgba(15, 23, 42, 0.06);
           overflow: hidden;
           display: flex;
           flex-direction: column;
-          font-size: 12.2px;
-          line-height: 1.3;
+          font-size: 12px;
+          line-height: 1.32;
+        }
+        .oaf-frame {
+          position: relative;
+          flex: 1;
+          border: 1px solid #cbd5e1;
+          border-top: 3.5px solid #0B5D3B;
+          border-radius: 3px;
+          padding: 6.5mm 7.5mm 5.5mm;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+        .oaf-frame::before {
+          content: '';
+          position: absolute;
+          top: 2px;
+          left: 0;
+          right: 0;
+          height: 1px;
+          background: #c99b3b;
+          pointer-events: none;
         }
         .oaf-watermark {
           position: absolute;
           top: 52%;
           left: 50%;
           transform: translate(-50%, -50%);
-          width: 375px;
-          height: 375px;
-          opacity: 0.06;
+          width: 340px;
+          height: 340px;
+          opacity: 0.045;
           pointer-events: none;
           z-index: 0;
           object-fit: contain;
@@ -304,170 +332,188 @@ export default function OfficialAdmissionForm({
           flex-direction: column;
           flex: 1;
         }
+
+        /* 1. Editorial Header: Logo Left | Title Center | Passport Photo Right */
         .oaf-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 10px;
+          gap: 12px;
+          padding-bottom: 5mm;
+          border-bottom: 1.5px solid #0B5D3B;
         }
-        .oaf-logo-box {
-          width: 78px;
-          height: 78px;
-          flex: 0 0 78px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-        .oaf-header-center {
-          flex: 1;
-          text-align: center;
-          min-width: 0;
-        }
-        .oaf-inst-name {
-          font-size: 22.5px;
-          font-weight: 800;
-          color: #12307e;
-          letter-spacing: 0.35px;
-          line-height: 1.15;
-          margin: 0;
-        }
-        .oaf-inst-meta {
-          font-size: 11.2px;
-          color: #3f4b66;
-          margin-top: 2px;
-          font-weight: 500;
-        }
-        .oaf-qr-box {
-          width: 78px;
-          flex: 0 0 78px;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-        }
-        .oaf-qr-frame {
-          width: 66px;
-          height: 66px;
-          border: 1px solid #1b46b4;
-          border-radius: 4px;
-          padding: 2px;
+        .oaf-logo-ring {
+          width: 72px;
+          height: 72px;
+          flex: 0 0 72px;
+          border-radius: 9999px;
+          border: 1px solid #d5e5dc;
           background: #ffffff;
           display: flex;
           align-items: center;
           justify-content: center;
+          padding: 4px;
         }
-        .oaf-qr-caption {
-          font-size: 8.5px;
-          color: #4b5b85;
-          font-weight: 600;
-          margin-top: 2px;
-          text-align: center;
-          line-height: 1.1;
-        }
-        .oaf-banner {
-          background: #12307e;
-          color: #ffffff;
-          border-radius: 4px;
-          padding: 5px 12px 4.5px;
-          margin: 7px 0 6px;
-          text-align: center;
-          display: flex;
-          align-items: baseline;
-          justify-content: center;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
-        .oaf-banner-title {
-          font-size: 14.5px;
-          font-weight: 800;
-          letter-spacing: 0.6px;
-        }
-        .oaf-banner-sub {
-          font-size: 11.5px;
-          color: #dbe4fb;
-          font-weight: 500;
-        }
-        .oaf-top-block {
-          display: flex;
-          align-items: flex-start;
-          gap: 12px;
-          margin-bottom: 4px;
-        }
-        .oaf-top-left {
+        .oaf-title-block {
           flex: 1;
+          text-align: center;
           min-width: 0;
         }
-        .oaf-photo-box {
-          width: 30mm;
-          height: 35mm;
-          flex: 0 0 30mm;
-          border: 1.5px dashed #1b46b4;
-          border-radius: 4px;
-          background: #fafcff;
+        .oaf-eyebrow {
+          display: inline-block;
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 1.2px;
+          text-transform: uppercase;
+          color: #0B5D3B;
+          background: #eff7f3;
+          border: 1px solid #cde4d7;
+          border-radius: 9999px;
+          padding: 1.5px 10px;
+          margin-bottom: 3px;
+        }
+        .oaf-inst-name {
+          font-size: 21.5px;
+          font-weight: 800;
+          color: #0f172a;
+          letter-spacing: 0.25px;
+          line-height: 1.15;
+        }
+        .oaf-inst-addr {
+          font-size: 11px;
+          color: #475569;
+          font-weight: 500;
+          margin-top: 2px;
+        }
+        .oaf-inst-meta {
+          font-size: 10.5px;
+          color: #334155;
+          font-weight: 600;
+          margin-top: 1px;
+        }
+        .oaf-photo-slot {
+          width: 28mm;
+          height: 33mm;
+          flex: 0 0 28mm;
+          border: 1.2px solid #94a3b8;
+          outline: 1px solid #e2e8f0;
+          outline-offset: -3px;
+          border-radius: 3px;
+          background: #f8fafc;
           overflow: hidden;
           display: flex;
           align-items: center;
           justify-content: center;
           text-align: center;
-          padding: 4px;
-          color: #4b5b85;
-          font-size: 9.8px;
+          padding: 5px;
+          color: #64748b;
+          font-size: 9px;
           font-weight: 600;
           line-height: 1.3;
         }
-        .oaf-sec-title {
-          border-left: 4px solid #ffc83d;
-          padding-left: 7px;
-          border-bottom: 1.5px solid #1b46b4;
-          padding-bottom: 2px;
-          margin: 6px 0 3.5px;
-          font-size: 12.8px;
-          font-weight: 700;
-          color: #12307e;
+
+        /* 2. Compact Application Control Strip */
+        .oaf-meta-strip {
           display: flex;
-          align-items: baseline;
-          gap: 5px;
-        }
-        .oaf-sec-sub {
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 4.5px 9px;
+          margin-top: 4px;
+          background: #f5f9f7;
+          border: 1px solid #d7e6de;
+          border-radius: 3px;
           font-size: 11px;
-          font-weight: 500;
-          color: #4b5b85;
         }
+        .oaf-meta-item {
+          display: inline-flex;
+          align-items: baseline;
+          gap: 4px;
+          color: #334155;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+        .oaf-meta-val {
+          font-weight: 800;
+          color: #0B5D3B;
+        }
+        .oaf-class-bar {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 5px 2px 3px;
+          border-bottom: 1px solid #e2e8f0;
+          margin-bottom: 2px;
+        }
+
+        /* 3. Original Numbered Pill + Extending Hairline Section Header */
+        .oaf-sec-head {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          margin: 5.5px 0 3.5px;
+        }
+        .oaf-sec-num {
+          font-size: 9.5px;
+          font-weight: 800;
+          color: #ffffff;
+          background: #0B5D3B;
+          border-radius: 3px;
+          padding: 1px 5.5px;
+          line-height: 1.35;
+          letter-spacing: 0.3px;
+          flex-shrink: 0;
+        }
+        .oaf-sec-label {
+          font-size: 12px;
+          font-weight: 800;
+          color: #0f172a;
+          letter-spacing: 0.15px;
+          white-space: nowrap;
+        }
+        .oaf-sec-note {
+          font-size: 10.5px;
+          font-weight: 500;
+          color: #64748b;
+          white-space: nowrap;
+        }
+        .oaf-sec-line {
+          flex: 1;
+          height: 1px;
+          background: #cbd5e1;
+        }
+
+        /* 4. Clean Solid-Baseline Field Rows */
         .oaf-row {
           display: flex;
           align-items: flex-end;
           gap: 10px;
-          min-height: 7.4mm;
+          min-height: 7.2mm;
           margin-bottom: 0.6mm;
         }
-        .oaf-f {
+        .oaf-field {
           display: flex;
           align-items: flex-end;
           gap: 5px;
           min-width: 0;
         }
         .oaf-lbl {
-          color: #33416b;
-          font-size: 11.8px;
+          color: #475569;
+          font-size: 11px;
           font-weight: 600;
           white-space: nowrap;
           flex: 0 0 auto;
-          padding-bottom: 1px;
+          padding-bottom: 1.5px;
         }
-        .oaf-sub-lbl {
-          color: #1b46b4;
-          font-size: 11.8px;
-          font-weight: 700;
-          white-space: nowrap;
-          flex: 0 0 auto;
-          padding-bottom: 1px;
-        }
-        .oaf-w {
+        .oaf-line {
           flex: 1;
-          min-width: 18px;
-          border-bottom: 1px dotted #6b7aa6;
-          min-height: 5.8mm;
+          min-width: 16px;
+          border-bottom: 1px solid #94a3b8;
+          min-height: 5.5mm;
           padding: 0 3px 1px;
-          font-size: 12px;
+          font-size: 11.6px;
           font-weight: 700;
           color: #0f172a;
           white-space: nowrap;
@@ -476,102 +522,175 @@ export default function OfficialAdmissionForm({
         }
         .oaf-mono {
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11.5px;
-          letter-spacing: 0.2px;
+          font-size: 11.2px;
+          letter-spacing: 0.15px;
         }
-        .oaf-cb-group {
-          display: flex;
-          align-items: center;
-          flex-wrap: wrap;
-          gap: 11px;
-          padding-bottom: 1px;
-        }
-        .oaf-cb-item {
+        .oaf-choices {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          font-size: 11.8px;
+          flex-wrap: wrap;
+          gap: 9px;
+          padding-bottom: 1px;
+        }
+        .oaf-choice {
+          display: inline-flex;
+          align-items: center;
+          gap: 3.5px;
+          font-size: 11.2px;
           font-weight: 600;
           color: #1e293b;
           white-space: nowrap;
         }
-        .oaf-cb {
-          width: 12px;
-          height: 12px;
-          border: 1.3px solid #12307e;
+        .oaf-box {
+          width: 11.5px;
+          height: 11.5px;
+          border: 1.25px solid #0B5D3B;
           border-radius: 2px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          font-size: 9.5px;
+          font-size: 9px;
           font-weight: 900;
           line-height: 1;
           background: #ffffff;
-          color: #12307e;
+          color: #0B5D3B;
           flex-shrink: 0;
         }
-        .oaf-cb-checked {
-          background: #12307e;
+        .oaf-box-on {
+          background: #0B5D3B;
           color: #ffffff;
         }
+
+        /* 5. Grouped 17-Digit Birth Reg Grid (4 - 4 - 9 visual cadence) */
         .oaf-digits {
           display: inline-flex;
           align-items: center;
         }
         .oaf-digits span {
-          width: 6.1mm;
-          height: 6.1mm;
-          border: 1px solid #6b7aa6;
+          width: 5.8mm;
+          height: 5.8mm;
+          border: 1px solid #94a3b8;
           margin-left: -1px;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11.5px;
+          font-size: 11px;
           font-weight: 700;
           color: #0f172a;
           background: #ffffff;
         }
         .oaf-digits span:first-child {
           margin-left: 0;
+          border-radius: 2px 0 0 2px;
         }
-        .oaf-notice {
-          background: #fffaeb;
-          border: 1px solid #f0c24a;
-          border-left: 4px solid #e0a100;
-          border-radius: 4px;
-          padding: 5px 9px;
+        .oaf-digits span:last-child {
+          border-radius: 0 2px 2px 0;
+        }
+        .oaf-digits span.oaf-digit-gap {
+          margin-left: 2.2mm;
+          border-radius: 2px 0 0 2px;
+        }
+
+        /* 6. Side-by-Side 2-Column Address Split */
+        .oaf-addr-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
+          padding-top: 1px;
+        }
+        .oaf-addr-col {
+          position: relative;
+        }
+        .oaf-addr-col + .oaf-addr-col {
+          padding-left: 12px;
+          border-left: 1px solid #e2e8f0;
+        }
+        .oaf-addr-tag {
+          font-size: 10.5px;
+          font-weight: 800;
+          color: #0B5D3B;
+          margin-bottom: 1.5px;
+          letter-spacing: 0.2px;
+        }
+
+        /* 7. Bottom Dual Institutional Panel (Declaration+Docs Left | Office+QR Right) */
+        .oaf-dual-footer-panel {
+          display: grid;
+          grid-template-columns: 1.28fr 1fr;
+          gap: 8px;
           margin-top: 6px;
-          font-size: 11px;
-          color: #292524;
         }
-        .oaf-notice-title {
-          font-weight: 700;
-          color: #12307e;
+        .oaf-decl-card {
+          border: 1px solid #d7e6de;
+          background: #fafcfb;
+          border-radius: 4px;
+          padding: 5.5px 8.5px;
+          font-size: 10px;
+          color: #334155;
+          line-height: 1.38;
+        }
+        .oaf-card-heading {
+          font-size: 10.2px;
+          font-weight: 800;
+          color: #0B5D3B;
           margin-bottom: 2px;
         }
-        .oaf-notice-list {
+        .oaf-doc-tags {
           display: flex;
           flex-wrap: wrap;
-          gap: 2px 14px;
+          gap: 3px 9px;
+          margin-top: 4px;
+          padding-top: 3.5px;
+          border-top: 1px dashed #cbd5e1;
+          font-size: 9.8px;
           font-weight: 600;
+          color: #1e293b;
         }
-        .oaf-office {
-          background: #f7f9ff;
-          border: 1px solid #c9d4ef;
+        .oaf-office-card {
+          border: 1px solid #cbd5e1;
+          background: #f8fafc;
           border-radius: 4px;
-          padding: 3px 9px 5px;
-          margin-top: 5.5px;
+          padding: 5.5px 8px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
         }
-        .oaf-office-title {
-          font-size: 10.5px;
+        .oaf-office-fields {
+          flex: 1;
+          min-width: 0;
+        }
+        .oaf-office-qr {
+          width: 54px;
+          flex: 0 0 54px;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+        }
+        .oaf-office-qr-box {
+          width: 50px;
+          height: 50px;
+          border: 1px solid #cbd5e1;
+          border-radius: 3px;
+          padding: 2px;
+          background: #ffffff;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+        .oaf-office-qr-lbl {
+          font-size: 7.5px;
           font-weight: 700;
-          color: #4b5b85;
-          margin-bottom: 1px;
+          color: #475569;
+          margin-top: 2px;
+          text-align: center;
+          line-height: 1.1;
         }
+
+        /* 8. Signatures & Minimal Footer */
         .oaf-bottom {
           margin-top: auto;
-          padding-top: 7mm;
+          padding-top: 8mm;
         }
         .oaf-signatures {
           display: grid;
@@ -579,25 +698,26 @@ export default function OfficialAdmissionForm({
           gap: 14px;
         }
         .oaf-sig-col {
-          border-top: 1px solid #12307e;
+          border-top: 1px solid #334155;
           padding-top: 3px;
           text-align: center;
-          font-size: 10.5px;
+          font-size: 10px;
           font-weight: 600;
           color: #1e293b;
           line-height: 1.25;
         }
         .oaf-footer {
-          margin-top: 4mm;
+          margin-top: 3.5mm;
           padding-top: 3px;
-          border-top: 1px solid #d6e0f7;
+          border-top: 1px solid #e2e8f0;
           display: flex;
           justify-content: space-between;
           align-items: center;
           gap: 8px;
-          font-size: 9px;
-          color: #5b6780;
+          font-size: 8.8px;
+          color: #64748b;
         }
+
         @media print {
           html, body {
             margin: 0mm !important;
@@ -617,7 +737,7 @@ export default function OfficialAdmissionForm({
           .print-hide {
             display: none !important;
           }
-          .oaf-stage {
+          .oaf-desk {
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
@@ -639,9 +759,9 @@ export default function OfficialAdmissionForm({
         }
       `}</style>
 
-      {/* ─── CLEAN SCREEN-ONLY ACTION BAR ─── */}
-      <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-        <div className="flex items-center gap-2">
+      {/* ─── SIMPLE SCREEN TOOLBAR ─── */}
+      <div className="print:hidden mb-4 flex flex-wrap items-center justify-between gap-2.5 bg-white dark:bg-slate-900 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+        <div className="flex items-center gap-2.5">
           {onClose && (
             <button
               type="button"
@@ -655,8 +775,8 @@ export default function OfficialAdmissionForm({
           <span className="hidden sm:inline text-xs font-bold text-slate-500 dark:text-slate-400">
             {isBlank
               ? isEn
-                ? 'A4 Blank Admission Form'
-                : 'A4 ফাঁকা ভর্তি আবেদন ফরম'
+                ? 'A4 Printable Blank Form'
+                : 'A4 ফাঁকা ভর্তি ফরম'
               : isEn
               ? 'Official A4 Admission Form'
               : 'অফিশিয়াল A4 ভর্তি ফরম'}
@@ -664,7 +784,6 @@ export default function OfficialAdmissionForm({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Quick Language Switch for the Printable A4 Sheet */}
           <div
             role="group"
             aria-label={isEn ? 'Form Language' : 'ফরমের ভাষা'}
@@ -675,7 +794,7 @@ export default function OfficialAdmissionForm({
               onClick={() => setFormLang('bn')}
               className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
                 !isEn
-                  ? 'bg-[#12307e] text-white shadow-2xs'
+                  ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
               }`}
             >
@@ -686,7 +805,7 @@ export default function OfficialAdmissionForm({
               onClick={() => setFormLang('en')}
               className={`min-h-[34px] px-3 rounded-lg text-xs font-bold transition cursor-pointer ${
                 isEn
-                  ? 'bg-[#12307e] text-white shadow-2xs'
+                  ? 'bg-[#0B5D3B] text-white shadow-2xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
               }`}
             >
@@ -697,17 +816,17 @@ export default function OfficialAdmissionForm({
           {showOnlineApplyLink && isBlank && (
             <Link
               href="/admission"
-              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 text-xs font-extrabold transition"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-bold transition"
             >
-              <Globe size={14} />
-              <span>{isEn ? 'Apply Online' : 'অনলাইনে আবেদন'}</span>
+              <Globe size={14} className="text-[#0B5D3B]" />
+              <span>{isEn ? 'Online Form' : 'অনলাইন ফরম'}</span>
             </Link>
           )}
 
           <button
             type="button"
             onClick={handlePrint}
-            className="min-h-[38px] inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-[#12307e] hover:bg-[#0d2461] text-white text-xs font-extrabold shadow-sm transition active:scale-[0.98] cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-extrabold shadow-xs transition active:scale-[0.98] cursor-pointer"
           >
             <Printer size={15} />
             <span>{isEn ? 'Print / Save PDF' : 'প্রিন্ট / PDF ডাউনলোড'}</span>
@@ -715,492 +834,487 @@ export default function OfficialAdmissionForm({
         </div>
       </div>
 
-      {/* ─── SOFT PASTEL SCREEN PREVIEW STAGE + EXACT 210×297MM A4 SHEET ─── */}
-      <div className="oaf-stage rounded-2xl p-3 sm:p-6 overflow-x-auto print:overflow-visible print:p-0 print:rounded-none">
+      {/* ─── CLEAN STUDIO DESK + EXACT 210×297MM A4 DOCUMENT ─── */}
+      <div className="oaf-desk rounded-2xl p-3 sm:p-6 overflow-x-auto print:overflow-visible print:p-0 print:rounded-none">
         <div className="oaf-page">
-          {/* Faint Centered School Emblem Watermark */}
-          {schoolLogo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={schoolLogo} alt="" aria-hidden="true" className="oaf-watermark" />
-          )}
+          <div className="oaf-frame">
+            {schoolLogo && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={schoolLogo} alt="" aria-hidden="true" className="oaf-watermark" />
+            )}
 
-          <div className="oaf-content">
-            {/* ── 1. THREE-COLUMN OFFICIAL HEADER ── */}
-            <div className="oaf-header">
-              <div className="oaf-logo-box">
-                {schoolLogo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={schoolLogo}
-                    alt={schoolName}
-                    onError={() => setLogoFailed(true)}
-                    className="w-[74px] h-[74px] object-contain"
-                  />
-                ) : (
-                  <School size={42} className="text-[#12307e]" />
-                )}
-              </div>
-
-              <div className="oaf-header-center">
-                <div className={`oaf-inst-name ${isEn ? 'uppercase' : ''}`}>{schoolName}</div>
-                <div className="oaf-inst-meta">{schoolAddress}</div>
-                <div className="oaf-inst-meta">
-                  {[
-                    eiin ? `EIIN: ${isEn ? normalizeRollDigits(eiin) : toBanglaDigits(eiin)}` : '',
-                    estdYear
-                      ? isEn
-                        ? `Estd: ${normalizeRollDigits(estdYear)}`
-                        : `স্থাপিত: ${toBanglaDigits(estdYear)}`
-                      : '',
-                    phone
-                      ? `${isEn ? 'Mobile' : 'মোবাইল'}: ${
-                          isEn ? normalizeRollDigits(phone) : toBanglaDigits(phone)
-                        }`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' | ')}
-                </div>
-              </div>
-
-              <div className="oaf-qr-box">
-                <div className="oaf-qr-frame">
-                  {effectiveQrUrl ? (
+            <div className="oaf-content">
+              {/* ── 1. BESPOKE EDITORIAL HEADER (Logo | School Identity | Passport Photo) ── */}
+              <div className="oaf-header">
+                <div className="oaf-logo-ring">
+                  {schoolLogo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={effectiveQrUrl}
-                      alt={isEn ? 'Online admission QR code' : 'অনলাইন ভর্তি QR কোড'}
-                      className="w-full h-full object-contain"
+                      src={schoolLogo}
+                      alt={schoolName}
+                      onError={() => setLogoFailed(true)}
+                      className="w-[60px] h-[60px] object-contain"
                     />
                   ) : (
-                    <span className="text-[9px] text-slate-400 font-bold">QR</span>
+                    <School size={36} className="text-[#0B5D3B]" />
                   )}
                 </div>
-                <span className="oaf-qr-caption">
-                  {!isBlank && data?.appId
-                    ? isEn
-                      ? 'Application ID'
-                      : 'আবেদন যাচাই'
-                    : isEn
-                    ? 'Apply online'
-                    : 'অনলাইনে আবেদন'}
+
+                <div className="oaf-title-block">
+                  <div className="oaf-eyebrow">
+                    {isEn ? 'Student Admission Form' : 'শিক্ষার্থী ভর্তি আবেদন ফরম'}
+                  </div>
+                  <div className={`oaf-inst-name ${isEn ? 'uppercase' : ''}`}>{schoolName}</div>
+                  <div className="oaf-inst-addr">{schoolAddress}</div>
+                  {metaLineText && <div className="oaf-inst-meta">{metaLineText}</div>}
+                </div>
+
+                <div className="oaf-photo-slot">
+                  {!isBlank && data?.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={data.photo}
+                      alt={data.name || 'Student Photo'}
+                      className="w-full h-full object-cover rounded-[2px]"
+                    />
+                  ) : (
+                    <div>
+                      <div>{isEn ? 'Passport Size' : 'পাসপোর্ট সাইজ'}</div>
+                      <div>{isEn ? 'Photograph' : 'রঙিন ছবি'}</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* ── 2. APPLICATION META & CLASS SELECTION STRIP ── */}
+              <div className="oaf-meta-strip">
+                <span className="oaf-meta-item">
+                  <span>{isEn ? 'Session:' : 'শিক্ষাবর্ষ:'}</span>
+                  <span className="oaf-meta-val">{sessionLabel}</span>
                 </span>
-              </div>
-            </div>
-
-            {/* ── 2. NAVY TITLE BANNER ── */}
-            <div className="oaf-banner">
-              <span className="oaf-banner-title">
-                {isEn ? 'ADMISSION APPLICATION FORM' : 'ভর্তি আবেদন ফরম'}
-              </span>
-              <span className="oaf-banner-sub">
-                — {isEn ? `Academic Year ${sessionLabel}` : `শিক্ষাবর্ষ ${sessionLabel}`}
-              </span>
-            </div>
-
-            {/* ── 3. TOP META BLOCK + RIGHT PASSPORT PHOTO FRAME ── */}
-            <div className="oaf-top-block">
-              <div className="oaf-top-left">
-                <div className="oaf-row">
-                  <div className="oaf-f" style={{ flex: '1 1 0%' }}>
-                    <span className="oaf-lbl">{isEn ? 'Type:' : 'ধরন:'}</span>
-                    <div className="oaf-cb-group">
-                      <FormCheckBox
-                        checked={admissionType === 'new'}
-                        label={isEn ? 'New admission' : 'নতুন ভর্তি'}
-                      />
-                      <FormCheckBox
-                        checked={admissionType === 'old'}
-                        label={isEn ? 'Old student' : 'পুরাতন শিক্ষার্থী'}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="oaf-row">
-                  <div className="oaf-f" style={{ flex: '1 1 0%' }}>
-                    <span className="oaf-lbl">{isEn ? 'Class:' : 'শ্রেণি:'}</span>
-                    <div className="oaf-cb-group">
-                      {classOptions.map((c) => (
-                        <FormCheckBox
-                          key={c.code}
-                          checked={gradeCode === c.code}
-                          label={isEn ? c.en : c.bn}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="oaf-row">
-                  <div className="oaf-f" style={{ flex: '1 1 0%' }}>
-                    <span className="oaf-lbl">
-                      {isEn ? 'Group (IX-X):' : 'বিভাগ (৯ম-১০ম):'}
-                    </span>
-                    <div className="oaf-cb-group">
-                      {groupOptions.map((g) => (
-                        <FormCheckBox
-                          key={g.code}
-                          checked={groupCode === g.code}
-                          label={isEn ? g.en : g.bn}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="oaf-row">
-                  <DottedField
-                    label={isEn ? 'Mobile:' : 'মোবাইল:'}
-                    value={val(data?.mobile)}
-                    mono
-                  />
-                  <DottedField
-                    label={isEn ? 'Date:' : 'তারিখ:'}
-                    value={formattedDate}
-                    mono
-                  />
-                </div>
-              </div>
-
-              <div className="oaf-photo-box">
-                {!isBlank && data?.photo ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={data.photo}
-                    alt={data.name || 'Student Photo'}
-                    className="w-full h-full object-cover rounded-[2px]"
-                  />
-                ) : (
-                  <div>
-                    <div>{isEn ? 'Paste passport' : 'পাসপোর্ট সাইজ'}</div>
-                    <div>{isEn ? 'size photo' : 'ছবি লাগান'}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* ── 4. SECTION 1: STUDENT'S INFORMATION ── */}
-            <div className="oaf-sec-title">
-              <span>{isEn ? "Student's information" : 'শিক্ষার্থীর তথ্য'}</span>
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Name (Bangla):' : 'নাম (বাংলায়):'}
-                value={val(data?.name)}
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={
-                  isEn
-                    ? 'Name (English, CAPITAL letters):'
-                    : 'নাম (ইংরেজি, CAPITAL অক্ষরে):'
-                }
-                value={val(data?.nameEn)}
-                uppercase
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Date of birth:' : 'জন্ম তারিখ:'}
-                value={val(data?.dob)}
-                mono
-              />
-              <div className="oaf-f" style={{ flex: '1 1 0%' }}>
-                <span className="oaf-lbl">{isEn ? 'Gender:' : 'লিঙ্গ:'}</span>
-                <div className="oaf-cb-group">
-                  <FormCheckBox
-                    checked={genderCode === 'male'}
-                    label={isEn ? 'Male' : 'ছাত্র'}
-                  />
-                  <FormCheckBox
-                    checked={genderCode === 'female'}
-                    label={isEn ? 'Female' : 'ছাত্রী'}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Religion:' : 'ধর্ম:'}
-                value={val(data?.religion)}
-              />
-              <DottedField
-                label={isEn ? 'Blood group:' : 'রক্তের গ্রুপ:'}
-                value={val(data?.bloodGroup)}
-              />
-              <DottedField
-                label={isEn ? 'Nationality:' : 'জাতীয়তা:'}
-                value={nationalityVal}
-              />
-            </div>
-
-            <div className="oaf-row" style={{ alignItems: 'center', marginTop: '1mm' }}>
-              <div className="oaf-f" style={{ flex: '1 1 0%', alignItems: 'center' }}>
-                <span className="oaf-lbl">
-                  {isEn ? 'Birth reg. no.:' : 'জন্ম নিবন্ধন নং:'}
-                </span>
-                <div className="oaf-digits" aria-label="17-digit birth registration number">
-                  {birthRegBoxes.map((digit, idx) => (
-                    <span key={idx}>{digit}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* ── 5. SECTION 2: PARENTS' INFORMATION ── */}
-            <div className="oaf-sec-title">
-              <span>{isEn ? "Parents' information" : 'পিতা-মাতা ও অভিভাবকের তথ্য'}</span>
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? "Father's name (Bangla):" : 'পিতার নাম (বাংলায়):'}
-                value={val(data?.fatherName)}
-              />
-              <DottedField
-                label={isEn ? 'In English:' : 'ইংরেজিতে:'}
-                value={val(data?.fatherNameEn)}
-                uppercase
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Mobile:' : 'মোবাইল:'}
-                value={val(data?.fatherMobile)}
-                mono
-              />
-              <DottedField
-                label={isEn ? 'Occupation:' : 'পেশা:'}
-                value={val(data?.fatherOccupation)}
-              />
-              <DottedField
-                label={isEn ? 'NID no.:' : 'এনআইডি নং:'}
-                value={val(data?.fatherNid)}
-                mono
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? "Mother's name (Bangla):" : 'মাতার নাম (বাংলায়):'}
-                value={val(data?.motherName)}
-              />
-              <DottedField
-                label={isEn ? 'In English:' : 'ইংরেজিতে:'}
-                value={val(data?.motherNameEn)}
-                uppercase
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Mobile:' : 'মোবাইল:'}
-                value={val(data?.motherMobile)}
-                mono
-              />
-              <DottedField
-                label={isEn ? 'Occupation:' : 'পেশা:'}
-                value={val(data?.motherOccupation)}
-              />
-              <DottedField
-                label={isEn ? 'NID no.:' : 'এনআইডি নং:'}
-                value={val(data?.motherNid)}
-                mono
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={
-                  isEn
-                    ? 'Guardian (☐ Father ☐ Mother ☐ Other) name:'
-                    : 'অভিভাবক (☐ পিতা ☐ মাতা ☐ অন্যান্য) নাম:'
-                }
-                value={val(data?.guardian || data?.fatherName)}
-                grow={2}
-              />
-              <DottedField
-                label={isEn ? 'Relation:' : 'সম্পর্ক:'}
-                value={val(data?.guardianRelation)}
-                grow={1}
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Guardian mobile:' : 'অভিভাবকের মোবাইল:'}
-                value={val(data?.guardianMobile || data?.mobile)}
-                mono
-              />
-              <DottedField
-                label={isEn ? 'NID no.:' : 'এনআইডি নং:'}
-                value={val(data?.guardianNid)}
-                mono
-              />
-              <DottedField
-                label={thirdGuardianExtraLabel}
-                value={thirdGuardianExtraValue}
-              />
-            </div>
-
-            {/* ── 6. SECTION 3: ADDRESS ── */}
-            <div className="oaf-sec-title">
-              <span>{isEn ? 'Address' : 'ঠিকানা'}</span>
-            </div>
-
-            <div className="oaf-row">
-              <span className="oaf-sub-lbl">
-                {isEn ? 'Present address —' : 'বর্তমান ঠিকানা —'}
-              </span>
-              <DottedField
-                label={isEn ? 'Village/Area:' : 'গ্রাম/এলাকা:'}
-                value={addressFields.present.village}
-              />
-              <DottedField
-                label={isEn ? 'Post office:' : 'ডাকঘর:'}
-                value={addressFields.present.postOffice}
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Upazila/Thana:' : 'উপজেলা/থানা:'}
-                value={addressFields.present.upazila}
-              />
-              <DottedField
-                label={isEn ? 'District:' : 'জেলা:'}
-                value={addressFields.present.district}
-              />
-            </div>
-
-            <div className="oaf-row">
-              <span className="oaf-sub-lbl">
-                {isEn ? 'Permanent address —' : 'স্থায়ী ঠিকানা —'}
-              </span>
-              <DottedField
-                label={isEn ? 'Village/Area:' : 'গ্রাম/এলাকা:'}
-                value={addressFields.permanent.village}
-              />
-              <DottedField
-                label={isEn ? 'Post office:' : 'ডাকঘর:'}
-                value={addressFields.permanent.postOffice}
-              />
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Upazila/Thana:' : 'উপজেলা/থানা:'}
-                value={addressFields.permanent.upazila}
-              />
-              <DottedField
-                label={isEn ? 'District:' : 'জেলা:'}
-                value={addressFields.permanent.district}
-              />
-            </div>
-
-            {/* ── 7. SECTION 4: PREVIOUS INSTITUTION ── */}
-            <div className="oaf-sec-title">
-              <span>{isEn ? 'Previous institution' : 'পূর্ববর্তী শিক্ষা প্রতিষ্ঠান'}</span>
-              <span className="oaf-sec-sub">{isEn ? '(if any)' : '(যদি থাকে)'}</span>
-            </div>
-
-            <div className="oaf-row">
-              <DottedField
-                label={isEn ? 'Institution:' : 'প্রতিষ্ঠানের নাম:'}
-                value={val(data?.prevSchoolName)}
-                grow={3}
-              />
-              <DottedField
-                label={isEn ? 'Class / GPA:' : 'শ্রেণি / জিপিএ:'}
-                value={prevClassOrGpa}
-                grow={1.2}
-              />
-              <DottedField
-                label={isEn ? 'Roll:' : 'রোল:'}
-                value={val(data?.prevRoll)}
-                grow={0.8}
-                mono
-              />
-            </div>
-
-            {/* ── 8. DOCUMENT CHECKLIST NOTICE BOX ── */}
-            <div className="oaf-notice">
-              <div className="oaf-notice-title">
-                {isEn ? 'Bring with this form:' : 'ফরম জমার সময় সাথে আনতে হবে:'}
-              </div>
-              <div className="oaf-notice-list">
-                <span>✓ {isEn ? 'Birth certificate' : 'জন্ম নিবন্ধন সনদ'}</span>
-                <span>✓ {isEn ? 'Transfer certificate (TC)' : 'ছাড়পত্র (TC)'}</span>
-                <span>✓ {isEn ? "Father's NID" : 'পিতার এনআইডি'}</span>
-                <span>✓ {isEn ? "Mother's NID" : 'মাতার এনআইডি'}</span>
-                <span>✓ {isEn ? 'Passport size photo (2 copies)' : 'পাসপোর্ট সাইজ ছবি (২ কপি)'}</span>
-                {data?.formFee && (
-                  <span>
-                    ✓ {isEn ? 'Form fee:' : 'ফরম ফি:'} {data.formFee}
+                <span className="oaf-meta-item">
+                  <span>{isEn ? 'Form No:' : 'ফরম নং:'}</span>
+                  <span className="oaf-mono font-bold text-slate-900">
+                    {val(data?.appId) || '__________________'}
                   </span>
-                )}
+                </span>
+                <span className="oaf-meta-item">
+                  <span>{isEn ? 'Date:' : 'তারিখ:'}</span>
+                  <span className="oaf-mono font-bold text-slate-900">
+                    {formattedDate || '____ / ____ / ______'}
+                  </span>
+                </span>
+                <span className="oaf-choices">
+                  <CheckChoice
+                    checked={admissionType === 'new'}
+                    label={isEn ? 'New' : 'নতুন ভর্তি'}
+                  />
+                  <CheckChoice
+                    checked={admissionType === 'old'}
+                    label={isEn ? 'Re-admission' : 'পুরাতন'}
+                  />
+                </span>
               </div>
-            </div>
 
-            {/* ── 9. FOR OFFICE USE BOX ── */}
-            <div className="oaf-office">
-              <div className="oaf-office-title">
-                {isEn ? 'For office use' : 'অফিসের ব্যবহারের জন্য'}
+              <div className="oaf-class-bar">
+                <div className="oaf-field" style={{ flex: '0 0 auto' }}>
+                  <span className="oaf-lbl">{isEn ? 'Class:' : 'শ্রেণি:'}</span>
+                  <div className="oaf-choices">
+                    {classOptions.map((c) => (
+                      <CheckChoice
+                        key={c.code}
+                        checked={gradeCode === c.code}
+                        label={isEn ? c.en : c.bn}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="oaf-field" style={{ flex: '0 0 auto' }}>
+                  <span className="oaf-lbl">{isEn ? 'Group (IX-X):' : 'বিভাগ:'}</span>
+                  <div className="oaf-choices">
+                    {groupOptions.map((g) => (
+                      <CheckChoice
+                        key={g.code}
+                        checked={groupCode === g.code}
+                        label={isEn ? g.en : g.bn}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="oaf-field" style={{ flex: '0 1 82px' }}>
+                  <span className="oaf-lbl">{isEn ? 'Sec:' : 'শাখা:'}</span>
+                  <span className="oaf-line text-center">{val(data?.section)}</span>
+                </div>
               </div>
-              <div className="oaf-row" style={{ minHeight: '6.6mm', marginBottom: 0 }}>
-                <DottedField
-                  label={isEn ? 'Form no.:' : 'ফরম নং:'}
-                  value={val(data?.appId)}
+
+              {/* ── 3. SECTION 01: STUDENT INFORMATION ── */}
+              <SectionRule
+                num={isEn ? '01' : '০১'}
+                title={isEn ? 'Student Particulars' : 'শিক্ষার্থীর পরিচিতি'}
+              />
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Full Name (Bangla):' : 'শিক্ষার্থীর নাম (বাংলায়):'}
+                  value={val(data?.name)}
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Full Name (English, Block Letters):' : 'নাম (ইংরেজি, বড় হাতের অক্ষরে):'}
+                  value={val(data?.nameEn)}
+                  uppercase
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Date of Birth:' : 'জন্ম তারিখ:'}
+                  value={val(data?.dob)}
+                  grow={1}
                   mono
                 />
-                <DottedField label={isEn ? 'Receipt no.:' : 'রসিদ নং:'} value="" mono />
-                <DottedField label={isEn ? 'Amount:' : 'পরিমাণ:'} value="" />
-                <DottedField
-                  label={isEn ? 'Roll:' : 'রোল:'}
-                  value={formattedRoll}
+                <div className="oaf-field" style={{ flex: '1 1 0%' }}>
+                  <span className="oaf-lbl">{isEn ? 'Gender:' : 'লিঙ্গ:'}</span>
+                  <div className="oaf-choices">
+                    <CheckChoice
+                      checked={genderCode === 'male'}
+                      label={isEn ? 'Male' : 'ছাত্র'}
+                    />
+                    <CheckChoice
+                      checked={genderCode === 'female'}
+                      label={isEn ? 'Female' : 'ছাত্রী'}
+                    />
+                  </div>
+                </div>
+                <LineField
+                  label={isEn ? 'Religion:' : 'ধর্ম:'}
+                  value={val(data?.religion)}
+                  grow={1}
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Blood Group:' : 'রক্তের গ্রুপ:'}
+                  value={val(data?.bloodGroup)}
+                  grow={0.85}
+                />
+                <LineField
+                  label={isEn ? 'Nationality:' : 'জাতীয়তা:'}
+                  value={nationalityVal}
+                  grow={1}
+                />
+                <LineField
+                  label={isEn ? 'Optional Subject:' : '৪র্থ / ঐচ্ছিক বিষয়:'}
+                  value={val(data?.optionalSubject)}
+                  grow={1.25}
+                />
+              </div>
+
+              <div className="oaf-row" style={{ alignItems: 'center', marginTop: '1mm' }}>
+                <div className="oaf-field" style={{ flex: '1 1 0%', alignItems: 'center' }}>
+                  <span className="oaf-lbl">
+                    {isEn ? 'Birth Reg. No. (17 Digits):' : 'জন্ম নিবন্ধন নম্বর (১৭ ডিজিট):'}
+                  </span>
+                  <div className="oaf-digits" aria-label="17-digit birth registration number">
+                    {birthRegBoxes.map((digit, idx) => (
+                      <span
+                        key={idx}
+                        className={idx === 4 || idx === 8 ? 'oaf-digit-gap' : ''}
+                      >
+                        {digit}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* ── 4. SECTION 02: PARENTS & GUARDIAN INFORMATION ── */}
+              <SectionRule
+                num={isEn ? '02' : '০২'}
+                title={isEn ? 'Parents & Guardian Details' : 'পিতা-মাতা ও অভিভাবকের তথ্য'}
+              />
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? "Father's Name (Bangla):" : 'পিতার নাম (বাংলায়):'}
+                  value={val(data?.fatherName)}
+                />
+                <LineField
+                  label={isEn ? 'In English:' : 'ইংরেজিতে:'}
+                  value={val(data?.fatherNameEn)}
+                  uppercase
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Mobile:' : 'মোবাইল:'}
+                  value={val(data?.fatherMobile)}
+                  mono
+                />
+                <LineField
+                  label={isEn ? 'Occupation:' : 'পেশা:'}
+                  value={val(data?.fatherOccupation)}
+                />
+                <LineField
+                  label={isEn ? 'NID No.:' : 'এনআইডি নং:'}
+                  value={val(data?.fatherNid)}
                   mono
                 />
               </div>
-            </div>
 
-            {/* ── 10. FOUR SIGNATURE COLUMNS + INSTITUTIONAL FOOTER ── */}
-            <div className="oaf-bottom">
-              <div className="oaf-signatures">
-                <div className="oaf-sig-col">
-                  {isEn ? "Student's signature" : 'শিক্ষার্থীর স্বাক্ষর'}
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? "Mother's Name (Bangla):" : 'মাতার নাম (বাংলায়):'}
+                  value={val(data?.motherName)}
+                />
+                <LineField
+                  label={isEn ? 'In English:' : 'ইংরেজিতে:'}
+                  value={val(data?.motherNameEn)}
+                  uppercase
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Mobile:' : 'মোবাইল:'}
+                  value={val(data?.motherMobile)}
+                  mono
+                />
+                <LineField
+                  label={isEn ? 'Occupation:' : 'পেশা:'}
+                  value={val(data?.motherOccupation)}
+                />
+                <LineField
+                  label={isEn ? 'NID No.:' : 'এনআইডি নং:'}
+                  value={val(data?.motherNid)}
+                  mono
+                />
+              </div>
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'Guardian Name:' : 'অভিভাবকের নাম:'}
+                  value={val(data?.guardian || data?.fatherName)}
+                  grow={1.6}
+                />
+                <LineField
+                  label={isEn ? 'Relation:' : 'সম্পর্ক:'}
+                  value={val(data?.guardianRelation)}
+                  grow={0.9}
+                />
+                <LineField
+                  label={isEn ? 'Emergency Mobile:' : 'জরুরি মোবাইল:'}
+                  value={val(data?.guardianMobile || data?.mobile)}
+                  grow={1.2}
+                  mono
+                />
+              </div>
+
+              {/* ── 5. SECTION 03: SIDE-BY-SIDE PRESENT & PERMANENT ADDRESS ── */}
+              <SectionRule
+                num={isEn ? '03' : '০৩'}
+                title={isEn ? 'Residential Address' : 'বর্তমান ও স্থায়ী ঠিকানা'}
+              />
+
+              <div className="oaf-addr-grid">
+                <div className="oaf-addr-col">
+                  <div className="oaf-addr-tag">
+                    {isEn ? 'Present Address' : 'বর্তমান ঠিকানা'}
+                  </div>
+                  <div className="oaf-row" style={{ minHeight: '6.8mm' }}>
+                    <LineField
+                      label={isEn ? 'Village:' : 'গ্রাম/এলাকা:'}
+                      value={addressFields.present.village}
+                    />
+                    <LineField
+                      label={isEn ? 'Post:' : 'ডাকঘর:'}
+                      value={addressFields.present.postOffice}
+                    />
+                  </div>
+                  <div className="oaf-row" style={{ minHeight: '6.8mm', marginBottom: 0 }}>
+                    <LineField
+                      label={isEn ? 'Upazila:' : 'উপজেলা:'}
+                      value={addressFields.present.upazila}
+                    />
+                    <LineField
+                      label={isEn ? 'District:' : 'জেলা:'}
+                      value={addressFields.present.district}
+                    />
+                  </div>
                 </div>
-                <div className="oaf-sig-col">
-                  {isEn ? "Guardian's signature" : 'অভিভাবকের স্বাক্ষর'}
-                </div>
-                <div className="oaf-sig-col">
-                  {isEn ? "Class teacher's signature" : 'শ্রেণি শিক্ষকের স্বাক্ষর'}
-                </div>
-                <div className="oaf-sig-col">
-                  {isEn
-                    ? "Head of institution's signature & seal"
-                    : 'প্রধান শিক্ষকের স্বাক্ষর ও সীল'}
+
+                <div className="oaf-addr-col">
+                  <div className="oaf-addr-tag">
+                    {isEn ? 'Permanent Address' : 'স্থায়ী ঠিকানা'}
+                  </div>
+                  <div className="oaf-row" style={{ minHeight: '6.8mm' }}>
+                    <LineField
+                      label={isEn ? 'Village:' : 'গ্রাম/এলাকা:'}
+                      value={addressFields.permanent.village}
+                    />
+                    <LineField
+                      label={isEn ? 'Post:' : 'ডাকঘর:'}
+                      value={addressFields.permanent.postOffice}
+                    />
+                  </div>
+                  <div className="oaf-row" style={{ minHeight: '6.8mm', marginBottom: 0 }}>
+                    <LineField
+                      label={isEn ? 'Upazila:' : 'উপজেলা:'}
+                      value={addressFields.permanent.upazila}
+                    />
+                    <LineField
+                      label={isEn ? 'District:' : 'জেলা:'}
+                      value={addressFields.permanent.district}
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="oaf-footer">
-                <span>
-                  {isEn ? 'Apply online:' : 'অনলাইন আবেদন:'} {onlineApplyUrl}
-                  {phone
-                    ? ` | ${isEn ? 'Contact:' : 'যোগাযোগ:'} ${
-                        isEn ? normalizeRollDigits(phone) : toBanglaDigits(phone)
-                      }`
-                    : ''}
-                </span>
-                <span>
-                  {schoolName} • {isEn ? 'Official Admission Form' : 'অফিশিয়াল ভর্তি ফরম'}
-                </span>
+              {/* ── 6. SECTION 04: PREVIOUS INSTITUTION ── */}
+              <SectionRule
+                num={isEn ? '04' : '০৪'}
+                title={isEn ? 'Previous Academic Record' : 'পূর্ববর্তী শিক্ষা প্রতিষ্ঠান'}
+                note={isEn ? '(if applicable)' : '(প্রযোজ্য ক্ষেত্রে)'}
+              />
+
+              <div className="oaf-row">
+                <LineField
+                  label={isEn ? 'School Name:' : 'প্রতিষ্ঠানের নাম:'}
+                  value={val(data?.prevSchoolName)}
+                  grow={2.8}
+                />
+                <LineField
+                  label={isEn ? 'Class / GPA:' : 'শ্রেণি / জিপিএ:'}
+                  value={prevClassOrGpa}
+                  grow={1.2}
+                />
+                <LineField
+                  label={isEn ? 'Prev. Roll:' : 'পূর্বের রোল:'}
+                  value={val(data?.prevRoll)}
+                  grow={0.85}
+                  mono
+                />
+              </div>
+
+              {/* ── 7. BESPOKE DUAL BOTTOM PANEL: DECLARATION+DOCS | OFFICE+QR ── */}
+              <div className="oaf-dual-footer-panel">
+                <div className="oaf-decl-card">
+                  <div className="oaf-card-heading">
+                    {isEn ? 'Declaration & Required Enclosures' : 'অঙ্গীকারনামা ও প্রয়োজনীয় কাগজপত্র'}
+                  </div>
+                  <div>
+                    {isEn
+                      ? 'I hereby declare that all statements made above are true and complete. I shall abide by all rules and regulations of the institution.'
+                      : 'আমি অঙ্গীকার করছি যে উপরে প্রদত্ত সকল তথ্য সম্পূর্ণ সত্য ও সঠিক। বিদ্যালয়ের যাবতীয় নিয়ম-শৃঙ্খলা মেনে চলতে বাধ্য থাকব।'}
+                  </div>
+                  <div className="oaf-doc-tags">
+                    <span>• {isEn ? 'Birth Certificate' : 'জন্ম নিবন্ধন কপি'}</span>
+                    <span>• {isEn ? 'TC (if applicable)' : 'ছাড়পত্র (TC)'}</span>
+                    <span>• {isEn ? "Parents' NID" : 'পিতা-মাতার এনআইডি'}</span>
+                    <span>• {isEn ? '2 Passport Photos' : '২ কপি পাসপোর্ট ছবি'}</span>
+                    {data?.formFee && (
+                      <span>
+                        • {isEn ? 'Fee:' : 'ফি:'} {data.formFee}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="oaf-office-card">
+                  <div className="oaf-office-fields">
+                    <div className="oaf-card-heading">
+                      {isEn ? 'For Office Use Only' : 'দাপ্তরিক ব্যবহারের জন্য'}
+                    </div>
+                    <div className="oaf-row" style={{ minHeight: '6.2mm' }}>
+                      <LineField
+                        label={isEn ? 'Roll:' : 'রোল:'}
+                        value={formattedRoll}
+                        grow={0.9}
+                        mono
+                      />
+                      <LineField
+                        label={isEn ? 'Receipt:' : 'রসিদ নং:'}
+                        value=""
+                        grow={1.2}
+                        mono
+                      />
+                    </div>
+                    <div className="oaf-row" style={{ minHeight: '6.2mm', marginBottom: 0 }}>
+                      <LineField
+                        label={isEn ? 'Amount:' : 'টাকা:'}
+                        value=""
+                        grow={1}
+                      />
+                      <div className="oaf-field" style={{ flex: '1.1 1.1 0%' }}>
+                        <div className="oaf-choices" style={{ gap: '6px' }}>
+                          <CheckChoice label={isEn ? 'Approved' : 'অনুমোদিত'} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="oaf-office-qr">
+                    <div className="oaf-office-qr-box">
+                      {effectiveQrUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={effectiveQrUrl}
+                          alt={isEn ? 'Admission QR code' : 'ভর্তি QR কোড'}
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-[8px] text-slate-400 font-bold">QR</span>
+                      )}
+                    </div>
+                    <span className="oaf-office-qr-lbl">
+                      {!isBlank && data?.appId
+                        ? isEn
+                          ? 'Verify ID'
+                          : 'যাচাই কোড'
+                        : isEn
+                        ? 'Apply Online'
+                        : 'অনলাইন'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* ── 8. FOUR SIGNATURE COLUMNS + EDITORIAL FOOTER ── */}
+              <div className="oaf-bottom">
+                <div className="oaf-signatures">
+                  <div className="oaf-sig-col">
+                    {isEn ? "Applicant's Signature" : 'শিক্ষার্থীর স্বাক্ষর'}
+                  </div>
+                  <div className="oaf-sig-col">
+                    {isEn ? "Guardian's Signature" : 'অভিভাবকের স্বাক্ষর'}
+                  </div>
+                  <div className="oaf-sig-col">
+                    {isEn ? 'Class Teacher' : 'শ্রেণি শিক্ষক'}
+                  </div>
+                  <div className="oaf-sig-col">
+                    {isEn ? 'Headmaster (Signature & Seal)' : 'প্রধান শিক্ষক (স্বাক্ষর ও সীল)'}
+                  </div>
+                </div>
+
+                <div className="oaf-footer">
+                  <span>
+                    {isEn ? 'Online Portal:' : 'অনলাইন পোর্টাল:'} {onlineApplyUrl}
+                  </span>
+                  <span>
+                    {schoolName}
+                    {phone
+                      ? ` • ${isEn ? 'Contact:' : 'যোগাযোগ:'} ${
+                          isEn ? normalizeRollDigits(phone) : toBanglaDigits(phone)
+                        }`
+                      : ''}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
