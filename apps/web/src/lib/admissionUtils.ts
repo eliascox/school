@@ -1,8 +1,14 @@
-import { normalizeRollDigits } from '@/lib/resultPortalUtils';
+import { normalizeRollDigits, toBanglaDigits } from '@/lib/resultPortalUtils';
+import {
+  extractStudentAddressState,
+  StructuredAddressParts,
+} from '@/lib/addressUtils';
 
 export interface OnlineApplicationRecord {
   id?: string;
   appId?: string;
+  admissionType?: 'new' | 'old';
+  session?: string;
   name: string;
   nameEn?: string;
   grade: string;
@@ -16,17 +22,27 @@ export interface OnlineApplicationRecord {
   religion?: string;
   bloodGroup?: string;
   fatherName?: string;
+  fatherNameEn?: string;
+  fatherMobile?: string;
   fatherNid?: string;
   fatherOcc?: string;
   fatherOccupation?: string;
   motherName?: string;
+  motherNameEn?: string;
+  motherMobile?: string;
   motherNid?: string;
   motherOcc?: string;
   motherOccupation?: string;
   guardian?: string;
+  guardianRelation?: string;
+  guardianMobile?: string;
+  guardianNid?: string;
+  guardianDob?: string;
   mobile?: string;
   birthRegNo?: string;
   prevSchoolName?: string;
+  prevClass?: string;
+  prevRoll?: string;
   prevGpa?: string;
   currentAddress?: string;
   permanentAddress?: string;
@@ -50,6 +66,114 @@ export interface OnlineApplicationRecord {
  */
 export function normalizeNumericField(input: string | number | null | undefined): string {
   return normalizeRollDigits(String(input ?? '')).replace(/\D/g, '');
+}
+
+/**
+ * Splits a Bangla or English Birth Registration Number into exact individual character boxes
+ * (default 17 boxes for Bangladesh Digital Birth Registration).
+ */
+export function splitBirthRegDigits(
+  birthRegNo?: string | null,
+  length: number = 17
+): string[] {
+  const digits = normalizeNumericField(birthRegNo).slice(0, length);
+  return Array.from({ length }, (_, idx) => digits[idx] ?? '');
+}
+
+/**
+ * Formats the academic session label cleanly in Bangla or English without hardcoding an outdated year.
+ */
+export function resolveAdmissionSessionLabel(
+  session?: string | null,
+  isEn: boolean = false
+): string {
+  const raw = String(session || '').trim();
+  const fallbackYear = String(new Date().getFullYear());
+  const normalizedAscii = normalizeRollDigits(raw || fallbackYear);
+  return isEn ? normalizedAscii : toBanglaDigits(normalizedAscii);
+}
+
+/**
+ * Normalizes any class/grade label into canonical code ('6th'..'10th') for checkbox ticking.
+ */
+export function resolveAdmissionGradeCode(
+  grade?: string | null
+): '6th' | '7th' | '8th' | '9th' | '10th' | '' {
+  const g = normalizeRollDigits(String(grade || '')).toLowerCase().trim();
+  if (!g) return '';
+  if (g.includes('10') || g.includes('ten') || g.includes('১০')) return '10th';
+  if (g.includes('9') || g.includes('nine') || g.includes('৯')) return '9th';
+  if (g.includes('8') || g.includes('eight') || g.includes('৮')) return '8th';
+  if (g.includes('7') || g.includes('seven') || g.includes('৭')) return '7th';
+  if (g.includes('6') || g.includes('six') || g.includes('৬')) return '6th';
+  return '';
+}
+
+/**
+ * Normalizes academic group into canonical code for checkbox ticking.
+ */
+export function resolveAdmissionGroupCode(
+  group?: string | null
+): 'science' | 'business' | 'humanities' | 'general' | '' {
+  const g = String(group || '').toLowerCase().trim();
+  if (!g) return '';
+  if (g.includes('বিজ্ঞান') || g.includes('science')) return 'science';
+  if (g.includes('ব্যবসা') || g.includes('business') || g.includes('commerce')) return 'business';
+  if (g.includes('মানবিক') || g.includes('humanities') || g.includes('arts')) return 'humanities';
+  if (g.includes('সাধারণ') || g.includes('general')) return 'general';
+  return '';
+}
+
+/**
+ * Normalizes gender string into canonical male/female code for checkbox ticking.
+ */
+export function resolveAdmissionGenderCode(
+  gender?: string | null
+): 'male' | 'female' | '' {
+  const g = String(gender || '').toLowerCase().trim();
+  if (!g) return '';
+  if (g === 'female' || g.includes('নারী') || g.includes('ছাত্রী') || g.includes('মেয়ে') || g.includes('মেয়ে')) {
+    return 'female';
+  }
+  if (g === 'male' || g.includes('পুরুষ') || g.includes('ছাত্র') || g.includes('ছেলে')) {
+    return 'male';
+  }
+  return '';
+}
+
+/**
+ * Resolves structured present & permanent address parts for the printable A4 admission form.
+ * Returns empty fields in blank mode so handwriting lines stay uncluttered.
+ */
+export function resolveAdmissionAddressFields(
+  data?: {
+    currentAddress?: string;
+    permanentAddress?: string;
+    village?: string;
+    postOffice?: string;
+    upazila?: string;
+    district?: string;
+    permanentVillage?: string;
+    permanentPostOffice?: string;
+    permanentUpazila?: string;
+    permanentDistrict?: string;
+  } | null,
+  isBlank: boolean = false
+): { present: StructuredAddressParts; permanent: StructuredAddressParts } {
+  const empty: StructuredAddressParts = {
+    village: '',
+    postOffice: '',
+    upazila: '',
+    district: '',
+  };
+  if (isBlank || !data) {
+    return { present: { ...empty }, permanent: { ...empty } };
+  }
+  const extracted = extractStudentAddressState(data, { applyDefaultsWhenEmpty: false });
+  return {
+    present: extracted.present,
+    permanent: extracted.permanent,
+  };
 }
 
 export interface PublicAdmissionValidationInput {

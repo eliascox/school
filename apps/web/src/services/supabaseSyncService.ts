@@ -66,12 +66,13 @@ import {
 } from '../lib/cloudOfflineRetryQueue';
 
 export const ALLOWED_STUDENT_KEYS = new Set([
-  'id', 'studentUid', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
-  'group', 'optionalSubject', 'guardian', 'fatherName', 'fatherNameEn', 'fatherNid',
-  'fatherOcc', 'motherName', 'motherNameEn', 'motherNid', 'motherOcc',
+  'id', 'studentUid', 'admissionType', 'name', 'nameEn', 'roll', 'grade', 'gradeBn', 'section', 'branch',
+  'group', 'optionalSubject', 'guardian', 'guardianRelation', 'guardianMobile', 'guardianNid', 'guardianDob',
+  'fatherName', 'fatherNameEn', 'fatherMobile', 'fatherNid', 'fatherOcc', 'fatherOccupation',
+  'motherName', 'motherNameEn', 'motherMobile', 'motherNid', 'motherOcc', 'motherOccupation',
   'session', 'studyStartYear', 'studyEndYear',
   'mobile', 'attendance', 'gpa', 'birthRegNo', 'registrationNo',
-  'sscRoll', 'prevRoll', 'prevGrade', 'prevGradeBn', 'prevSection', 'prevGroup', 'prevSession',
+  'sscRoll', 'prevRoll', 'prevClass', 'prevGrade', 'prevGradeBn', 'prevSection', 'prevGroup', 'prevSession',
   'promotionType', 'promotionReason', 'promotionRefNo', 'promotionApprovedBy', 'promotedAt',
   'dob', 'gender', 'religion', 'bloodGroup',
   'currentAddress', 'permanentAddress',
@@ -100,11 +101,13 @@ const ALLOWED_CERTIFICATE_KEYS = new Set([
 ]);
 
 export const ALLOWED_PUBLIC_APPLICATION_KEYS = new Set([
-  'id', 'appId', 'studentName', 'studentNameEn', 'appliedClass',
+  'id', 'appId', 'admissionType', 'session', 'studentName', 'studentNameEn', 'appliedClass',
   'section', 'branch', 'group', 'optionalSubject', 'dob', 'gender',
-  'religion', 'bloodGroup', 'fatherName', 'fatherNid', 'fatherOcc',
-  'motherName', 'motherNid', 'motherOcc', 'guardian', 'mobile',
-  'phone', 'email', 'birthRegNo', 'prevSchoolName', 'prevGpa',
+  'religion', 'bloodGroup',
+  'fatherName', 'fatherNameEn', 'fatherMobile', 'fatherNid', 'fatherOcc', 'fatherOccupation',
+  'motherName', 'motherNameEn', 'motherMobile', 'motherNid', 'motherOcc', 'motherOccupation',
+  'guardian', 'guardianRelation', 'guardianMobile', 'guardianNid', 'guardianDob',
+  'mobile', 'phone', 'email', 'birthRegNo', 'prevSchoolName', 'prevClass', 'prevRoll', 'prevGpa',
   'currentAddress', 'permanentAddress',
   'village', 'postOffice', 'upazila', 'district',
   'permanentVillage', 'permanentPostOffice', 'permanentUpazila', 'permanentDistrict',

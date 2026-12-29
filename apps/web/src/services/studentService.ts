@@ -32,13 +32,25 @@ export interface Student {
   branch?: string;
   group: string;        // 'বিজ্ঞান', 'মানবিক', 'ব্যবসায় শিক্ষা', 'সাধারণ'
   optionalSubject?: string;
+  admissionType?: 'new' | 'old';
   guardian?: string;
+  guardianRelation?: string;
+  guardianMobile?: string;
+  guardianNid?: string;
+  guardianDob?: string;
   fatherName?: string;
   fatherNameEn?: string;
+  fatherMobile?: string;
   fatherNid?: string;
+  fatherOccupation?: string;
   motherName?: string;
   motherNameEn?: string;
+  motherMobile?: string;
   motherNid?: string;
+  motherOccupation?: string;
+  prevSchoolName?: string;
+  prevClass?: string;
+  prevGpa?: string;
   session?: string;
   studyStartYear?: string;
   studyEndYear?: string;

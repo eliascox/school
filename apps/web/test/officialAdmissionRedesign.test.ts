@@ -1,0 +1,130 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  splitBirthRegDigits,
+  resolveAdmissionSessionLabel,
+  resolveAdmissionGradeCode,
+  resolveAdmissionGroupCode,
+  resolveAdmissionGenderCode,
+  resolveAdmissionAddressFields,
+} from '@/lib/admissionUtils';
+import {
+  ALLOWED_PUBLIC_APPLICATION_KEYS,
+  ALLOWED_STUDENT_KEYS,
+} from '@/services/supabaseSyncService';
+
+const SRC_DIR = path.resolve(__dirname, '..', 'src');
+
+describe('Official Admission Form & Public Portal Redesign Helpers', () => {
+  it('splits Bangla/English 17-digit birth registration numbers into exact character boxes', () => {
+    const blankBoxes = splitBirthRegDigits('');
+    expect(blankBoxes).toHaveLength(17);
+    expect(blankBoxes.every((d) => d === '')).toBe(true);
+
+    const bnBoxes = splitBirthRegDigits('২০১২-১৫১২৩৪৫৬৭৮৯০১');
+    expect(bnBoxes).toHaveLength(17);
+    expect(bnBoxes.join('')).toBe('20121512345678901');
+
+    const partialBoxes = splitBirthRegDigits('201312345');
+    expect(partialBoxes).toHaveLength(17);
+    expect(partialBoxes.slice(0, 9).join('')).toBe('201312345');
+    expect(partialBoxes.slice(9).every((d) => d === '')).toBe(true);
+  });
+
+  it('normalizes grade, group, gender, and academic session for A4 checkbox rendering', () => {
+    expect(resolveAdmissionGradeCode('6th')).toBe('6th');
+    expect(resolveAdmissionGradeCode('৯ম শ্রেণি')).toBe('9th');
+    expect(resolveAdmissionGradeCode('Class 10')).toBe('10th');
+    expect(resolveAdmissionGradeCode('')).toBe('');
+
+    expect(resolveAdmissionGroupCode('বিজ্ঞান')).toBe('science');
+    expect(resolveAdmissionGroupCode('ব্যবসায় শিক্ষা')).toBe('business');
+    expect(resolveAdmissionGroupCode('ব্যবসায় শিক্ষা')).toBe('business');
+    expect(resolveAdmissionGroupCode('Humanities')).toBe('humanities');
+    expect(resolveAdmissionGroupCode('সাধারণ')).toBe('general');
+
+    expect(resolveAdmissionGenderCode('পুরুষ')).toBe('male');
+    expect(resolveAdmissionGenderCode('ছেলে')).toBe('male');
+    expect(resolveAdmissionGenderCode('Female')).toBe('female');
+    expect(resolveAdmissionGenderCode('নারী')).toBe('female');
+
+    expect(resolveAdmissionSessionLabel('২০২৭', false)).toBe('২০২৭');
+    expect(resolveAdmissionSessionLabel('২০২৭', true)).toBe('2027');
+    expect(resolveAdmissionSessionLabel('2026-2027', false)).toBe('২০২৬-২০২৭');
+  });
+
+  it('extracts structured present and permanent address fields cleanly and stays blank in blank mode', () => {
+    const blank = resolveAdmissionAddressFields(undefined, true);
+    expect(blank.present).toEqual({ village: '', postOffice: '', upazila: '', district: '' });
+    expect(blank.permanent).toEqual({ village: '', postOffice: '', upazila: '', district: '' });
+
+    const filled = resolveAdmissionAddressFields(
+      {
+        village: 'পূর্ব বরইতলী',
+        postOffice: 'বরইতলী-4741',
+        upazila: 'চকরিয়া',
+        district: 'কক্সবাজার',
+        permanentAddress: 'পহরাচাঁদা, বরইতলী-4741, চকরিয়া, কক্সবাজার',
+      },
+      false
+    );
+    expect(filled.present.village).toBe('পূর্ব বরইতলী');
+    expect(filled.present.postOffice).toBe('বরইতলী-4741');
+    expect(filled.permanent.village).toBe('পহরাচাঁদা');
+    expect(filled.permanent.upazila).toBe('চকরিয়া');
+  });
+
+  it('includes extended admission metadata keys in Supabase sync allowlists', () => {
+    for (const key of [
+      'admissionType',
+      'fatherNameEn',
+      'motherNameEn',
+      'fatherMobile',
+      'motherMobile',
+      'guardianRelation',
+      'prevClass',
+      'prevRoll',
+    ]) {
+      expect(ALLOWED_PUBLIC_APPLICATION_KEYS.has(key)).toBe(true);
+    }
+    for (const key of ['admissionType', 'fatherMobile', 'motherMobile', 'guardianRelation', 'prevClass', 'prevRoll']) {
+      expect(ALLOWED_STUDENT_KEYS.has(key)).toBe(true);
+    }
+  });
+
+  it('delivers the clean single-page A4 OfficialAdmissionForm layout inspired by the reference', () => {
+    const formSrc = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'OfficialAdmissionForm.tsx'),
+      'utf8'
+    );
+    expect(formSrc).toContain('splitBirthRegDigits');
+    expect(formSrc).toContain('#12307e');
+    expect(formSrc).toContain('#ffc83d');
+    expect(formSrc).toContain('oaf-page');
+    expect(formSrc).toContain('oaf-digits');
+    expect(formSrc).toContain('oaf-notice');
+    expect(formSrc).toContain('oaf-office');
+    // 4 signature slots
+    expect(formSrc).toContain('শিক্ষার্থীর স্বাক্ষর');
+    expect(formSrc).toContain('অভিভাবকের স্বাক্ষর');
+    expect(formSrc).toContain('শ্রেণি শিক্ষকের স্বাক্ষর');
+    expect(formSrc).toContain('প্রধান শিক্ষকের স্বাক্ষর ও সীল');
+  });
+
+  it('delivers a clean, uncluttered 5-section Public Online Admission Portal with blank form print', () => {
+    const publicSrc = fs.readFileSync(
+      path.join(SRC_DIR, 'app', 'admission', 'page.tsx'),
+      'utf8'
+    );
+    expect(publicSrc).toContain('AddressFieldsGroup');
+    expect(publicSrc).toContain('admissionType');
+    expect(publicSrc).toContain('showBlankFormModal');
+    expect(publicSrc).toContain('fatherNameEn');
+    expect(publicSrc).toContain('motherNameEn');
+    expect(publicSrc).toContain('admission-step-1');
+    expect(publicSrc).toContain('admission-step-4');
+    // Single visible h1, clean structure without flashy gradient text bloat
+    expect(publicSrc).not.toContain('vibrant-gradient-text');
+  });
+});

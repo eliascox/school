@@ -121,11 +121,16 @@ export default function AdmissionPage() {
   const [stipendCategory, setStipendCategory] = useState<string>('সাধারণ উপবৃত্তি');
 
   const [prevSchoolName, setPrevSchoolName] = useState('');
+  const [prevRoll, setPrevRoll] = useState('');
   const [prevGpa, setPrevGpa] = useState('');
   const [fatherName, setFatherName] = useState('');
+  const [fatherNameEn, setFatherNameEn] = useState('');
+  const [fatherMobile, setFatherMobile] = useState('');
   const [fatherNid, setFatherNid] = useState('');
   const [fatherOcc, setFatherOcc] = useState('');
   const [motherName, setMotherName] = useState('');
+  const [motherNameEn, setMotherNameEn] = useState('');
+  const [motherMobile, setMotherMobile] = useState('');
   const [motherNid, setMotherNid] = useState('');
   const [motherOcc, setMotherOcc] = useState('');
 
@@ -366,9 +371,13 @@ export default function AdmissionPage() {
       religion,
       bloodGroup,
       fatherName: fatherName.trim(),
+      fatherNameEn: fatherNameEn.trim() || undefined,
+      fatherMobile: normalizeNumericField(fatherMobile) || fatherMobile.trim() || undefined,
       fatherNid: fatherNid.trim(),
       fatherOccupation: fatherOcc.trim(),
       motherName: motherName.trim(),
+      motherNameEn: motherNameEn.trim() || undefined,
+      motherMobile: normalizeNumericField(motherMobile) || motherMobile.trim() || undefined,
       motherNid: motherNid.trim(),
       motherOccupation: motherOcc.trim(),
       guardian: fatherName.trim() || motherName.trim() || 'অভিভাবক',
@@ -376,6 +385,7 @@ export default function AdmissionPage() {
       birthRegNo: normalizeNumericField(birthRegNo) || birthRegNo.trim(),
       ...addressPatch,
       prevSchoolName: prevSchoolName.trim(),
+      prevRoll: prevRoll.trim() || undefined,
       prevGpa: prevGpa.trim(),
       remarks: prevSchoolName.trim()
         ? `পূর্বতন প্রতিষ্ঠান: ${prevSchoolName.trim()} (GPA: ${prevGpa.trim() || 'N/A'})`
@@ -477,12 +487,22 @@ export default function AdmissionPage() {
       religion: app.religion || 'ইসলাম',
       bloodGroup: app.bloodGroup || '',
       fatherName: app.fatherName || '',
+      fatherNameEn: app.fatherNameEn || '',
+      fatherMobile: app.fatherMobile || '',
       fatherNid: app.fatherNid || '',
       fatherOccupation: app.fatherOccupation || app.fatherOcc || '',
       motherName: app.motherName || '',
+      motherNameEn: app.motherNameEn || '',
+      motherMobile: app.motherMobile || '',
       motherNid: app.motherNid || '',
       motherOccupation: app.motherOccupation || app.motherOcc || '',
       guardian: app.guardian || app.fatherName || app.motherName || 'অভিভাবক',
+      guardianRelation: app.guardianRelation || '',
+      admissionType: app.admissionType || 'new',
+      prevSchoolName: app.prevSchoolName || '',
+      prevClass: app.prevClass || '',
+      prevRoll: app.prevRoll || '',
+      prevGpa: app.prevGpa || '',
       mobile: normalizeNumericField(app.mobile) || app.mobile || '',
       birthRegNo: normalizeNumericField(app.birthRegNo) || app.birthRegNo || '',
       ...appAddressPatch,
@@ -563,11 +583,16 @@ export default function AdmissionPage() {
     setIsStipend(false);
     setStipendCategory('সাধারণ উপবৃত্তি');
     setPrevSchoolName('');
+    setPrevRoll('');
     setPrevGpa('');
     setFatherName('');
+    setFatherNameEn('');
+    setFatherMobile('');
     setFatherNid('');
     setFatherOcc('');
     setMotherName('');
+    setMotherNameEn('');
+    setMotherMobile('');
     setMotherNid('');
     setMotherOcc('');
     setPresentAddress(createDefaultAddressParts(lang));
@@ -923,11 +948,13 @@ export default function AdmissionPage() {
       {/* ══════════════════════════════════════════════════════════════════ */}
       {printableBlankModal ? (
         <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center z-50 p-2 sm:p-4 print:p-0 print:bg-white print:static print:inset-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[96vh] overflow-y-auto print:max-h-none print:shadow-none print:w-full print:rounded-none p-4 sm:p-6 print:p-0">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl max-w-[960px] w-full max-h-[96vh] overflow-y-auto print:max-h-none print:shadow-none print:w-full print:rounded-none p-3 sm:p-5 print:p-0">
             <OfficialAdmissionForm
               isBlank={true}
+              data={{ session: admissionSession }}
               settings={schoolSettings}
-              onPrint={() => handlePrintForm(['Blank_Form'])}
+              showOnlineApplyLink={true}
+              onPrint={() => handlePrintForm(['Blank_Form', admissionSession])}
               onClose={() => setPrintableBlankModal(false)}
             />
           </div>
@@ -936,10 +963,11 @@ export default function AdmissionPage() {
         /* ═════════════════════════════════════════════════════════════════ */
         /* 🖨️ VIEW 2: ONLINE APPLICATION OFFICIAL A4 PRINT PREVIEW           */
         /* ═════════════════════════════════════════════════════════════════ */
-        <div className="max-w-4xl mx-auto px-4 pt-6 print:p-0 print:m-0 print:max-w-none">
+        <div className="max-w-[960px] mx-auto px-4 pt-6 print:p-0 print:m-0 print:max-w-none">
           <OfficialAdmissionForm
             data={{
               ...previewApplication,
+              session: previewApplication.session || admissionSession,
               fatherOccupation: previewApplication.fatherOccupation || previewApplication.fatherOcc,
               motherOccupation: previewApplication.motherOccupation || previewApplication.motherOcc,
               appId: previewApplication.appId || previewApplication.id,
@@ -960,7 +988,7 @@ export default function AdmissionPage() {
         /* ═════════════════════════════════════════════════════════════════ */
         /* ✅ VIEW 3: OFFICIAL ADMISSION SLIP ON SUCCESS                     */
         /* ═════════════════════════════════════════════════════════════════ */
-        <div className="max-w-4xl mx-auto px-4 pt-6 space-y-4 print:p-0 print:m-0 print:max-w-none print:space-y-0">
+        <div className="max-w-[960px] mx-auto px-4 pt-6 space-y-4 print:p-0 print:m-0 print:max-w-none print:space-y-0">
           <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-center shrink-0">
@@ -1642,20 +1670,42 @@ export default function AdmissionPage() {
                     <ShieldCheck size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
                     <span>{isBn ? 'পিতার তথ্য' : 'Father Information'}</span>
                   </div>
-                  <div>
-                    <label className={labelClass}>
-                      {isBn ? 'পিতার পূর্ণ নাম' : "Father's Name"} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={fatherName}
-                      onChange={(e) => setFatherName(e.target.value)}
-                      placeholder={isBn ? 'পিতার নাম লিখুন' : "Enter father's name"}
-                      className={inputClass}
-                    />
-                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>
+                        {isBn ? 'পিতার নাম (বাংলায়)' : "Father's Name (Bangla)"} <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={fatherName}
+                        onChange={(e) => setFatherName(e.target.value)}
+                        placeholder={isBn ? 'পিতার নাম লিখুন' : "Enter father's name"}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>{isBn ? 'পিতার নাম (ইংরেজি)' : "Father's Name (EN)"}</label>
+                      <input
+                        type="text"
+                        value={fatherNameEn}
+                        onChange={(e) => setFatherNameEn(e.target.value.toUpperCase())}
+                        placeholder="FATHER'S NAME"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelClass}>{isBn ? 'পিতার মোবাইল' : 'Mobile'}</label>
+                      <input
+                        type="tel"
+                        value={fatherMobile}
+                        onChange={(e) => setFatherMobile(e.target.value)}
+                        placeholder="01XXXXXXXXX"
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
                     <div>
                       <label className={labelClass}>{isBn ? 'পিতার এনআইডি' : "Father's NID"}</label>
                       <input
@@ -1672,7 +1722,7 @@ export default function AdmissionPage() {
                         type="text"
                         value={fatherOcc}
                         onChange={(e) => setFatherOcc(e.target.value)}
-                        placeholder={isBn ? 'যেমন: ব্যবসায়ী / শিক্ষক' : 'e.g. Teacher / Business'}
+                        placeholder={isBn ? 'ব্যবসায়ী / শিক্ষক' : 'Teacher / Business'}
                         className={inputClass}
                       />
                     </div>
@@ -1685,20 +1735,42 @@ export default function AdmissionPage() {
                     <ShieldCheck size={14} className="text-teal-600 dark:text-teal-400" />
                     <span>{isBn ? 'মাতার তথ্য' : 'Mother Information'}</span>
                   </div>
-                  <div>
-                    <label className={labelClass}>
-                      {isBn ? 'মাতার পূর্ণ নাম' : "Mother's Name"} <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={motherName}
-                      onChange={(e) => setMotherName(e.target.value)}
-                      placeholder={isBn ? 'মাতার নাম লিখুন' : "Enter mother's name"}
-                      className={inputClass}
-                    />
-                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>
+                        {isBn ? 'মাতার নাম (বাংলায়)' : "Mother's Name (Bangla)"} <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={motherName}
+                        onChange={(e) => setMotherName(e.target.value)}
+                        placeholder={isBn ? 'মাতার নাম লিখুন' : "Enter mother's name"}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>{isBn ? 'মাতার নাম (ইংরেজি)' : "Mother's Name (EN)"}</label>
+                      <input
+                        type="text"
+                        value={motherNameEn}
+                        onChange={(e) => setMotherNameEn(e.target.value.toUpperCase())}
+                        placeholder="MOTHER'S NAME"
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className={labelClass}>{isBn ? 'মাতার মোবাইল' : 'Mobile'}</label>
+                      <input
+                        type="tel"
+                        value={motherMobile}
+                        onChange={(e) => setMotherMobile(e.target.value)}
+                        placeholder="01XXXXXXXXX"
+                        className={`${inputClass} font-mono`}
+                      />
+                    </div>
                     <div>
                       <label className={labelClass}>{isBn ? 'মাতার এনআইডি' : "Mother's NID"}</label>
                       <input
@@ -1715,7 +1787,7 @@ export default function AdmissionPage() {
                         type="text"
                         value={motherOcc}
                         onChange={(e) => setMotherOcc(e.target.value)}
-                        placeholder={isBn ? 'যেমন: গৃহিণী / শিক্ষিকা' : 'e.g. Homemaker / Teacher'}
+                        placeholder={isBn ? 'গৃহিণী / শিক্ষিকা' : 'Homemaker / Teacher'}
                         className={inputClass}
                       />
                     </div>
@@ -1741,8 +1813,8 @@ export default function AdmissionPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div className="sm:col-span-6">
                   <label className={labelClass}>
                     {isBn ? 'পূর্ববর্তী বিদ্যালয়ের নাম' : 'Previous School Name'}
                   </label>
@@ -1754,7 +1826,7 @@ export default function AdmissionPage() {
                     className={inputClass}
                   />
                 </div>
-                <div>
+                <div className="sm:col-span-4">
                   <label className={labelClass}>
                     {isBn ? 'সর্বশেষ উত্তীর্ণ ফলাফল / জিপিএ' : 'Last Exam Result / GPA'}
                   </label>
@@ -1764,6 +1836,16 @@ export default function AdmissionPage() {
                     onChange={(e) => setPrevGpa(e.target.value)}
                     placeholder={isBn ? 'যেমন: GPA 5.00 বা উত্তীর্ণ' : 'e.g. GPA 5.00'}
                     className={inputClass}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelClass}>{isBn ? 'পূর্বের রোল' : 'Prev. Roll'}</label>
+                  <input
+                    type="text"
+                    value={prevRoll}
+                    onChange={(e) => setPrevRoll(e.target.value)}
+                    placeholder={isBn ? 'রোল' : 'Roll'}
+                    className={`${inputClass} font-mono`}
                   />
                 </div>
               </div>
