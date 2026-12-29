@@ -126,7 +126,8 @@ describe('Official Admission Form & Public Portal Redesign Helpers', () => {
       'utf8'
     );
     expect(publicSrc).toContain('AddressFieldsGroup');
-    expect(publicSrc).toContain('compact={true}');
+    expect(publicSrc).toContain('variant="pill"');
+    expect(publicSrc).toContain('PillFieldset');
     expect(publicSrc).toContain('showBlankFormModal');
     expect(publicSrc).toContain('fatherNameEn');
     expect(publicSrc).toContain('motherNameEn');

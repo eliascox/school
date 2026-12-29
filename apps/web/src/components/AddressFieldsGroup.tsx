@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { MapPin, RotateCcw } from 'lucide-react';
+import { MapPin, RotateCcw, Home, Mail, Building2, Navigation } from 'lucide-react';
 import {
   AddressLanguage,
   StructuredAddressParts,
@@ -29,6 +29,7 @@ interface AddressFieldsGroupProps {
   idPrefix?: string;
   hideSameAddressToggle?: boolean;
   accentTone?: 'emerald' | 'amber';
+  variant?: 'card' | 'pill';
 }
 
 export default function AddressFieldsGroup({
@@ -46,6 +47,7 @@ export default function AddressFieldsGroup({
   idPrefix = 'addr',
   hideSameAddressToggle = false,
   accentTone = 'emerald',
+  variant = 'card',
 }: AddressFieldsGroupProps) {
   const isBn = lang === 'bn';
   const defaultPreview = getDefaultStudentAddress(lang);
@@ -111,6 +113,151 @@ export default function AddressFieldsGroup({
 
   const presentPreview = formatLabeledAddress(present, lang);
   const permanentPreview = formatLabeledAddress(isSameAddress ? present : permanent, lang);
+
+  if (variant === 'pill') {
+    const pillInput =
+      'flex-1 min-w-0 h-9 px-3.5 bg-white dark:bg-slate-950 border border-slate-400/75 dark:border-slate-700 hover:border-[#155b56] focus:border-[#155b56] focus:ring-2 focus:ring-[#2ca59d]/20 rounded-full text-[13px] font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition shadow-[inset_0_1px_2px_rgba(15,23,42,0.04)]';
+    const iconBadge =
+      'w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-2xs';
+    const rowLabel =
+      'text-[12px] font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-[68px] shrink-0';
+
+    const renderPillRows = (
+      mode: 'present' | 'permanent',
+      parts: StructuredAddressParts,
+      reqVillage: boolean,
+      disabled: boolean
+    ) => {
+      const update = mode === 'present' ? handleUpdatePresentField : handleUpdatePermanentField;
+      const fields: Array<{
+        key: keyof StructuredAddressParts;
+        label: string;
+        placeholder: string;
+        icon: React.ReactNode;
+        required?: boolean;
+      }> = [
+        {
+          key: 'village',
+          label: isBn ? 'গ্রাম:' : 'Village:',
+          placeholder: isBn ? 'গ্রামের নাম লিখুন' : 'Village / Area',
+          icon: <Home className="w-3.5 h-3.5" />,
+          required: reqVillage,
+        },
+        {
+          key: 'postOffice',
+          label: isBn ? 'ডাকঘর:' : 'Post:',
+          placeholder: defaultPreview.postOffice,
+          icon: <Mail className="w-3.5 h-3.5" />,
+        },
+        {
+          key: 'upazila',
+          label: isBn ? 'উপজেলা:' : 'Upazila:',
+          placeholder: defaultPreview.upazila,
+          icon: <Navigation className="w-3.5 h-3.5" />,
+        },
+        {
+          key: 'district',
+          label: isBn ? 'জেলা:' : 'District:',
+          placeholder: defaultPreview.district,
+          icon: <Building2 className="w-3.5 h-3.5" />,
+        },
+      ];
+
+      return (
+        <div className="space-y-2.5">
+          {fields.map((f) => (
+            <div key={`${mode}-${f.key}`} className="flex items-center gap-2">
+              <span className={iconBadge} aria-hidden="true">
+                {f.icon}
+              </span>
+              <label htmlFor={`${idPrefix}-${mode}-${f.key}`} className={rowLabel}>
+                {f.label}
+                {f.required && <span className="text-rose-500 ml-0.5">*</span>}
+              </label>
+              <input
+                id={`${idPrefix}-${mode}-${f.key}`}
+                type="text"
+                required={f.required && !disabled}
+                disabled={disabled}
+                value={parts[f.key]}
+                onChange={(e) => update(f.key, e.target.value)}
+                placeholder={f.placeholder}
+                className={`${pillInput} ${disabled ? 'opacity-60 cursor-not-allowed bg-slate-100 dark:bg-slate-900' : ''}`}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    return (
+      <div className="space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          {!hideSameAddressToggle ? (
+            <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-bold text-[#155b56] dark:text-emerald-400 select-none">
+              <input
+                id={`${idPrefix}-same-address`}
+                type="checkbox"
+                checked={isSameAddress}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  emitChange(present, checked ? { ...present } : permanent, checked);
+                }}
+                className="w-4 h-4 rounded accent-[#155b56] cursor-pointer"
+              />
+              <span>
+                {isBn
+                  ? 'বর্তমান ও স্থায়ী ঠিকানা একই'
+                  : 'Permanent same as present'}
+              </span>
+            </label>
+          ) : (
+            <div />
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleApplyPreset('bn')}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 hover:bg-emerald-50 border border-[#9fd0c8] dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition cursor-pointer"
+            >
+              <RotateCcw size={10} />
+              <span>বাংলা ডিফল্ট</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleApplyPreset('en')}
+              className="px-2.5 py-1 rounded-full bg-white dark:bg-slate-800 hover:bg-emerald-50 border border-[#9fd0c8] dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 transition cursor-pointer"
+            >
+              <RotateCcw size={10} />
+              <span>English</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="space-y-2.5">
+            <h3 className="text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 pb-1 border-b border-[#c8e4df] dark:border-slate-800">
+              {isBn ? 'বর্তমান ঠিকানা (Present)' : 'Present Address'}
+            </h3>
+            {renderPillRows('present', present, requiredPresentVillage, false)}
+          </div>
+
+          <div className="space-y-2.5 md:pl-5 md:border-l md:border-[#c8e4df] dark:md:border-slate-800">
+            <h3 className="text-center text-xs font-extrabold text-slate-800 dark:text-slate-100 pb-1 border-b border-[#c8e4df] dark:border-slate-800">
+              {isBn ? 'স্থায়ী ঠিকানা (Permanent)' : 'Permanent Address'}
+            </h3>
+            {renderPillRows(
+              'permanent',
+              isSameAddress ? present : permanent,
+              requiredPermanentVillage,
+              isSameAddress
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
