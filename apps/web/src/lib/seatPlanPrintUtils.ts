@@ -74,6 +74,26 @@ export function paginateStickersByDensity<T>(items: T[], density: StickerDensity
   return pages;
 }
 
+export function paginateBenchCardsForPrint<T>(
+  benches: T[],
+  seatsPerBench: 1 | 2 | 3 = 2
+): {
+  colsPerRow: 2 | 3;
+  perPage: 8 | 12;
+  pages: T[][];
+} {
+  const colsPerRow: 2 | 3 = seatsPerBench === 3 ? 2 : 3;
+  const perPage: 8 | 12 = seatsPerBench === 3 ? 8 : 12;
+  if (benches.length === 0) {
+    return { colsPerRow, perPage, pages: [] };
+  }
+  const pages: T[][] = [];
+  for (let i = 0; i < benches.length; i += perPage) {
+    pages.push(benches.slice(i, i + perPage));
+  }
+  return { colsPerRow, perPage, pages };
+}
+
 export function formatSeatPrintDigits(val: string | number | undefined | null, lang: SeatPrintLang): string {
   if (val === undefined || val === null) return '';
   return lang === 'bn' ? toBanglaDigits(val) : toAsciiDigits(val);

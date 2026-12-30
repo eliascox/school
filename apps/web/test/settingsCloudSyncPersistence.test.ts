@@ -150,7 +150,8 @@ describe('School Settings Permanent Cloud Firestore Sync & Zero-Wipe Guarantees'
 
     // tryPullWorkspaceFromServerBootstrap (invoked by pullAllFromCloud) must guard settings pull instead of blindly overwriting local edits
     const bootIdx = syncSrc.indexOf('private async tryPullWorkspaceFromServerBootstrap(');
-    const bootSnippet = syncSrc.slice(bootIdx, bootIdx + 2400);
+    const bootEndIdx = syncSrc.indexOf('public async ensureWorkspaceHydratedFromCloud(', bootIdx);
+    const bootSnippet = syncSrc.slice(bootIdx, bootEndIdx > bootIdx ? bootEndIdx : bootIdx + 4500);
     expect(bootSnippet).toContain('shouldApplyCloudSettings(');
     expect(bootSnippet).toContain('mergeCloudSettingsPreservingLocalPad(');
     expect(syncSrc.slice(syncSrc.indexOf('public async pullAllFromCloud('), syncSrc.indexOf('public async pullAllFromCloud(') + 1200)).toContain('tryPullWorkspaceFromServerBootstrap');

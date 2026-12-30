@@ -25,7 +25,13 @@ import {
   formatSeatPrintGroup,
   getSeatPlanInstitutionHeader,
   getSeatPlanPrintLabels,
+  paginateBenchCardsForPrint,
 } from '@/lib/seatPlanPrintUtils';
+import {
+  type SeatPlanTemplateConfig,
+  formatCustomFieldDisplay,
+  getCustomFieldsForSurface,
+} from '@/lib/seatPlanTemplateUtils';
 import {
   type ExamHallRoomRollCall,
   groupStickersByRoomPages,
@@ -43,16 +49,24 @@ export function MasterDisplayBoardPrintView({
   settings,
   examTitle,
   docLang = 'bn',
+  templateConfig,
 }: {
   summaries: RoomDoorSummary[];
   duties?: InvigilatorDuty[];
   settings: SchoolSettings | null;
   examTitle: string;
   docLang?: SeatPrintLang;
+  templateConfig?: SeatPlanTemplateConfig;
 }) {
   const header = getSeatPlanInstitutionHeader(settings, docLang);
   const labels = getSeatPlanPrintLabels(docLang);
   const formattedExam = formatSeatPrintExam(examTitle, docLang);
+  const showLogo = templateConfig?.showSchoolLogo !== false;
+  const displayFields = getCustomFieldsForSurface(templateConfig, 'display_board');
+  const extraMeta = [templateConfig?.venueOrCenterLabel, templateConfig?.examShiftOrTimeText]
+    .map((s) => (s || '').trim())
+    .filter(Boolean)
+    .join(' • ');
 
   const dutyByRoom = new Map<string, string>();
   (duties || []).forEach((d) => {
@@ -70,7 +84,7 @@ export function MasterDisplayBoardPrintView({
       {/* Institutional Banner (always visible on screen & print) */}
       <div className="flex items-center justify-between gap-4 border-b-2 border-slate-900 dark:border-slate-700 pb-3 print:border-black">
         <div className="flex items-center gap-3 min-w-0">
-          {settings?.schoolLogo ? (
+          {showLogo && settings?.schoolLogo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={settings.schoolLogo}
@@ -94,8 +108,26 @@ export function MasterDisplayBoardPrintView({
           <div className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 print:text-black">
             {labels.displayBoardSubtitle}
           </div>
+          {extraMeta && (
+            <div className="text-[10.5px] font-bold text-slate-600 dark:text-slate-400 print:text-black mt-0.5">
+              {extraMeta}
+            </div>
+          )}
         </div>
       </div>
+
+      {displayFields.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 print:bg-white print:border-black print:text-black">
+          {displayFields.map((cf) => (
+            <span
+              key={cf.id}
+              className="px-2.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 print:border-black"
+            >
+              {formatCustomFieldDisplay(cf)}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Grand Summary Bar */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
@@ -208,16 +240,22 @@ export function MasterDisplayBoardPrintView({
         </table>
       </div>
 
+      {templateConfig?.specialInstructionFooter && (
+        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 print:bg-white print:border-black print:text-black">
+          {templateConfig.specialInstructionFooter}
+        </div>
+      )}
+
       {/* Signatures */}
       <div className="grid grid-cols-2 gap-8 pt-8 text-xs font-bold text-slate-800 dark:text-slate-300 print:text-black seat-avoid-break">
         <div>
           <div className="w-48 border-t border-slate-700 print:border-black pt-1">
-            {labels.controllerSign}
+            {templateConfig?.leftSignatureTitle?.trim() || labels.controllerSign}
           </div>
         </div>
         <div className="text-right">
           <div className="w-48 ml-auto border-t border-slate-700 print:border-black pt-1 text-center">
-            {header.principalTitle}
+            {templateConfig?.rightSignatureTitle?.trim() || header.principalTitle}
           </div>
         </div>
       </div>
@@ -235,16 +273,25 @@ export function DoorNoticePrintView({
   examTitle,
   cardsPerPage,
   docLang = 'bn',
+  templateConfig,
 }: {
   summaries: RoomDoorSummary[];
   settings: SchoolSettings | null;
   examTitle: string;
   cardsPerPage: 1 | 2;
   docLang?: SeatPrintLang;
+  templateConfig?: SeatPlanTemplateConfig;
 }) {
   const header = getSeatPlanInstitutionHeader(settings, docLang);
   const labels = getSeatPlanPrintLabels(docLang);
   const formattedExam = formatSeatPrintExam(examTitle, docLang);
+  const showLogo = templateConfig?.showSchoolLogo !== false;
+  const showBuilding = templateConfig?.showBuildingName !== false;
+  const doorFields = getCustomFieldsForSurface(templateConfig, 'door_notice');
+  const extraMeta = [templateConfig?.venueOrCenterLabel, templateConfig?.examShiftOrTimeText]
+    .map((s) => (s || '').trim())
+    .filter(Boolean)
+    .join(' • ');
 
   return (
     <div
@@ -268,7 +315,7 @@ export function DoorNoticePrintView({
             {/* Institutional Header (uses <div>, never <header>) */}
             <div className="flex items-center justify-between gap-3 border-b-2 border-slate-900 dark:border-slate-700 pb-3">
               <div className="flex items-center gap-3 min-w-0">
-                {settings?.schoolLogo ? (
+                {showLogo && settings?.schoolLogo ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={settings.schoolLogo}
@@ -292,8 +339,26 @@ export function DoorNoticePrintView({
                 <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                   {labels.doorSubtitle}
                 </div>
+                {extraMeta && (
+                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                    {extraMeta}
+                  </div>
+                )}
               </div>
             </div>
+
+            {doorFields.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
+                {doorFields.map((cf) => (
+                  <span
+                    key={cf.id}
+                    className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                  >
+                    {formatCustomFieldDisplay(cf)}
+                  </span>
+                ))}
+              </div>
+            )}
 
             {/* Big Room Banner */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950 rounded-xl p-4 border border-slate-200 dark:border-slate-800 print:bg-slate-50 print:border-slate-400">
@@ -306,7 +371,7 @@ export function DoorNoticePrintView({
                 </div>
                 <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
                   {rm.roomName}
-                  {rm.building ? ` • ${rm.building}` : ''}
+                  {showBuilding && rm.building ? ` • ${rm.building}` : ''}
                 </div>
               </div>
 
@@ -389,40 +454,56 @@ export function DoorNoticePrintView({
                 className="grid gap-2"
                 style={{ gridTemplateColumns: `repeat(${rm.columnSummary.length}, minmax(0, 1fr))` }}
               >
-                {rm.columnSummary.map((col) => (
-                  <div
-                    key={col.colIndex}
-                    className={`rounded-xl border px-3 py-2 text-center ${
-                      col.rule === 'male'
-                        ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
-                        : col.rule === 'female'
-                        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
-                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
-                    } print:border-slate-400`}
-                  >
-                    <div className="text-xs font-black">
-                      {labels.colWord} {formatSeatPrintDigits(col.colIndex, docLang)} —{' '}
-                      {formatSeatPrintGender(col.rule, docLang)}
+                {rm.columnSummary.map((col) => {
+                  const effectiveRule =
+                    col.total > 0
+                      ? col.boys > 0 && col.girls === 0
+                        ? 'male'
+                        : col.girls > 0 && col.boys === 0
+                          ? 'female'
+                          : 'any'
+                      : col.rule;
+                  return (
+                    <div
+                      key={col.colIndex}
+                      className={`rounded-xl border px-3 py-2 text-center ${
+                        effectiveRule === 'male'
+                          ? 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-900 dark:text-sky-200'
+                          : effectiveRule === 'female'
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200'
+                            : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+                      } print:border-slate-400`}
+                    >
+                      <div className="text-xs font-black">
+                        {labels.colWord} {formatSeatPrintDigits(col.colIndex, docLang)} —{' '}
+                        {formatSeatPrintGender(effectiveRule, docLang)}
+                      </div>
+                      <div className="text-[11px] font-bold opacity-80">
+                        {formatSeatPrintDigits(col.benches, docLang)} {labels.benchWord} •{' '}
+                        {formatSeatPrintDigits(col.total, docLang)}
+                      </div>
                     </div>
-                    <div className="text-[11px] font-bold opacity-80">
-                      {formatSeatPrintDigits(col.benches, docLang)} {labels.benchWord} •{' '}
-                      {formatSeatPrintDigits(col.total, docLang)}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
+
+            {templateConfig?.specialInstructionFooter && (
+              <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
+                {templateConfig.specialInstructionFooter}
+              </div>
+            )}
 
             {/* Signature Line */}
             <div className="grid grid-cols-2 gap-6 pt-5 text-xs font-bold text-slate-700 dark:text-slate-300">
               <div>
                 <div className="w-40 border-t border-slate-400 dark:border-slate-600 pt-1">
-                  {labels.controllerSign}
+                  {templateConfig?.leftSignatureTitle?.trim() || labels.controllerSign}
                 </div>
               </div>
               <div className="text-right">
                 <div className="w-44 ml-auto border-t border-slate-400 dark:border-slate-600 pt-1 text-center">
-                  {header.principalTitle}
+                  {templateConfig?.rightSignatureTitle?.trim() || header.principalTitle}
                 </div>
               </div>
             </div>
@@ -450,6 +531,7 @@ export function BenchStickersPrintView({
   separateRoomPages = true,
   highContrastPrint = true,
   docLang = 'bn',
+  templateConfig,
 }: {
   summaries: RoomDoorSummary[];
   entriesByRoom: Map<string, SeatPlanEntry[]>;
@@ -463,6 +545,7 @@ export function BenchStickersPrintView({
   separateRoomPages?: boolean;
   highContrastPrint?: boolean;
   docLang?: SeatPrintLang;
+  templateConfig?: SeatPlanTemplateConfig;
 }) {
   const header = getSeatPlanInstitutionHeader(settings, docLang);
   const labels = getSeatPlanPrintLabels(docLang);
@@ -471,6 +554,14 @@ export function BenchStickersPrintView({
   const isCompactSmall = stickerDensity === 'small_21';
   const isLarge = stickerDensity === 'large_12';
   const monoClass = highContrastPrint ? 'print:text-black print:border-black' : '';
+  const stickerFields = getCustomFieldsForSurface(templateConfig, 'sticker');
+  const showName = templateConfig?.showStudentName !== false;
+  const showUid = templateConfig?.showStudentUid !== false;
+  const showGroup = templateConfig?.showGroupOrSection !== false;
+  const showGender = templateConfig?.showGenderBadge !== false;
+  const showPosLabel = templateConfig?.showBenchPositionLabel !== false;
+  const posWord = (p: 'L' | 'M' | 'R') =>
+    p === 'L' ? labels.posL : p === 'M' ? labels.posM : labels.posR;
 
   const gridColsClass =
     columnsPerRow === 2
@@ -503,6 +594,7 @@ export function BenchStickersPrintView({
                 docSubtitle={`${labels.seatStickerSubtitle}${roomLabel} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
                 compact
                 docLang={docLang}
+                templateConfig={templateConfig}
               />
               <div className={`grid ${gridColsClass} gap-2.5 print:gap-2`}>
                 {page.items.map((s) => {
@@ -510,7 +602,7 @@ export function BenchStickersPrintView({
                   const gradeKey = normalizeSeatGradeKey(s.grade);
                   const uid = studentUidById?.get(s.studentId);
                   const grpText =
-                    gradeKey === '9th' || gradeKey === '10th'
+                    showGroup && (gradeKey === '9th' || gradeKey === '10th')
                       ? formatSeatPrintGroup(s.group, docLang)
                       : '';
                   return (
@@ -538,7 +630,8 @@ export function BenchStickersPrintView({
                       <div className="flex items-center justify-between gap-2 my-1">
                         <div>
                           <div className="text-[9px] font-bold text-slate-500 print:text-black">
-                            {labels.colWord} {formatSeatPrintDigits(s.colIndex, docLang)} • {labels.benchWord} #{formatSeatPrintDigits(s.benchNo, docLang)} ({s.seatPosition})
+                            {labels.colWord} {formatSeatPrintDigits(s.colIndex, docLang)} • {labels.benchWord} #{formatSeatPrintDigits(s.benchNo, docLang)}
+                            {showPosLabel ? ` (${posWord(s.seatPosition)})` : ''}
                           </div>
                           <div
                             className={`${
@@ -553,16 +646,31 @@ export function BenchStickersPrintView({
                             {formatSeatPrintGrade(s.grade, true, docLang)}
                             {grpText ? ` (${grpText})` : ''}
                           </span>
-                          <div className="text-[9px] font-bold text-slate-500 print:text-black mt-0.5">
-                            {formatSeatPrintGender(g, docLang)}
-                            {uid ? ` • ${labels.uidPrefix}: ${formatSeatPrintDigits(uid, docLang)}` : ''}
-                          </div>
+                          {(showGender || (showUid && uid)) && (
+                            <div className="text-[9px] font-bold text-slate-500 print:text-black mt-0.5">
+                              {[
+                                showGender ? formatSeatPrintGender(g, docLang) : '',
+                                showUid && uid
+                                  ? `${labels.uidPrefix}: ${formatSeatPrintDigits(uid, docLang)}`
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <div>
-                        <div className={`${isCompactSmall ? 'text-[10.5px]' : 'text-xs'} font-black text-slate-900 dark:text-slate-100 print:text-black truncate`}>
-                          {s.studentName}
-                        </div>
+                      <div className="space-y-0.5">
+                        {showName && (
+                          <div className={`${isCompactSmall ? 'text-[10.5px]' : 'text-xs'} font-black text-slate-900 dark:text-slate-100 print:text-black truncate`}>
+                            {s.studentName}
+                          </div>
+                        )}
+                        {stickerFields.length > 0 && (
+                          <div className="text-[8.5px] font-bold text-slate-600 dark:text-slate-300 print:text-black truncate">
+                            {stickerFields.map((cf) => formatCustomFieldDisplay(cf, '______')).join(' • ')}
+                          </div>
+                        )}
                         {!isCompactSmall && (
                           <div className="text-[8.5px] font-semibold text-slate-500 print:text-black truncate">
                             {formattedExam}
@@ -580,34 +688,76 @@ export function BenchStickersPrintView({
     );
   }
 
-  // Per-Bench Stickers (L + R combined on one cut-out card, paginated per-room or combined)
-  const benchCardsByRoom = new Map<
-    string,
-    Array<{ key: string; benchNo: number; seats: SeatPlanEntry[] }>
-  >();
-  summaries.forEach((rm) => {
-    const roomEntries = entriesByRoom.get(rm.roomId) || [];
-    const benchesMap = new Map<number, SeatPlanEntry[]>();
-    roomEntries.forEach((e) => {
-      if (!benchesMap.has(e.benchNo)) benchesMap.set(e.benchNo, []);
-      benchesMap.get(e.benchNo)!.push(e);
-    });
-    benchCardsByRoom.set(
-      rm.roomId,
-      Array.from(benchesMap.entries()).map(([benchNo, seats]) => ({
+  // Per-Bench Stickers (L + M + R or L + R combined on one cut-out card)
+  const hasThreeSeatBenches = summaries.some((rm) => rm.seatsPerBench === 3);
+  const benchGridColsClass =
+    hasThreeSeatBenches || columnsPerRow === 2
+      ? 'grid-cols-1 sm:grid-cols-2 print:grid-cols-2'
+      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3';
+
+  const benchPages: Array<{
+    pageKey: string;
+    roomNo?: string;
+    items: Array<{ key: string; benchNo: number; seatsPerBench: 1 | 2 | 3; seats: SeatPlanEntry[] }>;
+  }> = [];
+
+  if (separateRoomPages) {
+    summaries.forEach((rm) => {
+      const roomEntries = entriesByRoom.get(rm.roomId) || [];
+      const benchesMap = new Map<number, SeatPlanEntry[]>();
+      roomEntries.forEach((e) => {
+        if (!benchesMap.has(e.benchNo)) benchesMap.set(e.benchNo, []);
+        benchesMap.get(e.benchNo)!.push(e);
+      });
+      const cards = Array.from(benchesMap.entries()).map(([benchNo, seats]) => ({
         key: `${rm.roomId}-${benchNo}`,
         benchNo,
+        seatsPerBench: rm.seatsPerBench,
         seats,
-      }))
-    );
-  });
-
-  const benchPages = groupStickersByRoomPages(
-    summaries,
-    benchCardsByRoom,
-    stickerDensity,
-    separateRoomPages
-  );
+      }));
+      const paginated = paginateBenchCardsForPrint(
+        cards,
+        hasThreeSeatBenches ? 3 : rm.seatsPerBench
+      );
+      paginated.pages.forEach((chunk, idx) => {
+        benchPages.push({
+          pageKey: `${rm.roomId}-p${idx + 1}`,
+          roomNo: rm.roomNo,
+          items: chunk,
+        });
+      });
+    });
+  } else {
+    const allCards: Array<{
+      key: string;
+      benchNo: number;
+      seatsPerBench: 1 | 2 | 3;
+      seats: SeatPlanEntry[];
+    }> = [];
+    summaries.forEach((rm) => {
+      const roomEntries = entriesByRoom.get(rm.roomId) || [];
+      const benchesMap = new Map<number, SeatPlanEntry[]>();
+      roomEntries.forEach((e) => {
+        if (!benchesMap.has(e.benchNo)) benchesMap.set(e.benchNo, []);
+        benchesMap.get(e.benchNo)!.push(e);
+      });
+      benchesMap.forEach((seats, benchNo) => {
+        allCards.push({
+          key: `${rm.roomId}-${benchNo}`,
+          benchNo,
+          seatsPerBench: rm.seatsPerBench,
+          seats,
+        });
+      });
+    });
+    const paginated = paginateBenchCardsForPrint(allCards, hasThreeSeatBenches ? 3 : 2);
+    paginated.pages.forEach((chunk, idx) => {
+      benchPages.push({
+        pageKey: `combined-bench-p${idx + 1}`,
+        items: chunk,
+      });
+    });
+  }
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -624,13 +774,16 @@ export function BenchStickersPrintView({
             <InstitutionalPrintBanner
               settings={settings}
               examTitle={examTitle}
-              docSubtitle={`${labels.benchStickerSubtitle}${roomLabel} (${docLang === 'en' ? densitySpec.labelEn : densitySpec.labelBn})`}
+              docSubtitle={`${labels.benchStickerSubtitle}${roomLabel}`}
               compact
               docLang={docLang}
+              templateConfig={templateConfig}
             />
-            <div className={`grid ${gridColsClass} gap-2.5 print:gap-2`}>
-              {page.items.map(({ key, benchNo, seats }) => {
+            <div className={`grid ${benchGridColsClass} gap-2.5 print:gap-2`}>
+              {page.items.map(({ key, benchNo, seatsPerBench, seats }) => {
                 const first = seats[0];
+                const isThreeColStrip = seatsPerBench === 3 || seats.length === 3;
+                const seatByPos = new Map(seats.map((s) => [s.seatPosition, s]));
                 return (
                   <div
                     key={key}
@@ -651,36 +804,93 @@ export function BenchStickersPrintView({
                         {labels.colWord} {formatSeatPrintDigits(first?.colIndex, docLang)} •{' '}
                         {labels.benchWord} #{formatSeatPrintDigits(benchNo, docLang)}
                       </span>
-                      <span className="text-[9px] font-bold text-slate-500 print:text-black truncate max-w-[95px]">
+                      <span className="text-[9px] font-bold text-slate-500 print:text-black truncate max-w-[120px]">
                         {formattedExam}
                       </span>
                     </div>
 
-                    <div className="space-y-1 flex-1 flex flex-col justify-center">
-                      {seats.map((s) => {
-                        const g = s.gender || studentGenderById.get(s.studentId) || 'other';
-                        return (
-                          <div
-                            key={s.id}
-                            className={`flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200/80 dark:border-slate-800 print:bg-white print:border-black ${
-                              isCompactSmall ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-xs'
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <span className="font-black text-slate-900 dark:text-white print:text-black">
-                                [{s.seatPosition}] {labels.rollLabel} {formatSeatPrintDigits(s.roll, docLang)}
-                              </span>
-                              <span className="ml-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300 print:text-black">
-                                ({formatSeatPrintGrade(s.grade, true, docLang)} · {formatSeatPrintGender(g, docLang)})
-                              </span>
+                    {isThreeColStrip ? (
+                      <div className="grid grid-cols-3 gap-1.5 flex-1 items-stretch">
+                        {(['L', 'M', 'R'] as const).map((pos) => {
+                          const s = seatByPos.get(pos);
+                          if (!s) {
+                            return (
+                              <div
+                                key={pos}
+                                className="rounded-lg border border-dashed border-slate-200 dark:border-slate-800 p-1.5 text-center flex flex-col justify-center text-[9.5px] font-bold text-slate-400 print:border-black print:text-black"
+                              >
+                                {posWord(pos)} • {labels.emptySeatWord}
+                              </div>
+                            );
+                          }
+                          const g = s.gender || studentGenderById.get(s.studentId) || 'other';
+                          return (
+                            <div
+                              key={s.id}
+                              className={`rounded-lg border p-1.5 text-center flex flex-col justify-between ${
+                                pos === 'M'
+                                  ? 'bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200/80 dark:border-slate-800'
+                              } print:bg-white print:border-black`}
+                            >
+                              {showPosLabel && (
+                                <div className="text-[8.5px] font-black uppercase text-slate-500 print:text-black">
+                                  {posWord(pos)}
+                                </div>
+                              )}
+                              <div className="text-xs font-black text-slate-900 dark:text-white print:text-black">
+                                {labels.rollLabel} {formatSeatPrintDigits(s.roll, docLang)}
+                              </div>
+                              <div className="text-[9.5px] font-extrabold text-[#0B5D3B] dark:text-emerald-300 print:text-black">
+                                {formatSeatPrintGrade(s.grade, true, docLang)}
+                                {showGender ? ` · ${formatSeatPrintGender(g, docLang)}` : ''}
+                              </div>
+                              {showName && (
+                                <div className="text-[9.5px] font-bold text-slate-700 dark:text-slate-200 print:text-black truncate">
+                                  {s.studentName}
+                                </div>
+                              )}
                             </div>
-                            <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 print:text-black truncate max-w-[110px]">
-                              {s.studentName}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="space-y-1 flex-1 flex flex-col justify-center">
+                        {seats.map((s) => {
+                          const g = s.gender || studentGenderById.get(s.studentId) || 'other';
+                          return (
+                            <div
+                              key={s.id}
+                              className={`flex items-center justify-between gap-1.5 bg-slate-50 dark:bg-slate-950 rounded-lg border border-slate-200/80 dark:border-slate-800 print:bg-white print:border-black ${
+                                isCompactSmall ? 'px-2 py-1 text-[10px]' : 'px-2.5 py-1.5 text-xs'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span className="font-black text-slate-900 dark:text-white print:text-black">
+                                  {showPosLabel ? `[${posWord(s.seatPosition)}] ` : ''}
+                                  {labels.rollLabel} {formatSeatPrintDigits(s.roll, docLang)}
+                                </span>
+                                <span className="ml-1 text-[9.5px] font-bold text-slate-600 dark:text-slate-300 print:text-black">
+                                  ({formatSeatPrintGrade(s.grade, true, docLang)}
+                                  {showGender ? ` · ${formatSeatPrintGender(g, docLang)}` : ''})
+                                </span>
+                              </div>
+                              {showName && (
+                                <span className="text-[10px] font-bold text-slate-700 dark:text-slate-200 print:text-black truncate max-w-[110px]">
+                                  {s.studentName}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {stickerFields.length > 0 && (
+                      <div className="pt-1 border-t border-dashed border-slate-200 dark:border-slate-800 print:border-black text-[8.5px] font-bold text-slate-600 dark:text-slate-300 print:text-black truncate">
+                        {stickerFields.map((cf) => formatCustomFieldDisplay(cf, '______')).join(' • ')}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -707,6 +917,7 @@ export function AttendanceTopSheetPrintView({
   settings,
   examTitle,
   docLang = 'bn',
+  templateConfig,
 }: {
   summaries: RoomDoorSummary[];
   entriesByRoom: Map<string, SeatPlanEntry[]>;
@@ -718,9 +929,11 @@ export function AttendanceTopSheetPrintView({
   settings: SchoolSettings | null;
   examTitle: string;
   docLang?: SeatPrintLang;
+  templateConfig?: SeatPlanTemplateConfig;
 }) {
   const labels = getSeatPlanPrintLabels(docLang);
   const isFilled = printMode === 'filled';
+  const topSheetFields = getCustomFieldsForSurface(templateConfig, 'top_sheet');
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -747,7 +960,18 @@ export function AttendanceTopSheetPrintView({
               docSubtitle={`${labels.topSheetSubtitlePrefix} ${formatSeatPrintDigits(rm.roomNo, docLang)}`}
               compact
               docLang={docLang}
+              templateConfig={templateConfig}
             />
+
+            {topSheetFields.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200 print:bg-white print:border-black print:text-black">
+                {topSheetFields.map((cf) => (
+                  <span key={cf.id} className="mr-3">
+                    {formatCustomFieldDisplay(cf)}
+                  </span>
+                ))}
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800 print:border-black">
               <div>
@@ -864,6 +1088,12 @@ export function AttendanceTopSheetPrintView({
                 <span className="font-mono font-black">
                   {rollStats.absentRolls.map((r) => formatSeatPrintDigits(r, docLang)).join(', ')}
                 </span>
+              </div>
+            )}
+
+            {templateConfig?.specialInstructionFooter && (
+              <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 print:text-black seat-avoid-break">
+                {templateConfig.specialInstructionFooter}
               </div>
             )}
 

@@ -13,7 +13,38 @@ export type ClassDistributionMode =
   | 'anti_cheat_bench'
   | 'sequential'
   | 'anti_cheat_alternate';
+export type BenchSeatingPattern =
+  | 'sandwich_aba'
+  | 'distinct_abc'
+  | 'custom_slots'
+  | 'alternate_ab'
+  | 'single_a'
+  | 'sequential';
+export type GenderOverflowPolicy =
+  | 'smart_separate_benches'
+  | 'any_empty_seat'
+  | 'strict';
+export interface CustomBenchSlotMap {
+  L?: string;
+  M?: string;
+  R?: string;
+}
 export type SeatFillOrder = 'column_first' | 'row_first';
+
+export function resolveGenderOverflowPolicy(
+  policy?: GenderOverflowPolicy,
+  strictGenderOverflow?: boolean
+): GenderOverflowPolicy {
+  if (
+    policy === 'smart_separate_benches' ||
+    policy === 'any_empty_seat' ||
+    policy === 'strict'
+  ) {
+    return policy;
+  }
+  if (strictGenderOverflow === false) return 'any_empty_seat';
+  return 'strict';
+}
 
 export interface LiveClassGroupBucket {
   key: string;
@@ -497,6 +528,8 @@ export function calculateCapacityForecast(params: {
   genderMode: SeatGenderMode;
   globalColumnGenders?: ColumnGenderRule[];
   strictGenderOverflow?: boolean;
+  genderOverflowPolicy?: GenderOverflowPolicy;
+  overrideSeatsPerBench?: 1 | 2 | 3;
   templateRoom?: {
     cols: number;
     rows: number;
@@ -504,7 +537,10 @@ export function calculateCapacityForecast(params: {
     columnGenders?: ColumnGenderRule[];
   };
 }): CapacityForecast {
-  const strict = params.strictGenderOverflow !== false;
+  const overflowPolicy = resolveGenderOverflowPolicy(
+    params.genderOverflowPolicy,
+    params.strictGenderOverflow
+  );
   let boysNeeded = 0;
   let girlsNeeded = 0;
   let otherNeeded = 0;
@@ -529,18 +565,21 @@ export function calculateCapacityForecast(params: {
   let maleSeats = 0;
   let femaleSeats = 0;
   let anySeats = 0;
+  let spareWholeBenchOverflowSeats = 0;
+
+  const getEffectiveRoomCap = (r: ExamHallRoom) =>
+    getRoomBenchCount(r) * (params.overrideSeatsPerBench || r.seatsPerBench || 2);
 
   if (params.genderMode === 'separate_rooms') {
-    // Explicit roomGender rooms first; unassigned 'any' rooms split to cover boys then girls
     const explicitMale = params.rooms.filter((r) => r.roomGender === 'male');
     const explicitFemale = params.rooms.filter((r) => r.roomGender === 'female');
     const flexRooms = params.rooms.filter((r) => !r.roomGender || r.roomGender === 'any');
 
-    maleSeats = explicitMale.reduce((acc, r) => acc + getRoomCapacity(r), 0);
-    femaleSeats = explicitFemale.reduce((acc, r) => acc + getRoomCapacity(r), 0);
+    maleSeats = explicitMale.reduce((acc, r) => acc + getEffectiveRoomCap(r), 0);
+    femaleSeats = explicitFemale.reduce((acc, r) => acc + getEffectiveRoomCap(r), 0);
 
     for (const r of flexRooms) {
-      const cap = getRoomCapacity(r);
+      const cap = getEffectiveRoomCap(r);
       const remBoys = Math.max(0, boysNeeded - maleSeats);
       const remGirls = Math.max(0, girlsNeeded - femaleSeats);
       if (remBoys > 0 && (remBoys >= remGirls || remGirls === 0)) {
@@ -551,12 +590,26 @@ export function calculateCapacityForecast(params: {
         anySeats += cap;
       }
     }
+
+    if (overflowPolicy === 'smart_separate_benches') {
+      const sampleSeats =
+        params.overrideSeatsPerBench ||
+        params.templateRoom?.seatsPerBench ||
+        params.rooms[0]?.seatsPerBench ||
+        2;
+      const spareMale = Math.max(0, maleSeats - boysNeeded);
+      const spareFemale = Math.max(0, femaleSeats - girlsNeeded);
+      spareWholeBenchOverflowSeats =
+        Math.floor(spareMale / sampleSeats) * sampleSeats +
+        Math.floor(spareFemale / sampleSeats) * sampleSeats;
+    }
   } else {
     for (const room of params.rooms) {
       const cols = Math.max(1, room.cols || 1);
+      const seatsPerBench = params.overrideSeatsPerBench || room.seatsPerBench || 2;
       const colRules = getRoomColumnGenders(room, params.globalColumnGenders);
       for (let c = 0; c < cols; c++) {
-        const cap = getBenchesForColumn(room, c) * (room.seatsPerBench || 2);
+        const cap = getBenchesForColumn(room, c) * seatsPerBench;
         if (params.genderMode === 'boys_only') {
           maleSeats += cap;
         } else if (params.genderMode === 'girls_only') {
@@ -564,13 +617,25 @@ export function calculateCapacityForecast(params: {
         } else if (params.genderMode === 'combined') {
           anySeats += cap;
         } else {
-          // column_split
           const rule = colRules[c] || 'any';
           if (rule === 'male') maleSeats += cap;
           else if (rule === 'female') femaleSeats += cap;
           else anySeats += cap;
         }
       }
+    }
+
+    if (overflowPolicy === 'smart_separate_benches') {
+      const sampleSeats =
+        params.overrideSeatsPerBench ||
+        params.templateRoom?.seatsPerBench ||
+        params.rooms[0]?.seatsPerBench ||
+        2;
+      const spareMale = Math.max(0, maleSeats - boysNeeded);
+      const spareFemale = Math.max(0, femaleSeats - girlsNeeded);
+      spareWholeBenchOverflowSeats =
+        Math.floor(spareMale / sampleSeats) * sampleSeats +
+        Math.floor(spareFemale / sampleSeats) * sampleSeats;
     }
   }
 
@@ -581,9 +646,10 @@ export function calculateCapacityForecast(params: {
   let shortfallOther = otherNeeded;
 
   let freeAny = anySeats;
-  if (!strict) {
-    // Allow spare opposite-gender seats to act as overflow
+  if (overflowPolicy === 'any_empty_seat') {
     freeAny += Math.max(0, maleSeats - boysNeeded) + Math.max(0, femaleSeats - girlsNeeded);
+  } else if (overflowPolicy === 'smart_separate_benches') {
+    freeAny += spareWholeBenchOverflowSeats;
   }
 
   const coverBoys = Math.min(shortfallBoys, freeAny);
@@ -603,13 +669,29 @@ export function calculateCapacityForecast(params: {
   // Recommended room count based on templateRoom or first selected room
   const refCols = Math.max(1, params.templateRoom?.cols || params.rooms[0]?.cols || 3);
   const refRows = Math.max(1, params.templateRoom?.rows || params.rooms[0]?.rows || 7);
-  const refSeats = params.templateRoom?.seatsPerBench || params.rooms[0]?.seatsPerBench || 2;
+  const refSeats =
+    params.overrideSeatsPerBench ||
+    params.templateRoom?.seatsPerBench ||
+    params.rooms[0]?.seatsPerBench ||
+    2;
   const perColCap = refRows * refSeats;
   const perRoomCap = refCols * perColCap;
+  const benchesPerRoom = refCols * refRows;
 
   let recommendedRoomCount = 1;
   if (totalStudents === 0) {
     recommendedRoomCount = Math.max(1, params.rooms.length || 1);
+  } else if (overflowPolicy === 'any_empty_seat') {
+    recommendedRoomCount = Math.max(1, Math.ceil(totalStudents / perRoomCap));
+  } else if (
+    overflowPolicy === 'smart_separate_benches' &&
+    (params.genderMode === 'column_split' || params.genderMode === 'separate_rooms')
+  ) {
+    const totalBenchesNeeded =
+      Math.ceil(boysNeeded / refSeats) +
+      Math.ceil(girlsNeeded / refSeats) +
+      Math.ceil(otherNeeded / refSeats);
+    recommendedRoomCount = Math.max(1, Math.ceil(totalBenchesNeeded / benchesPerRoom));
   } else if (params.genderMode === 'separate_rooms') {
     const boyRooms = boysNeeded > 0 ? Math.ceil(boysNeeded / perRoomCap) : 0;
     const girlRooms = girlsNeeded > 0 ? Math.ceil(girlsNeeded / perRoomCap) : 0;

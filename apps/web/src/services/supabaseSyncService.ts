@@ -1236,8 +1236,16 @@ class SupabaseSyncService {
       setIfDefined('sms_routine_periods_config', docData.periods);
       setIfDefined('sms_routine_days_config', docData.days);
     } else if (docId === 'exam_logistics') {
-      setIfDefined('sms_exam_rooms', docData.rooms);
-      setIfDefined('sms_invigilator_duties', docData.invigilatorDuties);
+      if (Array.isArray(docData.rooms) && docData.rooms.length > 0) {
+        setIfDefined('sms_exam_hall_rooms', docData.rooms);
+        setIfDefined('sms_exam_rooms', docData.rooms);
+      }
+      if (Array.isArray(docData.invigilatorDuties) && docData.invigilatorDuties.length > 0) {
+        setIfDefined('sms_exam_invigilator_duties', docData.invigilatorDuties);
+        setIfDefined('sms_invigilator_duties', docData.invigilatorDuties);
+      }
+      setIfDefined('sms_seat_plan_active_template_v1', docData.activeTemplate);
+      setIfDefined('sms_seat_plan_saved_presets_v1', docData.savedTemplates);
     }
   }
 
@@ -3058,9 +3066,15 @@ class SupabaseSyncService {
     try {
       const { examSeatPlans } = this.buildExtendedModuleEntries();
       if (examSeatPlans.length > 0) await this.uploadCollectionDocs('exam_seat_plans', examSeatPlans);
+      const hallRooms = this.readLocalJson<any[]>('sms_exam_hall_rooms', []);
+      const legacyRooms = this.readLocalJson<any[]>('sms_exam_rooms', []);
+      const duties = this.readLocalJson<any[]>('sms_exam_invigilator_duties', []);
+      const legacyDuties = this.readLocalJson<any[]>('sms_invigilator_duties', []);
       await this.syncWorkspaceConfigDoc('exam_logistics', {
-        rooms: this.readLocalJson('sms_exam_rooms', []),
-        invigilatorDuties: this.readLocalJson('sms_invigilator_duties', []),
+        rooms: hallRooms.length > 0 ? hallRooms : legacyRooms,
+        invigilatorDuties: duties.length > 0 ? duties : legacyDuties,
+        activeTemplate: this.readLocalJson<any>('sms_seat_plan_active_template_v1', null),
+        savedTemplates: this.readLocalJson<any[]>('sms_seat_plan_saved_presets_v1', []),
       });
     } catch {
       enqueuePendingCloudDomain('seat_plans');

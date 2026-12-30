@@ -18,13 +18,15 @@ import {
   FileText,
   DoorOpen,
   RefreshCw,
-  Search,
   ArrowLeftRight,
   SlidersHorizontal,
   CheckCircle2,
   Sparkles,
   Pencil,
   ListChecks,
+  Sliders,
+  Eye,
+  ChevronDown,
 } from 'lucide-react';
 import { examService, ExamItem } from '@/services/examService';
 import { studentService, Student } from '@/services/studentService';
@@ -42,7 +44,9 @@ import {
   AdvancedSeatPlanResult,
 } from '@/services/examSeatPlanService';
 import {
+  type BenchSeatingPattern,
   type ColumnGenderRule,
+  type GenderOverflowPolicy,
   type SeatGenderMode,
   type ClassDistributionMode,
   type SeatFillOrder,
@@ -59,9 +63,15 @@ import {
   getRoomCapacity,
   getRoomColumnGenders,
   normalizeSeatGender,
-  toAsciiDigits,
   toBanglaDigits,
 } from '@/lib/seatPlanUtils';
+import {
+  type SeatPlanTemplateConfig,
+  buildSamplePreviewBenchEntries,
+  getActiveSeatPlanTemplate,
+  saveActiveSeatPlanTemplate,
+} from '@/lib/seatPlanTemplateUtils';
+import { SeatPlanSampleTemplateStudio } from '@/components/exam/SeatPlanSampleTemplateStudio';
 import { SeatPlanRoomMap } from '@/components/exam/SeatPlanRoomMap';
 import { SeatPlanFinderBar } from '@/components/exam/SeatPlanFinderBar';
 import { ExamHallRollCallPanel } from '@/components/exam/ExamHallRollCallPanel';
@@ -119,15 +129,28 @@ export default function ExamSeatPlanPage() {
   // Step 1: Class/Group multi-selection & roll filter
   const [selectedClassKeys, setSelectedClassKeys] = useState<string[]>([]);
   const [hasInitializedClasses, setHasInitializedClasses] = useState(false);
+  const [showRollRangeFilter, setShowRollRangeFilter] = useState<boolean>(false);
   const [rollFrom, setRollFrom] = useState<string>('');
   const [rollTo, setRollTo] = useState<string>('');
+
+  // Custom Template, Sample Preview & 3-Seat Sandwich Pattern State
+  const [templateConfig, setTemplateConfig] = useState<SeatPlanTemplateConfig>(() =>
+    getActiveSeatPlanTemplate()
+  );
+  const [showTemplateStudio, setShowTemplateStudio] = useState<boolean>(false);
+  const [sampleDemoEntries, setSampleDemoEntries] = useState<SeatPlanEntry[] | null>(null);
 
   // Step 2: Quick Room Count & Bench Builder
   const [builderRoomCount, setBuilderRoomCount] = useState<number>(3);
   const [builderStartNo, setBuilderStartNo] = useState<number>(101);
   const [builderCols, setBuilderCols] = useState<number>(3);
   const [builderRows, setBuilderRows] = useState<number>(7);
-  const [builderSeatsPerBench, setBuilderSeatsPerBench] = useState<1 | 2 | 3>(2);
+  const [builderSeatsPerBench, setBuilderSeatsPerBench] = useState<1 | 2 | 3>(() =>
+    getActiveSeatPlanTemplate().seatsPerBench
+  );
+  const [benchPattern, setBenchPattern] = useState<BenchSeatingPattern>(() =>
+    getActiveSeatPlanTemplate().benchPattern
+  );
   const [selectedRoomIds, setSelectedRoomIds] = useState<string[]>([]);
 
   // Step 3: Gender, Column & Anti-Cheat Config
@@ -140,7 +163,9 @@ export default function ExamSeatPlanPage() {
   const [classDistribution, setClassDistribution] =
     useState<ClassDistributionMode>('anti_cheat_bench');
   const [fillOrder, setFillOrder] = useState<SeatFillOrder>('column_first');
-  const [strictGenderOverflow, setStrictGenderOverflow] = useState<boolean>(true);
+  const [genderOverflowPolicy, setGenderOverflowPolicy] = useState<GenderOverflowPolicy>(() =>
+    getActiveSeatPlanTemplate().genderOverflowPolicy || 'smart_separate_benches'
+  );
   const [strictAntiCheatSinglePerBench, setStrictAntiCheatSinglePerBench] =
     useState<boolean>(false);
 
@@ -215,6 +240,7 @@ export default function ExamSeatPlanPage() {
     setSeatPlans(examSeatPlanService.getSeatPlans());
     setDuties(examSeatPlanService.getInvigilatorDuties());
     setSettings(settingsService.getSettings());
+    setTemplateConfig(getActiveSeatPlanTemplate());
   }, []);
 
   useEffect(() => {
@@ -266,10 +292,32 @@ export default function ExamSeatPlanPage() {
     [exams, selectedExamId]
   );
 
-  const examSeats = useMemo(
+  const realExamSeats = useMemo(
     () => (activeExam ? seatPlans.filter((s) => s.examId === activeExam.id) : []),
     [seatPlans, activeExam]
   );
+
+  const examSeats = useMemo(
+    () => (sampleDemoEntries && sampleDemoEntries.length > 0 ? sampleDemoEntries : realExamSeats),
+    [sampleDemoEntries, realExamSeats]
+  );
+
+  const effectiveRooms = useMemo(() => {
+    if (sampleDemoEntries && sampleDemoEntries.length > 0) {
+      const sampleRoom: ExamHallRoom = {
+        id: 'sample-room-101',
+        roomNo: '১০১',
+        roomName: 'কক্ষ নং ১০১ (নমুনা প্রিভিউ)',
+        building: 'মূল ভবন',
+        cols: 3,
+        rows: 2,
+        seatsPerBench: templateConfig.seatsPerBench,
+        columnGenders: ['male', 'female', 'female'],
+      };
+      return [sampleRoom, ...rooms];
+    }
+    return rooms;
+  }, [sampleDemoEntries, rooms, templateConfig.seatsPerBench]);
 
   const examDuties = useMemo(
     () => (activeExam ? duties.filter((d) => d.examId === activeExam.id) : []),
@@ -292,9 +340,9 @@ export default function ExamSeatPlanPage() {
 
   const roomsById = useMemo(() => {
     const map = new Map<string, ExamHallRoom>();
-    rooms.forEach((r) => map.set(r.id, r));
+    effectiveRooms.forEach((r) => map.set(r.id, r));
     return map;
-  }, [rooms]);
+  }, [effectiveRooms]);
 
   const selectedRooms = useMemo(
     () => rooms.filter((r) => selectedRoomIds.includes(r.id)),
@@ -318,7 +366,8 @@ export default function ExamSeatPlanPage() {
         rooms: selectedRooms,
         genderMode,
         globalColumnGenders,
-        strictGenderOverflow,
+        genderOverflowPolicy,
+        overrideSeatsPerBench: builderSeatsPerBench,
         templateRoom: {
           cols: builderCols,
           rows: builderRows,
@@ -331,7 +380,7 @@ export default function ExamSeatPlanPage() {
       selectedRooms,
       genderMode,
       globalColumnGenders,
-      strictGenderOverflow,
+      genderOverflowPolicy,
       builderCols,
       builderRows,
       builderSeatsPerBench,
@@ -343,11 +392,11 @@ export default function ExamSeatPlanPage() {
     () =>
       buildRoomDoorSummaries(
         examSeats,
-        rooms,
+        effectiveRooms,
         studentGenderById,
         globalColumnGenders
       ),
-    [examSeats, rooms, studentGenderById, globalColumnGenders]
+    [examSeats, effectiveRooms, studentGenderById, globalColumnGenders]
   );
 
   const visibleRoomSummaries = useMemo(() => {
@@ -394,21 +443,58 @@ export default function ExamSeatPlanPage() {
     return { total: examSeats.length, boys, girls, other };
   }, [examSeats, studentGenderById]);
 
-  // Quick Roll / Name Search matches
-  const searchMatches = useMemo(() => {
-    const q = toAsciiDigits(searchQuery).toLowerCase().trim();
-    if (!q) return [];
-    return examSeats.filter((s) => {
-      const rollA = toAsciiDigits(s.roll).toLowerCase();
-      return (
-        rollA === q ||
-        rollA.includes(q) ||
-        (s.studentName || '').toLowerCase().includes(q)
-      );
-    });
-  }, [examSeats, searchQuery]);
-
   // ─── Actions ──────────────────────────────────────────────────────────────
+
+  const applyQuickBenchPreset = (seats: 1 | 2 | 3, pattern: BenchSeatingPattern) => {
+    setBuilderSeatsPerBench(seats);
+    setBenchPattern(pattern);
+    if (pattern === 'sequential') {
+      setClassDistribution('sequential');
+    } else {
+      setClassDistribution('anti_cheat_bench');
+    }
+    const updatedRooms = examSeatPlanService.updateRoomsSeatsPerBench(selectedRoomIds, seats);
+    setRooms(updatedRooms);
+    const saved = saveActiveSeatPlanTemplate({
+      ...templateConfig,
+      seatsPerBench: seats,
+      benchPattern: pattern,
+      genderOverflowPolicy,
+    });
+    setTemplateConfig(saved);
+  };
+
+  const handleApplyTemplateFromStudio = (
+    nextTemplate: SeatPlanTemplateConfig,
+    loadDemoPreview?: boolean
+  ) => {
+    const saved = saveActiveSeatPlanTemplate(nextTemplate);
+    setTemplateConfig(saved);
+    setBuilderSeatsPerBench(saved.seatsPerBench);
+    setBenchPattern(saved.benchPattern);
+    setGenderOverflowPolicy(saved.genderOverflowPolicy);
+    setClassDistribution(saved.benchPattern === 'sequential' ? 'sequential' : 'anti_cheat_bench');
+    const updatedRooms = examSeatPlanService.updateRoomsSeatsPerBench(
+      selectedRoomIds,
+      saved.seatsPerBench
+    );
+    setRooms(updatedRooms);
+    setShowTemplateStudio(false);
+
+    if (loadDemoPreview) {
+      const demo = buildSamplePreviewBenchEntries(
+        saved,
+        selectedClassKeys,
+        activeExam?.title || 'বার্ষিক পরীক্ষা'
+      );
+      setSampleDemoEntries(demo);
+      setActiveRoomFilter('all');
+      showToast('কাস্টম নমুনা ডেটা দিয়ে টেস্ট প্রিভিউ লোড হয়েছে!', 'info');
+    } else {
+      setSampleDemoEntries(null);
+      showToast('নমুনা সেটআপ ও কাস্টম ফিল্ড সংরক্ষিত হয়েছে!', 'success');
+    }
+  };
 
   const toggleClassKey = (key: string) => {
     setSelectedClassKeys((prev) =>
@@ -590,6 +676,13 @@ export default function ExamSeatPlanPage() {
       return;
     }
 
+    setSampleDemoEntries(null);
+    const updatedRooms = examSeatPlanService.updateRoomsSeatsPerBench(
+      selectedRoomIds,
+      builderSeatsPerBench
+    );
+    setRooms(updatedRooms);
+
     const res = examSeatPlanService.generateAdvancedSeatPlan({
       examId: activeExam.id,
       examTitle: activeExam.title,
@@ -597,9 +690,12 @@ export default function ExamSeatPlanPage() {
       roomIds: selectedRoomIds,
       genderMode,
       classDistribution,
+      benchPattern,
+      customBenchSlots: templateConfig.customBenchSlots,
+      genderOverflowPolicy,
+      overrideSeatsPerBench: builderSeatsPerBench,
       globalColumnGenders,
       fillOrder,
-      strictGenderOverflow,
       strictAntiCheatSinglePerBench,
     });
 
@@ -811,6 +907,22 @@ export default function ExamSeatPlanPage() {
             </button>
           </div>
 
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowTemplateStudio(true)}
+              className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-xs font-black text-[#0B5D3B] dark:text-emerald-300 flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">নমুনা ও কাস্টম ফিল্ড</span>
+              {templateConfig.customFields.filter((f) => f.enabled).length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#0B5D3B] text-white text-[10px]">
+                  {toBanglaDigits(templateConfig.customFields.filter((f) => f.enabled).length)}
+                </span>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleExportExcel}
@@ -856,6 +968,22 @@ export default function ExamSeatPlanPage() {
           </div>
         )}
 
+        {sampleDemoEntries && sampleDemoEntries.length > 0 && (
+          <div className="mb-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-amber-950 dark:text-amber-100 print:hidden">
+            <span className="flex items-center gap-2">
+              <Eye className="w-4 h-4 text-amber-600 shrink-0" />
+              আপনি এখন <strong>কাস্টম নমুনা প্রিভিউ</strong> দেখছেন (আপনার আসল সংরক্ষিত সিট প্ল্যান অক্ষুণ্ণ আছে)। সব ট্যাবে প্রিন্ট প্রিভিউ যাচাই করতে পারেন।
+            </span>
+            <button
+              type="button"
+              onClick={() => setSampleDemoEntries(null)}
+              className="px-3 py-1 rounded-lg bg-amber-900 text-white text-[11px] font-black cursor-pointer hover:bg-amber-800"
+            >
+              আসল সিট প্ল্যানে ফিরুন
+            </button>
+          </div>
+        )}
+
         {/* UNIVERSAL INSTANT SEAT FINDER ("কোন কক্ষে সিট?") ACROSS ALL TABS */}
         <SeatPlanFinderBar
           examSeats={examSeats}
@@ -882,6 +1010,78 @@ export default function ExamSeatPlanPage() {
             {/* LEFT SETUP PANE (Admin only; hidden on print and for teachers) */}
             {isAdmin && (
             <div className="w-full xl:w-[410px] shrink-0 space-y-4 print:hidden">
+              {/* QUICK 1-CLICK BENCH LAYOUT PRESETS */}
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200 dark:border-emerald-800/70 p-4 space-y-2.5 shadow-2xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
+                    দ্রুত বেঞ্চ ও আসন প্ল্যান বাছাই
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowTemplateStudio(true)}
+                    className="text-[11px] font-black text-[#0B5D3B] dark:text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <Sliders className="w-3 h-3" /> কাস্টম ফিল্ড ও নমুনা
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      {
+                        seats: 3 as const,
+                        pattern: 'sandwich_aba' as const,
+                        title: 'বেঞ্চে ৩ জন (A–B–A)',
+                        sub: '২ পাশে ১ শ্রেণি, মাঝে অন্য ★',
+                      },
+                      {
+                        seats: 3 as const,
+                        pattern: 'distinct_abc' as const,
+                        title: 'বেঞ্চে ৩ জন (A–B–C)',
+                        sub: '৩টি ভিন্ন শ্রেণি এক বেঞ্চে',
+                      },
+                      {
+                        seats: 2 as const,
+                        pattern: 'alternate_ab' as const,
+                        title: 'বেঞ্চে ২ জন (A–B)',
+                        sub: 'পাশাপাশি ভিন্ন শ্রেণি',
+                      },
+                      {
+                        seats: 1 as const,
+                        pattern: 'single_a' as const,
+                        title: 'বেঞ্চে ১ জন (A)',
+                        sub: 'একক আসন (সর্বোচ্চ দূরত্ব)',
+                      },
+                    ]
+                  ).map((item) => {
+                    const active =
+                      builderSeatsPerBench === item.seats && benchPattern === item.pattern;
+                    return (
+                      <button
+                        key={`${item.seats}-${item.pattern}`}
+                        type="button"
+                        onClick={() => applyQuickBenchPreset(item.seats, item.pattern)}
+                        className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-xs'
+                            : 'bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-800 hover:border-emerald-400'
+                        }`}
+                      >
+                        <div className="text-xs font-black">{item.title}</div>
+                        <div
+                          className={`text-[10.5px] font-semibold mt-0.5 ${
+                            active ? 'text-emerald-100' : 'text-slate-500'
+                          }`}
+                        >
+                          {item.sub}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* STEP 1: LIVE CLASS & STUDENT SYNC */}
               <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
@@ -988,32 +1188,53 @@ export default function ExamSeatPlanPage() {
                   })}
                 </div>
 
-                {/* Optional Roll Range Filter */}
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
-                      রোল হতে (ঐচ্ছিক)
-                    </label>
-                    <input
-                      type="text"
-                      value={rollFrom}
-                      onChange={(e) => setRollFrom(e.target.value)}
-                      placeholder="যেমন: ১"
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                {/* Optional Collapsible Roll Range Filter */}
+                <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowRollRangeFilter((p) => !p)}
+                    className="text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:text-[#0B5D3B] flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 transition-transform ${
+                        showRollRangeFilter ? 'rotate-180' : ''
+                      }`}
                     />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
-                      রোল পর্যন্ত (ঐচ্ছিক)
-                    </label>
-                    <input
-                      type="text"
-                      value={rollTo}
-                      onChange={(e) => setRollTo(e.target.value)}
-                      placeholder="যেমন: ৫০"
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
-                    />
-                  </div>
+                    নির্দিষ্ট রোল রেঞ্জ ফিল্টার (ঐচ্ছিক)
+                    {(rollFrom || rollTo) && (
+                      <span className="text-[#0B5D3B] dark:text-emerald-400 font-black">
+                        • সক্রিয় ({rollFrom || '১'}–{rollTo || 'শেষ'})
+                      </span>
+                    )}
+                  </button>
+                  {showRollRangeFilter && (
+                    <div className="grid grid-cols-2 gap-2 mt-2">
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                          রোল হতে
+                        </label>
+                        <input
+                          type="text"
+                          value={rollFrom}
+                          onChange={(e) => setRollFrom(e.target.value)}
+                          placeholder="যেমন: ১"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                          রোল পর্যন্ত
+                        </label>
+                        <input
+                          type="text"
+                          value={rollTo}
+                          onChange={(e) => setRollTo(e.target.value)}
+                          placeholder="যেমন: ৫০"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {capacityForecast.otherNeeded > 0 && (
@@ -1109,14 +1330,23 @@ export default function ExamSeatPlanPage() {
                     </label>
                     <select
                       value={builderSeatsPerBench}
-                      onChange={(e) =>
-                        setBuilderSeatsPerBench(Number(e.target.value) as 1 | 2 | 3)
-                      }
+                      onChange={(e) => {
+                        const nextSeats = Number(e.target.value) as 1 | 2 | 3;
+                        const nextPattern: BenchSeatingPattern =
+                          nextSeats === 3
+                            ? benchPattern === 'distinct_abc' || benchPattern === 'custom_slots'
+                              ? benchPattern
+                              : 'sandwich_aba'
+                            : nextSeats === 2
+                              ? 'alternate_ab'
+                              : 'single_a';
+                        applyQuickBenchPreset(nextSeats, nextPattern);
+                      }}
                       className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
                     >
                       <option value={1}>১ জন</option>
                       <option value={2}>২ জন (বাম/ডান)</option>
-                      <option value={3}>৩ জন (বাম/মাঝ/ডান)</option>
+                      <option value={3}>৩ জন (A–B–A স্যান্ডউইচ)</option>
                     </select>
                   </div>
                 </div>
@@ -1303,62 +1533,115 @@ export default function ExamSeatPlanPage() {
                   </div>
                 )}
 
-                {/* Anti-Cheat Class Distribution */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
-                      শ্রেণি বিন্যাস (Anti-Cheat)
+                {/* Smart Leftover Boys/Girls Overflow Policy */}
+                {(genderMode === 'column_split' || genderMode === 'separate_rooms') && (
+                  <div className="space-y-1">
+                    <label className="block text-[10.5px] font-black text-slate-700 dark:text-slate-300">
+                      কক্ষে ছাত্রী বা ছাত্র কম থাকলে অবশিষ্ট আসন সমন্বয়:
                     </label>
                     <select
-                      value={classDistribution}
-                      onChange={(e) =>
-                        setClassDistribution(e.target.value as ClassDistributionMode)
-                      }
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                      value={genderOverflowPolicy}
+                      onChange={(e) => {
+                        const nextPolicy = e.target.value as GenderOverflowPolicy;
+                        setGenderOverflowPolicy(nextPolicy);
+                        setTemplateConfig(
+                          saveActiveSeatPlanTemplate({
+                            ...templateConfig,
+                            genderOverflowPolicy: nextPolicy,
+                          })
+                        );
+                      }}
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white"
                     >
-                      <option value="anti_cheat_bench">অ্যান্টি-চিট (ভিন্ন শ্রেণি এক বেঞ্চে)</option>
-                      <option value="sequential">ধারাবাহিক শ্রেণি</option>
-                      <option value="anti_cheat_alternate">রাউন্ড-রবিন মিশ্র</option>
+                      <option value="smart_separate_benches">
+                        স্মার্ট সমন্বয়: খালি সারি ও খালি বেঞ্চে অবশিষ্ট ছাত্র/ছাত্রী বসবে (একই বেঞ্চে মিশবে না)
+                      </option>
+                      <option value="any_empty_seat">
+                        সর্বোচ্চ আসন পূরণ: খালি বেঞ্চ শেষ হলে বাকি খালি সীটেও বসবে
+                      </option>
+                      <option value="strict">
+                        কঠোর পৃথকীকরণ: সারি বা কক্ষ খালি থাকলেও অন্য লিঙ্গ বসবে না
+                      </option>
                     </select>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
-                      রোল ভরার দিক
-                    </label>
-                    <select
-                      value={fillOrder}
-                      onChange={(e) => setFillOrder(e.target.value as SeatFillOrder)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
-                    >
-                      <option value="column_first">সারি ধরে সামনে→পেছনে</option>
-                      <option value="row_first">আড়াআড়ি বেঞ্চ সারি</option>
-                    </select>
-                  </div>
-                </div>
+                )}
 
-                {/* Extra Safety Toggles */}
-                <div className="space-y-1.5 pt-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={strictAntiCheatSinglePerBench}
-                      onChange={(e) => setStrictAntiCheatSinglePerBench(e.target.checked)}
-                      className="rounded accent-[#0B5D3B]"
-                    />
-                    <span>একই শ্রেণির ২ জন এক বেঞ্চে বসবে না (কঠোর অ্যান্টি-চিট)</span>
-                  </label>
-                  {genderMode === 'column_split' && (
-                    <label className="flex items-center gap-2 cursor-pointer">
+                {/* Sample Setup & Custom Fields Launcher Card */}
+                <button
+                  type="button"
+                  onClick={() => setShowTemplateStudio(true)}
+                  className="w-full p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100/80 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 text-left cursor-pointer transition"
+                >
+                  <div>
+                    <div className="text-xs font-black text-[#0B5D3B] dark:text-emerald-300 flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5" /> কাস্টম ফিল্ড ও নমুনা সেটআপ
+                    </div>
+                    <div className="text-[10.5px] font-semibold text-slate-600 dark:text-slate-400 mt-0.5">
+                      কেন্দ্র কোড, সময়, বিষয় কোড, কাস্টম বেঞ্চ স্লট ও লাইভ প্রিভিউ
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700 text-[10.5px] font-black text-[#0B5D3B] dark:text-emerald-300 shrink-0">
+                    {templateConfig.customFields.filter((f) => f.enabled).length > 0
+                      ? `${toBanglaDigits(templateConfig.customFields.filter((f) => f.enabled).length)} ফিল্ড`
+                      : 'সেটআপ'}
+                  </span>
+                </button>
+
+                {/* Collapsible Advanced Rules */}
+                <details className="rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                  <summary className="text-[11px] font-black text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                    উন্নত নিয়ম (রোল দিক ও কঠোর অ্যান্টি-চিট)
+                  </summary>
+                  <div className="space-y-2.5 pt-2.5 mt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                          বেঞ্চ প্যাটার্ন
+                        </label>
+                        <select
+                          value={benchPattern}
+                          onChange={(e) => {
+                            const nextP = e.target.value as BenchSeatingPattern;
+                            setBenchPattern(nextP);
+                            setClassDistribution(
+                              nextP === 'sequential' ? 'sequential' : 'anti_cheat_bench'
+                            );
+                          }}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white"
+                        >
+                          <option value="sandwich_aba">স্যান্ডউইচ (A–B–A)</option>
+                          <option value="distinct_abc">ভিন্ন শ্রেণি (A–B–C)</option>
+                          <option value="alternate_ab">পাশাপাশি ভিন্ন (A–B)</option>
+                          <option value="custom_slots">কাস্টম স্লট নমুনা</option>
+                          <option value="sequential">ধারাবাহিক রোল ক্রম</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                          রোল ভরার দিক
+                        </label>
+                        <select
+                          value={fillOrder}
+                          onChange={(e) => setFillOrder(e.target.value as SeatFillOrder)}
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white"
+                        >
+                          <option value="column_first">সারি ধরে সামনে→পেছনে</option>
+                          <option value="row_first">আড়াআড়ি বেঞ্চ সারি</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <label className="flex items-center gap-2 text-[11px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={!strictGenderOverflow}
-                        onChange={(e) => setStrictGenderOverflow(!e.target.checked)}
+                        checked={strictAntiCheatSinglePerBench}
+                        onChange={(e) => setStrictAntiCheatSinglePerBench(e.target.checked)}
                         className="rounded accent-[#0B5D3B]"
                       />
-                      <span>খালি আসন থাকলে অন্য লিঙ্গের বাকি শিক্ষার্থী বসাও</span>
+                      <span>ভিন্ন শ্রেণি না থাকলে পাশের আসন খালি রাখুন (কঠোর অ্যান্টি-চিট)</span>
                     </label>
-                  )}
-                </div>
+                  </div>
+                </details>
 
                 {/* Live Capacity Forecast Card */}
                 <div
@@ -1549,42 +1832,6 @@ export default function ExamSeatPlanPage() {
                       </div>
                     </div>
                   </div>
-
-                  {/* Quick Student Finder */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative flex-1 min-w-[200px]">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="রোল নম্বর বা নাম দিয়ে আসন খুঁজুন (যেমন: ১৫ বা রহিম)..."
-                        className="w-full pl-8 pr-8 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
-                      />
-                      {searchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setSearchQuery('')}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    {searchQuery.trim() && (
-                      <div className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
-                        {searchMatches.length === 0
-                          ? 'কোনো আসন পাওয়া যায়নি'
-                          : searchMatches
-                              .slice(0, 2)
-                              .map(
-                                (m) =>
-                                  `রোল ${toBanglaDigits(m.roll)} (${m.studentName}) → কক্ষ ${m.roomNo}, সারি ${toBanglaDigits(m.colIndex)}, বেঞ্চ #${toBanglaDigits(m.benchNo)}`
-                              )
-                              .join(' • ')}
-                      </div>
-                    )}
-                  </div>
                 </div>
               )}
 
@@ -1611,6 +1858,7 @@ export default function ExamSeatPlanPage() {
                   entriesByRoom={entriesByRoom}
                   roomsById={roomsById}
                   studentGenderById={studentGenderById}
+                  studentUidById={studentUidById}
                   globalColumnGenders={globalColumnGenders}
                   settings={settings}
                   examTitle={activeExam?.title || 'পরীক্ষা'}
@@ -1619,6 +1867,7 @@ export default function ExamSeatPlanPage() {
                   selectedSwapSeatId={selectedSwapSeatId}
                   highlightedSeatId={highlightedSeatId}
                   docLang={printLang}
+                  templateConfig={templateConfig}
                   onSeatClick={handleSeatClick}
                 />
               )}
@@ -1727,6 +1976,7 @@ export default function ExamSeatPlanPage() {
                 settings={settings}
                 examTitle={activeExam?.title || 'পরীক্ষা'}
                 docLang={printLang}
+                templateConfig={templateConfig}
               />
             ) : (
               <DoorNoticePrintView
@@ -1735,6 +1985,7 @@ export default function ExamSeatPlanPage() {
                 examTitle={activeExam?.title || 'পরীক্ষা'}
                 cardsPerPage={doorCardsPerPage}
                 docLang={printLang}
+                templateConfig={templateConfig}
               />
             )}
           </div>
@@ -1880,6 +2131,7 @@ export default function ExamSeatPlanPage() {
                 separateRoomPages={separateStickerRoomPages}
                 highContrastPrint={highContrastStickers}
                 docLang={printLang}
+                templateConfig={templateConfig}
               />
             )}
           </div>
@@ -2001,6 +2253,7 @@ export default function ExamSeatPlanPage() {
                 settings={settings}
                 examTitle={activeExam?.title || 'পরীক্ষা'}
                 docLang={printLang}
+                templateConfig={templateConfig}
               />
             )}
           </div>
@@ -2027,6 +2280,23 @@ export default function ExamSeatPlanPage() {
           </div>
         )}
       </div>
+
+      {/* SAMPLE TEMPLATE & CUSTOM FIELDS STUDIO MODAL */}
+      {isAdmin && (
+        <SeatPlanSampleTemplateStudio
+          open={showTemplateStudio}
+          onClose={() => setShowTemplateStudio(false)}
+          template={templateConfig}
+          onApplyToSetup={handleApplyTemplateFromStudio}
+          availableGrades={liveClassGroups.map((g) => ({
+            key: g.key,
+            label: `${g.gradeLabelBn}${g.groupLabelBn && g.groupLabelBn !== 'সাধারণ' ? ` (${g.groupLabelBn})` : ''}`,
+          }))}
+          selectedClassKeys={selectedClassKeys}
+          examTitle={activeExam?.title || 'বার্ষিক পরীক্ষা'}
+          schoolName={settings?.schoolName || 'বরইতলী উচ্চ বিদ্যালয়'}
+        />
+      )}
 
       {/* ADD / EDIT ROOM MODAL */}
       {isAdmin && showRoomModal && (

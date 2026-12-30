@@ -10,9 +10,14 @@ import {
   type NormalizedGender,
   type SeatGenderMode,
   type ClassDistributionMode,
+  type BenchSeatingPattern,
+  type GenderOverflowPolicy,
+  type CustomBenchSlotMap,
   type SeatFillOrder,
   compareSeatRolls,
   normalizeSeatGender,
+  normalizeSeatGradeKey,
+  resolveGenderOverflowPolicy,
   getStudentClassBucketKey,
   getBenchesForColumn,
   getRoomColumnGenders,
@@ -75,6 +80,10 @@ export interface AdvancedSeatPlanParams {
   roomIds: string[];
   genderMode: SeatGenderMode;
   classDistribution: ClassDistributionMode;
+  benchPattern?: BenchSeatingPattern;
+  customBenchSlots?: CustomBenchSlotMap;
+  genderOverflowPolicy?: GenderOverflowPolicy;
+  overrideSeatsPerBench?: 1 | 2 | 3;
   globalColumnGenders?: ColumnGenderRule[];
   fillOrder?: SeatFillOrder;
   strictGenderOverflow?: boolean;
@@ -207,6 +216,17 @@ export const examSeatPlanService = {
         .catch(() => {});
     }
     return safeRooms;
+  },
+
+  updateRoomsSeatsPerBench(roomIds: string[], seatsPerBench: 1 | 2 | 3): ExamHallRoom[] {
+    const safeSeats: 1 | 2 | 3 =
+      seatsPerBench === 1 || seatsPerBench === 3 ? seatsPerBench : 2;
+    const idSet = new Set(roomIds);
+    const rooms = this.getRooms();
+    const updated = rooms.map((r) =>
+      idSet.size === 0 || idSet.has(r.id) ? { ...r, seatsPerBench: safeSeats } : r
+    );
+    return this.saveRooms(updated);
   },
 
   deleteRoom(roomId: string): ExamHallRoom[] {
@@ -500,7 +520,12 @@ export const examSeatPlanService = {
     const roomById = new Map(allRooms.map((r) => [r.id, r]));
     const selectedRooms: ExamHallRoom[] = params.roomIds
       .map((id) => roomById.get(id))
-      .filter((r): r is ExamHallRoom => Boolean(r));
+      .filter((r): r is ExamHallRoom => Boolean(r))
+      .map((r) =>
+        params.overrideSeatsPerBench
+          ? { ...r, seatsPerBench: params.overrideSeatsPerBench }
+          : r
+      );
 
     const emptyResult = (message: string): AdvancedSeatPlanResult => ({
       success: false,
@@ -606,10 +631,38 @@ export const examSeatPlanService = {
       return null;
     };
 
-    const pickStudentForSlot = (
+    interface BenchAssignmentState {
+      L?: string;
+      M?: string;
+      R?: string;
+      genders: Set<NormalizedGender>;
+    }
+
+    const matchesCustomSlotSpec = (classKey: string, spec?: string): boolean => {
+      if (!spec) return false;
+      const trimmed = spec.trim();
+      if (!trimmed || trimmed.startsWith('auto')) return false;
+      if (classKey === trimmed) return true;
+      const specGrade = normalizeSeatGradeKey(trimmed);
+      if (specGrade !== 'other' && (classKey === specGrade || classKey.startsWith(`${specGrade}::`))) {
+        return true;
+      }
+      return false;
+    };
+
+    const resolveEffectivePattern = (seatsOnBench: 1 | 2 | 3): BenchSeatingPattern => {
+      if (params.benchPattern) return params.benchPattern;
+      if (params.classDistribution === 'sequential') return 'sequential';
+      if (seatsOnBench === 1) return 'single_a';
+      if (seatsOnBench === 2) return 'alternate_ab';
+      return 'distinct_abc';
+    };
+
+    const pickStudentForBenchSlot = (
       rule: ColumnGenderRule,
-      benchUsedClasses: Set<string>,
-      isSubsequentSeatOnBench: boolean
+      seatPosition: 'L' | 'M' | 'R',
+      seatsOnBench: 1 | 2 | 3,
+      state: BenchAssignmentState
     ): { student: Student; gender: NormalizedGender; classKey: string } | null => {
       const activeQueues = classQueues
         .map((q) => ({ q, rem: countRemaining(q, rule) }))
@@ -617,41 +670,123 @@ export const examSeatPlanService = {
 
       if (activeQueues.length === 0) return null;
 
-      if (params.classDistribution === 'sequential') {
+      const pattern = resolveEffectivePattern(seatsOnBench);
+
+      if (pattern === 'sequential' || pattern === 'single_a') {
         return popFromQueue(activeQueues[0].q, rule);
       }
 
-      if (params.classDistribution === 'anti_cheat_bench') {
-        const distinct = activeQueues.filter((x) => !benchUsedClasses.has(x.q.classKey));
-        if (distinct.length > 0) {
-          // Pick the class with the largest remaining pool to maximize cross-class bench pairings
-          distinct.sort((a, b) => b.rem - a.rem);
-          return popFromQueue(distinct[0].q, rule);
+      const selectCandidate = (
+        candidates: Array<{
+          q: { classKey: string; items: Array<{ student: Student; gender: NormalizedGender; classKey: string }> };
+          rem: number;
+        }>
+      ) => {
+        if (candidates.length === 0) return null;
+        if (params.classDistribution === 'anti_cheat_alternate' && pattern !== 'sandwich_aba') {
+          const chosen = candidates[roundRobinCursor % candidates.length];
+          roundRobinCursor += 1;
+          return popFromQueue(chosen.q, rule);
         }
-        if (params.strictAntiCheatSinglePerBench && isSubsequentSeatOnBench) {
-          return null;
+        const sorted = [...candidates].sort((a, b) => b.rem - a.rem);
+        return popFromQueue(sorted[0].q, rule);
+      };
+
+      // Custom bench slot mapping (e.g. L = '9th::বিজ্ঞান', M = '6th', R = '9th::বিজ্ঞান')
+      if (pattern === 'custom_slots') {
+        const spec = params.customBenchSlots?.[seatPosition];
+        if (spec && !spec.startsWith('auto')) {
+          const matched = activeQueues.filter((x) => matchesCustomSlotSpec(x.q.classKey, spec));
+          if (matched.length > 0) {
+            return selectCandidate(matched);
+          }
+        } else if (seatPosition === 'R' && spec === 'auto_a' && state.L && state.L !== state.M) {
+          const outer = activeQueues.find((x) => x.q.classKey === state.L);
+          if (outer) return popFromQueue(outer.q, rule);
         }
-        activeQueues.sort((a, b) => b.rem - a.rem);
-        return popFromQueue(activeQueues[0].q, rule);
       }
 
-      // anti_cheat_alternate: round-robin across distinct classes first
-      const distinct = activeQueues.filter((x) => !benchUsedClasses.has(x.q.classKey));
-      const candidates =
-        distinct.length > 0
-          ? distinct
-          : params.strictAntiCheatSinglePerBench && isSubsequentSeatOnBench
-          ? []
-          : activeQueues;
+      // Sandwich A - B - A pattern (2 outer seats same class A, middle seat different class B)
+      if (
+        pattern === 'sandwich_aba' ||
+        (pattern === 'custom_slots' && seatsOnBench === 3)
+      ) {
+        if (seatPosition === 'L') {
+          // Prefer a class with >= 2 remaining students when >= 2 classes exist so both L and R can share class A
+          if (activeQueues.length >= 2) {
+            const pairs = activeQueues.filter((x) => x.rem >= 2);
+            if (pairs.length > 0) return selectCandidate(pairs);
+          }
+          return selectCandidate(activeQueues);
+        }
 
-      if (candidates.length === 0) return null;
-      const chosen = candidates[roundRobinCursor % candidates.length];
-      roundRobinCursor += 1;
-      return popFromQueue(chosen.q, rule);
+        if (seatPosition === 'M') {
+          const nonLeft = activeQueues.filter((x) => !state.L || x.q.classKey !== state.L);
+          if (nonLeft.length > 0) return selectCandidate(nonLeft);
+          // Only 1 class left: if strict anti-cheat is on, leave M empty so R can seat A (A - [Empty] - A)!
+          if (params.strictAntiCheatSinglePerBench && state.L) return null;
+          return selectCandidate(activeQueues);
+        }
+
+        // seatPosition === 'R'
+        if (seatsOnBench === 2) {
+          const nonLeft = activeQueues.filter((x) => !state.L || x.q.classKey !== state.L);
+          if (nonLeft.length > 0) return selectCandidate(nonLeft);
+          if (params.strictAntiCheatSinglePerBench && state.L) return null;
+          return selectCandidate(activeQueues);
+        }
+
+        // 3-seat bench position R: Priority 1 -> match outer seat L (as long as L !== M)
+        if (state.L && (!state.M || state.L !== state.M)) {
+          const outerMatch = activeQueues.find((x) => x.q.classKey === state.L);
+          if (outerMatch) return popFromQueue(outerMatch.q, rule);
+        }
+        // Priority 2 -> any class not adjacent to M
+        const nonMiddle = activeQueues.filter((x) => !state.M || x.q.classKey !== state.M);
+        if (nonMiddle.length > 0) return selectCandidate(nonMiddle);
+        if (params.strictAntiCheatSinglePerBench && state.M) return null;
+        return selectCandidate(activeQueues);
+      }
+
+      // distinct_abc (3-seat) & alternate_ab (2-seat)
+      const usedOnBench = new Set([state.L, state.M, state.R].filter((v): v is string => Boolean(v)));
+      const adjClass =
+        seatPosition === 'M'
+          ? state.L
+          : seatPosition === 'R'
+            ? seatsOnBench === 3
+              ? state.M
+              : state.L
+            : undefined;
+
+      const distinct = activeQueues.filter((x) => !usedOnBench.has(x.q.classKey));
+      if (distinct.length > 0) {
+        return selectCandidate(distinct);
+      }
+
+      // On 3-seat bench M with only 1 class left under strictAntiCheatSinglePerBench: leave M empty so R can seat A!
+      if (seatsOnBench === 3 && seatPosition === 'M' && params.strictAntiCheatSinglePerBench && state.L) {
+        return null;
+      }
+
+      // Smart A-B-A fallback on R (never A-B-B when A or another non-M class is available!)
+      const nonAdjacent = activeQueues.filter((x) => !adjClass || x.q.classKey !== adjClass);
+      if (nonAdjacent.length > 0) {
+        return selectCandidate(nonAdjacent);
+      }
+
+      if (params.strictAntiCheatSinglePerBench && adjClass) {
+        return null;
+      }
+
+      return selectCandidate(activeQueues);
     };
 
     const fillOrder: SeatFillOrder = params.fillOrder || 'column_first';
-    const strictGender = params.strictGenderOverflow !== false;
+    const overflowPolicy = resolveGenderOverflowPolicy(
+      params.genderOverflowPolicy,
+      params.strictGenderOverflow
+    );
 
     const buildRoomSlots = (room: ExamHallRoom, overrideRoomRule?: ColumnGenderRule): SlotDescriptor[] => {
       const cols = Math.max(1, room.cols || 1);
@@ -739,41 +874,170 @@ export const examSeatPlanService = {
 
     const generated: SeatPlanEntry[] = [];
     const filledSlotIndices = new Set<number>();
-    const benchClassesUsed = new Map<string, Set<string>>();
+    const benchStates = new Map<string, BenchAssignmentState>();
     const allSlots: SlotDescriptor[] = [];
+
+    const getBenchState = (benchKey: string): BenchAssignmentState => {
+      if (!benchStates.has(benchKey)) {
+        benchStates.set(benchKey, { genders: new Set<NormalizedGender>() });
+      }
+      return benchStates.get(benchKey)!;
+    };
+
+    const assignPickedToSlot = (
+      slot: SlotDescriptor,
+      globalSlotIdx: number,
+      picked: { student: Student; gender: NormalizedGender; classKey: string },
+      overrideColumnLabel?: string
+    ) => {
+      const state = getBenchState(slot.benchKey);
+      state[slot.seatPosition] = picked.classKey;
+      state.genders.add(picked.gender);
+      filledSlotIndices.add(globalSlotIdx);
+      generated.push({
+        id: `SEAT-${params.examId}-${slot.room.id}-B${slot.benchNo}-${slot.seatPosition}`,
+        examId: params.examId,
+        examTitle: params.examTitle,
+        roomId: slot.room.id,
+        roomNo: slot.room.roomNo,
+        roomName: slot.room.roomName,
+        benchNo: slot.benchNo,
+        rowIndex: slot.rowIndex,
+        colIndex: slot.colIndex,
+        seatPosition: slot.seatPosition,
+        studentId: picked.student.id,
+        studentName: picked.student.name,
+        roll: picked.student.roll,
+        grade: picked.student.grade,
+        section: picked.student.section || picked.student.branch || 'A',
+        group: picked.student.group || 'সাধারণ',
+        gender: picked.gender,
+        columnLabel: overrideColumnLabel || slot.columnLabel,
+      });
+    };
 
     const fillSlotList = (slots: SlotDescriptor[], baseOffset: number) => {
       for (let i = 0; i < slots.length; i++) {
         const slot = slots[i];
-        if (!benchClassesUsed.has(slot.benchKey)) {
-          benchClassesUsed.set(slot.benchKey, new Set());
-        }
-        const usedClasses = benchClassesUsed.get(slot.benchKey)!;
-        const picked = pickStudentForSlot(slot.rule, usedClasses, usedClasses.size > 0);
+        const state = getBenchState(slot.benchKey);
+        const seatsOnBench: 1 | 2 | 3 = slot.room.seatsPerBench || 2;
+        const picked = pickStudentForBenchSlot(
+          slot.rule,
+          slot.seatPosition,
+          seatsOnBench,
+          state
+        );
         if (!picked) continue;
+        assignPickedToSlot(slot, baseOffset + i, picked);
+      }
+    };
 
-        usedClasses.add(picked.classKey);
-        filledSlotIndices.add(baseOffset + i);
-        generated.push({
-          id: `SEAT-${params.examId}-${slot.room.id}-B${slot.benchNo}-${slot.seatPosition}`,
-          examId: params.examId,
-          examTitle: params.examTitle,
-          roomId: slot.room.id,
-          roomNo: slot.room.roomNo,
-          roomName: slot.room.roomName,
-          benchNo: slot.benchNo,
-          rowIndex: slot.rowIndex,
-          colIndex: slot.colIndex,
-          seatPosition: slot.seatPosition,
-          studentId: picked.student.id,
-          studentName: picked.student.name,
-          roll: picked.student.roll,
-          grade: picked.student.grade,
-          section: picked.student.section || picked.student.branch || 'A',
-          group: picked.student.group || 'সাধারণ',
-          gender: picked.gender,
-          columnLabel: slot.columnLabel,
+    const pickDominantRemainingGenderRule = (): ColumnGenderRule | null => {
+      const remBoys = totalRemainingByGender('male');
+      const remGirls = totalRemainingByGender('female');
+      const remOther = totalRemainingByGender('other');
+      if (remBoys === 0 && remGirls === 0 && remOther === 0) return null;
+      if (remBoys > 0 && remBoys >= remGirls) return 'male';
+      if (remGirls > 0) return 'female';
+      return 'any';
+    };
+
+    const runSmartOverflowPasses = () => {
+      if (overflowPolicy === 'strict' || seatedIds.size >= uniqueStudents.length) return;
+      if (params.genderMode === 'boys_only' || params.genderMode === 'girls_only') return;
+
+      // Pass 2A: Allocate completely empty columns first (clean column-level separation)
+      const colSlotGroups = new Map<string, number[]>();
+      for (let idx = 0; idx < allSlots.length; idx++) {
+        const sl = allSlots[idx];
+        const colKey = `${sl.room.id}::C${sl.colIndex}`;
+        if (!colSlotGroups.has(colKey)) colSlotGroups.set(colKey, []);
+        colSlotGroups.get(colKey)!.push(idx);
+      }
+
+      colSlotGroups.forEach((indices) => {
+        if (seatedIds.size >= uniqueStudents.length) return;
+        const anyFilledInCol = indices.some((idx) => filledSlotIndices.has(idx));
+        if (anyFilledInCol) return;
+
+        // Group this empty column's slots by bench so each bench gets a single gender cleanly
+        const benchMap = new Map<string, number[]>();
+        for (const idx of indices) {
+          const bk = allSlots[idx].benchKey;
+          if (!benchMap.has(bk)) benchMap.set(bk, []);
+          benchMap.get(bk)!.push(idx);
+        }
+
+        benchMap.forEach((benchIndices) => {
+          const targetRule = pickDominantRemainingGenderRule();
+          if (!targetRule) return;
+          for (const idx of benchIndices) {
+            if (filledSlotIndices.has(idx)) continue;
+            const slot = allSlots[idx];
+            const state = getBenchState(slot.benchKey);
+            const picked = pickStudentForBenchSlot(
+              targetRule,
+              slot.seatPosition,
+              slot.room.seatsPerBench || 2,
+              state
+            );
+            if (!picked) continue;
+            const label = `সারি ${toBanglaDigits(slot.colIndex)} (${formatGenderRuleBn(targetRule)} · সমন্বিত)`;
+            assignPickedToSlot(slot, idx, picked, label);
+          }
         });
+      });
+
+      if (seatedIds.size >= uniqueStudents.length) return;
+
+      // Pass 2B: Allocate remaining completely empty benches (back/unused benches — never mixes genders on one bench)
+      const benchSlotGroups = new Map<string, number[]>();
+      for (let idx = 0; idx < allSlots.length; idx++) {
+        const bk = allSlots[idx].benchKey;
+        if (!benchSlotGroups.has(bk)) benchSlotGroups.set(bk, []);
+        benchSlotGroups.get(bk)!.push(idx);
+      }
+
+      benchSlotGroups.forEach((benchIndices, bk) => {
+        if (seatedIds.size >= uniqueStudents.length) return;
+        const state = getBenchState(bk);
+        const anyFilledOnBench =
+          state.genders.size > 0 || benchIndices.some((idx) => filledSlotIndices.has(idx));
+        if (anyFilledOnBench) return;
+
+        const targetRule = pickDominantRemainingGenderRule();
+        if (!targetRule) return;
+        for (const idx of benchIndices) {
+          if (filledSlotIndices.has(idx)) continue;
+          const slot = allSlots[idx];
+          const picked = pickStudentForBenchSlot(
+            targetRule,
+            slot.seatPosition,
+            slot.room.seatsPerBench || 2,
+            state
+          );
+          if (!picked) continue;
+          const label = `সারি ${toBanglaDigits(slot.colIndex)} (${formatGenderRuleBn(targetRule)} · সমন্বিত)`;
+          assignPickedToSlot(slot, idx, picked, label);
+        }
+      });
+
+      // Pass 2C: Only when explicitly 'any_empty_seat', fill remaining individual seats on partial benches
+      if (overflowPolicy === 'any_empty_seat' && seatedIds.size < uniqueStudents.length) {
+        for (let idx = 0; idx < allSlots.length; idx++) {
+          if (filledSlotIndices.has(idx)) continue;
+          if (seatedIds.size >= uniqueStudents.length) break;
+          const slot = allSlots[idx];
+          const state = getBenchState(slot.benchKey);
+          const picked = pickStudentForBenchSlot(
+            'any',
+            slot.seatPosition,
+            slot.room.seatsPerBench || 2,
+            state
+          );
+          if (!picked) continue;
+          assignPickedToSlot(slot, idx, picked);
+        }
       }
     };
 
@@ -797,23 +1061,27 @@ export const examSeatPlanService = {
         fillSlotList(slots, offset);
       }
 
-      // Pass 2: Flexible rooms assigned cleanly to one gender per room (Boys rooms contiguous, then Girls rooms)
+      // Pass 2: Flexible rooms assigned cleanly to the gender with larger remaining pool (or remaining pool > 0)
       for (const room of flexRooms) {
         const remBoys = totalRemainingByGender('male');
         const remGirls = totalRemainingByGender('female');
         const remOther = totalRemainingByGender('other');
 
-        let roomRule: ColumnGenderRule | null = null;
-        if (remBoys > 0) roomRule = 'male';
+        let roomRule: ColumnGenderRule = 'any';
+        if (remBoys > 0 && (remBoys >= remGirls || remGirls === 0)) roomRule = 'male';
         else if (remGirls > 0) roomRule = 'female';
         else if (remOther > 0) roomRule = 'any';
 
-        if (!roomRule) break;
         const offset = allSlots.length;
         const slots = buildRoomSlots(room, roomRule);
         allSlots.push(...slots);
-        fillSlotList(slots, offset);
+        if (remBoys > 0 || remGirls > 0 || remOther > 0) {
+          fillSlotList(slots, offset);
+        }
       }
+
+      // Smart overflow into empty columns / empty benches of under-filled rooms when enabled
+      runSmartOverflowPasses();
     } else {
       // Standard pass across all selected rooms honoring per-column gender rules
       for (const room of selectedRooms) {
@@ -823,42 +1091,7 @@ export const examSeatPlanService = {
         fillSlotList(slots, offset);
       }
 
-      // Optional overflow pass (only if user explicitly disables strictGenderOverflow)
-      if (!strictGender && seatedIds.size < uniqueStudents.length) {
-        for (let i = 0; i < allSlots.length; i++) {
-          if (filledSlotIndices.has(i)) continue;
-          const slot = allSlots[i];
-          if (!benchClassesUsed.has(slot.benchKey)) {
-            benchClassesUsed.set(slot.benchKey, new Set());
-          }
-          const usedClasses = benchClassesUsed.get(slot.benchKey)!;
-          const picked = pickStudentForSlot('any', usedClasses, usedClasses.size > 0);
-          if (!picked) break;
-
-          usedClasses.add(picked.classKey);
-          filledSlotIndices.add(i);
-          generated.push({
-            id: `SEAT-${params.examId}-${slot.room.id}-B${slot.benchNo}-${slot.seatPosition}`,
-            examId: params.examId,
-            examTitle: params.examTitle,
-            roomId: slot.room.id,
-            roomNo: slot.room.roomNo,
-            roomName: slot.room.roomName,
-            benchNo: slot.benchNo,
-            rowIndex: slot.rowIndex,
-            colIndex: slot.colIndex,
-            seatPosition: slot.seatPosition,
-            studentId: picked.student.id,
-            studentName: picked.student.name,
-            roll: picked.student.roll,
-            grade: picked.student.grade,
-            section: picked.student.section || picked.student.branch || 'A',
-            group: picked.student.group || 'সাধারণ',
-            gender: picked.gender,
-            columnLabel: slot.columnLabel,
-          });
-        }
-      }
+      runSmartOverflowPasses();
     }
 
     // Sort generated entries cleanly by room order -> colIndex -> rowIndex -> seatPosition
