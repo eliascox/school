@@ -28,28 +28,72 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const lastCanvasWidthRef = useRef<number>(0);
+  const autoCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const setupCanvas = useCallback(() => {
+  const setupCanvas = useCallback((clearExisting: boolean = false) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    const cssWidth = Math.max(1, Math.round(rect.width));
+    if (
+      !clearExisting &&
+      lastCanvasWidthRef.current > 0 &&
+      Math.abs(cssWidth - lastCanvasWidthRef.current) < 4 &&
+      canvas.width > 0
+    ) {
+      // Ignore mobile address-bar / virtual-keyboard vertical resize so drawn strokes never wipe!
+      return;
+    }
+
+    let snapshotCanvas: HTMLCanvasElement | null = null;
+    if (!clearExisting && lastCanvasWidthRef.current > 0 && canvas.width > 0 && canvas.height > 0) {
+      try {
+        snapshotCanvas = document.createElement('canvas');
+        snapshotCanvas.width = canvas.width;
+        snapshotCanvas.height = canvas.height;
+        const snapCtx = snapshotCanvas.getContext('2d');
+        snapCtx?.drawImage(canvas, 0, 0);
+      } catch {
+        snapshotCanvas = null;
+      }
+    }
+
     const dpr = Math.max(1, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.width = Math.max(1, Math.round(cssWidth * dpr));
     canvas.height = Math.max(1, Math.round(PAD_CSS_HEIGHT * dpr));
+    lastCanvasWidthRef.current = cssWidth;
+
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return;
+    if (snapshotCanvas) {
+      ctx.drawImage(snapshotCanvas, 0, 0, canvas.width, canvas.height);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = PEN_COLOR;
     ctx.lineWidth = 2.4;
-    setHasStrokes(false);
+    if (clearExisting) {
+      setHasStrokes(false);
+    }
   }, []);
 
   useEffect(() => {
-    if (mode !== 'draw') return;
-    setupCanvas();
-    const handleResize = () => setupCanvas();
+    return () => {
+      if (autoCommitTimerRef.current) {
+        clearTimeout(autoCommitTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'draw') {
+      lastCanvasWidthRef.current = 0;
+      return;
+    }
+    setupCanvas(true);
+    const handleResize = () => setupCanvas(false);
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [mode, setupCanvas]);
@@ -61,6 +105,11 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.preventDefault();
+    e.stopPropagation();
+    if (autoCommitTimerRef.current) {
+      clearTimeout(autoCommitTimerRef.current);
+      autoCommitTimerRef.current = null;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     drawingRef.current = true;
     const pt = getPoint(e);
@@ -90,25 +139,52 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
     lastPointRef.current = pt;
   };
 
-  const endStroke = () => {
+  const commitCanvasSignature = useCallback(
+    (clearAfterCommit: boolean) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return false;
+      const dataUrl = exportTrimmedSignature(canvas);
+      if (!dataUrl) return false;
+      setError('');
+      onChange(dataUrl);
+      if (clearAfterCommit) {
+        setupCanvas(true);
+      }
+      return true;
+    },
+    [onChange, setupCanvas]
+  );
+
+  const endStroke = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e) e.stopPropagation();
+    const wasDrawing = drawingRef.current;
     drawingRef.current = false;
     lastPointRef.current = null;
+    if (!wasDrawing) return;
+    if (autoCommitTimerRef.current) clearTimeout(autoCommitTimerRef.current);
+    autoCommitTimerRef.current = setTimeout(() => {
+      autoCommitTimerRef.current = null;
+      commitCanvasSignature(false);
+    }, 260);
   };
 
   const handleSaveDrawing = () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !hasStrokes) {
-      setError('আগে বক্সের ভেতরে স্বাক্ষর করুন');
-      return;
+    if (autoCommitTimerRef.current) {
+      clearTimeout(autoCommitTimerRef.current);
+      autoCommitTimerRef.current = null;
     }
-    const dataUrl = exportTrimmedSignature(canvas);
-    if (!dataUrl) {
-      setError('স্বাক্ষর সংরক্ষণ করা যায়নি, আবার চেষ্টা করুন');
-      return;
+    if (!hasStrokes || !commitCanvasSignature(true)) {
+      setError('আগে বক্সের ভেতরে স্বাক্ষর করুন');
+    }
+  };
+
+  const handleClearCanvas = () => {
+    if (autoCommitTimerRef.current) {
+      clearTimeout(autoCommitTimerRef.current);
+      autoCommitTimerRef.current = null;
     }
     setError('');
-    onChange(dataUrl);
-    setupCanvas();
+    setupCanvas(true);
   };
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,11 +265,21 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
 
       {mode === 'upload' ? (
         <div>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={handleFile} className="hidden" />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onClick={(e) => e.stopPropagation()}
+            onChange={handleFile}
+            className="hidden"
+          />
           <button
             type="button"
             disabled={processing}
-            onClick={() => fileRef.current?.click()}
+            onClick={(e) => {
+              e.stopPropagation();
+              fileRef.current?.click();
+            }}
             className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5 cursor-pointer transition disabled:opacity-60"
           >
             <Upload size={12} />
@@ -224,7 +310,7 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
-              onClick={setupCanvas}
+              onClick={handleClearCanvas}
               className="px-2.5 py-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg inline-flex items-center gap-1 cursor-pointer transition"
             >
               <Eraser size={12} /> মুছুন

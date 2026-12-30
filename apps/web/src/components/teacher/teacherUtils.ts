@@ -204,13 +204,18 @@ export function getDesignationSeniorityRank(designation?: string): number {
   return 8;
 }
 
+export function isTeacherActiveStatus(status?: string): boolean {
+  const s = String(status ?? '').trim().toLowerCase();
+  return !['inactive', 'disabled', 'suspended', 'terminated', 'resigned', 'archived'].includes(s);
+}
+
 /**
  * Sorts teachers by institutional seniority (Active first -> Designation rank -> Name A-Z).
  */
 export function sortTeachersExecutive(teachers: TeacherRecord[]): TeacherRecord[] {
   return [...teachers].sort((a, b) => {
-    const activeA = a.status === 'active' ? 0 : 1;
-    const activeB = b.status === 'active' ? 0 : 1;
+    const activeA = isTeacherActiveStatus(a.status) ? 0 : 1;
+    const activeB = isTeacherActiveStatus(b.status) ? 0 : 1;
     if (activeA !== activeB) return activeA - activeB;
 
     const rankA = getDesignationSeniorityRank(a.designation);
@@ -274,7 +279,7 @@ export function computeTeacherDirectoryCounts(
   for (const t of teachers) {
     if (getEffectiveStaffCategory(t) === 'staff') staffOnly++;
     else teachersOnly++;
-    if (t.status === 'active') active++;
+    if (isTeacherActiveStatus(t.status)) active++;
     else inactive++;
     if (ctTeacherIds.has(t.id)) classTeacher++;
     if (t.mustChangePassword && t.passwordHash) mustChangePassword++;
@@ -322,10 +327,11 @@ export function filterTeacherDirectory(
   }
 
   return teachers.filter((t) => {
+    const active = isTeacherActiveStatus(t.status);
     if (filter === 'teachers_only' && getEffectiveStaffCategory(t) !== 'teacher') return false;
     if (filter === 'staff_only' && getEffectiveStaffCategory(t) !== 'staff') return false;
-    if (filter === 'active' && t.status !== 'active') return false;
-    if (filter === 'inactive' && t.status === 'active') return false;
+    if (filter === 'active' && !active) return false;
+    if (filter === 'inactive' && active) return false;
     if (filter === 'class_teacher' && !ctMap.has(t.id)) return false;
     if (filter === 'must_change_password' && (!t.mustChangePassword || !t.passwordHash)) return false;
     if (designationFilter && designationFilter !== 'all' && t.designation !== designationFilter) {
@@ -409,3 +415,59 @@ export function getDynamicConfiguredSubjects(
 
   return combined;
 }
+
+export const TEACHER_MODAL_DRAFT_STORAGE_KEY = 'sms_teacher_modal_draft_v1';
+
+export interface TeacherModalDraftSnapshot {
+  mode: 'add' | 'edit';
+  addForm?: Record<string, any>;
+  editData?: Record<string, any>;
+  savedAt?: number;
+}
+
+/**
+ * Persists open Add/Edit Teacher modal state in sessionStorage so opening native
+ * OS/mobile file pickers (camera/gallery for photo or signature) never loses user input
+ * even if the mobile browser/WebView reloads the page on resume.
+ */
+export function writeTeacherModalDraft(draft: TeacherModalDraftSnapshot): void {
+  if (typeof sessionStorage === 'undefined') return;
+  const payload: TeacherModalDraftSnapshot = {
+    ...draft,
+    savedAt: Date.now(),
+  };
+  try {
+    sessionStorage.setItem(TEACHER_MODAL_DRAFT_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Fallback if huge avatar exceeds sessionStorage quota: keep all text fields + signature!
+    try {
+      const slim: TeacherModalDraftSnapshot = {
+        ...payload,
+        ...(payload.addForm ? { addForm: { ...payload.addForm, photoUrl: '' } } : {}),
+        ...(payload.editData ? { editData: { ...payload.editData, photoUrl: '' } } : {}),
+      };
+      sessionStorage.setItem(TEACHER_MODAL_DRAFT_STORAGE_KEY, JSON.stringify(slim));
+    } catch {}
+  }
+}
+
+export function readTeacherModalDraft(): TeacherModalDraftSnapshot | null {
+  if (typeof sessionStorage === 'undefined') return null;
+  try {
+    const raw = sessionStorage.getItem(TEACHER_MODAL_DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as TeacherModalDraftSnapshot;
+    if (!parsed || (parsed.mode !== 'add' && parsed.mode !== 'edit')) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearTeacherModalDraft(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    sessionStorage.removeItem(TEACHER_MODAL_DRAFT_STORAGE_KEY);
+  } catch {}
+}
+

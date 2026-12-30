@@ -28,10 +28,67 @@ export interface TeacherAccount {
   isClassTeacherOf?: string; // e.g. "8th - A"
   photo?: string;
   photoUrl?: string;
+  signatureUrl?: string;
+  indexNo?: string;
+  bloodGroup?: string;
+  dob?: string;
+  mustChangePassword?: boolean;
+  createdAt?: string;
   subjectSpecialty?: string;
   joiningDate?: string;
   status?: 'active' | 'inactive' | string;
   staffCategory?: 'teacher' | 'staff';
+}
+
+export function isCloudIdentityCompatibleWithSession(
+  session: Pick<UserSession, 'role' | 'teacherId'> | null | undefined,
+  identity:
+    | {
+        role?: string | null;
+        uid?: string | null;
+        teacherId?: string | null;
+        isAdmin?: boolean;
+        isSuperAdmin?: boolean;
+      }
+    | null
+    | undefined
+): boolean {
+  if (!session || !identity) return false;
+  const idRole = String(identity.role || '').trim().toLowerCase();
+  if (!idRole || idRole === 'unauthorized') return false;
+
+  if (session.role === 'super_admin' || session.role === 'admin') {
+    return Boolean(
+      identity.isAdmin ||
+        identity.isSuperAdmin ||
+        idRole === 'admin' ||
+        idRole === 'super_admin'
+    );
+  }
+
+  if (session.role === 'accounts') {
+    return Boolean(
+      idRole === 'accounts' ||
+        identity.isAdmin ||
+        identity.isSuperAdmin ||
+        idRole === 'admin' ||
+        idRole === 'super_admin'
+    );
+  }
+
+  if (session.role === 'teacher') {
+    if (idRole !== 'teacher') return false;
+    const sessTid = String(session.teacherId || '').trim().toLowerCase();
+    const rawUid = String(identity.uid || '').trim();
+    const uidTid = rawUid.toLowerCase().startsWith('teacher_')
+      ? rawUid.slice('teacher_'.length).trim().toLowerCase()
+      : '';
+    const idTid = String(identity.teacherId || '').trim().toLowerCase() || uidTid;
+    if (sessTid && idTid && sessTid !== idTid) return false;
+    return true;
+  }
+
+  return false;
 }
 
 export interface UserSession {
@@ -272,41 +329,89 @@ export const teacherAuthService = {
     }
   },
 
-  // Get all registered teachers
+  // Get all registered teachers (union of sms_rbac_teachers and sms_teachers_list, preserving signatures & metadata)
   getAllTeachers: (): TeacherAccount[] => {
     if (typeof window === 'undefined') return [];
-    let teachers: any[] = [];
-    const storedRBAC = localStorage.getItem('sms_rbac_teachers');
-    const storedTch = localStorage.getItem('sms_teachers_list');
+    const byId = new Map<string, any>();
+    const order: string[] = [];
 
-    if (storedRBAC) {
-      try { teachers = JSON.parse(storedRBAC); } catch (e) {}
-    }
-    if (teachers.length === 0 && storedTch) {
-      try { teachers = JSON.parse(storedTch); } catch (e) {}
-    }
-    return teachers.map((t: any) => ({
-      id: t.id,
-      name: t.name,
-      designation: t.designation || 'সহকারী শিক্ষক',
-      subject: t.subjectSpecialty || (t.subject && t.subject !== 'সাধারণ' ? t.subject : '') || t.subject || 'সাধারণ',
-      qualification: t.qualification || 'B.A / B.Sc',
-      mobile: t.phone || t.mobile || '',
-      phone: t.phone || t.mobile || '',
-      email: t.email || `${(t.id || 'teacher').toLowerCase()}@school.edu.bd`,
-      passwordHash: t.passwordHash || t.password || '',
-      photo: t.photo || t.photoUrl || undefined,
-      photoUrl: t.photoUrl || t.photo || undefined,
-      subjectSpecialty: t.subjectSpecialty || undefined,
-      joiningDate: t.joiningDate || undefined,
-      status: t.status === 'inactive' ? 'inactive' : 'active',
-      staffCategory:
-        t.staffCategory === 'staff'
-          ? 'staff'
-          : t.staffCategory === 'teacher'
-            ? 'teacher'
-            : undefined,
-    }));
+    const ingest = (rawStr: string | null, preferExisting: boolean) => {
+      if (!rawStr) return;
+      try {
+        const list = JSON.parse(rawStr);
+        if (!Array.isArray(list)) return;
+        for (const item of list) {
+          if (!item || !item.id) continue;
+          const id = String(item.id);
+          const prev = byId.get(id);
+          if (!prev) {
+            order.push(id);
+            byId.set(id, { ...item });
+          } else if (preferExisting) {
+            byId.set(id, {
+              ...item,
+              ...prev,
+              phone: prev.phone || item.phone || item.mobile || '',
+              mobile: prev.mobile || prev.phone || item.mobile || item.phone || '',
+              passwordHash: prev.passwordHash || prev.password || item.passwordHash || item.password || '',
+              photoUrl: prev.photoUrl || prev.photo || item.photoUrl || item.photo || undefined,
+              signatureUrl: prev.signatureUrl || prev.signature || item.signatureUrl || item.signature || undefined,
+              qualification: prev.qualification || item.qualification || undefined,
+              indexNo: prev.indexNo || item.indexNo || undefined,
+              bloodGroup: prev.bloodGroup || item.bloodGroup || undefined,
+              dob: prev.dob || item.dob || undefined,
+            });
+          } else {
+            byId.set(id, { ...prev, ...item });
+          }
+        }
+      } catch {}
+    };
+
+    ingest(localStorage.getItem('sms_rbac_teachers'), false);
+    ingest(localStorage.getItem('sms_teachers_list'), true);
+
+    return order.map((id) => {
+      const t = byId.get(id);
+      const rawStatus = String(t.status ?? 'active').trim().toLowerCase();
+      const isInactive = ['inactive', 'disabled', 'suspended', 'terminated', 'resigned', 'archived'].includes(
+        rawStatus
+      );
+      const pwdHash = t.passwordHash || t.password || '';
+      return {
+        id: String(t.id),
+        name: String(t.name || ''),
+        designation: t.designation || 'সহকারী শিক্ষক',
+        subject:
+          t.subjectSpecialty ||
+          (t.subject && t.subject !== 'সাধারণ' ? t.subject : '') ||
+          t.subject ||
+          'সাধারণ',
+        qualification: t.qualification || 'B.A / B.Sc',
+        mobile: t.phone || t.mobile || '',
+        phone: t.phone || t.mobile || '',
+        email: t.email || `${String(t.id || 'teacher').toLowerCase()}@school.edu.bd`,
+        passwordHash: pwdHash,
+        photo: t.photo || t.photoUrl || undefined,
+        photoUrl: t.photoUrl || t.photo || undefined,
+        signatureUrl: t.signatureUrl || t.signature || undefined,
+        indexNo: t.indexNo || undefined,
+        bloodGroup: t.bloodGroup || undefined,
+        dob: t.dob || undefined,
+        mustChangePassword:
+          t.mustChangePassword !== undefined ? Boolean(t.mustChangePassword) : Boolean(pwdHash),
+        createdAt: t.createdAt || undefined,
+        subjectSpecialty: t.subjectSpecialty || undefined,
+        joiningDate: t.joiningDate || undefined,
+        status: isInactive ? 'inactive' : 'active',
+        staffCategory:
+          t.staffCategory === 'staff'
+            ? 'staff'
+            : t.staffCategory === 'teacher'
+              ? 'teacher'
+              : undefined,
+      };
+    });
   },
 
   // Find a teacher by their Phone Number or ID
@@ -684,15 +789,23 @@ export const teacherAuthService = {
 
           teacherAuthService.clearFailedAttempts(cleanInput);
           try {
-            const existingRaw = localStorage.getItem('sms_rbac_teachers');
-            const existingList = existingRaw ? JSON.parse(existingRaw) : [];
-            const nextList = Array.isArray(existingList)
-              ? [
-                  ...existingList.filter((t: any) => t?.id !== safeTeacher.id),
-                  safeTeacher,
-                ]
-              : [safeTeacher];
-            localStorage.setItem('sms_rbac_teachers', JSON.stringify(nextList));
+            const mergeIntoKey = (storageKey: string) => {
+              const existingRaw = localStorage.getItem(storageKey);
+              const existingList = existingRaw ? JSON.parse(existingRaw) : [];
+              const prevMatch = Array.isArray(existingList)
+                ? existingList.find((t: any) => t?.id === safeTeacher.id)
+                : null;
+              const mergedTeacher = prevMatch ? { ...prevMatch, ...safeTeacher } : safeTeacher;
+              const nextList = Array.isArray(existingList)
+                ? [
+                    ...existingList.filter((t: any) => t?.id !== safeTeacher.id),
+                    mergedTeacher,
+                  ]
+                : [mergedTeacher];
+              localStorage.setItem(storageKey, JSON.stringify(nextList));
+            };
+            mergeIntoKey('sms_rbac_teachers');
+            mergeIntoKey('sms_teachers_list');
           } catch {}
 
           let cloudUid: string | undefined;
@@ -2109,7 +2222,8 @@ export const teacherAuthService = {
    */
   ensureCloudSession: async (): Promise<boolean> => {
     if (typeof window === 'undefined') return false;
-    if (!teacherAuthService.getSession()) return false;
+    const localSession = teacherAuthService.getSession();
+    if (!localSession) return false;
     if (process.env.NODE_ENV === 'test' || !isFirebaseConfigured()) return false;
     const w = window as unknown as { __smsCloudReconnect?: Promise<boolean> };
     if (w.__smsCloudReconnect) return w.__smsCloudReconnect;
@@ -2117,7 +2231,13 @@ export const teacherAuthService = {
       try {
         const { firebaseSyncService } = await import('./firebaseSyncService');
         const existing = await firebaseSyncService.getVerifiedCloudIdentity();
-        if (existing) return true;
+        if (existing) {
+          if (isCloudIdentityCompatibleWithSession(localSession, existing)) {
+            return true;
+          }
+          // Role mismatch (e.g. leftover Teacher cloud token while Admin is active): clear immediately!
+          await firebaseAuthService.signOutUser().catch(() => {});
+        }
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
         const apiBackendUrl = settingsService.getSettings().apiBackendUrl;
         const refreshUrl = buildApiUrl('/api/auth/cloud-refresh/', {
@@ -2132,8 +2252,21 @@ export const teacherAuthService = {
         const data = (await res.json().catch(() => null)) as {
           success?: boolean;
           customToken?: string;
+          user?: { id?: string; role?: SessionRole };
         } | null;
         if (!res.ok || !data?.success || !data.customToken) return false;
+        if (data.user?.role) {
+          const cookieIdentity = {
+            role: data.user.role,
+            teacherId: data.user.role === 'teacher' ? data.user.id : undefined,
+            isAdmin: data.user.role === 'admin' || data.user.role === 'super_admin',
+            isSuperAdmin: data.user.role === 'super_admin',
+          };
+          if (!isCloudIdentityCompatibleWithSession(localSession, cookieIdentity)) {
+            void fetch(refreshUrl, { method: 'DELETE', credentials: 'include' }).catch(() => {});
+            return false;
+          }
+        }
         const tokenRes = await firebaseSyncService.signInWithStaffCustomToken(
           data.customToken
         );

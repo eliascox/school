@@ -63,6 +63,61 @@ export interface AttendancePayload {
   markedBy: string; // teacherId
 }
 
+let subjectAssignmentSeq = 0;
+
+export function normalizeTeacherStatus(raw: unknown): 'active' | 'inactive' {
+  const s = String(raw ?? '').trim().toLowerCase();
+  if (['inactive', 'disabled', 'suspended', 'terminated', 'resigned', 'archived'].includes(s)) {
+    return 'inactive';
+  }
+  return 'active';
+}
+
+function normalizeStoredTeacherRecord(t: any): TeacherRecord {
+  const status = normalizeTeacherStatus(t?.status);
+  const staffCategory =
+    t?.staffCategory === 'staff'
+      ? 'staff'
+      : t?.staffCategory === 'teacher'
+        ? 'teacher'
+        : undefined;
+  const passwordHash = String(t?.passwordHash || t?.password || '');
+  return {
+    id: String(t?.id || ''),
+    name: String(t?.name || ''),
+    phone: t?.phone !== undefined ? String(t.phone) : String(t?.mobile || ''),
+    designation: String(t?.designation || 'সহকারী শিক্ষক'),
+    dob: String(t?.dob || '1990-01-01'),
+    status,
+    staffCategory,
+    passwordHash,
+    mustChangePassword:
+      t?.mustChangePassword !== undefined ? Boolean(t.mustChangePassword) : Boolean(passwordHash),
+    createdAt: String(t?.createdAt || new Date().toISOString()),
+    photoUrl: t?.photoUrl || t?.photo || undefined,
+    signatureUrl: t?.signatureUrl || t?.signature || undefined,
+    qualification: t?.qualification || undefined,
+    indexNo: t?.indexNo || undefined,
+    joiningDate: t?.joiningDate || undefined,
+    email: t?.email || undefined,
+    bloodGroup: t?.bloodGroup || undefined,
+    subjectSpecialty:
+      t?.subjectSpecialty || (t?.subject && t.subject !== 'সাধারণ' ? String(t.subject) : undefined),
+  };
+}
+
+function triggerRbacAssignmentsCloudSync(): void {
+  import('./firebaseSyncService')
+    .then(({ firebaseSyncService }) => {
+      if (typeof (firebaseSyncService as any).scheduleRbacAssignmentsCloudSync === 'function') {
+        (firebaseSyncService as any).scheduleRbacAssignmentsCloudSync();
+      } else {
+        void firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {});
+      }
+    })
+    .catch(() => {});
+}
+
 class TeacherRBACService {
 
   // ---------------------------------------------------------------------------
@@ -71,44 +126,60 @@ class TeacherRBACService {
 
   getTeachers(): TeacherRecord[] {
     if (typeof window === 'undefined') return [];
-    let teachers: TeacherRecord[] = [];
+    const byId = new Map<string, TeacherRecord>();
+    const order: string[] = [];
+
     const storedRBAC = localStorage.getItem('sms_rbac_teachers');
     const storedList = localStorage.getItem('sms_teachers_list');
 
     if (storedRBAC) {
-      try { teachers = JSON.parse(storedRBAC); } catch (e) {}
+      try {
+        const parsed = JSON.parse(storedRBAC);
+        if (Array.isArray(parsed)) {
+          for (const raw of parsed) {
+            if (!raw || !raw.id) continue;
+            const norm = normalizeStoredTeacherRecord(raw);
+            if (!byId.has(norm.id)) order.push(norm.id);
+            byId.set(norm.id, norm);
+          }
+        }
+      } catch {}
     }
-    if (teachers.length === 0 && storedList) {
+
+    if (storedList) {
       try {
         const rawList = JSON.parse(storedList);
-        teachers = rawList.map((t: any) => ({
-          id: t.id,
-          name: t.name,
-          phone: t.phone || t.mobile || '01812000000',
-          designation: t.designation || 'সহকারী শিক্ষক',
-          dob: t.dob || '1990-01-01',
-          status: t.status === 'inactive' ? 'inactive' : 'active',
-          staffCategory:
-            t.staffCategory === 'staff'
-              ? 'staff'
-              : t.staffCategory === 'teacher'
-                ? 'teacher'
-                : undefined,
-          passwordHash: t.passwordHash || t.password || '',
-          mustChangePassword: t.mustChangePassword !== undefined ? t.mustChangePassword : true,
-          createdAt: t.createdAt || new Date().toISOString(),
-          photoUrl: t.photoUrl || undefined,
-          signatureUrl: t.signatureUrl || undefined,
-          qualification: t.qualification || undefined,
-          indexNo: t.indexNo || undefined,
-          joiningDate: t.joiningDate || undefined,
-          email: t.email || undefined,
-          bloodGroup: t.bloodGroup || undefined,
-          subjectSpecialty: t.subjectSpecialty || (t.subject && t.subject !== 'সাধারণ' ? t.subject : undefined),
-        }));
-      } catch (e) {}
+        if (Array.isArray(rawList)) {
+          for (const raw of rawList) {
+            if (!raw || !raw.id) continue;
+            const norm = normalizeStoredTeacherRecord(raw);
+            const existing = byId.get(norm.id);
+            if (!existing) {
+              order.push(norm.id);
+              byId.set(norm.id, norm);
+            } else {
+              byId.set(norm.id, {
+                ...norm,
+                ...existing,
+                phone: existing.phone || norm.phone,
+                passwordHash: existing.passwordHash || norm.passwordHash,
+                photoUrl: existing.photoUrl || norm.photoUrl,
+                signatureUrl: existing.signatureUrl || norm.signatureUrl,
+                qualification: existing.qualification || norm.qualification,
+                indexNo: existing.indexNo || norm.indexNo,
+                joiningDate: existing.joiningDate || norm.joiningDate,
+                email: existing.email || norm.email,
+                bloodGroup: existing.bloodGroup || norm.bloodGroup,
+                subjectSpecialty: existing.subjectSpecialty || norm.subjectSpecialty,
+                staffCategory: existing.staffCategory || norm.staffCategory,
+              });
+            }
+          }
+        }
+      } catch {}
     }
-    return teachers;
+
+    return order.map((id) => byId.get(id)!).filter(Boolean);
   }
 
   async createTeacher(
@@ -422,42 +493,170 @@ class TeacherRBACService {
     return [];
   }
 
-  assignSubject(teacherId: string, classId: string, subjectId: string, academicYear: number = 2026): { success: boolean; message: string } {
+  private buildUniqueSubjectAssignmentId(classId: string): string {
+    subjectAssignmentSeq = (subjectAssignmentSeq + 1) % 1_000_000;
+    const safeCls = String(classId || 'cls').replace(/[^a-zA-Z0-9]/g, '');
+    return `SA-${Date.now()}-${subjectAssignmentSeq}-${safeCls}`;
+  }
+
+  assignSubject(
+    teacherId: string,
+    classId: string,
+    subjectId: string,
+    academicYear: number = 2026,
+    options?: { replaceExistingForSubject?: boolean }
+  ): { success: boolean; message: string } {
     const assignments = this.getSubjectAssignments();
+    const cleanSubject = subjectId.trim();
 
     // UNIQUE Constraint Check (teacher_id + class_id + subject_id + academic_year)
-    const exists = assignments.some(a => 
-      a.teacherId === teacherId && 
-      a.classId === classId && 
-      a.subjectId === subjectId && 
-      a.academicYear === academicYear
+    const exists = assignments.some(
+      (a) =>
+        a.teacherId === teacherId &&
+        a.classId === classId &&
+        a.subjectId.trim() === cleanSubject &&
+        a.academicYear === academicYear
     );
 
     if (exists) {
       return { success: false, message: 'এই শিক্ষককে উক্ত শ্রেণি ও বিষয়ে ইতিমধ্যে এসাইন করা আছে!' };
     }
 
+    const baseList = options?.replaceExistingForSubject
+      ? assignments.filter(
+          (a) =>
+            !(
+              a.classId === classId &&
+              a.subjectId.trim() === cleanSubject &&
+              a.academicYear === academicYear
+            )
+        )
+      : assignments;
+
     const newAssignment: SubjectAssignment = {
-      id: `SA-${Date.now()}`,
+      id: this.buildUniqueSubjectAssignmentId(classId),
       teacherId,
       classId,
-      subjectId,
-      academicYear
+      subjectId: cleanSubject,
+      academicYear,
     };
 
-    localStorage.setItem('sms_rbac_subject_assignments', JSON.stringify([...assignments, newAssignment]));
+    localStorage.setItem(
+      'sms_rbac_subject_assignments',
+      JSON.stringify([...baseList, newAssignment])
+    );
     auditTrailService.addLog({
       action: 'ASSIGN_SUBJECT',
       category: 'RBAC',
-      details: `শিক্ষক (ID: ${teacherId}) কে শ্রেণি ${classId}-এ '${subjectId}' বিষয় বরাদ্দ দেওয়া হয়েছে`,
+      details: `শিক্ষক (ID: ${teacherId}) কে শ্রেণি ${classId}-এ '${cleanSubject}' বিষয় বরাদ্দ দেওয়া হয়েছে`,
       performedBy: 'অ্যাডমিন',
-      status: 'SUCCESS'
+      status: 'SUCCESS',
     });
     window.dispatchEvent(new Event('storage'));
-    import('./firebaseSyncService')
-      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
-      .catch(() => {});
+    triggerRbacAssignmentsCloudSync();
     return { success: true, message: 'বিষয়ভিত্তিক ক্লাস বণ্টন সফল হয়েছে!' };
+  }
+
+  /**
+   * Atomic O(1) multi-class subject assignment / replacement / clear.
+   * Performs 1 localStorage write, 1 audit log, 1 storage event, and 1 debounced cloud sync.
+   */
+  assignSubjectsBulk(params: {
+    teacherId: string;
+    classIds: string[];
+    subjectId: string;
+    matchKeywords?: string[];
+    academicYear?: number;
+    replaceExistingForSubject?: boolean;
+  }): {
+    success: boolean;
+    assignedCount: number;
+    removedCount: number;
+    message: string;
+  } {
+    const cleanSubject = String(params.subjectId || '').trim();
+    const targetClasses = Array.from(
+      new Set((params.classIds || []).map((c) => String(c || '').trim()).filter(Boolean))
+    );
+    const academicYear = params.academicYear ?? 2026;
+    const replaceExisting = params.replaceExistingForSubject !== false;
+    const cleanTeacherId = String(params.teacherId || '').trim();
+    const keywords = (params.matchKeywords || []).map((k) => k.trim()).filter(Boolean);
+
+    if (!cleanSubject || targetClasses.length === 0) {
+      return {
+        success: false,
+        assignedCount: 0,
+        removedCount: 0,
+        message: 'শ্রেণি ও বিষয় সঠিকভাবে নির্বাচন করুন!',
+      };
+    }
+
+    const classSet = new Set(targetClasses);
+    const matchesSubject = (candidateSub: string) => {
+      const s = String(candidateSub || '').trim();
+      if (s === cleanSubject) return true;
+      if (keywords.length > 0 && keywords.some((kw) => s.includes(kw))) return true;
+      return false;
+    };
+
+    const current = this.getSubjectAssignments();
+    let removedCount = 0;
+
+    const retained = current.filter((a) => {
+      if (!classSet.has(a.classId) || a.academicYear !== academicYear) return true;
+      if (!matchesSubject(a.subjectId)) return true;
+      if (!cleanTeacherId || replaceExisting) {
+        removedCount++;
+        return false;
+      }
+      return true;
+    });
+
+    const additions: SubjectAssignment[] = [];
+    if (cleanTeacherId) {
+      for (const cls of targetClasses) {
+        const alreadyThere = retained.some(
+          (a) =>
+            a.teacherId === cleanTeacherId &&
+            a.classId === cls &&
+            a.subjectId.trim() === cleanSubject &&
+            a.academicYear === academicYear
+        );
+        if (!alreadyThere) {
+          additions.push({
+            id: this.buildUniqueSubjectAssignmentId(cls),
+            teacherId: cleanTeacherId,
+            classId: cls,
+            subjectId: cleanSubject,
+            academicYear,
+          });
+        }
+      }
+    }
+
+    const nextList = [...retained, ...additions];
+    localStorage.setItem('sms_rbac_subject_assignments', JSON.stringify(nextList));
+    auditTrailService.addLog({
+      action: cleanTeacherId ? 'BULK_ASSIGN_SUBJECT' : 'BULK_REMOVE_SUBJECT_ASSIGNMENT',
+      category: 'RBAC',
+      details: cleanTeacherId
+        ? `শিক্ষক (ID: ${cleanTeacherId}) কে [${targetClasses.join(', ')}] শ্রেণিতে '${cleanSubject}' বিষয় একযোগে বণ্টন করা হয়েছে`
+        : `[${targetClasses.join(', ')}] শ্রেণি থেকে '${cleanSubject}' বিষয় বণ্টন বাতিল করা হয়েছে`,
+      performedBy: 'অ্যাডমিন',
+      status: 'SUCCESS',
+    });
+    window.dispatchEvent(new Event('storage'));
+    triggerRbacAssignmentsCloudSync();
+
+    return {
+      success: true,
+      assignedCount: additions.length,
+      removedCount,
+      message: cleanTeacherId
+        ? `${targetClasses.length > 1 ? `সকল নির্বাচিত শ্রেণিতে (${targetClasses.length}টি)` : 'নির্বাচিত শ্রেণিতে'} '${cleanSubject}' বণ্টন সম্পন্ন হয়েছে!`
+        : `'${cleanSubject}' শিক্ষক বরাদ্দ বাতিল করা হয়েছে!`,
+    };
   }
 
   removeSubjectAssignment(id: string): { success: boolean; message: string } {
@@ -475,9 +674,7 @@ class TeacherRBACService {
       });
     }
     window.dispatchEvent(new Event('storage'));
-    import('./firebaseSyncService')
-      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
-      .catch(() => {});
+    triggerRbacAssignmentsCloudSync();
     return { success: true, message: 'বিষয় বণ্টন সফলভাবে বাতিল করা হয়েছে!' };
   }
 
@@ -583,9 +780,7 @@ class TeacherRBACService {
       status: 'SUCCESS'
     });
     window.dispatchEvent(new Event('storage'));
-    import('./firebaseSyncService')
-      .then(({ firebaseSyncService }) => firebaseSyncService.syncRbacAssignmentsToCloud().catch(() => {}))
-      .catch(() => {});
+    triggerRbacAssignmentsCloudSync();
     return { success: true, message: `উক্ত শ্রেণির জন্য শ্রেণি শিক্ষক সফলভাবে নির্বাচন করা হয়েছে!` };
   }
 
@@ -604,6 +799,7 @@ class TeacherRBACService {
       });
     }
     window.dispatchEvent(new Event('storage'));
+    triggerRbacAssignmentsCloudSync();
     return { success: true, message: 'শ্রেণি শিক্ষক নির্বাচন বাতিল করা হয়েছে!' };
   }
 

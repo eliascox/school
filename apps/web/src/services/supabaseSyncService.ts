@@ -42,7 +42,11 @@ import {
   mergeCloudSettingsIntoLandingConfig,
 } from './landingPageService';
 import { noticeService, type Notice } from './noticeService';
-import { teacherAuthService, type TeacherAccount } from './teacherAuthService';
+import {
+  isCloudIdentityCompatibleWithSession,
+  teacherAuthService,
+  type TeacherAccount,
+} from './teacherAuthService';
 import { smsService } from './smsService';
 import { canonicalizeLocalStorageKeys } from '../lib/storageMigration';
 import {
@@ -492,6 +496,100 @@ export function extractPublicDirectoryFromCloudLanding(
   return result;
 }
 
+function normalizeCloudTeacherStatus(raw: unknown): 'active' | 'inactive' {
+  const s = String(raw ?? 'active').trim().toLowerCase();
+  if (['inactive', 'disabled', 'suspended', 'terminated', 'resigned', 'archived'].includes(s)) {
+    return 'inactive';
+  }
+  return 'active';
+}
+
+/**
+ * Merges `/api/workspace/bootstrap` teachers into local storage safely by role:
+ * - When `bootstrapRole === 'teacher'`, the server intentionally returns ONLY that 1 teacher's
+ *   sanitized profile; we MUST merge that 1 record into `existingLocalTeachers` rather than
+ *   wiping out the remaining 15+ teachers in localStorage!
+ * - For Admin / Super Admin / Accounts full-directory pulls, preserves local `passwordHash`,
+ *   `mustChangePassword`, and `signatureUrl` when omitted by non-admin responses, and normalizes `status`.
+ */
+export function mergeBootstrapTeachersByRole(params: {
+  cloudTeachers: any[];
+  existingLocalTeachers: any[];
+  bootstrapRole?: string | null;
+  preserveLocalOnlyIds?: Set<string>;
+}): any[] {
+  const cloudList = Array.isArray(params.cloudTeachers) ? params.cloudTeachers : [];
+  const localList = Array.isArray(params.existingLocalTeachers) ? params.existingLocalTeachers : [];
+  const roleNorm = String(params.bootstrapRole || '').trim().toLowerCase();
+
+  const localById = new Map<string, any>();
+  for (const t of localList) {
+    if (t && t.id) localById.set(String(t.id), t);
+  }
+
+  const enrichFromLocal = (cloudRec: any) => {
+    const id = String(cloudRec?.id || '');
+    const prev = localById.get(id);
+    const merged = prev ? { ...prev, ...cloudRec } : { ...cloudRec };
+    if (prev) {
+      if (!merged.passwordHash && (prev.passwordHash || prev.password)) {
+        merged.passwordHash = prev.passwordHash || prev.password;
+      }
+      if (merged.mustChangePassword === undefined && prev.mustChangePassword !== undefined) {
+        merged.mustChangePassword = prev.mustChangePassword;
+      }
+      if (!merged.signatureUrl && (prev.signatureUrl || prev.signature)) {
+        merged.signatureUrl = prev.signatureUrl || prev.signature;
+      }
+      if (!merged.photoUrl && (prev.photoUrl || prev.photo)) {
+        merged.photoUrl = prev.photoUrl || prev.photo;
+      }
+    }
+    merged.status = normalizeCloudTeacherStatus(merged.status);
+    return merged;
+  };
+
+  const isFullDirectoryRole =
+    roleNorm === 'admin' || roleNorm === 'super_admin' || roleNorm === 'accounts';
+  const isTeacherScopedSinglePayload =
+    roleNorm === 'teacher' ||
+    (!isFullDirectoryRole && cloudList.length === 1 && localList.length > 1);
+
+  if (isTeacherScopedSinglePayload) {
+    const updatedById = new Map<string, any>();
+    for (const c of cloudList) {
+      if (c && c.id) updatedById.set(String(c.id), enrichFromLocal(c));
+    }
+    const result = localList
+      .filter((t) => t && t.id)
+      .map((t) => {
+        const id = String(t.id);
+        if (updatedById.has(id)) {
+          const hit = updatedById.get(id)!;
+          updatedById.delete(id);
+          return hit;
+        }
+        return { ...t, status: normalizeCloudTeacherStatus(t.status) };
+      });
+    for (const remaining of updatedById.values()) {
+      result.push(remaining);
+    }
+    return result;
+  }
+
+  const mergedFull = cloudList.filter((c) => c && c.id).map(enrichFromLocal);
+  if (params.preserveLocalOnlyIds && params.preserveLocalOnlyIds.size > 0) {
+    const seen = new Set(mergedFull.map((t) => String(t.id)));
+    for (const loc of localList) {
+      const id = String(loc?.id || '');
+      if (id && !seen.has(id) && params.preserveLocalOnlyIds.has(id)) {
+        mergedFull.push({ ...loc, status: normalizeCloudTeacherStatus(loc.status) });
+      }
+    }
+  }
+  return mergedFull;
+}
+
 class SupabaseSyncService {
   private liveRealtimeChannel: RealtimeChannel | null = null;
   private studentsRealtimeChannel: RealtimeChannel | null = null;
@@ -504,6 +602,7 @@ class SupabaseSyncService {
   private publicLandingSnapshotTimer: ReturnType<typeof setTimeout> | null = null;
   private financeSyncTimer: ReturnType<typeof setTimeout> | null = null;
   private routineSyncTimer: ReturnType<typeof setTimeout> | null = null;
+  private rbacSyncTimer: ReturnType<typeof setTimeout> | null = null;
   private realtimeBootstrapTimer: ReturnType<typeof setTimeout> | null = null;
   private onlineReconnectCleanup: (() => void) | null = null;
   private visibilitySyncCleanup: (() => void) | null = null;
@@ -516,6 +615,35 @@ class SupabaseSyncService {
   private lastMarksCloudSyncError: (MarksCloudSyncResult & { at: number }) | null = null;
   private inFlightStudentMutations = 0;
   private lastOwnStudentWriteAt = 0;
+  private inFlightRbacMutations = 0;
+  private pendingRbacSyncUntil = 0;
+
+  public markRbacAssignmentsPendingSync(ttlMs: number = 15000): void {
+    this.pendingRbacSyncUntil = Math.max(this.pendingRbacSyncUntil, Date.now() + ttlMs);
+  }
+
+  private isRbacAssignmentsSyncProtected(): boolean {
+    if (this.inFlightRbacMutations > 0 || Date.now() < this.pendingRbacSyncUntil) {
+      return true;
+    }
+    try {
+      const rawDomains = localStorage.getItem('sms_firebase_pending_domains_v1');
+      const domains = rawDomains ? JSON.parse(rawDomains) : [];
+      return Array.isArray(domains) && domains.includes('workspace_config');
+    } catch {
+      return false;
+    }
+  }
+
+  public scheduleRbacAssignmentsCloudSync(): void {
+    this.markRbacAssignmentsPendingSync(15000);
+    if (typeof window === 'undefined') return;
+    if (this.rbacSyncTimer) clearTimeout(this.rbacSyncTimer);
+    this.rbacSyncTimer = setTimeout(() => {
+      this.rbacSyncTimer = null;
+      void this.syncRbacAssignmentsToCloud().catch(() => {});
+    }, 350);
+  }
 
   public markStudentsPendingCloudSync(studentIds: string[]): void {
     if (typeof localStorage === 'undefined' || !Array.isArray(studentIds) || studentIds.length === 0) {
@@ -913,8 +1041,19 @@ class SupabaseSyncService {
   // ===========================================================================
 
   public async ensureAuthToken(): Promise<string | null> {
+    const localSess = teacherAuthService.getSession();
+    if (
+      localSess &&
+      this.latestIdentity &&
+      !isCloudIdentityCompatibleWithSession(localSess, this.latestIdentity)
+    ) {
+      this.latestIdentity = null;
+      this.latestCloudSession = null;
+      await firebaseAuthService.signOutUser().catch(() => {});
+      await teacherAuthService.ensureCloudSession().catch(() => false);
+    }
     let token = await getActiveSupabaseAccessToken();
-    if (!token && teacherAuthService.getSession()) {
+    if (!token && localSess) {
       await teacherAuthService.ensureCloudSession().catch(() => false);
       token = await getActiveSupabaseAccessToken();
     }
@@ -1085,6 +1224,9 @@ class SupabaseSyncService {
       setIfDefined('sms_finance_settings', docData.financeSettings);
       setIfDefined('sms_payroll_salary_profiles', docData.salaryProfiles);
     } else if (docId === 'rbac_assignments') {
+      if (this.isRbacAssignmentsSyncProtected()) {
+        return;
+      }
       setIfDefined('sms_rbac_subject_assignments', docData.subjectAssignments);
       setIfDefined('sms_rbac_class_teachers', docData.classTeachers);
     } else if (docId === 'sms_meta') {
@@ -1232,10 +1374,26 @@ class SupabaseSyncService {
       if (!token) return null;
 
       const session = this.getCloudSessionUser();
+      const localSess = teacherAuthService.getSession();
+      const activeRole = String(localSess?.role || session?.role || '').trim().toLowerCase();
+      const isFullDirectoryRole =
+        activeRole === 'admin' || activeRole === 'super_admin' || activeRole === 'accounts';
       const currentUid = session?.uid || 'supabase-staff';
       const params = new URLSearchParams();
       if (session?.teacherId) params.set('teacherId', session.teacherId);
-      if (forceFull) {
+
+      let needsForcedDirectoryUpgrade = false;
+      if (isFullDirectoryRole) {
+        try {
+          const cachedRole = (localStorage.getItem('sms_bootstrap_role') || '').trim().toLowerCase();
+          const localTeachers = this.readLocalJson<any[]>('sms_rbac_teachers', []);
+          if (cachedRole === 'teacher' || localTeachers.length <= 1) {
+            needsForcedDirectoryUpgrade = true;
+          }
+        } catch {}
+      }
+
+      if (forceFull || needsForcedDirectoryUpgrade) {
         params.set('force', '1');
       } else if (hasHydratedLocalWorkspace()) {
         try {
@@ -1267,6 +1425,7 @@ class SupabaseSyncService {
         version?: string;
         marksVersion?: string;
         examMarksUnchanged?: boolean;
+        role?: string;
         data?: Record<string, any>;
       };
       if (!payload?.success) return null;
@@ -1358,19 +1517,22 @@ class SupabaseSyncService {
       }
 
       if (Array.isArray(d.teachers) && d.teachers.length > 0) {
-        const existingLocal = this.readLocalJson<any[]>('sms_rbac_teachers', []);
-        const localHashById = new Map<string, { passwordHash?: string; mustChangePassword?: boolean }>();
-        existingLocal.forEach((t) => {
-          if (t?.id && (t.passwordHash || t.password)) {
-            localHashById.set(String(t.id), {
-              passwordHash: t.passwordHash || t.password,
-              mustChangePassword: t.mustChangePassword,
-            });
-          }
-        });
-        const mergedTeachers = d.teachers.map((t: any) => {
-          const localCred = localHashById.get(String(t.id));
-          return localCred && !t.passwordHash ? { ...t, ...localCred } : t;
+        const existingLocal = teacherAuthService.getAllTeachers();
+        let teachersPendingDomain = false;
+        try {
+          const rawDomains = localStorage.getItem('sms_firebase_pending_domains_v1');
+          const domains = rawDomains ? JSON.parse(rawDomains) : [];
+          teachersPendingDomain = Array.isArray(domains) && domains.includes('teachers');
+        } catch {}
+        const preserveIds = teachersPendingDomain
+          ? new Set(existingLocal.map((t: any) => String(t.id)))
+          : undefined;
+
+        const mergedTeachers = mergeBootstrapTeachersByRole({
+          cloudTeachers: d.teachers,
+          existingLocalTeachers: existingLocal,
+          bootstrapRole: payload.role || activeRole,
+          preserveLocalOnlyIds: preserveIds,
         });
         try {
           localStorage.setItem('sms_rbac_teachers', JSON.stringify(mergedTeachers));
@@ -1484,6 +1646,7 @@ class SupabaseSyncService {
       localStorage.setItem(STORAGE_KEY_LAST_CLOUD_SYNC, nowIso);
       try {
         localStorage.setItem('sms_bootstrap_uid', currentUid);
+        localStorage.setItem('sms_bootstrap_role', String(payload.role || activeRole || ''));
         if (payload.version) localStorage.setItem('sms_bootstrap_version', payload.version);
         if (payload.marksVersion) {
           localStorage.setItem('sms_bootstrap_marks_version', payload.marksVersion);
@@ -2654,10 +2817,33 @@ class SupabaseSyncService {
 
   public async syncRbacAssignmentsToCloud(): Promise<void> {
     if (typeof localStorage === 'undefined') return;
-    await this.syncWorkspaceConfigDoc('rbac_assignments', {
-      subjectAssignments: this.readLocalJson('sms_rbac_subject_assignments', []),
-      classTeachers: this.readLocalJson('sms_rbac_class_teachers', []),
-    });
+    if (this.rbacSyncTimer) {
+      clearTimeout(this.rbacSyncTimer);
+      this.rbacSyncTimer = null;
+    }
+    this.inFlightRbacMutations++;
+    this.markRbacAssignmentsPendingSync(15000);
+    try {
+      const ok = await this.mutateViaServerApi({
+        action: 'patch',
+        collection: 'workspace_config',
+        docId: 'rbac_assignments',
+        data: this.sanitizeObject({
+          subjectAssignments: this.readLocalJson('sms_rbac_subject_assignments', []),
+          classTeachers: this.readLocalJson('sms_rbac_class_teachers', []),
+        }),
+      });
+      if (ok) {
+        this.pendingRbacSyncUntil = Date.now() + 2000;
+        clearPendingCloudDomain('workspace_config');
+      } else {
+        enqueuePendingCloudDomain('workspace_config');
+      }
+    } catch {
+      enqueuePendingCloudDomain('workspace_config');
+    } finally {
+      this.inFlightRbacMutations = Math.max(0, this.inFlightRbacMutations - 1);
+    }
   }
 
   public async syncSmsMetaToCloud(): Promise<void> {

@@ -86,15 +86,27 @@ const INPUT_CLASS =
 
 const LABEL_CLASS = 'block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1';
 
-function useEscapeToClose(isOpen: boolean, onClose: () => void) {
+function useEscapeToClose(
+  isOpen: boolean,
+  onClose: () => void,
+  options?: { disableWhenFocusedOnField?: boolean }
+) {
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (options?.disableWhenFocusedOnField) {
+        const el = document.activeElement as HTMLElement | null;
+        const tag = el?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'select' || tag === 'textarea' || tag === 'canvas') {
+          return;
+        }
+      }
+      onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, options?.disableWhenFocusedOnField]);
 }
 
 function AvatarUploader({
@@ -141,13 +153,17 @@ function AvatarUploader({
             ref={fileRef}
             type="file"
             accept="image/*"
+            onClick={(e) => e.stopPropagation()}
             onChange={handleFile}
             className="hidden"
           />
           <button
             type="button"
             disabled={uploading}
-            onClick={() => fileRef.current?.click()}
+            onClick={(e) => {
+              e.stopPropagation();
+              fileRef.current?.click();
+            }}
             className="px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer transition"
           >
             <Camera size={12} />
@@ -252,6 +268,8 @@ interface AddTeacherModalProps {
   form: AddTeacherPayload;
   setForm: React.Dispatch<React.SetStateAction<AddTeacherPayload>>;
   onSubmit: (e: React.FormEvent) => void;
+  errorMsg?: string | null;
+  submitting?: boolean;
 }
 
 export function AddTeacherModal({
@@ -260,10 +278,12 @@ export function AddTeacherModal({
   form,
   setForm,
   onSubmit,
+  errorMsg,
+  submitting = false,
 }: AddTeacherModalProps) {
   const [showPwd, setShowPwd] = useState(false);
   const [copiedPwd, setCopiedPwd] = useState(false);
-  useEscapeToClose(isOpen, onClose);
+  useEscapeToClose(isOpen, onClose, { disableWhenFocusedOnField: true });
 
   if (!isOpen) return null;
 
@@ -306,8 +326,10 @@ export function AddTeacherModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isStaff ? 'নতুন কর্মচারী নিবন্ধন' : 'নতুন শিক্ষক নিবন্ধন'}
       className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
-      onClick={onClose}
     >
       <div
         className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden"
@@ -556,20 +578,40 @@ export function AddTeacherModal({
             </p>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs cursor-pointer transition"
+          {errorMsg && (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs font-bold"
             >
-              বাতিল
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition active:scale-[0.98]"
-            >
-              {isStaff ? 'কর্মচারী সংরক্ষণ করুন' : 'শিক্ষক সংরক্ষণ করুন'}
-            </button>
+              ⚠️ {errorMsg}
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+              ✓ অটো-ড্রাফট সক্রিয় (ফরম অটো বন্ধ হবে না)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs cursor-pointer transition disabled:opacity-60"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {submitting
+                  ? 'সংরক্ষণ হচ্ছে...'
+                  : isStaff
+                    ? 'কর্মচারী সংরক্ষণ করুন'
+                    : 'শিক্ষক সংরক্ষণ করুন'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
@@ -741,6 +783,8 @@ interface EditTeacherModalProps {
   setData: (d: EditTeacherPayload | null) => void;
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
+  errorMsg?: string | null;
+  submitting?: boolean;
 }
 
 export function EditTeacherModal({
@@ -749,16 +793,20 @@ export function EditTeacherModal({
   setData,
   onClose,
   onSubmit,
+  errorMsg,
+  submitting = false,
 }: EditTeacherModalProps) {
   const [showPwd, setShowPwd] = useState(false);
-  useEscapeToClose(isOpen, onClose);
+  useEscapeToClose(isOpen, onClose, { disableWhenFocusedOnField: true });
 
   if (!isOpen || !data) return null;
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="শিক্ষকের প্রোফাইল সম্পাদনা"
       className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
-      onClick={onClose}
     >
       <div
         className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-xl w-full max-h-[92vh] flex flex-col overflow-hidden"
@@ -995,20 +1043,36 @@ export function EditTeacherModal({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs cursor-pointer transition"
+          {errorMsg && (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-200 text-xs font-bold"
             >
-              বাতিল
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition active:scale-[0.98]"
-            >
-              পরিবর্তন সংরক্ষণ করুন
-            </button>
+              ⚠️ {errorMsg}
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+              ✓ অটো-ড্রাফট সক্রিয় (ফরম অটো বন্ধ হবে না)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={onClose}
+                className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold rounded-xl text-xs cursor-pointer transition disabled:opacity-60"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs cursor-pointer transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {submitting ? 'সংরক্ষণ হচ্ছে...' : 'পরিবর্তন সংরক্ষণ করুন'}
+              </button>
+            </div>
           </div>
         </form>
       </div>

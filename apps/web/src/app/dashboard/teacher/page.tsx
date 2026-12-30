@@ -46,15 +46,19 @@ import { routineService, RoutineSlot } from '@/services/routineService';
 import { settingsService } from '@/services/settingsService';
 import { triggerProfessionalPrint } from '@/lib/printPdfUtils';
 import {
+  clearTeacherModalDraft,
   computeTeacherDirectoryCounts,
   filterTeacherDirectory,
   formatClassShortLabelBn,
   getDynamicConfiguredSubjects,
   getEffectiveStaffCategory,
+  isTeacherActiveStatus,
+  readTeacherModalDraft,
   sortTeachersExecutive,
   TeacherDirectoryFilter,
   TeacherTab,
   toBanglaDigits,
+  writeTeacherModalDraft,
 } from '@/components/teacher/teacherUtils';
 import TeacherAssignmentsTab from '@/components/teacher/TeacherAssignmentsTab';
 import ClassTeacherTab from '@/components/teacher/ClassTeacherTab';
@@ -148,6 +152,8 @@ function TeacherManagementContent() {
   // ─── Modal: Add Teacher
   const [showAddTeacherModal, setShowAddTeacherModal] = useState(false);
   const [addForm, setAddForm] = useState<AddTeacherPayload>(INITIAL_ADD_FORM);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [modalSubmitting, setModalSubmitting] = useState(false);
 
   // ─── Modal: Password Reset
   const [resetTeacherRecord, setResetTeacherRecord] = useState<TeacherRecord | null>(null);
@@ -224,6 +230,14 @@ function TeacherManagementContent() {
       return;
     }
     refreshAllData();
+    const savedModalDraft = readTeacherModalDraft();
+    if (savedModalDraft?.mode === 'add' && savedModalDraft.addForm) {
+      setAddForm((prev) => ({ ...prev, ...(savedModalDraft.addForm as Partial<AddTeacherPayload>) }));
+      setShowAddTeacherModal(true);
+    } else if (savedModalDraft?.mode === 'edit' && savedModalDraft.editData?.id) {
+      setEditTeacherData(savedModalDraft.editData as EditTeacherPayload);
+      setShowEditTeacherModal(true);
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('storage', refreshAllData);
       window.addEventListener('sms_workspace_synced', refreshAllData);
@@ -234,11 +248,32 @@ function TeacherManagementContent() {
     }
   }, [refreshAllData, router]);
 
+  // Persist open Add/Edit Teacher modal draft in sessionStorage so OS/mobile file pickers never lose state
+  useEffect(() => {
+    if (!mounted) return;
+    if (showAddTeacherModal) {
+      writeTeacherModalDraft({ mode: 'add', addForm });
+    } else if (showEditTeacherModal && editTeacherData) {
+      writeTeacherModalDraft({ mode: 'edit', editData: editTeacherData });
+    }
+  }, [mounted, showAddTeacherModal, addForm, showEditTeacherModal, editTeacherData]);
+
   // ─── COMPUTED
   const isClass9or10 = assignClassId.includes('9') || assignClassId.includes('10');
+  const subjectLookupGrade =
+    assignClassId === 'all_6_10' || assignClassId === 'all_6_8'
+      ? '6th'
+      : assignClassId === 'all_9_10'
+        ? '9th'
+        : assignClassId;
   const availableSubjectsList = useMemo(
-    () => getDynamicConfiguredSubjects(assignClassId, isClass9or10 ? assignGroup : 'all', mounted),
-    [assignClassId, assignGroup, isClass9or10, mounted]
+    () =>
+      getDynamicConfiguredSubjects(
+        subjectLookupGrade,
+        isClass9or10 ? assignGroup : 'all',
+        mounted
+      ),
+    [subjectLookupGrade, assignGroup, isClass9or10, mounted]
   );
 
   useEffect(() => {
@@ -329,22 +364,53 @@ function TeacherManagementContent() {
 
   // ─── HANDLERS
   const openAddModalForCategory = (cat: 'teacher' | 'staff') => {
-    setAddForm({
+    setModalError(null);
+    const nextForm: AddTeacherPayload = {
       ...INITIAL_ADD_FORM,
       staffCategory: cat,
       designation: cat === 'staff' ? 'অফিস সহকারী' : 'সহকারী শিক্ষক',
-    });
+    };
+    setAddForm(nextForm);
     setShowAddTeacherModal(true);
+    writeTeacherModalDraft({ mode: 'add', addForm: nextForm });
+  };
+
+  const handleCloseAddTeacherModal = async () => {
+    if (modalSubmitting) return;
+    const hasUnsavedInput = Boolean(
+      addForm.name.trim() ||
+        addForm.phone.trim() ||
+        addForm.initialPassword.trim() ||
+        addForm.signatureUrl ||
+        addForm.photoUrl ||
+        addForm.indexNo.trim() ||
+        addForm.qualification.trim()
+    );
+    if (hasUnsavedInput) {
+      const discard = await confirmDialog({
+        title: 'ফরমটি বন্ধ করবেন?',
+        message: 'আপনার লেখা শিক্ষক তথ্য ও স্বাক্ষর এখনো সংরক্ষণ করা হয়নি। সংরক্ষণ না করেই ফরম বন্ধ করতে চান?',
+        confirmLabel: 'হ্যাঁ, বন্ধ করুন',
+        cancelLabel: 'ফর্মে ফিরে যান',
+        danger: true,
+      });
+      if (!discard) return;
+    }
+    setModalError(null);
+    setShowAddTeacherModal(false);
+    setAddForm(INITIAL_ADD_FORM);
+    clearTeacherModalDraft();
   };
 
   const openEditModalFor = (t: TeacherRecord) => {
-    setEditTeacherData({
+    setModalError(null);
+    const nextEdit: EditTeacherPayload = {
       id: t.id,
       name: t.name,
       phone: t.phone,
       designation: t.designation,
       dob: t.dob,
-      status: t.status || 'active',
+      status: isTeacherActiveStatus(t.status) ? 'active' : 'inactive',
       staffCategory: getEffectiveStaffCategory(t),
       qualification: t.qualification || '',
       indexNo: t.indexNo || '',
@@ -355,8 +421,18 @@ function TeacherManagementContent() {
       photoUrl: t.photoUrl || '',
       signatureUrl: t.signatureUrl || '',
       password: '',
-    });
+    };
+    setEditTeacherData(nextEdit);
     setShowEditTeacherModal(true);
+    writeTeacherModalDraft({ mode: 'edit', editData: nextEdit });
+  };
+
+  const handleCloseEditTeacherModal = () => {
+    if (modalSubmitting) return;
+    setModalError(null);
+    setShowEditTeacherModal(false);
+    setEditTeacherData(null);
+    clearTeacherModalDraft();
   };
 
   const openResetModalFor = (t: TeacherRecord) => {
@@ -519,47 +595,61 @@ function TeacherManagementContent() {
 
   const handleAddTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (modalSubmitting) return;
+    setModalError(null);
     const isStaffMember = addForm.staffCategory === 'staff';
     if (!addForm.name.trim()) {
-      return showAlert('error', 'অনুগ্রহ করে নাম প্রদান করুন!');
+      setModalError('অনুগ্রহ করে নাম প্রদান করুন!');
+      return;
     }
     if (!isStaffMember && !addForm.phone.trim()) {
-      return showAlert('error', 'শিক্ষকের জন্য মোবাইল নম্বর প্রদান করুন!');
+      setModalError('শিক্ষকের জন্য মোবাইল নম্বর প্রদান করুন!');
+      return;
     }
     if (!addForm.designation.trim()) {
-      return showAlert('error', 'অনুগ্রহ করে পদবী লিখুন বা নির্বাচন করুন!');
+      setModalError('অনুগ্রহ করে পদবী লিখুন বা নির্বাচন করুন!');
+      return;
     }
     const trimmedPwd = addForm.initialPassword.trim();
     if (!isStaffMember && trimmedPwd.length < 6) {
-      return showAlert('error', 'কমপক্ষে ৬ অক্ষরের প্রাথমিক পাসওয়ার্ড লিখুন!');
+      setModalError('কমপক্ষে ৬ অক্ষরের প্রাথমিক পাসওয়ার্ড লিখুন!');
+      return;
     }
     if (trimmedPwd.length > 0 && trimmedPwd.length < 6) {
-      return showAlert('error', 'পাসওয়ার্ড দিলে কমপক্ষে ৬ অক্ষরের হতে হবে!');
+      setModalError('পাসওয়ার্ড দিলে কমপক্ষে ৬ অক্ষরের হতে হবে!');
+      return;
     }
-    const res = await teacherRBACService.createTeacher({
-      name: addForm.name.trim(),
-      phone: addForm.phone.trim(),
-      designation: addForm.designation.trim(),
-      dob: addForm.dob,
-      status: 'active',
-      staffCategory: isStaffMember ? 'staff' : 'teacher',
-      passwordHash: trimmedPwd,
-      qualification: addForm.qualification.trim() || undefined,
-      indexNo: addForm.indexNo.trim() || undefined,
-      joiningDate: addForm.joiningDate || undefined,
-      email: addForm.email.trim() || undefined,
-      bloodGroup: addForm.bloodGroup || undefined,
-      subjectSpecialty: addForm.subjectSpecialty.trim() || undefined,
-      photoUrl: addForm.photoUrl || undefined,
-      signatureUrl: addForm.signatureUrl || undefined,
-    });
-    if (res.success) {
-      showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
-      setAddForm(INITIAL_ADD_FORM);
-      setShowAddTeacherModal(false);
-      refreshAllData();
-    } else {
-      showAlert('error', res.message);
+    setModalSubmitting(true);
+    try {
+      const res = await teacherRBACService.createTeacher({
+        name: addForm.name.trim(),
+        phone: addForm.phone.trim(),
+        designation: addForm.designation.trim(),
+        dob: addForm.dob,
+        status: 'active',
+        staffCategory: isStaffMember ? 'staff' : 'teacher',
+        passwordHash: trimmedPwd,
+        qualification: addForm.qualification.trim() || undefined,
+        indexNo: addForm.indexNo.trim() || undefined,
+        joiningDate: addForm.joiningDate || undefined,
+        email: addForm.email.trim() || undefined,
+        bloodGroup: addForm.bloodGroup || undefined,
+        subjectSpecialty: addForm.subjectSpecialty.trim() || undefined,
+        photoUrl: addForm.photoUrl || undefined,
+        signatureUrl: addForm.signatureUrl || undefined,
+      });
+      if (res.success) {
+        clearTeacherModalDraft();
+        setModalError(null);
+        setAddForm(INITIAL_ADD_FORM);
+        setShowAddTeacherModal(false);
+        refreshAllData();
+        showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
+      } else {
+        setModalError(res.message);
+      }
+    } finally {
+      setModalSubmitting(false);
     }
   };
 
@@ -602,51 +692,98 @@ function TeacherManagementContent() {
 
   const handleEditTeacher = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (modalSubmitting) return;
+    setModalError(null);
     if (!editTeacherData || !editTeacherData.name.trim()) {
-      return showAlert('error', 'অনুগ্রহ করে নাম প্রদান করুন!');
+      setModalError('অনুগ্রহ করে নাম প্রদান করুন!');
+      return;
     }
     if (editTeacherData.staffCategory !== 'staff' && !editTeacherData.phone.trim()) {
-      return showAlert('error', 'শিক্ষকের জন্য ফোন নম্বর প্রদান করুন!');
+      setModalError('শিক্ষকের জন্য ফোন নম্বর প্রদান করুন!');
+      return;
     }
     if (!editTeacherData.designation.trim()) {
-      return showAlert('error', 'অনুগ্রহ করে পদবী লিখুন!');
+      setModalError('অনুগ্রহ করে পদবী লিখুন!');
+      return;
     }
     if (editTeacherData.password && editTeacherData.password.trim().length > 0 && editTeacherData.password.trim().length < 6) {
-      return showAlert('error', 'নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!');
+      setModalError('নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে!');
+      return;
     }
-    const res = await teacherRBACService.updateTeacher(editTeacherData.id, {
-      name: editTeacherData.name.trim(),
-      phone: editTeacherData.phone.trim(),
-      designation: editTeacherData.designation.trim(),
-      dob: editTeacherData.dob,
-      password: editTeacherData.password?.trim() || undefined,
-      status: editTeacherData.status,
-      staffCategory: editTeacherData.staffCategory === 'staff' ? 'staff' : 'teacher',
-      qualification: editTeacherData.qualification?.trim() || undefined,
-      indexNo: editTeacherData.indexNo?.trim() || undefined,
-      joiningDate: editTeacherData.joiningDate || undefined,
-      email: editTeacherData.email?.trim() || undefined,
-      bloodGroup: editTeacherData.bloodGroup || undefined,
-      subjectSpecialty: editTeacherData.subjectSpecialty?.trim() || undefined,
-      photoUrl: editTeacherData.photoUrl || undefined,
-      signatureUrl: editTeacherData.signatureUrl || '',
-    });
-    if (res.success) {
-      showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
-      setShowEditTeacherModal(false);
-      setEditTeacherData(null);
-      refreshAllData();
-    } else {
-      showAlert('error', res.message);
+    setModalSubmitting(true);
+    try {
+      const res = await teacherRBACService.updateTeacher(editTeacherData.id, {
+        name: editTeacherData.name.trim(),
+        phone: editTeacherData.phone.trim(),
+        designation: editTeacherData.designation.trim(),
+        dob: editTeacherData.dob,
+        password: editTeacherData.password?.trim() || undefined,
+        status: editTeacherData.status,
+        staffCategory: editTeacherData.staffCategory === 'staff' ? 'staff' : 'teacher',
+        qualification: editTeacherData.qualification?.trim() || undefined,
+        indexNo: editTeacherData.indexNo?.trim() || undefined,
+        joiningDate: editTeacherData.joiningDate || undefined,
+        email: editTeacherData.email?.trim() || undefined,
+        bloodGroup: editTeacherData.bloodGroup || undefined,
+        subjectSpecialty: editTeacherData.subjectSpecialty?.trim() || undefined,
+        photoUrl: editTeacherData.photoUrl || undefined,
+        signatureUrl: editTeacherData.signatureUrl || '',
+      });
+      if (res.success) {
+        clearTeacherModalDraft();
+        setModalError(null);
+        setShowEditTeacherModal(false);
+        setEditTeacherData(null);
+        refreshAllData();
+        showAlert(res.cloudSynced === false ? 'error' : 'success', res.message);
+      } else {
+        setModalError(res.message);
+      }
+    } finally {
+      setModalSubmitting(false);
     }
   };
 
   const handleAssignSubject = (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignTeacherId) return showAlert('error', 'শিক্ষক নির্বাচন করুন!');
-    const res = teacherRBACService.assignSubject(assignTeacherId, assignClassId, assignSubjectId, 2026);
-    showAlert(res.success ? 'success' : 'error', res.message);
+    const targetClasses =
+      assignClassId === 'all_6_10'
+        ? ['6th', '7th', '8th', '9th', '10th']
+        : assignClassId === 'all_6_8'
+          ? ['6th', '7th', '8th']
+          : assignClassId === 'all_9_10'
+            ? ['9th', '10th']
+            : [assignClassId];
+
+    if (targetClasses.length > 1) {
+      const kw = assignSubjectId.includes('হিন্দু')
+        ? ['হিন্দু']
+        : assignSubjectId.includes('ইসলাম')
+          ? ['ইসলাম']
+          : undefined;
+      const res = teacherRBACService.assignSubjectsBulk({
+        teacherId: assignTeacherId,
+        classIds: targetClasses,
+        subjectId: assignSubjectId,
+        matchKeywords: kw,
+        academicYear: 2026,
+        replaceExistingForSubject: true,
+      });
+      refreshAllData();
+      showAlert(res.success ? 'success' : 'error', res.message);
+      return;
+    }
+
+    const res = teacherRBACService.assignSubject(
+      assignTeacherId,
+      targetClasses[0],
+      assignSubjectId,
+      2026,
+      { replaceExistingForSubject: true }
+    );
     refreshAllData();
+    showAlert(res.success ? 'success' : 'error', res.message);
   };
 
   const handleAssignReligionTeacher = (classId: string, subjectName: string, teacherId: string) => {
@@ -654,28 +791,25 @@ function TeacherManagementContent() {
       classId === '6th'
         ? '৬ষ্ঠ শ্রেণি'
         : classId === '7th'
-        ? '৭ম শ্রেণি'
-        : classId === '8th'
-        ? '৮ম শ্রেণি'
-        : classId === '9th'
-        ? '৯ম শ্রেণি'
-        : '১০ম শ্রেণি';
-    const existing = subjectAssignments.filter(
-      (a) =>
-        a.classId === classId &&
-        (a.subjectId === subjectName || a.subjectId.includes(subjectName) || subjectName.includes(a.subjectId))
-    );
-    existing.forEach((a) => teacherRBACService.removeSubjectAssignment(a.id));
-
+          ? '৭ম শ্রেণি'
+          : classId === '8th'
+            ? '৮ম শ্রেণি'
+            : classId === '9th'
+              ? '৯ম শ্রেণি'
+              : '১০ম শ্রেণি';
+    const matchKeyword = subjectName.includes('হিন্দু') ? 'হিন্দু' : 'ইসলাম';
+    const res = teacherRBACService.assignSubjectsBulk({
+      teacherId,
+      classIds: [classId],
+      subjectId: subjectName,
+      matchKeywords: [matchKeyword],
+      academicYear: 2026,
+      replaceExistingForSubject: true,
+    });
+    refreshAllData();
     if (!teacherId) {
-      refreshAllData();
       showAlert('success', `${classLabel}তে ${subjectName} শিক্ষক বরাদ্দ বাতিল করা হয়েছে!`);
-      return;
-    }
-
-    const res = teacherRBACService.assignSubject(teacherId, classId, subjectName, 2026);
-    if (res.success) {
-      refreshAllData();
+    } else if (res.success) {
       showAlert('success', `${classLabel}তে ${subjectName} শিক্ষক সফলভাবে নির্ধারিত হয়েছে!`);
     } else {
       showAlert('error', res.message);
@@ -687,19 +821,20 @@ function TeacherManagementContent() {
       showAlert('error', 'অনুগ্রহ করে প্রথমে একজন শিক্ষক নির্বাচন করুন!');
       return;
     }
-    let count = 0;
-    ['6th', '7th', '8th', '9th', '10th'].forEach((cls) => {
-      const existing = subjectAssignments.filter(
-        (a) =>
-          a.classId === cls &&
-          (a.subjectId === subjectName || a.subjectId.includes(subjectName) || subjectName.includes(a.subjectId))
-      );
-      existing.forEach((a) => teacherRBACService.removeSubjectAssignment(a.id));
-      const res = teacherRBACService.assignSubject(teacherId, cls, subjectName, 2026);
-      if (res.success) count++;
+    const matchKeyword = subjectName.includes('হিন্দু') ? 'হিন্দু' : 'ইসলাম';
+    const res = teacherRBACService.assignSubjectsBulk({
+      teacherId,
+      classIds: ['6th', '7th', '8th', '9th', '10th'],
+      subjectId: subjectName,
+      matchKeywords: [matchKeyword],
+      academicYear: 2026,
+      replaceExistingForSubject: true,
     });
     refreshAllData();
-    showAlert('success', `সকল শ্রেণিতে (৬ষ্ঠ-১০ম) ${subjectName} শিক্ষক নির্ধারণ সম্পন্ন (${toBanglaDigits(count)}টি শ্রেণি)!`);
+    showAlert(
+      res.success ? 'success' : 'error',
+      `সকল শ্রেণিতে (৬ষ্ঠ–১০ম) ${subjectName} শিক্ষক নির্ধারণ সম্পন্ন (${toBanglaDigits(5)}টি শ্রেণি)!`
+    );
   };
 
   const handleAssignClassTeacher = (e: React.FormEvent) => {
@@ -1782,10 +1917,12 @@ function TeacherManagementContent() {
       {/* ─── EXECUTIVE MODALS ──────────────────────────────────────────── */}
       <AddTeacherModal
         isOpen={showAddTeacherModal}
-        onClose={() => setShowAddTeacherModal(false)}
+        onClose={handleCloseAddTeacherModal}
         form={addForm}
         setForm={setAddForm}
         onSubmit={handleAddTeacher}
+        errorMsg={showAddTeacherModal ? modalError : null}
+        submitting={modalSubmitting}
       />
 
       <ResetPasswordModal
@@ -1804,8 +1941,10 @@ function TeacherManagementContent() {
         isOpen={showEditTeacherModal}
         data={editTeacherData}
         setData={setEditTeacherData}
-        onClose={() => setShowEditTeacherModal(false)}
+        onClose={handleCloseEditTeacherModal}
         onSubmit={handleEditTeacher}
+        errorMsg={showEditTeacherModal ? modalError : null}
+        submitting={modalSubmitting}
       />
 
       <ViewTeacherModal
