@@ -40,5 +40,5 @@ export function shouldShowPwaInstallPrompt(params: {
   return true;
 }
 
-export const BHS_APP_VERSION_LABEL = 'v3.6.0';
-export const BHS_APP_APK_URL = '/downloads/bhs-app.apk?v=3.6.0';
+export const BHS_APP_VERSION_LABEL = 'v3.6.1';
+export const BHS_APP_APK_URL = '/downloads/bhs-app.apk?v=3.6.1';

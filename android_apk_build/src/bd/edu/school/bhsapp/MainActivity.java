@@ -69,9 +69,9 @@ import java.util.Map;
  */
 public class MainActivity extends Activity {
 
-    private static final int APP_VERSION_CODE = 11;
-    private static final String APP_VERSION_NAME = "3.6.0";
-    private static final String APP_USER_AGENT_TAG = "BHSApp/3.6.0(11)";
+    private static final int APP_VERSION_CODE = 12;
+    private static final String APP_VERSION_NAME = "3.6.1";
+    private static final String APP_USER_AGENT_TAG = "BHSApp/3.6.1(12)";
 
     private static final String PREFS_NAME = "BhsAppPrefsV5";
     private static final String KEY_SERVER_URL = "server_url";

@@ -21,7 +21,7 @@ export interface BhsNativeBridgeApi {
   startNativeApkUpdate?: () => void;
 }
 
-export const BHS_APP_WEB_VERSION = process.env.NEXT_PUBLIC_APP_WEB_VERSION || '3.6.0';
+export const BHS_APP_WEB_VERSION = process.env.NEXT_PUBLIC_APP_WEB_VERSION || '3.6.1';
 export const BHS_APP_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || '';
 export const OTA_LAST_RELOADED_KEY = 'bhs_ota_last_reloaded_build_id';
 export const MANUAL_UPDATE_CHECK_EVENT = 'bhs:manual-update-check';
@@ -38,6 +38,7 @@ export type ManualUpdateCheckOutcome =
   | { status: 'error' };
 
 const LEGACY_BHS_APP_VERSION_CODES: Record<string, number> = {
+  '3.6.0': 11,
   '3.5.1': 10,
   '3.5.0': 9,
   '3.4.0': 8,

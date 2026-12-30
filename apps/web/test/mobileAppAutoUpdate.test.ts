@@ -150,8 +150,8 @@ describe('BHS APP Auto-Update Architecture (Web OTA + Native APK Self-Updater)',
       }),
     ).toBe(false);
 
-    expect(stripBom('\uFEFF{"version":"3.6.0"}')).toBe('{"version":"3.6.0"}');
-    expect(BHS_APP_WEB_VERSION).toBe('3.6.0');
+    expect(stripBom('\uFEFF{"version":"3.6.1"}')).toBe('{"version":"3.6.1"}');
+    expect(BHS_APP_WEB_VERSION).toBe('3.6.1');
   });
 
   it('SEC-01: Native Android APK v3.6.0 wires scoped FileProvider, SHA-256 fail-closed updater, trusted-origin bridge & BOM-free metadata', () => {
@@ -174,8 +174,8 @@ describe('BHS APP Auto-Update Architecture (Web OTA + Native APK Self-Updater)',
     );
 
     // Manifest checks
-    expect(manifest).toContain('android:versionCode="11"');
-    expect(manifest).toContain('android:versionName="3.6.0"');
+    expect(manifest).toContain('android:versionCode="12"');
+    expect(manifest).toContain('android:versionName="3.6.1"');
     expect(manifest).toContain('android.permission.REQUEST_INSTALL_PACKAGES');
     expect(manifest).toContain('android:name=".BhsApkFileProvider"');
     expect(manifest).toContain('android:authorities="bd.edu.school.bhsapp.apkprovider"');
@@ -189,7 +189,7 @@ describe('BHS APP Auto-Update Architecture (Web OTA + Native APK Self-Updater)',
     expect(fileProvider).toContain('SecurityException');
 
     // MainActivity native updater & JS bridge security checks
-    expect(mainActivity).toContain('BHSApp/3.6.0(11)');
+    expect(mainActivity).toContain('BHSApp/3.6.1(12)');
     expect(mainActivity).toContain('BhsNativeBridge');
     expect(mainActivity).toContain('MessageDigest.getInstance("SHA-256")');
     expect(mainActivity).toContain('canRequestPackageInstalls()');
