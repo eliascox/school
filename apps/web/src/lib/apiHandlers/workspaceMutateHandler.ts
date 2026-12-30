@@ -17,6 +17,7 @@ import {
   prewarmPublishedExamSnapshotsAdmin,
 } from '@/lib/apiHandlers/publicResultHandler';
 import { invalidatePublicBestStudentsCache } from '@/lib/apiHandlers/publicSchoolDataHandler';
+import { invalidatePublicBrandingCache } from '@/lib/apiHandlers/publicBrandingHandler';
 import { supabaseConfig } from '@/lib/supabaseClient';
 
 const PUBLIC_CACHE_SENSITIVE_COLLECTIONS = new Set([
@@ -36,6 +37,9 @@ function invalidateAffectedPublicCaches(collection: string): void {
   if (PUBLIC_CACHE_SENSITIVE_COLLECTIONS.has(collection)) {
     invalidatePublicResultMeritCache();
     invalidatePublicBestStudentsCache();
+  }
+  if (collection === 'settings' || collection === 'workspace_config' || collection === 'landing_page') {
+    invalidatePublicBrandingCache();
   }
 }
 

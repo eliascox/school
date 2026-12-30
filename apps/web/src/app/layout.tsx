@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import ClientLicenseGuard from "@/components/ClientLicenseGuard";
+import DynamicBrandIconSync from "@/components/DynamicBrandIconSync";
 import PrintCoordinator from "@/components/PrintCoordinator";
 import { FirebaseAuthProvider } from "@/components/auth/FirebaseAuthProvider";
 import { ToastProvider } from "@/components/ui/ToastProvider";
@@ -41,13 +42,19 @@ export const metadata: Metadata = {
     "অনলাইন ভর্তি আবেদন",
   ],
   applicationName: "বরইতলী উচ্চ বিদ্যালয়",
-  manifest: "/manifest.json",
+  manifest: "/api/public/manifest",
   alternates: {
     canonical: "/",
   },
   icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+    icon: [
+      { url: "/api/public/app-icon?size=64", sizes: "64x64", type: "image/png" },
+      { url: "/api/public/app-icon?size=192", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: ["/api/public/app-icon?size=64"],
+    apple: [
+      { url: "/api/public/app-icon?size=180", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     type: "website",
@@ -182,6 +189,7 @@ export default function RootLayout({
         />
         <FirebaseAuthProvider>
           <ToastProvider>
+            <DynamicBrandIconSync />
             <PrintCoordinator />
             <ClientLicenseGuard>
               {children}

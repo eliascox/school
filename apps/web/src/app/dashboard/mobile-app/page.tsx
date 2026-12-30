@@ -160,6 +160,14 @@ export default function DashboardMobileAppHub() {
             <span>শিক্ষক মোবাইল পোর্টাল</span>
           </Link>
 
+          <Link
+            href="/dashboard/settings?tab=appearance#section-app-icon"
+            className="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 dark:hover:bg-slate-800 text-white border border-white/20 font-bold text-xs sm:text-sm flex items-center gap-2 transition"
+          >
+            <Sparkles className="w-4 h-4 text-emerald-300" />
+            <span>অ্যাপ আইকন ও ফেভিকন</span>
+          </Link>
+
           <a
             href={apkHref}
             download="bhs-app.apk"

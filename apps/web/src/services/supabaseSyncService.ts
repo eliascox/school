@@ -1248,6 +1248,11 @@ class SupabaseSyncService {
       setIfDefined('sms_seat_plan_saved_presets_v1', docData.savedTemplates);
       setIfDefined('sms_exam_duty_plans_v2', docData.dutyPlansV2);
       setIfDefined('sms_exam_duty_bills_v1', docData.dutyBillsV1);
+    } else if (docId === 'app_branding') {
+      setIfDefined('sms_app_branding_config_v1', docData);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('sms_app_branding_updated'));
+      }
     }
   }
 
@@ -3082,6 +3087,21 @@ class SupabaseSyncService {
       });
     } catch {
       enqueuePendingCloudDomain('seat_plans');
+    }
+  }
+
+  public async syncAppBrandingToCloud(): Promise<void> {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const cfg = this.readLocalJson<Record<string, any> | null>(
+        'sms_app_branding_config_v1',
+        null
+      );
+      if (cfg && typeof cfg === 'object') {
+        await this.syncWorkspaceConfigDoc('app_branding', cfg);
+      }
+    } catch {
+      enqueuePendingCloudDomain('workspace_config');
     }
   }
 

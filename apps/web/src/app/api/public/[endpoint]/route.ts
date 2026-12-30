@@ -6,6 +6,7 @@ import * as admissionTrackHandler from '@/lib/apiHandlers/publicAdmissionTrackHa
 import * as verifyHandler from '@/lib/apiHandlers/publicVerifyHandler';
 import * as studentPortalHandler from '@/lib/apiHandlers/publicStudentPortalHandler';
 import * as joinHandler from '@/lib/apiHandlers/publicJoinHandler';
+import * as brandingHandler from '@/lib/apiHandlers/publicBrandingHandler';
 
 type RouteContext = {
   params: Promise<{ endpoint: string }>;
@@ -26,6 +27,9 @@ export async function OPTIONS(req: NextRequest, context: RouteContext) {
       return studentPortalHandler.OPTIONS(req);
     case 'join':
       return joinHandler.OPTIONS(req);
+    case 'manifest':
+    case 'app-icon':
+      return brandingHandler.handleOptions(req);
     default:
       return new NextResponse(null, { status: 204, headers: buildCorsHeaders(req.headers.get('origin')) });
   }
@@ -43,6 +47,10 @@ export async function GET(req: NextRequest, context: RouteContext) {
       return verifyHandler.GET(req);
     case 'join':
       return joinHandler.GET(req);
+    case 'manifest':
+      return brandingHandler.handleGetManifest(req);
+    case 'app-icon':
+      return brandingHandler.handleGetAppIcon(req);
     case 'admission-track':
     case 'student-portal':
       return NextResponse.json({ success: false, error: 'Method not allowed.' }, { status: 405, headers: cors });

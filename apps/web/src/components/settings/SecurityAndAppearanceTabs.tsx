@@ -33,6 +33,13 @@ import { validateAndSanitizeImage } from '@/lib/securityUtils';
 import { showToast } from '@/components/ui/ToastProvider';
 import { useFirebaseAuth } from '@/components/auth/FirebaseAuthProvider';
 import { SettingsCard } from './settingsShared';
+import { AppIconAndFaviconCard } from './AppIconAndFaviconCard';
+import {
+  computeLogoFingerprint,
+  getAppBrandingConfig,
+  renderLogoToSquareIconDataUrls,
+  saveAppBrandingConfig,
+} from '@/lib/appBrandingIconUtils';
 
 interface SecuritySettingsTabProps {
   adminPhoneInput: string;
@@ -533,7 +540,32 @@ export function AppearanceSettingsTab({
         handleChange('schoolLogo', result.sanitizedDataUrl);
         settingsService.updateSettings({ schoolLogo: result.sanitizedDataUrl });
         onImmediateSynced?.({ schoolLogo: result.sanitizedDataUrl });
-        showToast('প্রতিষ্ঠানের লোগো সফলভাবে আপলোড ও সংরক্ষিত হয়েছে।', 'success');
+
+        // Automatically generate & sync Favicon + App Icon whenever a new School Logo is uploaded
+        try {
+          const curBrand = getAppBrandingConfig();
+          if (curBrand.useLogoAsFavicon || curBrand.useLogoAsAppIcon) {
+            const rendered = await renderLogoToSquareIconDataUrls(
+              result.sanitizedDataUrl,
+              curBrand
+            );
+            saveAppBrandingConfig(
+              {
+                ...rendered,
+                sourceLogoHash: computeLogoFingerprint(
+                  result.sanitizedDataUrl,
+                  curBrand
+                ),
+              },
+              { syncCloud: true }
+            );
+          }
+        } catch {}
+
+        showToast(
+          'প্রতিষ্ঠানের লোগো এবং অ্যাপ আইকন ও ফেভিকন সফলভাবে আপডেট হয়েছে!',
+          'success'
+        );
         try {
           const { firebaseSyncService } = await import('@/services/firebaseSyncService');
           await firebaseSyncService.syncSettingsToCloud({ schoolLogo: result.sanitizedDataUrl });
@@ -677,6 +709,11 @@ export function AppearanceSettingsTab({
           </div>
         </div>
       </SettingsCard>
+
+      <AppIconAndFaviconCard
+        schoolLogo={formData.schoolLogo}
+        schoolName={formData.schoolName}
+      />
 
       <SettingsCard
         id="section-watermark"
