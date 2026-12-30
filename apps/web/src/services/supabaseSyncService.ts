@@ -1246,6 +1246,8 @@ class SupabaseSyncService {
       }
       setIfDefined('sms_seat_plan_active_template_v1', docData.activeTemplate);
       setIfDefined('sms_seat_plan_saved_presets_v1', docData.savedTemplates);
+      setIfDefined('sms_exam_duty_plans_v2', docData.dutyPlansV2);
+      setIfDefined('sms_exam_duty_bills_v1', docData.dutyBillsV1);
     }
   }
 
@@ -3075,6 +3077,8 @@ class SupabaseSyncService {
         invigilatorDuties: duties.length > 0 ? duties : legacyDuties,
         activeTemplate: this.readLocalJson<any>('sms_seat_plan_active_template_v1', null),
         savedTemplates: this.readLocalJson<any[]>('sms_seat_plan_saved_presets_v1', []),
+        dutyPlansV2: this.readLocalJson<Record<string, any>>('sms_exam_duty_plans_v2', {}),
+        dutyBillsV1: this.readLocalJson<Record<string, any>>('sms_exam_duty_bills_v1', {}),
       });
     } catch {
       enqueuePendingCloudDomain('seat_plans');

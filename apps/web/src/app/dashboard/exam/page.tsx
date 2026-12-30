@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertOctagon,
   BookOpen,
@@ -17,6 +18,7 @@ import {
   RefreshCw,
   Star,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -307,6 +309,12 @@ export default function ExamPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <Link
+            href="/dashboard/exam/seat-plan?tab=invigilators"
+            className="px-3.5 py-2 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 border border-[#0B5D3B]/30 rounded-xl font-black text-xs shadow-xs transition flex items-center gap-1.5"
+          >
+            <UserCheck size={15} /> ডিউটি ও অটো বিল
+          </Link>
           <button
             type="button"
             onClick={() => setIsRoutineModalOpen(true)}

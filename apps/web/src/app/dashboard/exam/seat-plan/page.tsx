@@ -79,9 +79,9 @@ import {
   AttendanceTopSheetPrintView,
   BenchStickersPrintView,
   DoorNoticePrintView,
-  InvigilatorDutyPrintView,
   MasterDisplayBoardPrintView,
 } from '@/components/exam/SeatPlanPrintViews';
+import { ExamDutyAndBillStudio } from '@/components/exam/ExamDutyAndBillStudio';
 import { examHallRollCallService } from '@/services/examHallRollCallService';
 import type { ExamHallRoomRollCall } from '@/lib/seatPlanRollCallUtils';
 import {
@@ -194,10 +194,9 @@ export default function ExamSeatPlanPage() {
   const [rollCallRevision, setRollCallRevision] = useState<number>(0);
   const [printLang, setPrintLang] = useState<SeatPrintLang>(() => languageService.getLanguage());
 
-  // Invigilator controls
+  // Roll call date & shift controls
   const [dutyDate, setDutyDate] = useState<string>(() => localDateKey());
   const [dutyShift, setDutyShift] = useState<'Morning' | 'Afternoon'>('Morning');
-  const [teachersPerRoom, setTeachersPerRoom] = useState<number>(2);
 
   // Add/Edit Room Modal
   const [showRoomModal, setShowRoomModal] = useState(false);
@@ -245,6 +244,19 @@ export default function ExamSeatPlanPage() {
 
   useEffect(() => {
     setIsAdmin(isAdminLikeRole(teacherAuthService.getSession()?.role));
+    if (typeof window !== 'undefined') {
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (
+        tabParam === 'invigilators' ||
+        tabParam === 'door_notice' ||
+        tabParam === 'bench_stickers' ||
+        tabParam === 'roll_call' ||
+        tabParam === 'top_sheet' ||
+        tabParam === 'hall_map'
+      ) {
+        setActiveTab(tabParam);
+      }
+    }
     loadData();
     const onSync = () => loadData();
     const unsubExams = examService.subscribe(onSync);
@@ -742,25 +754,6 @@ export default function ExamSeatPlanPage() {
     if (res.success) loadData();
   };
 
-  const handleAutoDuty = () => {
-    if (!activeExam) return;
-    const targetRoomIds =
-      allRoomSummaries.length > 0
-        ? allRoomSummaries.map((s) => s.roomId)
-        : selectedRoomIds;
-    const res = examSeatPlanService.autoAssignInvigilators({
-      examId: activeExam.id,
-      examTitle: activeExam.title,
-      date: dutyDate,
-      shift: dutyShift,
-      roomIds: targetRoomIds,
-      teachers,
-      teachersPerRoom,
-    });
-    showToast(res.message, res.success ? 'success' : 'error');
-    loadData();
-  };
-
   const handleExportExcel = async () => {
     if (!activeExam || examSeats.length === 0) {
       showToast('এক্সপোর্ট করার জন্য আগে সিট প্ল্যান তৈরি করুন।', 'warning');
@@ -844,7 +837,7 @@ export default function ExamSeatPlanPage() {
                 { id: 'bench_stickers', label: 'সিট স্টিকার', icon: Scissors },
                 { id: 'roll_call', label: 'হল রোল কল', icon: ListChecks },
                 { id: 'top_sheet', label: 'হাজিরা প্রিন্ট', icon: ClipboardCheck },
-                { id: 'invigilators', label: 'পরিদর্শক ডিউটি', icon: UserCheck },
+                { id: 'invigilators', label: 'ডিউটি ও বিল', icon: UserCheck },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -984,27 +977,29 @@ export default function ExamSeatPlanPage() {
           </div>
         )}
 
-        {/* UNIVERSAL INSTANT SEAT FINDER ("কোন কক্ষে সিট?") ACROSS ALL TABS */}
-        <SeatPlanFinderBar
-          examSeats={examSeats}
-          roomsById={roomsById}
-          studentUidById={studentUidById}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          onJumpToRoomMap={(seat) => {
-            setActiveTab('hall_map');
-            setActiveRoomFilter(seat.roomId);
-            setHighlightedSeatId(seat.id);
-          }}
-          onJumpToRoomStickers={(roomId) => {
-            setActiveTab('bench_stickers');
-            setActiveRoomFilter(roomId);
-          }}
-          onJumpToRoomRollCall={(roomId) => {
-            setActiveTab('roll_call');
-            setActiveRoomFilter(roomId);
-          }}
-        />
+        {/* UNIVERSAL INSTANT SEAT FINDER ("কোন কক্ষে সিট?") ACROSS SEAT TABS */}
+        {activeTab !== 'invigilators' && (
+          <SeatPlanFinderBar
+            examSeats={examSeats}
+            roomsById={roomsById}
+            studentUidById={studentUidById}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            onJumpToRoomMap={(seat) => {
+              setActiveTab('hall_map');
+              setActiveRoomFilter(seat.roomId);
+              setHighlightedSeatId(seat.id);
+            }}
+            onJumpToRoomStickers={(roomId) => {
+              setActiveTab('bench_stickers');
+              setActiveRoomFilter(roomId);
+            }}
+            onJumpToRoomRollCall={(roomId) => {
+              setActiveTab('roll_call');
+              setActiveRoomFilter(roomId);
+            }}
+          />
+        )}
         {activeTab === 'hall_map' && (
           <div className="flex flex-col xl:flex-row gap-5 items-start print:block">
             {/* LEFT SETUP PANE (Admin only; hidden on print and for teachers) */}
@@ -2259,23 +2254,25 @@ export default function ExamSeatPlanPage() {
           </div>
         )}
 
-        {/* TAB 5: INVIGILATOR DUTY ROSTER */}
+        {/* TAB 6: BY-ROTATION EXAM DUTY, SIGNATURE ROSTER & AUTO DUTY BILL STUDIO */}
         {activeTab === 'invigilators' && (
-          <div className="max-w-5xl mx-auto print:max-w-none">
-            <InvigilatorDutyPrintView
-              duties={examDuties}
-              rooms={selectedRooms}
+          <div className="max-w-6xl mx-auto print:max-w-none">
+            <ExamDutyAndBillStudio
+              examId={activeExam?.id || 'default-exam'}
+              examTitle={activeExam?.title || 'বার্ষিক পরীক্ষা'}
+              isAdmin={isAdmin}
+              rooms={
+                allRoomSummaries.length > 0
+                  ? selectedRooms.filter((r) => summariesByRoomId.has(r.id)).length > 0
+                    ? selectedRooms.filter((r) => summariesByRoomId.has(r.id))
+                    : selectedRooms
+                  : selectedRooms
+              }
+              personnel={teachers}
               summariesByRoomId={summariesByRoomId}
               settings={settings}
-              examTitle={activeExam?.title || 'পরীক্ষা'}
-              dutyDate={dutyDate}
-              setDutyDate={setDutyDate}
-              dutyShift={dutyShift}
-              setDutyShift={setDutyShift}
-              teachersPerRoom={teachersPerRoom}
-              setTeachersPerRoom={setTeachersPerRoom}
-              onAutoAssign={isAdmin ? handleAutoDuty : () => {}}
               docLang={printLang}
+              onDutiesChanged={loadData}
             />
           </div>
         )}
