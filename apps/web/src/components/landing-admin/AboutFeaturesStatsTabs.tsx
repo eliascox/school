@@ -159,10 +159,10 @@ export function LandingAboutTab({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                <label htmlFor="df-8c0a27-1" className="block text-[11px] font-bold text-slate-500 mb-1">
                   অথবা সরাসরি অনলাইন ছবির লিঙ্ক (URL)
                 </label>
-                <input
+                <input id="df-8c0a27-1"
                   type="text"
                   placeholder="https://... অথবা /school-campus.jpg"
                   value={config.about.campusPhoto || ''}
@@ -172,7 +172,7 @@ export function LandingAboutTab({
                       about: { ...config.about, campusPhoto: e.target.value },
                     })
                   }
-                  className="w-full px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                  className="w-full px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -182,10 +182,10 @@ export function LandingAboutTab({
         {/* Section Texts & Metadata */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-2" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               আইব্রো সাব-শিরোনাম (সেকশন ট্যাগ)
             </label>
-            <input
+            <input id="df-8c0a27-2"
               type="text"
               value={config.about.subtitle || 'প্রতিষ্ঠান পরিচিতি ও ইতিহাস'}
               onChange={(e) =>
@@ -194,16 +194,16 @@ export function LandingAboutTab({
                   about: { ...config.about, subtitle: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: প্রতিষ্ঠান পরিচিতি ও ইতিহাস"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-3" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               পরিচিতি সেকশনের মূল শিরোনাম
             </label>
-            <input
+            <input id="df-8c0a27-3"
               type="text"
               value={config.about.title}
               onChange={(e) =>
@@ -212,16 +212,16 @@ export function LandingAboutTab({
                   about: { ...config.about, title: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: আমাদের ঐতিহ্য, গৌরব ও পথচলা"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-4" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               প্রতিষ্ঠা সাল
             </label>
-            <input
+            <input id="df-8c0a27-4"
               type="text"
               value={config.about.foundingYear || '১৯৬৯'}
               onChange={(e) =>
@@ -230,14 +230,14 @@ export function LandingAboutTab({
                   about: { ...config.about, foundingYear: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: ১৯৬৯"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">EIIN নম্বর</label>
-            <input
+            <label htmlFor="df-8c0a27-5" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">EIIN নম্বর</label>
+            <input id="df-8c0a27-5"
               type="text"
               value={config.about.eiin || '106184'}
               onChange={(e) =>
@@ -246,17 +246,17 @@ export function LandingAboutTab({
                   about: { ...config.about, eiin: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: 106184"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor="df-8c0a27-6" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
             প্রতিষ্ঠানের ইতিহাস ও ঐতিহ্য বিস্তারিত বিবরণ
           </label>
-          <textarea
+          <textarea id="df-8c0a27-6"
             rows={5}
             value={config.about.historyText}
             onChange={(e) =>
@@ -265,7 +265,7 @@ export function LandingAboutTab({
                 about: { ...config.about, historyText: e.target.value },
               })
             }
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none leading-relaxed"
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none leading-relaxed focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             placeholder="বিদ্যালয়ের গৌরবময় ইতিহাস বিস্তারিত লিখুন..."
           />
         </div>
@@ -334,7 +334,7 @@ export function LandingAboutTab({
                       },
                     });
                   }}
-                  className="w-full px-3 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="w-full px-3 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -342,8 +342,8 @@ export function LandingAboutTab({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">সভাপতির নাম</label>
-              <input
+              <label htmlFor="df-8c0a27-7" className="block text-xs font-bold text-slate-500 mb-1">সভাপতির নাম</label>
+              <input id="df-8c0a27-7"
                 type="text"
                 value={config.about.president?.name || 'আলহাজ্ব মোস্তফা কামাল'}
                 onChange={(e) => {
@@ -356,12 +356,12 @@ export function LandingAboutTab({
                     },
                   });
                 }}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">পদবি</label>
-              <input
+              <label htmlFor="df-8c0a27-8" className="block text-xs font-bold text-slate-500 mb-1">পদবি</label>
+              <input id="df-8c0a27-8"
                 type="text"
                 value={config.about.president?.title || 'সভাপতি, ম্যানেজিং কমিটি'}
                 onChange={(e) => {
@@ -374,16 +374,16 @@ export function LandingAboutTab({
                     },
                   });
                 }}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">
+            <label htmlFor="df-8c0a27-9" className="block text-xs font-bold text-slate-500 mb-1">
               সভাপতির দিকনির্দেশনামূলক বাণী
             </label>
-            <textarea
+            <textarea id="df-8c0a27-9"
               rows={3}
               value={config.about.president?.message || ''}
               placeholder="শিক্ষার আলো ছড়িয়ে দিতে এবং মানবিক গুণাবলিসম্পন্ন ভবিষ্যৎ প্রজন্ম গড়ে তুলতে বরইতলী উচ্চ বিদ্যালয় বদ্ধপরিকর..."
@@ -397,7 +397,7 @@ export function LandingAboutTab({
                   },
                 });
               }}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -478,7 +478,7 @@ export function LandingAboutTab({
                       },
                     })
                   }
-                  className="w-full px-3 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                  className="w-full px-3 py-1 rounded-lg text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -486,8 +486,8 @@ export function LandingAboutTab({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">প্রধান শিক্ষকের নাম</label>
-              <input
+              <label htmlFor="df-8c0a27-10" className="block text-xs font-bold text-slate-500 mb-1">প্রধান শিক্ষকের নাম</label>
+              <input id="df-8c0a27-10"
                 type="text"
                 value={config.about.headmaster.name}
                 onChange={(e) =>
@@ -499,12 +499,12 @@ export function LandingAboutTab({
                     },
                   })
                 }
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">পদবি</label>
-              <input
+              <label htmlFor="df-8c0a27-11" className="block text-xs font-bold text-slate-500 mb-1">পদবি</label>
+              <input id="df-8c0a27-11"
                 type="text"
                 value={config.about.headmaster.title}
                 onChange={(e) =>
@@ -516,14 +516,14 @@ export function LandingAboutTab({
                     },
                   })
                 }
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">দিকনির্দেশনামূলক বাণী</label>
-            <textarea
+            <label htmlFor="df-8c0a27-12" className="block text-xs font-bold text-slate-500 mb-1">দিকনির্দেশনামূলক বাণী</label>
+            <textarea id="df-8c0a27-12"
               rows={4}
               value={config.about.headmaster.message}
               onChange={(e) =>
@@ -535,7 +535,7 @@ export function LandingAboutTab({
                   },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -625,13 +625,13 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                     updated[idx].title = e.target.value;
                     handleUpdateConfig({ ...config, services: { ...config.services, cards: updated } });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">বিবরণ</label>
-                <textarea
+                <label htmlFor="df-8c0a27-13" className="block text-xs font-bold text-slate-500 mb-1">বিবরণ</label>
+                <textarea id="df-8c0a27-13"
                   rows={2}
                   value={card.description}
                   onChange={(e) => {
@@ -639,14 +639,14 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                     updated[idx].description = e.target.value;
                     handleUpdateConfig({ ...config, services: { ...config.services, cards: updated } });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ওয়েব লিংক</label>
-                  <input
+                  <label htmlFor="df-8c0a27-14" className="block text-[11px] font-bold text-slate-500 mb-0.5">ওয়েব লিংক</label>
+                  <input id="df-8c0a27-14"
                     type="text"
                     value={card.link}
                     onChange={(e) => {
@@ -654,12 +654,12 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[idx].link = e.target.value;
                       handleUpdateConfig({ ...config, services: { ...config.services, cards: updated } });
                     }}
-                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ব্যাজ টেক্সট</label>
-                  <input
+                  <label htmlFor="df-8c0a27-15" className="block text-[11px] font-bold text-slate-500 mb-0.5">ব্যাজ টেক্সট</label>
+                  <input id="df-8c0a27-15"
                     type="text"
                     value={card.badge || ''}
                     onChange={(e) => {
@@ -667,7 +667,7 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[idx].badge = e.target.value;
                       handleUpdateConfig({ ...config, services: { ...config.services, cards: updated } });
                     }}
-                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -742,8 +742,8 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
         {/* Section Header Controls */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">আইব্রো ট্যাগ</label>
-            <input
+            <label htmlFor="df-8c0a27-16" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">আইব্রো ট্যাগ</label>
+            <input id="df-8c0a27-16"
               type="text"
               value={config.facilities?.eyebrow || ''}
               onChange={(e) =>
@@ -753,13 +753,13 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                 })
               }
               placeholder="যেমন: ক্যাম্পাস অবকাঠামো ও সুবিধাসমূহ"
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
-            <input
+            <label htmlFor="df-8c0a27-17" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
+            <input id="df-8c0a27-17"
               type="text"
               value={config.facilities?.title || ''}
               onChange={(e) =>
@@ -769,15 +769,15 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                 })
               }
               placeholder="যেমন: শিক্ষার্থীদের সার্বিক বিকাশে আধুনিক সুযোগ-সুবিধা"
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="df-8c0a27-18" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
               উপ-শিরোনাম / বিবরণী
             </label>
-            <input
+            <input id="df-8c0a27-18"
               type="text"
               value={config.facilities?.subtitle || ''}
               onChange={(e) =>
@@ -787,7 +787,7 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                 })
               }
               placeholder="সুপরিকল্পিত ও মনোরম ক্যাম্পাস পরিবেশ..."
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -849,12 +849,12 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                         facilities: { ...config.facilities, items: updated },
                       });
                     }}
-                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ইংরেজি নাম</label>
-                  <input
+                  <label htmlFor="df-8c0a27-19" className="block text-[11px] font-bold text-slate-500 mb-0.5">ইংরেজি নাম</label>
+                  <input id="df-8c0a27-19"
                     type="text"
                     value={fac.titleEn || ''}
                     onChange={(e) => {
@@ -865,14 +865,14 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                         facilities: { ...config.facilities, items: updated },
                       });
                     }}
-                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium font-en"
+                    className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium font-en focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 mb-0.5">বিবরণ</label>
-                <textarea
+                <label htmlFor="df-8c0a27-20" className="block text-[11px] font-bold text-slate-500 mb-0.5">বিবরণ</label>
+                <textarea id="df-8c0a27-20"
                   rows={2}
                   value={fac.description}
                   onChange={(e) => {
@@ -883,14 +883,14 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                       facilities: { ...config.facilities, items: updated },
                     });
                   }}
-                  className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium"
+                  className="w-full px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 mb-0.5">আইকন</label>
-                  <select
+                  <label htmlFor="df-8c0a27-21" className="block text-[11px] font-bold text-slate-500 mb-0.5">আইকন</label>
+                  <select id="df-8c0a27-21"
                     value={fac.icon || 'Monitor'}
                     onChange={(e) => {
                       const updated = [...(config.facilities?.items || [])];
@@ -900,7 +900,7 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                         facilities: { ...config.facilities, items: updated },
                       });
                     }}
-                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold"
+                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="Monitor">Monitor (ল্যাব)</option>
                     <option value="FlaskConical">Flask (বিজ্ঞানাগার)</option>
@@ -912,8 +912,8 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 mb-0.5">কালার</label>
-                  <select
+                  <label htmlFor="df-8c0a27-22" className="block text-[11px] font-bold text-slate-500 mb-0.5">কালার</label>
+                  <select id="df-8c0a27-22"
                     value={fac.color || 'indigo'}
                     onChange={(e) => {
                       const updated = [...(config.facilities?.items || [])];
@@ -923,7 +923,7 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                         facilities: { ...config.facilities, items: updated },
                       });
                     }}
-                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold"
+                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="indigo">Indigo</option>
                     <option value="emerald">Emerald</option>
@@ -935,8 +935,8 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 mb-0.5">ব্যাজ</label>
-                  <input
+                  <label htmlFor="df-8c0a27-23" className="block text-[11px] font-bold text-slate-500 mb-0.5">ব্যাজ</label>
+                  <input id="df-8c0a27-23"
                     type="text"
                     value={fac.badge || ''}
                     onChange={(e) => {
@@ -947,7 +947,7 @@ export function LandingFeaturesTab({ config, handleUpdateConfig }: BaseLandingTa
                         facilities: { ...config.facilities, items: updated },
                       });
                     }}
-                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold"
+                    className="w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -990,10 +990,10 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-24" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               সেকশন শিরোনাম
             </label>
-            <input
+            <input id="df-8c0a27-24"
               type="text"
               value={config.stats.title}
               onChange={(e) =>
@@ -1002,16 +1002,16 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   stats: { ...config.stats, title: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: পরিসংখ্যানে বরইতলী উচ্চ বিদ্যালয়"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-25" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               উপ-শিরোনাম / বিবরণ
             </label>
-            <input
+            <input id="df-8c0a27-25"
               type="text"
               value={config.stats.subtitle || ''}
               onChange={(e) =>
@@ -1020,16 +1020,16 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   stats: { ...config.stats, subtitle: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="ঐতিহ্যবাহী বিদ্যাপীঠের গৌরবময় অগ্রযাত্রার খতিয়ান"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-26" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               মোট শিক্ষক ও কর্মচারী সংখ্যা
             </label>
-            <input
+            <input id="df-8c0a27-26"
               type="number"
               value={config.stats.totalTeachersOverride || 25}
               onChange={(e) =>
@@ -1038,14 +1038,14 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   stats: { ...config.stats, totalTeachersOverride: parseInt(e.target.value) || 0 },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: ২৫"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">গড় পাসের হার</label>
-            <input
+            <label htmlFor="df-8c0a27-27" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">গড় পাসের হার</label>
+            <input id="df-8c0a27-27"
               type="text"
               value={config.stats.passingRate}
               onChange={(e) =>
@@ -1054,7 +1054,7 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   stats: { ...config.stats, passingRate: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="যেমন: ১০০% বা ৯৮.৫%"
             />
           </div>
@@ -1076,7 +1076,7 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                     updated[idx].className = e.target.value;
                     handleUpdateConfig({ ...config, stats: { ...config.stats, classStats: updated } });
                   }}
-                  className="w-full text-center px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-black"
+                  className="w-full text-center px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <div>
                   <span className="text-[10px] text-slate-400 block">ছাত্র/ছাত্রী সংখ্যা</span>
@@ -1088,7 +1088,7 @@ export function LandingStatsTab({ config, handleUpdateConfig }: BaseLandingTabPr
                       updated[idx].count = parseInt(e.target.value) || 0;
                       handleUpdateConfig({ ...config, stats: { ...config.stats, classStats: updated } });
                     }}
-                    className="w-full text-center px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-lg font-black text-indigo-600 dark:text-indigo-400"
+                    className="w-full text-center px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-lg font-black text-indigo-600 dark:text-indigo-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -1118,10 +1118,10 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
         {/* General Academic Headers */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-28" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               টপ পিল ব্যাজ
             </label>
-            <input
+            <input id="df-8c0a27-28"
               type="text"
               value={config.academic?.eyebrow || DEFAULT_ACADEMIC_CONFIG.eyebrow}
               onChange={(e) => {
@@ -1131,16 +1131,16 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                   academic: { ...current, eyebrow: e.target.value },
                 });
               }}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="একাডেমিক কার্যক্রম ও পাঠ্যক্রম"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-29" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               সেকশন শিরোনাম
             </label>
-            <input
+            <input id="df-8c0a27-29"
               type="text"
               value={config.academic?.title || DEFAULT_ACADEMIC_CONFIG.title}
               onChange={(e) => {
@@ -1150,16 +1150,16 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                   academic: { ...current, title: e.target.value },
                 });
               }}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="শ্রেণিভিত্তিক শিক্ষা কার্যক্রম ও শাখা বিভাগ"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-8c0a27-30" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               উপ-শিরোনাম / বিবরণ
             </label>
-            <input
+            <input id="df-8c0a27-30"
               type="text"
               value={config.academic?.subtitle || DEFAULT_ACADEMIC_CONFIG.subtitle}
               onChange={(e) => {
@@ -1169,7 +1169,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                   academic: { ...current, subtitle: e.target.value },
                 });
               }}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               placeholder="এনসিটিবি ও চট্টগ্রাম শিক্ষা বোর্ড অনুমোদিত..."
             />
           </div>
@@ -1197,7 +1197,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[pIdx] = { ...updated[pIdx], grade: e.target.value };
                       handleUpdateConfig({ ...config, academic: { ...current, programs: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
@@ -1212,7 +1212,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[pIdx] = { ...updated[pIdx], focus: e.target.value };
                       handleUpdateConfig({ ...config, academic: { ...current, programs: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -1240,7 +1240,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[sIdx] = { ...updated[sIdx], name: e.target.value };
                       handleUpdateConfig({ ...config, academic: { ...current, streams: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
@@ -1255,7 +1255,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[sIdx] = { ...updated[sIdx], subjects: e.target.value };
                       handleUpdateConfig({ ...config, academic: { ...current, streams: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
@@ -1270,7 +1270,7 @@ export function LandingAcademicTab({ config, handleUpdateConfig }: BaseLandingTa
                       updated[sIdx] = { ...updated[sIdx], desc: e.target.value };
                       handleUpdateConfig({ ...config, academic: { ...current, streams: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs leading-relaxed focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>

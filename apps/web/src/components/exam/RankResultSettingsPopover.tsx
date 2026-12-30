@@ -722,7 +722,7 @@ export function RankResultSettingsPopover({
                                 }
                               }}
                               aria-label="স্বয়ংক্রিয় ফলাফল প্রকাশের তারিখ ও সময়"
-                              className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 disabled:opacity-45"
+                              className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-100 disabled:opacity-45 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                             />
                             {publishScheduledAt && (
                               <p className="text-[10px] font-semibold text-teal-700 dark:text-teal-300">

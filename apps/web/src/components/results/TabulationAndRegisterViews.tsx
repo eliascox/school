@@ -146,14 +146,14 @@ export function TabulationMatrixView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'bn' ? 'রোল বা নাম...' : 'Roll or name...'}
-                className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white outline-none w-36"
+                className="pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white outline-none w-36 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
 
             <select
               value={paperSize}
               onChange={(e) => setPaperSize(e.target.value as 'a4' | 'legal' | 'a3')}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="a4">A4 Landscape</option>
               <option value="legal">Legal Landscape</option>
@@ -163,7 +163,7 @@ export function TabulationMatrixView({
             <select
               value={zoomPct}
               onChange={(e) => setZoomPct(e.target.value as any)}
-              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="fit">{lang === 'bn' ? 'অটো ফিট (Fit)' : 'Fit Width'}</option>
               <option value="100">100%</option>
@@ -414,7 +414,7 @@ export function MeritListView({
               value={topNInput}
               onChange={(e) => setTopNInput(e.target.value)}
               placeholder={lang === 'bn' ? 'সব' : 'All'}
-              className="w-20 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono"
+              className="w-20 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
@@ -611,13 +611,13 @@ export function FailAnalysisView({
     <div className="space-y-4">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
-          <label className="text-slate-600 dark:text-slate-300">
+          <label htmlFor="df-8a17e6-1" className="text-slate-600 dark:text-slate-300">
             {lang === 'bn' ? 'ন্যূনতম ফেল বিষয় ফিল্টার:' : 'Failed in at least:'}
           </label>
-          <select
+          <select id="df-8a17e6-1"
             value={minFailCount}
             onChange={(e) => onChangeMinFailCount(Number(e.target.value))}
-            className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 font-black cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 font-black cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>

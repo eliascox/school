@@ -135,7 +135,7 @@ export function StudentBulkPhotoModal<B extends BulkPhotoItemView>({
             <select
               value={bulkTargetGrade}
               onChange={(e) => setBulkTargetGrade(e.target.value)}
-              className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-black text-purple-900 dark:text-purple-200 outline-none cursor-pointer"
+              className="px-3 py-1.5 bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-800 rounded-xl text-xs font-black text-purple-900 dark:text-purple-200 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল শ্রেণি (All Classes)</option>
               <option value="6th">৬ষ্ঠ শ্রেণি (6th)</option>
@@ -258,7 +258,7 @@ export function StudentBulkPhotoModal<B extends BulkPhotoItemView>({
                       <select
                         value={item.matchedStudentId || ''}
                         onChange={(e) => onReassignStudent(idx, e.target.value)}
-                        className="mt-1 w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-semibold text-slate-700 dark:text-slate-300"
+                        className="mt-1 w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-[10px] font-semibold text-slate-700 dark:text-slate-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="">{item.matchedStudentId ? 'শিক্ষার্থী পরিবর্তন করুন...' : 'শিক্ষার্থী নির্বাচন করুন...'}</option>
                         {students.map((st) => (

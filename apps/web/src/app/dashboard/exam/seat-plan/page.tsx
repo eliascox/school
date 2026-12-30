@@ -866,7 +866,7 @@ export default function ExamSeatPlanPage() {
             aria-label="পরীক্ষা নির্বাচন"
             value={activeExam?.id || ''}
             onChange={(e) => setSelectedExamId(e.target.value)}
-            className="max-w-[190px] sm:max-w-[230px] px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-900 dark:text-white truncate"
+            className="max-w-[190px] sm:max-w-[230px] px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black text-slate-900 dark:text-white truncate focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {exams.map((ex) => (
               <option key={ex.id} value={ex.id}>
@@ -1205,27 +1205,27 @@ export default function ExamSeatPlanPage() {
                   {showRollRangeFilter && (
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <div>
-                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                        <label htmlFor="df-58b215-1" className="block text-[11px] font-black text-slate-500 mb-1">
                           রোল হতে
                         </label>
-                        <input
+                        <input id="df-58b215-1"
                           type="text"
                           value={rollFrom}
                           onChange={(e) => setRollFrom(e.target.value)}
                           placeholder="যেমন: ১"
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                        <label htmlFor="df-58b215-2" className="block text-[11px] font-black text-slate-500 mb-1">
                           রোল পর্যন্ত
                         </label>
-                        <input
+                        <input id="df-58b215-2"
                           type="text"
                           value={rollTo}
                           onChange={(e) => setRollTo(e.target.value)}
                           placeholder="যেমন: ৫০"
-                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
                     </div>
@@ -1263,38 +1263,38 @@ export default function ExamSeatPlanPage() {
                 {/* Quick Batch Generator Grid */}
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
+                    <label htmlFor="df-58b215-3" className="block text-[11px] font-black text-slate-500 mb-1">
                       কক্ষ সংখ্যা
                     </label>
-                    <input
+                    <input id="df-58b215-3"
                       type="number"
                       min={1}
                       max={30}
                       value={builderRoomCount}
                       onChange={(e) => setBuilderRoomCount(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
+                    <label htmlFor="df-58b215-4" className="block text-[11px] font-black text-slate-500 mb-1">
                       শুরুর রুম নং
                     </label>
-                    <input
+                    <input id="df-58b215-4"
                       type="number"
                       min={1}
                       value={builderStartNo}
                       onChange={(e) => setBuilderStartNo(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
+                    <label htmlFor="df-58b215-5" className="block text-[11px] font-black text-slate-500 mb-1">
                       সারি (কলাম)
                     </label>
-                    <select
+                    <select id="df-58b215-5"
                       value={builderCols}
                       onChange={(e) => setBuilderCols(Number(e.target.value))}
-                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {[1, 2, 3, 4, 5].map((c) => (
                         <option key={c} value={c}>
@@ -1307,23 +1307,23 @@ export default function ExamSeatPlanPage() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
+                    <label htmlFor="df-58b215-6" className="block text-[11px] font-black text-slate-500 mb-1">
                       প্রতি সারিতে বেঞ্চ
                     </label>
-                    <input
+                    <input id="df-58b215-6"
                       type="number"
                       min={1}
                       max={20}
                       value={builderRows}
                       onChange={(e) => setBuilderRows(Math.max(1, Number(e.target.value)))}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-black text-slate-500 mb-1">
+                    <label htmlFor="df-58b215-7" className="block text-[11px] font-black text-slate-500 mb-1">
                       বেঞ্চ প্রতি আসন
                     </label>
-                    <select
+                    <select id="df-58b215-7"
                       value={builderSeatsPerBench}
                       onChange={(e) => {
                         const nextSeats = Number(e.target.value) as 1 | 2 | 3;
@@ -1337,7 +1337,7 @@ export default function ExamSeatPlanPage() {
                               : 'single_a';
                         applyQuickBenchPreset(nextSeats, nextPattern);
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value={1}>১ জন</option>
                       <option value={2}>২ জন (বাম/ডান)</option>
@@ -1531,10 +1531,10 @@ export default function ExamSeatPlanPage() {
                 {/* Smart Leftover Boys/Girls Overflow Policy */}
                 {(genderMode === 'column_split' || genderMode === 'separate_rooms') && (
                   <div className="space-y-1">
-                    <label className="block text-[10.5px] font-black text-slate-700 dark:text-slate-300">
+                    <label htmlFor="df-58b215-8" className="block text-[10.5px] font-black text-slate-700 dark:text-slate-300">
                       কক্ষে ছাত্রী বা ছাত্র কম থাকলে অবশিষ্ট আসন সমন্বয়:
                     </label>
-                    <select
+                    <select id="df-58b215-8"
                       value={genderOverflowPolicy}
                       onChange={(e) => {
                         const nextPolicy = e.target.value as GenderOverflowPolicy;
@@ -1546,7 +1546,7 @@ export default function ExamSeatPlanPage() {
                           })
                         );
                       }}
-                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="smart_separate_benches">
                         স্মার্ট সমন্বয়: খালি সারি ও খালি বেঞ্চে অবশিষ্ট ছাত্র/ছাত্রী বসবে (একই বেঞ্চে মিশবে না)
@@ -1590,10 +1590,10 @@ export default function ExamSeatPlanPage() {
                   <div className="space-y-2.5 pt-2.5 mt-2 border-t border-slate-200 dark:border-slate-800">
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                        <label htmlFor="df-58b215-9" className="block text-[11px] font-black text-slate-500 mb-1">
                           বেঞ্চ প্যাটার্ন
                         </label>
-                        <select
+                        <select id="df-58b215-9"
                           value={benchPattern}
                           onChange={(e) => {
                             const nextP = e.target.value as BenchSeatingPattern;
@@ -1602,7 +1602,7 @@ export default function ExamSeatPlanPage() {
                               nextP === 'sequential' ? 'sequential' : 'anti_cheat_bench'
                             );
                           }}
-                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white"
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           <option value="sandwich_aba">স্যান্ডউইচ (A–B–A)</option>
                           <option value="distinct_abc">ভিন্ন শ্রেণি (A–B–C)</option>
@@ -1612,13 +1612,13 @@ export default function ExamSeatPlanPage() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[10px] font-black text-slate-500 mb-1">
+                        <label htmlFor="df-58b215-10" className="block text-[11px] font-black text-slate-500 mb-1">
                           রোল ভরার দিক
                         </label>
-                        <select
+                        <select id="df-58b215-10"
                           value={fillOrder}
                           onChange={(e) => setFillOrder(e.target.value as SeatFillOrder)}
-                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white"
+                          className="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           <option value="column_first">সারি ধরে সামনে→পেছনে</option>
                           <option value="row_first">আড়াআড়ি বেঞ্চ সারি</option>
@@ -2227,7 +2227,7 @@ export default function ExamSeatPlanPage() {
                   aria-label="হাজিরা তারিখ"
                   value={dutyDate}
                   onChange={(e) => setDutyDate(e.target.value)}
-                  className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                  className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -2317,47 +2317,47 @@ export default function ExamSeatPlanPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-58b215-11" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                   কক্ষ নং
                 </label>
-                <input
+                <input id="df-58b215-11"
                   value={modalRoomNo}
                   onChange={(e) => setModalRoomNo(e.target.value)}
                   placeholder="যেমন: ১০৪"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-58b215-12" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                   ভবন / ব্লক
                 </label>
-                <input
+                <input id="df-58b215-12"
                   value={modalBuilding}
                   onChange={(e) => setModalBuilding(e.target.value)}
                   placeholder="মূল ভবন"
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="df-58b215-13" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                 কক্ষের নাম
               </label>
-              <input
+              <input id="df-58b215-13"
                 value={modalRoomName}
                 onChange={(e) => setModalRoomName(e.target.value)}
                 placeholder="যেমন: কক্ষ নং ১০৪ (মূল ভবন)"
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
 
             <div className="grid grid-cols-3 gap-2.5">
               <div>
-                <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-58b215-14" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                   সারি (Cols)
                 </label>
-                <input
+                <input id="df-58b215-14"
                   type="number"
                   min={1}
                   max={6}
@@ -2369,32 +2369,32 @@ export default function ExamSeatPlanPage() {
                       Array.from({ length: nextCols }, (_, i) => prev[i] || 'any')
                     );
                   }}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-58b215-15" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                   বেঞ্চ / সারি
                 </label>
-                <input
+                <input id="df-58b215-15"
                   type="number"
                   min={1}
                   max={20}
                   value={modalRows}
                   onChange={(e) => setModalRows(Math.min(20, Math.max(1, Number(e.target.value))))}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-58b215-16" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                   আসন / বেঞ্চ
                 </label>
-                <select
+                <select id="df-58b215-16"
                   value={modalSeatsPerBench}
                   onChange={(e) =>
                     setModalSeatsPerBench(Number(e.target.value) as 1 | 2 | 3)
                   }
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value={1}>১ জন</option>
                   <option value={2}>২ জন</option>
@@ -2435,13 +2435,13 @@ export default function ExamSeatPlanPage() {
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="df-58b215-17" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                 আলাদা কক্ষ মোডের জন্য নির্ধারিত লিঙ্গ (ঐচ্ছিক)
               </label>
-              <select
+              <select id="df-58b215-17"
                 value={modalRoomGender}
                 onChange={(e) => setModalRoomGender(e.target.value as ColumnGenderRule)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="any">স্বয়ংক্রিয় (যেকোনো)</option>
                 <option value="male">শুধু ছাত্রদের কক্ষ</option>

@@ -123,7 +123,7 @@ export default function SubjectPerformanceHeatmap({
           <select
             value={selectedExam}
             onChange={(e) => onChangeExam(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-indigo-500 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
           >
             {exams.length === 0 ? (
               <option value={selectedExam}>{selectedExam}</option>
@@ -139,7 +139,7 @@ export default function SubjectPerformanceHeatmap({
           <select
             value={selectedGrade}
             onChange={(e) => onChangeGrade(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-indigo-500 cursor-pointer"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
           >
             <option value="all">{lang === 'en' ? 'All Classes' : 'সকল শ্রেণি'}</option>
             {GRADE_OPTIONS.map((g) => (

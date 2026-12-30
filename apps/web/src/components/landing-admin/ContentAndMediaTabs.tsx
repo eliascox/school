@@ -177,7 +177,7 @@ export function LandingBlogTab({
                         updated[idx] = { ...updated[idx], imageUrl: e.target.value };
                         handleUpdateConfig({ ...config, blog: { ...config.blog, posts: updated } });
                       }}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -185,8 +185,8 @@ export function LandingBlogTab({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">বাংলা শিরোনাম</label>
-                  <input
+                  <label htmlFor="df-9cb68d-1" className="block text-[11px] font-bold text-slate-500 mb-0.5">বাংলা শিরোনাম</label>
+                  <input id="df-9cb68d-1"
                     type="text"
                     value={post.title}
                     onChange={(e) => {
@@ -194,12 +194,12 @@ export function LandingBlogTab({
                       updated[idx].title = e.target.value;
                       handleUpdateConfig({ ...config, blog: { ...config.blog, posts: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">প্রকাশের তারিখ</label>
-                  <input
+                  <label htmlFor="df-9cb68d-2" className="block text-[11px] font-bold text-slate-500 mb-0.5">প্রকাশের তারিখ</label>
+                  <input id="df-9cb68d-2"
                     type="text"
                     value={post.date}
                     onChange={(e) => {
@@ -207,14 +207,14 @@ export function LandingBlogTab({
                       updated[idx].date = e.target.value;
                       handleUpdateConfig({ ...config, blog: { ...config.blog, posts: updated } });
                     }}
-                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 mb-0.5">সংক্ষিপ্ত সারাংশ (২-৩ লাইন)</label>
-                <textarea
+                <label htmlFor="df-9cb68d-3" className="block text-[11px] font-bold text-slate-500 mb-0.5">সংক্ষিপ্ত সারাংশ (২-৩ লাইন)</label>
+                <textarea id="df-9cb68d-3"
                   rows={2}
                   value={post.summary}
                   onChange={(e) => {
@@ -222,7 +222,7 @@ export function LandingBlogTab({
                     updated[idx].summary = e.target.value;
                     handleUpdateConfig({ ...config, blog: { ...config.blog, posts: updated } });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -292,7 +292,7 @@ export function LandingFaqTab({ config, handleUpdateConfig }: BaseLandingTabProp
                     updated[idx].question = e.target.value;
                     handleUpdateConfig({ ...config, faq: { ...config.faq, items: updated } });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   placeholder="প্রশ্ন"
                 />
               </div>
@@ -305,7 +305,7 @@ export function LandingFaqTab({ config, handleUpdateConfig }: BaseLandingTabProp
                     updated[idx].answer = e.target.value;
                     handleUpdateConfig({ ...config, faq: { ...config.faq, items: updated } });
                   }}
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   placeholder="উত্তর"
                 />
               </div>
@@ -877,7 +877,7 @@ export function LandingMediaTab({
                       <select
                         value={item.category}
                         onChange={(e) => handleChangeCategory(item, e.target.value as MediaItem['category'])}
-                        className="text-[9px] bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 text-slate-700 dark:text-slate-300 cursor-pointer"
+                        className="text-[9px] bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded px-1 py-0.5 text-slate-700 dark:text-slate-300 cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         title="ক্যাটাগরি পরিবর্তন করুন"
                       >
                         <option value="logo">লোগো</option>

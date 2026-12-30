@@ -136,7 +136,7 @@ export function StudentFeesInvoicesTab({
               <select
                 value={generateInvoiceMonth}
                 onChange={(e) => setGenerateInvoiceMonth(e.target.value)}
-                className="bg-slate-900 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-indigo-500/40 outline-none cursor-pointer"
+                className="bg-slate-900 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-indigo-500/40 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 {BANGLA_MONTHS.map((m) => (
                   <option key={m} value={m}>
@@ -151,7 +151,7 @@ export function StudentFeesInvoicesTab({
               <select
                 value={generateInvoiceGrade}
                 onChange={(e) => setGenerateInvoiceGrade(e.target.value)}
-                className="bg-slate-900 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-indigo-500/40 outline-none cursor-pointer"
+                className="bg-slate-900 text-white text-xs font-bold rounded-lg px-2.5 py-1.5 border border-indigo-500/40 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল শ্রেণি</option>
                 {GRADES_LIST.map((g) => (
@@ -180,7 +180,7 @@ export function StudentFeesInvoicesTab({
           <select
             value={invoiceGradeFilter}
             onChange={(e) => setInvoiceGradeFilter(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium"
+            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             <option value="all">🎓 সকল শ্রেণি</option>
             {GRADES_LIST.map((g) => (
@@ -193,7 +193,7 @@ export function StudentFeesInvoicesTab({
           <select
             value={invoiceMonthFilter}
             onChange={(e) => setInvoiceMonthFilter(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium"
+            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             <option value="all">📅 সকল মাস</option>
             {BANGLA_MONTHS.map((m) => (
@@ -206,7 +206,7 @@ export function StudentFeesInvoicesTab({
           <select
             value={invoiceStatusFilter}
             onChange={(e) => setInvoiceStatusFilter(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium"
+            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             <option value="all">🏷️ সকল স্ট্যাটাস</option>
             <option value="unpaid">বকেয়া (Unpaid)</option>
@@ -223,7 +223,7 @@ export function StudentFeesInvoicesTab({
             placeholder="ইনভয়েস নং / নাম / রোল..."
             value={invoiceSearch}
             onChange={(e) => setInvoiceSearch(e.target.value)}
-            className="w-full sm:w-64 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+            className="w-full sm:w-64 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
           />
         </div>
       </div>
@@ -385,27 +385,27 @@ export function StudentFeesInvoicesTab({
 
             <form onSubmit={handlePayInvoiceSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-d8094e-1" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                   পরিশোধের পরিমাণ (টাকা) *
                 </label>
-                <input
+                <input id="df-d8094e-1"
                   type="number"
                   min="1"
                   max={selectedInvoiceForPayment.dueAmount}
                   value={invoicePayAmount}
                   onChange={(e) => setInvoicePayAmount(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-black text-indigo-700 dark:text-emerald-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-black text-indigo-700 dark:text-emerald-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   required
                 />
                 <p className="text-[10px] text-slate-400 mt-0.5">আংশিক বা সম্পূর্ণ টাকা জমা দেওয়া যাবে</p>
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">পেমেন্ট মাধ্যম</label>
-                <select
+                <label htmlFor="df-d8094e-2" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">পেমেন্ট মাধ্যম</label>
+                <select id="df-d8094e-2"
                   value={invoicePayMethod}
                   onChange={(e) => setInvoicePayMethod(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="Cash">💵 নগদ ক্যাশ</option>
                   <option value="bKash">📱 বিকাশ (bKash)</option>
@@ -415,15 +415,15 @@ export function StudentFeesInvoicesTab({
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-d8094e-3" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">
                   TrxID / ট্রানজেকশন নম্বর (ঐচ্ছিক)
                 </label>
-                <input
+                <input id="df-d8094e-3"
                   type="text"
                   placeholder="যেমন: TRX-83719"
                   value={invoiceTrxId}
                   onChange={(e) => setInvoiceTrxId(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 dark:text-white outline-none"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-slate-800 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 

@@ -390,7 +390,7 @@ export function StudentFeesSetupTab({
             <select
               value={feeSetupClassFilter}
               onChange={(e) => setFeeSetupClassFilter(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল শ্রেণি (৬ষ্ঠ - ১০ম)</option>
               {GRADES_LIST.map((g) => (
@@ -410,7 +410,7 @@ export function StudentFeesSetupTab({
               placeholder="ফি খাতের নাম বা কোড খুঁজুন..."
               value={feeSetupSearchQuery}
               onChange={(e) => setFeeSetupSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             />
           </div>
         )}
@@ -435,7 +435,7 @@ export function StudentFeesSetupTab({
                 <select
                   value={bulkSectorId}
                   onChange={(e) => setBulkSectorId(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-2xs"
+                  className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer shadow-2xs"
                 >
                   <option value="tuition">📚 মাসিক বেতন (Tuition Fee)</option>
                   <option value="admission">🎓 ভর্তি ও সেশন ফি (Admission Fee)</option>
@@ -457,7 +457,7 @@ export function StudentFeesSetupTab({
                   value={bulkAmountInput}
                   onChange={(e) => setBulkAmountInput(e.target.value)}
                   placeholder="টাকার পরিমাণ (যেমন: ৫০০)"
-                  className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 rounded-xl pl-7 pr-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                  className="w-full bg-white dark:bg-slate-900 border border-indigo-200 dark:border-slate-700 rounded-xl pl-7 pr-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 shadow-2xs"
                 />
               </div>
 
@@ -569,7 +569,7 @@ export function StudentFeesSetupTab({
                             min="0"
                             value={tuitionVal}
                             onChange={(e) => handleUpdateSingleClassFee(g.id, 'tuition', Number(e.target.value) || 0)}
-                            className="w-18 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-800 rounded-xl px-2.5 py-1.5 text-xs font-mono font-black text-indigo-700 dark:text-indigo-300 text-right outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                            className="w-18 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-800 rounded-xl px-2.5 py-1.5 text-xs font-mono font-black text-indigo-700 dark:text-indigo-300 text-right outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 shadow-2xs"
                           />
                         </div>
                       </div>
@@ -682,7 +682,7 @@ export function StudentFeesSetupTab({
                                   min="0"
                                   value={val}
                                   onChange={(e) => handleUpdateSingleClassFee(g.id, s.id, Number(e.target.value) || 0)}
-                                  className="w-16 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white text-right outline-none focus:ring-1 focus:ring-indigo-500"
+                                  className="w-16 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold text-slate-900 dark:text-white text-right outline-none focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                                 />
                                 <span className="text-[11px] text-slate-400">৳</span>
                                 <button
@@ -728,24 +728,24 @@ export function StudentFeesSetupTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 ফি খাতের নাম (বাংলা) *
               </label>
-              <input
+              <input id="df-e8a720-1"
                 type="text"
                 placeholder="যেমন: বিজ্ঞানাগার ও প্র্যাকটিক্যাল ফি"
                 value={newSectorForm.name}
                 onChange={(e) => setNewSectorForm({ ...newSectorForm, name: e.target.value })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-bold"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 ডিফল্ট ফির পরিমাণ (টাকা) *
               </label>
-              <input
+              <input id="df-e8a720-2"
                 type="number"
                 min="0"
                 placeholder="২৫০"
@@ -758,19 +758,19 @@ export function StudentFeesSetupTab({
                   });
                   setNewSectorForm({ ...newSectorForm, defAmount: val, classRates: updatedRates });
                 }}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 required
               />
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 হিসাবের খতিয়ান (COA Revenue Head)
               </label>
-              <select
+              <select id="df-e8a720-3"
                 value={newSectorForm.accountCode}
                 onChange={(e) => setNewSectorForm({ ...newSectorForm, accountCode: e.target.value })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="4030">4030 - ভর্তি ও পুন:ভর্তি ফি আয়</option>
                 <option value="4020">4020 - পরীক্ষা ফি আয়</option>
@@ -784,13 +784,13 @@ export function StudentFeesSetupTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-4" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 বিলিং চক্র (Billing Frequency)
               </label>
-              <select
+              <select id="df-e8a720-4"
                 value={newSectorForm.frequency}
                 onChange={(e) => setNewSectorForm({ ...newSectorForm, frequency: e.target.value as FeeFrequency })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="monthly">📅 প্রতি মাসে (Monthly)</option>
                 <option value="yearly">🗓️ বাৎসরিক (Yearly)</option>
@@ -801,13 +801,13 @@ export function StudentFeesSetupTab({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-5" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 ফি ক্যাটাগরি (Category)
               </label>
-              <select
+              <select id="df-e8a720-5"
                 value={newSectorForm.category}
                 onChange={(e) => setNewSectorForm({ ...newSectorForm, category: e.target.value as FeeCategory })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="facility">🔬 সুবিধা ও ল্যাব (Facility/Lab)</option>
                 <option value="tuition">📚 শিক্ষা ও ক্লাস (Academic/Tuition)</option>
@@ -821,15 +821,15 @@ export function StudentFeesSetupTab({
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="df-e8a720-6" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                 বিবরণ / নিয়মাবলী (ঐচ্ছিক)
               </label>
-              <input
+              <input id="df-e8a720-6"
                 type="text"
                 placeholder="যেমন: বিজ্ঞান বিভাগের শিক্ষার্থীদের জন্য ল্যাব ফি"
                 value={newSectorForm.description}
                 onChange={(e) => setNewSectorForm({ ...newSectorForm, description: e.target.value })}
-                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none"
+                className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -958,7 +958,7 @@ export function StudentFeesSetupTab({
                             classRates: { ...newSectorForm.classRates, [g.id]: val },
                           });
                         }}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-6 pr-2 py-1.5 text-xs font-mono font-bold text-slate-900 dark:text-white disabled:bg-slate-100 disabled:dark:bg-slate-900 outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-6 pr-2 py-1.5 text-xs font-mono font-bold text-slate-900 dark:text-white disabled:bg-slate-100 disabled:dark:bg-slate-900 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                       />
                     </div>
                   </div>
@@ -1147,7 +1147,7 @@ export function StudentFeesSetupTab({
                         customAmount: sec ? sec.defAmount : prev.customAmount,
                       }));
                     }}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     required
                   >
                     <option value="">-- যেকোনো একটি ফি খাত বাছুন --</option>
@@ -1161,21 +1161,21 @@ export function StudentFeesSetupTab({
               ) : (
                 <>
                   <div>
-                    <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">নতুন ফি খাতের নাম *</label>
-                    <input
+                    <label htmlFor="df-e8a720-7" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">নতুন ফি খাতের নাম *</label>
+                    <input id="df-e8a720-7"
                       type="text"
                       placeholder="যেমন: কম্পিউটার ল্যাব ফি / স্কাউট ফি"
                       value={classQuickAddModal.newSectorName}
                       onChange={(e) => setClassQuickAddModal((prev) => ({ ...prev, newSectorName: e.target.value }))}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       required
                     />
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">বিলিং চক্র</label>
-                      <select
+                      <label htmlFor="df-e8a720-8" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">বিলিং চক্র</label>
+                      <select id="df-e8a720-8"
                         value={classQuickAddModal.newSectorFrequency}
                         onChange={(e) =>
                           setClassQuickAddModal((prev) => ({
@@ -1183,7 +1183,7 @@ export function StudentFeesSetupTab({
                             newSectorFrequency: e.target.value as FeeFrequency,
                           }))
                         }
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none"
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="yearly">বাৎসরিক</option>
                         <option value="monthly">প্রতি মাসে</option>
@@ -1193,13 +1193,13 @@ export function StudentFeesSetupTab({
                     </div>
 
                     <div>
-                      <label className="font-bold text-slate-700 dark:text-slate-300 block mb-1">খতিয়ান কোড</label>
-                      <select
+                      <label htmlFor="df-e8a720-9" className="font-bold text-slate-700 dark:text-slate-300 block mb-1">খতিয়ান কোড</label>
+                      <select id="df-e8a720-9"
                         value={classQuickAddModal.newSectorAccountCode}
                         onChange={(e) =>
                           setClassQuickAddModal((prev) => ({ ...prev, newSectorAccountCode: e.target.value }))
                         }
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none"
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="4060">4060 - অন্যান্য ফি</option>
                         <option value="4030">4030 - ভর্তি ফি</option>
@@ -1223,7 +1223,7 @@ export function StudentFeesSetupTab({
                     onChange={(e) =>
                       setClassQuickAddModal((prev) => ({ ...prev, customAmount: Number(e.target.value) || 0 }))
                     }
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-7 pr-3 py-2 text-xs font-mono font-black text-emerald-600 dark:text-emerald-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl pl-7 pr-3 py-2 text-xs font-mono font-black text-emerald-600 dark:text-emerald-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                     required
                   />
                 </div>

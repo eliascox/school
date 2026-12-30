@@ -516,10 +516,10 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
             <form onSubmit={handleSaveCommitteeMember} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <label htmlFor="df-1991a2-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                     সদস্যের নাম <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input id="df-1991a2-1"
                     type="text"
                     value={committeeForm.name || ''}
                     onChange={(e) => setCommitteeForm((prev) => ({ ...prev, name: e.target.value }))}
@@ -586,8 +586,8 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">মেয়াদকাল</label>
-                  <input
+                  <label htmlFor="df-1991a2-2" className="text-xs font-bold text-slate-700 dark:text-slate-300">মেয়াদকাল</label>
+                  <input id="df-1991a2-2"
                     type="text"
                     value={committeeForm.tenure || ''}
                     onChange={(e) => setCommitteeForm((prev) => ({ ...prev, tenure: e.target.value }))}
@@ -597,8 +597,8 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">যোগদানের তারিখ</label>
-                  <input
+                  <label htmlFor="df-1991a2-3" className="text-xs font-bold text-slate-700 dark:text-slate-300">যোগদানের তারিখ</label>
+                  <input id="df-1991a2-3"
                     type="text"
                     value={committeeForm.joiningDate || ''}
                     onChange={(e) => setCommitteeForm((prev) => ({ ...prev, joiningDate: e.target.value }))}
@@ -608,8 +608,8 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">মোবাইল নম্বর</label>
-                  <input
+                  <label htmlFor="df-1991a2-4" className="text-xs font-bold text-slate-700 dark:text-slate-300">মোবাইল নম্বর</label>
+                  <input id="df-1991a2-4"
                     type="text"
                     value={committeeForm.phone || ''}
                     onChange={(e) => setCommitteeForm((prev) => ({ ...prev, phone: e.target.value }))}
@@ -619,8 +619,8 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">ইমেইল এড্রেস</label>
-                  <input
+                  <label htmlFor="df-1991a2-5" className="text-xs font-bold text-slate-700 dark:text-slate-300">ইমেইল এড্রেস</label>
+                  <input inputMode="email" id="df-1991a2-5"
                     type="email"
                     value={committeeForm.email || ''}
                     onChange={(e) => setCommitteeForm((prev) => ({ ...prev, email: e.target.value }))}
@@ -681,8 +681,8 @@ export function CommitteeSettingsTab({ formData, setFormData }: CommitteeSetting
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">সংক্ষিপ্ত পরিচিতি ও বক্তব্য (Bio / Statement)</label>
-                <textarea
+                <label htmlFor="df-1991a2-6" className="text-xs font-bold text-slate-700 dark:text-slate-300">সংক্ষিপ্ত পরিচিতি ও বক্তব্য (Bio / Statement)</label>
+                <textarea id="df-1991a2-6"
                   rows={3}
                   value={committeeForm.bio || ''}
                   onChange={(e) => setCommitteeForm((prev) => ({ ...prev, bio: e.target.value }))}

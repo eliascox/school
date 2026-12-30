@@ -346,7 +346,7 @@ export function QrAndBiometricAttendancePanel({
             onChange={(e) => setDeviceId(e.target.value)}
             placeholder="গেট / ডিভাইস আইডি"
             aria-label="গেট বা ডিভাইস আইডি"
-            className="w-36 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs font-bold outline-none"
+            className="w-36 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
       </div>
@@ -398,18 +398,18 @@ export function QrAndBiometricAttendancePanel({
           </div>
 
           <form onSubmit={handleWedgeSubmit} className="space-y-2 pt-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+            <label htmlFor="df-9ffb9a-1" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
               <Usb size={14} className="text-emerald-600 dark:text-emerald-400" />
               USB বারকোড/QR রিডার বা রোল নম্বর (স্ক্যান করে Enter দিন)
             </label>
             <div className="flex gap-2">
-              <input
+              <input id="df-9ffb9a-1"
                 ref={wedgeRef}
                 type="text"
                 value={wedgeInput}
                 onChange={(e) => setWedgeInput(e.target.value)}
                 placeholder="যেমন: SMS-STU|stu-101|01|6th বা 101"
-                className="flex-1 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs outline-none"
+                className="flex-1 px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono text-xs outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <button
                 type="submit"
@@ -455,7 +455,7 @@ export function QrAndBiometricAttendancePanel({
             value={zkText}
             onChange={(e) => setZkText(e.target.value)}
             placeholder={`উদাহরণ ফরম্যাট:\n01\t2026-11-14 08:52:10\t0\tZK-01\nstu-102,2026-11-14 15:40:00,out,ZK-01`}
-            className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl font-mono text-[11px] outline-none resize-y"
+            className="w-full p-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl font-mono text-[11px] outline-none resize-y focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
 
           <div className="flex items-center justify-between gap-2">

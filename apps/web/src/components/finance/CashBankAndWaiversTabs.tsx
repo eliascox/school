@@ -818,13 +818,13 @@ export function CashBankAndWaiversTabs({
 
             <form onSubmit={handleSaveBankTransfer} className="space-y-3">
               <div>
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
+                <label htmlFor="df-109d00-1" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
                   উৎস হিসাব (From Account)
                 </label>
-                <select
+                <select id="df-109d00-1"
                   value={bankTransferForm.fromAccountCode}
                   onChange={(e) => setBankTransferForm({ ...bankTransferForm, fromAccountCode: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                 >
                   {transferAccountOptions.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -835,13 +835,13 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
+                <label htmlFor="df-109d00-2" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">
                   গন্তব্য হিসাব (To Account)
                 </label>
-                <select
+                <select id="df-109d00-2"
                   value={bankTransferForm.toAccountCode}
                   onChange={(e) => setBankTransferForm({ ...bankTransferForm, toAccountCode: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                 >
                   {transferAccountOptions.map((opt) => (
                     <option key={opt.code} value={opt.code}>
@@ -852,37 +852,37 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">টাকার পরিমাণ *</label>
-                <input
+                <label htmlFor="df-109d00-3" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">টাকার পরিমাণ *</label>
+                <input id="df-109d00-3"
                   type="number"
                   min="1"
                   value={bankTransferForm.amount || ''}
                   placeholder="0"
                   onChange={(e) => setBankTransferForm({ ...bankTransferForm, amount: Number(e.target.value) || 0 })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ডিপোজিট স্লিপ / রেফ</label>
-                  <input
+                  <label htmlFor="df-109d00-4" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ডিপোজিট স্লিপ / রেফ</label>
+                  <input id="df-109d00-4"
                     type="text"
                     placeholder="যেমন: SLIP-88210"
                     value={bankTransferForm.refNo}
                     onChange={(e) => setBankTransferForm({ ...bankTransferForm, refNo: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মন্তব্য</label>
-                  <input
+                  <label htmlFor="df-109d00-5" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মন্তব্য</label>
+                  <input id="df-109d00-5"
                     type="text"
                     placeholder="উদ্দেশ্য..."
                     value={bankTransferForm.note}
                     onChange={(e) => setBankTransferForm({ ...bankTransferForm, note: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -926,10 +926,10 @@ export function CashBankAndWaiversTabs({
 
             <form onSubmit={handleSaveBankModal} className="space-y-3.5">
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-109d00-6" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   ব্যাংকের নাম <span className="text-red-500">*</span>
                 </label>
-                <input
+                <input id="df-109d00-6"
                   type="text"
                   placeholder="যেমন: সোনালী ব্যাংক পিএলসি"
                   value={bankModalForm.bankName}
@@ -940,10 +940,10 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-109d00-7" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                   হিসাবের নাম (Account Title)
                 </label>
-                <input
+                <input id="df-109d00-7"
                   type="text"
                   placeholder="যেমন: বিদ্যালয় সাধারণ তহবিল"
                   value={bankModalForm.accountName}
@@ -954,10 +954,10 @@ export function CashBankAndWaiversTabs({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label htmlFor="df-109d00-8" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                     হিসাব নম্বর (Account Number)
                   </label>
-                  <input
+                  <input id="df-109d00-8"
                     type="text"
                     placeholder="যেমন: 1042003819201"
                     value={bankModalForm.accountNumber}
@@ -966,10 +966,10 @@ export function CashBankAndWaiversTabs({
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label htmlFor="df-109d00-9" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                     শাখা (Branch)
                   </label>
-                  <input
+                  <input id="df-109d00-9"
                     type="text"
                     placeholder="যেমন: চকরিয়া শাখা, কক্সবাজার"
                     value={bankModalForm.branch}
@@ -981,10 +981,10 @@ export function CashBankAndWaiversTabs({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label htmlFor="df-109d00-10" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                     হিসাব কোড (COA Account Code)
                   </label>
-                  <input
+                  <input id="df-109d00-10"
                     type="text"
                     placeholder="যেমন: 1020, 1030, 1040"
                     value={bankModalForm.accountCode}
@@ -1098,8 +1098,8 @@ export function CashBankAndWaiversTabs({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">মওকুফের ধরণ</label>
-                  <select
+                  <label htmlFor="df-109d00-11" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">মওকুফের ধরণ</label>
+                  <select id="df-109d00-11"
                     value={waiverForm.type}
                     onChange={(e) => setWaiverForm({ ...waiverForm, type: e.target.value as 'percent' | 'flat' })}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-purple-500 font-medium"
@@ -1109,10 +1109,10 @@ export function CashBankAndWaiversTabs({
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                  <label htmlFor="df-109d00-12" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                     {waiverForm.type === 'percent' ? 'ছাড়ের পরিমাণ (%)' : 'ছাড়ের পরিমাণ (৳)'}
                   </label>
-                  <input
+                  <input id="df-109d00-12"
                     type="number"
                     min="1"
                     max={waiverForm.type === 'percent' ? 100 : 100000}
@@ -1125,10 +1125,10 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                <label htmlFor="df-109d00-13" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                   মওকুফ / বৃত্তির কারণ
                 </label>
-                <input
+                <input id="df-109d00-13"
                   type="text"
                   placeholder="যেমন: বীর মুক্তিযোদ্ধা সন্তান কোটা / এতিম দরিদ্র তহবিল"
                   value={waiverForm.reason}
@@ -1139,10 +1139,10 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                <label htmlFor="df-109d00-14" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                   অনুমোদনকারী কর্তৃপক্ষ
                 </label>
-                <input
+                <input id="df-109d00-14"
                   type="text"
                   placeholder="যেমন: প্রধান শিক্ষক / সভাপতি"
                   value={waiverForm.approvedBy}
@@ -1229,10 +1229,10 @@ export function CashBankAndWaiversTabs({
 
               {selectedStudentReceipts.length > 0 && (
                 <div>
-                  <label className="text-xs font-bold text-indigo-700 dark:text-indigo-400 block mb-1">
+                  <label htmlFor="df-109d00-15" className="text-xs font-bold text-indigo-700 dark:text-indigo-400 block mb-1">
                     আদায়কৃত রসিদ থেকে বাছাই করুন (ঐচ্ছিক অটো-ফিল)
                   </label>
-                  <select
+                  <select id="df-109d00-15"
                     value=""
                     onChange={(e) => {
                       const rec = selectedStudentReceipts.find((r) => r.receiptId === e.target.value);
@@ -1246,7 +1246,7 @@ export function CashBankAndWaiversTabs({
                         }));
                       }
                     }}
-                    className="w-full bg-indigo-50/50 dark:bg-slate-950 border border-indigo-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-full bg-indigo-50/50 dark:bg-slate-950 border border-indigo-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="">-- রসিদ নির্বাচন করুন ({selectedStudentReceipts.length} টি) --</option>
                     {selectedStudentReceipts.slice(0, 25).map((r) => (
@@ -1260,10 +1260,10 @@ export function CashBankAndWaiversTabs({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                  <label htmlFor="df-109d00-16" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                     রসিদ নম্বর (Receipt ID)
                   </label>
-                  <input
+                  <input id="df-109d00-16"
                     type="text"
                     placeholder="যেমন: REC-2026-001"
                     value={refundForm.receiptId}
@@ -1273,10 +1273,10 @@ export function CashBankAndWaiversTabs({
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                  <label htmlFor="df-109d00-17" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                     রিফান্ড পরিমাণ (৳)
                   </label>
-                  <input
+                  <input id="df-109d00-17"
                     type="number"
                     min="1"
                     value={refundForm.amount || ''}
@@ -1290,10 +1290,10 @@ export function CashBankAndWaiversTabs({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                  <label htmlFor="df-109d00-18" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                     ফেরত মাধ্যম
                   </label>
-                  <select
+                  <select id="df-109d00-18"
                     value={refundForm.paymentMethod}
                     onChange={(e) =>
                       setRefundForm({
@@ -1301,7 +1301,7 @@ export function CashBankAndWaiversTabs({
                         paymentMethod: e.target.value as 'Cash' | 'bKash' | 'Nagad' | 'Bank Transfer',
                       })
                     }
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="Cash">নগদ ক্যাশ</option>
                     <option value="bKash">বিকাশ</option>
@@ -1311,11 +1311,11 @@ export function CashBankAndWaiversTabs({
                 </div>
                 {refundForm.paymentMethod === 'Bank Transfer' && bankAccounts.length > 0 && (
                   <div>
-                    <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">ব্যাংক হিসাব</label>
-                    <select
+                    <label htmlFor="df-109d00-19" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">ব্যাংক হিসাব</label>
+                    <select id="df-109d00-19"
                       value={refundForm.bankAccountId}
                       onChange={(e) => setRefundForm({ ...refundForm, bankAccountId: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {bankAccounts.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1328,8 +1328,8 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">রিফান্ডের কারণ</label>
-                <input
+                <label htmlFor="df-109d00-20" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">রিফান্ডের কারণ</label>
+                <input id="df-109d00-20"
                   type="text"
                   placeholder="যেমন: অতিরিক্ত ফি প্রদান করায় বা ভুল চালানের অর্থ ফেরত"
                   value={refundForm.reason}
@@ -1340,10 +1340,10 @@ export function CashBankAndWaiversTabs({
               </div>
 
               <div>
-                <label className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
+                <label htmlFor="df-109d00-21" className="text-xs text-slate-700 dark:text-slate-300 font-semibold block mb-1">
                   প্রক্রিয়াকরণে (ক্যাশিয়ার/হিসাবরক্ষক)
                 </label>
-                <input
+                <input id="df-109d00-21"
                   type="text"
                   placeholder="যেমন: হিসাবরক্ষক"
                   value={refundForm.processedBy}

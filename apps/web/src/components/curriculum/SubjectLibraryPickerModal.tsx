@@ -370,26 +370,26 @@ export default function SubjectLibraryPickerModal({
                       onChange={(e) => setCustomNameBn(e.target.value)}
                       placeholder="বাংলা নাম *"
                       required
-                      className="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:border-indigo-500"
+                      className="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                     />
                     <input
                       type="text"
                       value={customNameEn}
                       onChange={(e) => setCustomNameEn(e.target.value)}
                       placeholder="English Name"
-                      className="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:border-indigo-500"
+                      className="col-span-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                     />
                     <input
                       type="text"
                       value={customCode}
                       onChange={(e) => setCustomCode(e.target.value)}
                       placeholder="কোড (যেমন 160)"
-                      className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:border-indigo-500"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                     />
                     <select
                       value={customType}
                       onChange={(e) => setCustomType(e.target.value as MasterSubjectType)}
-                      className="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none"
+                      className="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="general">সাধারণ (General)</option>
                       <option value="group">বিভাগীয় (Group)</option>
@@ -401,7 +401,7 @@ export default function SubjectLibraryPickerModal({
                       <select
                         value={customStream}
                         onChange={(e) => setCustomStream(e.target.value)}
-                        className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
+                        className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="">সাধারণ (সকল বিভাগ)</option>
                         <option value="Science">বিজ্ঞান</option>
@@ -417,7 +417,7 @@ export default function SubjectLibraryPickerModal({
                           max={200}
                           value={customCq}
                           onChange={(e) => setCustomCq(Number(e.target.value))}
-                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold"
+                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </label>
                       <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
@@ -428,7 +428,7 @@ export default function SubjectLibraryPickerModal({
                           max={100}
                           value={customMcq}
                           onChange={(e) => setCustomMcq(Number(e.target.value))}
-                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold"
+                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </label>
                       <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1">
@@ -439,7 +439,7 @@ export default function SubjectLibraryPickerModal({
                           max={100}
                           value={customPr}
                           onChange={(e) => setCustomPr(Number(e.target.value))}
-                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold"
+                          className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </label>
                     </div>
@@ -462,7 +462,7 @@ export default function SubjectLibraryPickerModal({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="বাংলা / English নাম, বিষয় কোড (যেমন 101, 136, Physics) বা বিভাগ দিয়ে খুঁজুন..."
-                    className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-indigo-500"
+                    className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   />
                   {searchQuery && (
                     <button

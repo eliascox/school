@@ -813,7 +813,7 @@ export default function ClassSubjectAssignPanel({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="বিষয় বা কোড খুঁজুন..."
-                    className="w-full pl-8 pr-6 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-indigo-500"
+                    className="w-full pl-8 pr-6 py-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   />
                   {searchQuery && (
                     <button
@@ -1047,7 +1047,7 @@ export default function ClassSubjectAssignPanel({
                                   cq: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                                 })
                               }
-                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                             />
                           </td>
 
@@ -1063,7 +1063,7 @@ export default function ClassSubjectAssignPanel({
                                   mcq: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                                 })
                               }
-                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                             />
                           </td>
 
@@ -1079,7 +1079,7 @@ export default function ClassSubjectAssignPanel({
                                   practical: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                                 })
                               }
-                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                             />
                           </td>
 
@@ -1095,7 +1095,7 @@ export default function ClassSubjectAssignPanel({
                                   ca: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                                 })
                               }
-                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                              className="w-14 px-1.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                             />
                           </td>
 
@@ -1146,7 +1146,7 @@ export default function ClassSubjectAssignPanel({
                             <select
                               value={item.combinedWithCode || ''}
                               onChange={(e) => handlePairCombined(item.id, e.target.value)}
-                              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500 cursor-pointer"
+                              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-slate-200 outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
                             >
                               <option value="">— একক পত্র —</option>
                               {pairOptions.map((opt) => (
@@ -1238,23 +1238,23 @@ export default function ClassSubjectAssignPanel({
             <form onSubmit={handleQuickAddCustomSubmit} className="p-5 space-y-3.5 text-xs">
               <div className="grid grid-cols-12 gap-2.5">
                 <div className="col-span-4">
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-1" className="text-[11px] font-bold text-slate-500 block mb-1">
                     বিষয় কোড *
                   </label>
-                  <input
+                  <input id="df-0bad9d-1"
                     type="text"
                     required
                     placeholder="যেমন: 101"
                     value={customForm.code}
                     onChange={(e) => setCustomForm({ ...customForm, code: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   />
                 </div>
                 <div className="col-span-8">
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-2" className="text-[11px] font-bold text-slate-500 block mb-1">
                     বিভাগ / ধরন
                   </label>
-                  <select
+                  <select id="df-0bad9d-2"
                     value={customForm.bucket}
                     onChange={(e) =>
                       setCustomForm({
@@ -1262,7 +1262,7 @@ export default function ClassSubjectAssignPanel({
                         bucket: e.target.value as SectionBucketKey,
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="general">সাধারণ ও আবশ্যিক</option>
                     <option value="science">বিজ্ঞান বিভাগ</option>
@@ -1276,29 +1276,29 @@ export default function ClassSubjectAssignPanel({
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                <label htmlFor="df-0bad9d-3" className="text-[11px] font-bold text-slate-500 block mb-1">
                   বিষয়ের নাম (বাংলা) *
                 </label>
-                <input
+                <input id="df-0bad9d-3"
                   type="text"
                   required
                   placeholder="যেমন: বাংলা ১ম পত্র"
                   value={customForm.nameBn}
                   onChange={(e) => setCustomForm({ ...customForm, nameBn: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                 />
               </div>
 
               <div>
-                <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                <label htmlFor="df-0bad9d-4" className="text-[11px] font-bold text-slate-500 block mb-1">
                   বিষয়ের নাম (English - ঐচ্ছিক)
                 </label>
-                <input
+                <input id="df-0bad9d-4"
                   type="text"
                   placeholder="e.g. Bangla 1st Paper"
                   value={customForm.nameEn}
                   onChange={(e) => setCustomForm({ ...customForm, nameEn: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                 />
               </div>
 
@@ -1310,7 +1310,7 @@ export default function ClassSubjectAssignPanel({
                   { label: 'CA', key: 'ca' as const, val: customForm.ca },
                 ].map((f) => (
                   <div key={f.key}>
-                    <label className="text-[10px] font-bold text-slate-500 block mb-1">
+                    <label className="text-[11px] font-bold text-slate-500 block mb-1">
                       {f.label}
                     </label>
                     <input
@@ -1324,7 +1324,7 @@ export default function ClassSubjectAssignPanel({
                           [f.key]: Math.max(0, parseInt(e.target.value || '0', 10) || 0),
                         })
                       }
-                      className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-center"
+                      className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-center focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 ))}
@@ -1373,35 +1373,35 @@ export default function ClassSubjectAssignPanel({
             <div className="p-5 space-y-3.5 text-xs">
               <div className="grid grid-cols-12 gap-2.5">
                 <div className="col-span-4">
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-5" className="text-[11px] font-bold text-slate-500 block mb-1">
                     বিষয় কোড
                   </label>
-                  <input
+                  <input id="df-0bad9d-5"
                     type="text"
                     value={editingItem.code}
                     onChange={(e) => setEditingItem({ ...editingItem, code: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div className="col-span-8">
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-6" className="text-[11px] font-bold text-slate-500 block mb-1">
                     বিষয়ের নাম
                   </label>
-                  <input
+                  <input id="df-0bad9d-6"
                     type="text"
                     value={editingItem.name}
                     onChange={(e) => setEditingItem({ ...editingItem, name: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-black"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-7" className="text-[11px] font-bold text-slate-500 block mb-1">
                     ধরণ (Type)
                   </label>
-                  <select
+                  <select id="df-0bad9d-7"
                     value={editingItem.subjectType || 'general'}
                     onChange={(e) =>
                       setEditingItem({
@@ -1409,7 +1409,7 @@ export default function ClassSubjectAssignPanel({
                         subjectType: e.target.value as 'general' | 'group' | 'religion',
                       })
                     }
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="general">সাধারণ (সকল)</option>
                     <option value="group">বিভাগীয়</option>
@@ -1418,13 +1418,13 @@ export default function ClassSubjectAssignPanel({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-8" className="text-[11px] font-bold text-slate-500 block mb-1">
                     বিভাগ (Group)
                   </label>
-                  <select
+                  <select id="df-0bad9d-8"
                     value={editingItem.group}
                     onChange={(e) => setEditingItem({ ...editingItem, group: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="সাধারণ">সাধারণ (সকল)</option>
                     <option value="বিজ্ঞান">বিজ্ঞান</option>
@@ -1435,13 +1435,13 @@ export default function ClassSubjectAssignPanel({
                 </div>
 
                 <div>
-                  <label className="text-[11px] font-bold text-slate-500 block mb-1">
+                  <label htmlFor="df-0bad9d-9" className="text-[11px] font-bold text-slate-500 block mb-1">
                     ক্যাটাগরি
                   </label>
-                  <select
+                  <select id="df-0bad9d-9"
                     value={editingItem.category}
                     onChange={(e) => setEditingItem({ ...editingItem, category: e.target.value })}
-                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="আবশ্যিক">আবশ্যিক</option>
                     <option value="৪র্থ বিষয়">৪র্থ বিষয়</option>

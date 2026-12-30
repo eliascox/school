@@ -890,7 +890,7 @@ export default function StipendPage() {
               placeholder="নাম, আইডি, রোল বা মোবাইল..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 transition"
+              className="w-full pl-9 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400 transition"
             />
           </div>
 
@@ -899,7 +899,7 @@ export default function StipendPage() {
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল উপবৃত্তি ক্যাটাগরি</option>
               {STIPEND_CATEGORIES.map(c => (
@@ -910,7 +910,7 @@ export default function StipendPage() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল স্থিতি (Active/Suspended)</option>
               <option value="eligible">✅ শুধু সক্রিয় (যোগ্য)</option>
@@ -1141,13 +1141,13 @@ export default function StipendPage() {
             {addModalMode === 'single' ? (
               <div className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                  <label htmlFor="df-aa6f92-1" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                     শিক্ষার্থী নির্বাচন করুন *
                   </label>
-                  <select
+                  <select id="df-aa6f92-1"
                     value={candidateStudentId}
                     onChange={(e) => setCandidateStudentId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   >
                     <option value="">-- শিক্ষার্থী বেছে নিন ({nonStipendCandidates.length} জন উপলব্ধ) --</option>
                     {nonStipendCandidates.map((st) => (
@@ -1160,13 +1160,13 @@ export default function StipendPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    <label htmlFor="df-aa6f92-2" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                       উপবৃত্তি ক্যাটাগরি
                     </label>
-                    <select
+                    <select id="df-aa6f92-2"
                       value={candidateCategory}
                       onChange={(e) => setCandidateCategory(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {STIPEND_CATEGORIES.map((c) => (
                         <option key={c.name} value={c.name}>
@@ -1176,13 +1176,13 @@ export default function StipendPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    <label htmlFor="df-aa6f92-3" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                       টিউশন মওকুফ শুরুর মাস
                     </label>
-                    <select
+                    <select id="df-aa6f92-3"
                       value={candidateStartMonth}
                       onChange={(e) => setCandidateStartMonth(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {BANGLA_MONTHS.map((m) => (
                         <option key={m} value={m}>
@@ -1201,7 +1201,7 @@ export default function StipendPage() {
                     placeholder="নাম বা রোল দিয়ে খুঁজুন..."
                     value={bulkCandidateSearch}
                     onChange={(e) => setBulkCandidateSearch(e.target.value)}
-                    className="flex-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500"
+                    className="flex-1 px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                   />
                   <button
                     type="button"
@@ -1219,13 +1219,13 @@ export default function StipendPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    <label htmlFor="df-aa6f92-4" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                       উপবৃত্তি ক্যাটাগরি
                     </label>
-                    <select
+                    <select id="df-aa6f92-4"
                       value={bulkCategory}
                       onChange={(e) => setBulkCategory(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {STIPEND_CATEGORIES.map((c) => (
                         <option key={c.name} value={c.name}>
@@ -1235,13 +1235,13 @@ export default function StipendPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    <label htmlFor="df-aa6f92-5" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                       মওকুফ শুরুর মাস
                     </label>
-                    <select
+                    <select id="df-aa6f92-5"
                       value={bulkStartMonth}
                       onChange={(e) => setBulkStartMonth(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {BANGLA_MONTHS.map((m) => (
                         <option key={m} value={m}>
@@ -1329,16 +1329,16 @@ export default function StipendPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                <label htmlFor="df-aa6f92-6" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                   উপবৃত্তি ক্যাটাগরি
                 </label>
-                <select
+                <select id="df-aa6f92-6"
                   value={editingStudent.stipendCategory || 'সাধারণ উপবৃত্তি'}
                   onChange={(e) => setEditingStudent({
                     ...editingStudent,
                     stipendCategory: e.target.value
                   })}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {STIPEND_CATEGORIES.map((c) => (
                     <option key={c.name} value={c.name}>
@@ -1349,16 +1349,16 @@ export default function StipendPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
+                <label htmlFor="df-aa6f92-7" className="block text-xs font-black text-slate-700 dark:text-slate-300 uppercase mb-1">
                   টিউশন মওকুফ শুরুর মাস
                 </label>
-                <select
+                <select id="df-aa6f92-7"
                   value={editingStudent.stipendStartMonth || 'জানুয়ারি'}
                   onChange={(e) => setEditingStudent({
                     ...editingStudent,
                     stipendStartMonth: e.target.value
                   })}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {BANGLA_MONTHS.map((m) => (
                     <option key={m} value={m}>

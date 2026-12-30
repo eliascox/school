@@ -403,8 +403,8 @@ export function RoutineSubstitutionTab({
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/90 dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">তারিখ:</label>
-            <input
+            <label htmlFor="df-f8d38b-1" className="text-xs font-bold text-slate-600 dark:text-slate-300">তারিখ:</label>
+            <input id="df-f8d38b-1"
               type="date"
               value={subDate}
               onChange={(e) => setSubDate(e.target.value)}

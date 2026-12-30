@@ -228,7 +228,7 @@ export function FinanceReportsTab({
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               title="শুরুর তারিখ"
             />
             <span className="text-slate-400">থেকে</span>
@@ -236,7 +236,7 @@ export function FinanceReportsTab({
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               title="শেষ তারিখ"
             />
             {(fromDate || toDate) && (
@@ -278,7 +278,7 @@ export function FinanceReportsTab({
               <select
                 value={dueGradeFilter}
                 onChange={(e) => setDueGradeFilter(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল শ্রেণি</option>
                 {classWiseDueReport.map((g) => (
@@ -778,7 +778,7 @@ export function FinanceReportsTab({
               <select
                 value={selectedBankBookCode}
                 onChange={(e) => setSelectedBankBookCode(e.target.value)}
-                className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs cursor-pointer"
+                className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 shadow-2xs cursor-pointer"
               >
                 <option value="1020">সোনালী ব্যাংক পিএলসি (1020)</option>
                 <option value="1030">ইসলামী ব্যাংক বাংলাদেশ (1030)</option>
@@ -862,7 +862,7 @@ export function FinanceReportsTab({
               <select
                 value={selectedLedgerAccount}
                 onChange={(e) => setSelectedLedgerAccount(e.target.value)}
-                className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs max-w-xs cursor-pointer"
+                className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 shadow-2xs max-w-xs cursor-pointer"
               >
                 {chartOfAccounts.map((a) => (
                   <option key={a.code} value={a.code}>
@@ -1188,24 +1188,24 @@ export function FinanceReportsTab({
             <form onSubmit={handleSaveAccount} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">অ্যাকাউন্ট কোড</label>
-                  <input
+                  <label htmlFor="df-e72839-1" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">অ্যাকাউন্ট কোড</label>
+                  <input id="df-e72839-1"
                     type="text"
                     placeholder="যেমন: 5095"
                     value={accountForm.code}
                     onChange={(e) => setAccountForm({ ...accountForm, code: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono"
                     required
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">ক্যাটাগরি</label>
-                  <select
+                  <label htmlFor="df-e72839-2" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">ক্যাটাগরি</label>
+                  <select id="df-e72839-2"
                     value={accountForm.category}
                     onChange={(e) =>
                       setAccountForm({ ...accountForm, category: e.target.value as AccountCategory })
                     }
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   >
                     <option value="Asset">Asset (সম্পদ)</option>
                     <option value="Liability">Liability (দায়)</option>
@@ -1217,35 +1217,35 @@ export function FinanceReportsTab({
               </div>
 
               <div>
-                <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">হিসাবের নাম (বাংলা)</label>
-                <input
+                <label htmlFor="df-e72839-3" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">হিসাবের নাম (বাংলা)</label>
+                <input id="df-e72839-3"
                   type="text"
                   placeholder="যেমন: কম্পিউটার ল্যাব যন্ত্রপাতি ক্রয়"
                   value={accountForm.nameBn}
                   onChange={(e) => setAccountForm({ ...accountForm, nameBn: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">হিসাবের নাম (English)</label>
-                <input
+                <label htmlFor="df-e72839-4" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">হিসাবের নাম (English)</label>
+                <input id="df-e72839-4"
                   type="text"
                   placeholder="যেমন: Computer Lab Equipment"
                   value={accountForm.name}
                   onChange={(e) => setAccountForm({ ...accountForm, name: e.target.value })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
 
               <div>
-                <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">প্রারম্ভিক ব্যালেন্স (৳)</label>
-                <input
+                <label htmlFor="df-e72839-5" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">প্রারম্ভিক ব্যালেন্স (৳)</label>
+                <input id="df-e72839-5"
                   type="number"
                   value={accountForm.openingBalance}
                   onChange={(e) => setAccountForm({ ...accountForm, openingBalance: Number(e.target.value) })}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
 

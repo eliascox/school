@@ -1053,7 +1053,7 @@ export default function StudentBulkImportPanel({
                       setRollSortStrategy('roll_asc');
                     }
                   }}
-                  className="h-8 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-indigo-500 cursor-pointer"
+                  className="h-8 px-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-bold text-slate-700 dark:text-slate-200 outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
                 >
                   <option value="keep_roll_asc">রোল অক্ষুণ্ণ: ছোট থেকে বড়</option>
                   <option value="keep_name_asc">রোল অক্ষুণ্ণ: নাম A–Z</option>
@@ -1069,7 +1069,7 @@ export default function StudentBulkImportPanel({
                   value={searchPreview}
                   onChange={(e) => setSearchPreview(e.target.value)}
                   placeholder="প্রিভিউতে খুঁজুন..."
-                  className="w-full h-8 pl-8 pr-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                  className="w-full h-8 pl-8 pr-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                 />
                 {searchPreview && (
                   <button

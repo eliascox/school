@@ -540,7 +540,7 @@ export default function SmsGatewayCommandPanel({
         {/* Credentials Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+            <label htmlFor="df-017bdd-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
               <span>
                 API Key (Bearer Token) <span className="text-rose-500">*</span>
               </span>
@@ -553,7 +553,7 @@ export default function SmsGatewayCommandPanel({
                 {showApiKey ? 'লুকান' : 'দেখুন'}
               </button>
             </label>
-            <input
+            <input id="df-017bdd-1"
               type={showApiKey ? 'text' : 'password'}
               autoComplete="off"
               value={smsConfig.apiKey}
@@ -576,10 +576,10 @@ export default function SmsGatewayCommandPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            <label htmlFor="df-017bdd-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
               Caller ID / Sender ID <span className="text-rose-500">*</span>
             </label>
-            <input
+            <input id="df-017bdd-2"
               type="text"
               value={smsConfig.senderId}
               onChange={(e) => setSmsConfig((prev) => ({ ...prev, senderId: e.target.value }))}
@@ -592,10 +592,10 @@ export default function SmsGatewayCommandPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            <label htmlFor="df-017bdd-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
               OTP ব্র্যান্ডের নাম (ইংরেজি, সংক্ষিপ্ত)
             </label>
-            <input
+            <input id="df-017bdd-3"
               type="text"
               value={smsConfig.brandName || ''}
               onChange={(e) => setSmsConfig((prev) => ({ ...prev, brandName: e.target.value }))}
@@ -605,10 +605,10 @@ export default function SmsGatewayCommandPanel({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            <label htmlFor="df-017bdd-4" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
               অ্যাডমিন রিকভারি মোবাইল নম্বর (পাসওয়ার্ড রিসেট OTP)
             </label>
-            <input
+            <input inputMode="tel" id="df-017bdd-4"
               type="tel"
               value={smsConfig.adminRecoveryPhone || ''}
               onChange={(e) =>
@@ -621,10 +621,10 @@ export default function SmsGatewayCommandPanel({
 
           {smsConfig.provider === 'custom_api' && (
             <div className="space-y-1.5 md:col-span-2">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-017bdd-5" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 Custom HTTPS SMS URL Template *
               </label>
-              <input
+              <input id="df-017bdd-5"
                 type="url"
                 value={smsConfig.customApiUrl || ''}
                 onChange={(e) => setSmsConfig((prev) => ({ ...prev, customApiUrl: e.target.value }))}
@@ -663,10 +663,10 @@ export default function SmsGatewayCommandPanel({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-017bdd-6" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 ডিফল্ট অনুপস্থিতি ভয়েস কোড (Default Absentee Voice Code)
               </label>
-              <input
+              <input id="df-017bdd-6"
                 type="text"
                 value={smsConfig.defaultAbsentVoiceCode || ''}
                 onChange={(e) => {
@@ -675,7 +675,7 @@ export default function SmsGatewayCommandPanel({
                   if (!testVoiceCode) setTestVoiceCode(v);
                 }}
                 placeholder="যেমন: 1024"
-                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-black text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-mono font-black text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
               <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
                 দৈনিক হাজিরার <strong>অনুপস্থিত কেন্দ্রীয় প্যানেল</strong> থেকে ১-ক্লিক বাল্ক ভয়েস কলে এই কোডটি অটো ব্যবহৃত হবে।
@@ -683,23 +683,23 @@ export default function SmsGatewayCommandPanel({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-017bdd-7" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 নতুন ভয়েস প্রিসেট যোগ করুন
               </label>
               <div className="grid grid-cols-12 gap-2">
-                <input
+                <input id="df-017bdd-7"
                   type="text"
                   value={newPresetLabel}
                   onChange={(e) => setNewPresetLabel(e.target.value)}
                   placeholder="নাম (যেমন: অনুপস্থিতি কল)"
-                  className="col-span-5 px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none"
+                  className="col-span-5 px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <input
                   type="text"
                   value={newPresetCode}
                   onChange={(e) => setNewPresetCode(e.target.value)}
                   placeholder="কোড (1024)"
-                  className="col-span-3 px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold outline-none"
+                  className="col-span-3 px-2.5 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <select
                   value={newPresetCategory}
@@ -707,7 +707,7 @@ export default function SmsGatewayCommandPanel({
                     setNewPresetCategory(e.target.value as VoiceCodePreset['category'])
                   }
                   aria-label="ভয়েস ক্যাটাগরি"
-                  className="col-span-4 px-2 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-bold outline-none"
+                  className="col-span-4 px-2 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-[11px] font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {Object.entries(VOICE_CATEGORY_LABELS).map(([k, lbl]) => (
                     <option key={k} value={k}>
@@ -818,10 +818,10 @@ export default function SmsGatewayCommandPanel({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {showBackendUrlField && (
               <div className="space-y-1.5 md:col-span-2">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                <label htmlFor="df-017bdd-8" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                   Vercel ব্যাকএন্ড API URL (ঐচ্ছিক — ডিফল্ট: বর্তমান লাইভ সার্ভার)
                 </label>
-                <input
+                <input id="df-017bdd-8"
                   type="url"
                   value={apiBackendUrl}
                   onChange={(e) => setApiBackendUrl(e.target.value)}
@@ -832,10 +832,10 @@ export default function SmsGatewayCommandPanel({
             )}
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-017bdd-9" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 স্থায়ী IP আউটবাউন্ড রিলে URL (ঐচ্ছিক)
               </label>
-              <input
+              <input id="df-017bdd-9"
                 type="url"
                 value={smsConfig.outboundProxyUrl || ''}
                 onChange={(e) =>
@@ -847,10 +847,10 @@ export default function SmsGatewayCommandPanel({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-017bdd-10" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 রিলে সিক্রেট টোকেন (`x-relay-secret` — ঐচ্ছিক)
               </label>
-              <input
+              <input id="df-017bdd-10"
                 type={showApiKey ? 'text' : 'password'}
                 value={smsConfig.outboundProxySecret || ''}
                 onChange={(e) =>
@@ -967,10 +967,10 @@ export default function SmsGatewayCommandPanel({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            <label htmlFor="df-017bdd-11" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
               টেস্ট মোবাইল নম্বর (১১ ডিজিট) *
             </label>
-            <input
+            <input inputMode="tel" id="df-017bdd-11"
               type="tel"
               value={testMobile}
               onChange={(e) => setTestMobile(e.target.value)}
@@ -989,7 +989,7 @@ export default function SmsGatewayCommandPanel({
                 value={testVoiceCode || smsConfig.defaultAbsentVoiceCode || ''}
                 onChange={(e) => setTestVoiceCode(e.target.value)}
                 placeholder="যেমন: 1024"
-                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
             </div>
           ) : testMode === 'text' ? (

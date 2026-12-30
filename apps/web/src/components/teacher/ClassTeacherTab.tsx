@@ -73,10 +73,10 @@ export default function ClassTeacherTab({
           className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold items-end"
         >
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+            <label htmlFor="df-3acaa5-1" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
               শ্রেণি ও শাখা *
             </label>
-            <select
+            <select id="df-3acaa5-1"
               value={ctClassId}
               onChange={(e) => setCtClassId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"
@@ -90,10 +90,10 @@ export default function ClassTeacherTab({
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+            <label htmlFor="df-3acaa5-2" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
               শ্রেণি শিক্ষক নির্বাচন *
             </label>
-            <select
+            <select id="df-3acaa5-2"
               value={ctTeacherId}
               onChange={(e) => setCtTeacherId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"

@@ -485,16 +485,16 @@ export default function OmrStudioAndScannerPage() {
 
                 <div className="space-y-2.5 text-xs">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    <label htmlFor="df-938fbe-1" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
                       পরীক্ষা
                     </label>
-                    <select
+                    <select id="df-938fbe-1"
                       value={selectedExamTitle}
                       onChange={(e) => {
                         userPickedExamRef.current = true;
                         setSelectedExamTitle(e.target.value);
                       }}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {examOptions.map((title) => (
                         <option key={title} value={title}>
@@ -506,13 +506,13 @@ export default function OmrStudioAndScannerPage() {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                      <label htmlFor="df-938fbe-2" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
                         শ্রেণি
                       </label>
-                      <select
+                      <select id="df-938fbe-2"
                         value={selectedGrade}
                         onChange={(e) => setSelectedGrade(e.target.value)}
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         {GRADES.map((g) => (
                           <option key={g.id} value={g.id}>
@@ -535,7 +535,7 @@ export default function OmrStudioAndScannerPage() {
                             const found = groupsForGrade.find((g) => g.code === nextGrp);
                             if (found) setSelectedBranch(found.branch);
                           }}
-                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
+                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           {groupsForGrade.map((g) => (
                             <option key={g.code} value={g.code}>
@@ -547,7 +547,7 @@ export default function OmrStudioAndScannerPage() {
                         <select
                           value={selectedBranch}
                           onChange={(e) => setSelectedBranch(e.target.value)}
-                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
+                          className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           {sectionsForGrade.map((sec) => (
                             <option key={sec.id} value={sec.value}>
@@ -560,13 +560,13 @@ export default function OmrStudioAndScannerPage() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                    <label htmlFor="df-938fbe-3" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
                       বিষয় ({availableSubjects.length}টি)
                     </label>
-                    <select
+                    <select id="df-938fbe-3"
                       value={selectedSubject}
                       onChange={(e) => setSelectedSubject(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {availableSubjects.length === 0 ? (
                         <option value="">এই শ্রেণিতে আপনার বিষয় নেই</option>

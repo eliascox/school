@@ -699,10 +699,10 @@ export default function ExamPage() {
               className="space-y-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-1" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষার শিরোনাম (Exam Title) *
                 </label>
-                <input
+                <input id="df-093193-1"
                   type="text"
                   required
                   placeholder="যেমন: বার্ষিক পরীক্ষা ২০২৬"
@@ -713,27 +713,27 @@ export default function ExamPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-2" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষার তারিখ (Exam Schedule)
                 </label>
-                <input
+                <input id="df-093193-2"
                   type="text"
                   placeholder="যেমন: ১০ নভেম্বর ২০২৬ - ২৫ নভেম্বর ২০২৬"
                   value={newExamDate}
                   onChange={(e) => setNewExamDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-3" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষার্থী সংখ্যা
                 </label>
-                <input
+                <input id="df-093193-3"
                   type="number"
                   value={newExamStudents}
                   onChange={(e) => setNewExamStudents(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-slate-900 dark:text-white font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-slate-900 dark:text-white font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
@@ -806,38 +806,38 @@ export default function ExamPage() {
               className="space-y-4 text-xs font-semibold text-slate-700 dark:text-slate-300"
             >
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-4" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষার শিরোনাম (Exam Title) *
                 </label>
-                <input
+                <input id="df-093193-4"
                   type="text"
                   required
                   value={editExamForm.title}
                   onChange={(e) => setEditExamForm({ ...editExamForm, title: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white font-bold"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-5" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষার তারিখ (Exam Schedule)
                 </label>
-                <input
+                <input id="df-093193-5"
                   type="text"
                   value={editExamForm.date}
                   onChange={(e) => setEditExamForm({ ...editExamForm, date: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-093193-6" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   স্ট্যাটাস
                 </label>
-                <select
+                <select id="df-093193-6"
                   value={editExamForm.status}
                   onChange={(e) => setEditExamForm({ ...editExamForm, status: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none text-slate-900 dark:text-white font-bold cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="সম্পন্ন (Completed)">সম্পন্ন (Completed)</option>
                   <option value="চলমান (Ongoing)">চলমান (Ongoing)</option>

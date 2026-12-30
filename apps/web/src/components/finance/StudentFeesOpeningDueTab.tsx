@@ -126,13 +126,13 @@ export function StudentFeesOpeningDueTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+            <label htmlFor="df-2c4427-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
               সফটওয়্যার চালুর মাস (Start Month) *
             </label>
-            <select
+            <select id="df-2c4427-1"
               value={goLiveStartMonth}
               onChange={(e) => setGoLiveStartMonth(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
             >
               {BANGLA_MONTHS.map((m) => (
                 <option key={m} value={m}>
@@ -143,25 +143,25 @@ export function StudentFeesOpeningDueTab({
           </div>
 
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+            <label htmlFor="df-2c4427-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
               শিক্ষাবর্ষ / সেশন *
             </label>
-            <input
+            <input id="df-2c4427-2"
               type="number"
               value={goLiveStartYear}
               onChange={(e) => onGoLiveStartYearChange(Number(e.target.value) || 2026)}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             />
           </div>
 
           <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+            <label htmlFor="df-2c4427-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
               শুরুর পূর্বের মাসসমূহের ব্যবস্থা *
             </label>
-            <select
+            <select id="df-2c4427-3"
               value={goLivePreStartMode}
               onChange={(e) => setGoLivePreStartMode(e.target.value as 'settled' | 'waived' | 'due')}
-              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+              className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
             >
               <option value="settled">স্বয়ংক্রিয় পরিশোধিত (কোনো বকেয়া থাকবে না - সুপারিশকৃত)</option>
               <option value="waived">মওকুফ করা হবে (Waived)</option>
@@ -199,7 +199,7 @@ export function StudentFeesOpeningDueTab({
             <select
               value={openingDueGradeFilter}
               onChange={(e) => setOpeningDueGradeFilter(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-800 dark:text-slate-200 outline-none cursor-pointer font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">🎓 সকল শ্রেণি</option>
               {GRADES_LIST.map((g) => (
@@ -216,7 +216,7 @@ export function StudentFeesOpeningDueTab({
                 placeholder="নাম / রোল দিয়ে খুঁজুন..."
                 value={openingDueSearch}
                 onChange={(e) => setOpeningDueSearch(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -278,7 +278,7 @@ export function StudentFeesOpeningDueTab({
                           placeholder={String(currentOpenDue)}
                           value={openingDueInputs[st.id] !== undefined ? openingDueInputs[st.id] : ''}
                           onChange={(e) => setOpeningDueInputs({ ...openingDueInputs, [st.id]: e.target.value })}
-                          className="w-28 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:ring-1 focus:ring-indigo-500"
+                          className="w-28 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono font-bold outline-none focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                         />
                       </td>
                       <td className="p-3">
@@ -287,7 +287,7 @@ export function StudentFeesOpeningDueTab({
                           placeholder={ledger.openingDueNote || 'যেমন: পূর্ববর্তী বছরের বকেয়া'}
                           value={openingDueNotes[st.id] !== undefined ? openingDueNotes[st.id] : ''}
                           onChange={(e) => setOpeningDueNotes({ ...openingDueNotes, [st.id]: e.target.value })}
-                          className="w-40 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-indigo-500"
+                          className="w-40 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs outline-none focus:ring-1 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                         />
                       </td>
                       <td className="p-3 text-right">

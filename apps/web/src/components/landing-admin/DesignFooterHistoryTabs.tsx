@@ -23,11 +23,11 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Primary Color */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-1" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               প্রধান ব্র্যান্ড কালার
             </label>
             <div className="flex gap-2">
-              <input
+              <input id="df-4d171a-1"
                 type="color"
                 value={config.theme.primaryColor}
                 onChange={(e) =>
@@ -47,18 +47,18 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
                     theme: { ...config.theme, primaryColor: e.target.value },
                   })
                 }
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none"
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
 
           {/* Secondary Color */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-2" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               সেকেন্ডারি কালার
             </label>
             <div className="flex gap-2">
-              <input
+              <input id="df-4d171a-2"
                 type="color"
                 value={config.theme.secondaryColor}
                 onChange={(e) =>
@@ -78,18 +78,18 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
                     theme: { ...config.theme, secondaryColor: e.target.value },
                   })
                 }
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none"
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
 
           {/* Accent Color */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-3" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               অ্যাকসেন্ট হাইলাইট কালার
             </label>
             <div className="flex gap-2">
-              <input
+              <input id="df-4d171a-3"
                 type="color"
                 value={config.theme.accentColor}
                 onChange={(e) =>
@@ -109,7 +109,7 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
                     theme: { ...config.theme, accentColor: e.target.value },
                   })
                 }
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none"
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -118,10 +118,10 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800">
           {/* Font Family */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-4" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               বাংলা ফন্ট ফ্যামিলি
             </label>
-            <select
+            <select id="df-4d171a-4"
               value={config.theme.fontFamily}
               onChange={(e) =>
                 handleUpdateConfig({
@@ -129,7 +129,7 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   theme: { ...config.theme, fontFamily: e.target.value as ThemeConfig['fontFamily'] },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="Hind Siliguri">Hind Siliguri (ডিফল্ট — আধুনিক ও পরিচ্ছন্ন)</option>
               <option value="SolaimanLipi">SolaimanLipi (ক্লাসিক বাংলা)</option>
@@ -140,10 +140,10 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
 
           {/* Border Radius */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-5" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               কার্ড ও বাটনের বর্ডার রেডিয়াস (গোলত্ব)
             </label>
-            <select
+            <select id="df-4d171a-5"
               value={config.theme.borderRadius}
               onChange={(e) =>
                 handleUpdateConfig({
@@ -151,7 +151,7 @@ export function LandingThemeTab({ config, handleUpdateConfig }: BaseLandingTabPr
                   theme: { ...config.theme, borderRadius: e.target.value as ThemeConfig['borderRadius'] },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="none">সোজা কোণা (Sharp 0px)</option>
               <option value="md">মাঝারি গোল (Medium 8px)</option>
@@ -197,10 +197,10 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-6" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               বিদ্যালয়ের সম্পূর্ণ ডাক ঠিকানা
             </label>
-            <textarea
+            <textarea id="df-4d171a-6"
               rows={2}
               value={config.footer.address}
               onChange={(e) =>
@@ -209,15 +209,15 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, address: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-4d171a-7" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               কপিরাইট বার টেক্সট
             </label>
-            <input
+            <input id="df-4d171a-7"
               type="text"
               value={config.footer.copyrightText}
               onChange={(e) =>
@@ -226,7 +226,7 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, copyrightText: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -234,8 +234,8 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
         {/* Phones & Emails */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">ফোন নম্বর ১</label>
-            <input
+            <label htmlFor="df-4d171a-8" className="block text-xs font-bold text-slate-500 mb-1">ফোন নম্বর ১</label>
+            <input id="df-4d171a-8"
               type="text"
               value={config.footer.phone1}
               onChange={(e) =>
@@ -244,12 +244,12 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, phone1: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">ফোন নম্বর ২</label>
-            <input
+            <label htmlFor="df-4d171a-9" className="block text-xs font-bold text-slate-500 mb-1">ফোন নম্বর ২</label>
+            <input id="df-4d171a-9"
               type="text"
               value={config.footer.phone2}
               onChange={(e) =>
@@ -258,12 +258,12 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, phone2: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">ইমেইল ১</label>
-            <input
+            <label htmlFor="df-4d171a-10" className="block text-xs font-bold text-slate-500 mb-1">ইমেইল ১</label>
+            <input id="df-4d171a-10"
               type="text"
               value={config.footer.email1}
               onChange={(e) =>
@@ -272,12 +272,12 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, email1: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-500 mb-1">ইমেইল ২</label>
-            <input
+            <label htmlFor="df-4d171a-11" className="block text-xs font-bold text-slate-500 mb-1">ইমেইল ২</label>
+            <input id="df-4d171a-11"
               type="text"
               value={config.footer.email2}
               onChange={(e) =>
@@ -286,7 +286,7 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                   footer: { ...config.footer, email2: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -298,8 +298,8 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">EIIN নম্বর</label>
-              <input
+              <label htmlFor="df-4d171a-12" className="block text-xs font-bold text-slate-500 mb-1">EIIN নম্বর</label>
+              <input id="df-4d171a-12"
                 type="text"
                 value={config.footer.eiin}
                 onChange={(e) =>
@@ -308,12 +308,12 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                     footer: { ...config.footer, eiin: e.target.value },
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">স্কুল কোড</label>
-              <input
+              <label htmlFor="df-4d171a-13" className="block text-xs font-bold text-slate-500 mb-1">স্কুল কোড</label>
+              <input id="df-4d171a-13"
                 type="text"
                 value={config.footer.schoolCode}
                 onChange={(e) =>
@@ -322,12 +322,12 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                     footer: { ...config.footer, schoolCode: e.target.value },
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">ফেসবুক পেজ লিংক</label>
-              <input
+              <label htmlFor="df-4d171a-14" className="block text-xs font-bold text-slate-500 mb-1">ফেসবুক পেজ লিংক</label>
+              <input id="df-4d171a-14"
                 type="text"
                 value={config.footer.socialLinks.facebook}
                 onChange={(e) =>
@@ -339,7 +339,7 @@ export function LandingFooterTab({ config, handleUpdateConfig }: BaseLandingTabP
                     },
                   })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono"
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -356,8 +356,8 @@ export function LandingSeoTab({ config, handleUpdateConfig }: BaseLandingTabProp
         <h2 className="text-lg font-black text-slate-900 dark:text-white">সার্চ ইঞ্জিন অপটিমাইজেশন ও সোশ্যাল শেয়ার</h2>
 
         <div>
-          <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">মেটা টাইটেল</label>
-          <input
+          <label htmlFor="df-4d171a-15" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">মেটা টাইটেল</label>
+          <input id="df-4d171a-15"
             type="text"
             value={config.seo.metaTitle}
             onChange={(e) =>
@@ -366,13 +366,13 @@ export function LandingSeoTab({ config, handleUpdateConfig }: BaseLandingTabProp
                 seo: { ...config.seo, metaTitle: e.target.value },
               })
             }
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">মেটা ডেসক্রিপশন</label>
-          <textarea
+          <label htmlFor="df-4d171a-16" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">মেটা ডেসক্রিপশন</label>
+          <textarea id="df-4d171a-16"
             rows={3}
             value={config.seo.metaDescription}
             onChange={(e) =>
@@ -381,15 +381,15 @@ export function LandingSeoTab({ config, handleUpdateConfig }: BaseLandingTabProp
                 seo: { ...config.seo, metaDescription: e.target.value },
               })
             }
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none"
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+          <label htmlFor="df-4d171a-17" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
             কীওয়ার্ডসমূহ (Keywords, কমা দিয়ে আলাদা করুন)
           </label>
-          <input
+          <input id="df-4d171a-17"
             type="text"
             value={config.seo.metaKeywords}
             onChange={(e) =>
@@ -398,7 +398,7 @@ export function LandingSeoTab({ config, handleUpdateConfig }: BaseLandingTabProp
                 seo: { ...config.seo, metaKeywords: e.target.value },
               })
             }
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
       </div>
@@ -503,12 +503,12 @@ export function LandingAdminModals({
             </p>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">পরিবর্তনের সংক্ষিপ্ত বিবরণ (নোট)</label>
-              <input
+              <label htmlFor="df-4d171a-18" className="block text-xs font-bold text-slate-500 mb-1">পরিবর্তনের সংক্ষিপ্ত বিবরণ (নোট)</label>
+              <input id="df-4d171a-18"
                 type="text"
                 value={publishSummary}
                 onChange={(e) => setPublishSummary(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 placeholder="যেমন: ভর্তি নোটিশ ও হিরো টাইটেল আপডেট"
               />
             </div>

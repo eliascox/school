@@ -143,7 +143,7 @@ export default function ExamAttendanceSheetsPage() {
             value={selectedExam}
             onChange={(e) => setSelectedExam(e.target.value)}
             aria-label="পরীক্ষা নির্বাচন"
-            className="h-8.5 max-w-[180px] px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold truncate"
+            className="h-8.5 max-w-[180px] px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold truncate focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {examOptions.map((ex) => (
               <option key={ex} value={ex}>
@@ -156,7 +156,7 @@ export default function ExamAttendanceSheetsPage() {
             value={selectedGrade}
             onChange={(e) => setSelectedGrade(e.target.value as GradeKey)}
             aria-label="শ্রেণি নির্বাচন"
-            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {GRADES.map((g) => (
               <option key={g.id} value={g.id}>
@@ -170,7 +170,7 @@ export default function ExamAttendanceSheetsPage() {
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
               aria-label="বিভাগ নির্বাচন"
-              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="বিজ্ঞান">বিজ্ঞান</option>
               <option value="মানবিক">মানবিক</option>
@@ -181,7 +181,7 @@ export default function ExamAttendanceSheetsPage() {
               value={selectedSection}
               onChange={(e) => setSelectedSection(e.target.value)}
               aria-label="শাখা নির্বাচন"
-              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               {(sectionsForGrade.length > 0
                 ? sectionsForGrade.map((s) => s.value)
@@ -200,7 +200,7 @@ export default function ExamAttendanceSheetsPage() {
                 value={activeSubject?.code || ''}
                 onChange={(e) => setSelectedSubjectCode(e.target.value)}
                 aria-label="বিষয় নির্বাচন"
-                className="h-8.5 max-w-[175px] px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold truncate"
+                className="h-8.5 max-w-[175px] px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold truncate focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 {subjects.map((sub) => (
                   <option key={sub.code} value={sub.code}>
@@ -214,7 +214,7 @@ export default function ExamAttendanceSheetsPage() {
                 value={examDateOverride}
                 onChange={(e) => setExamDateOverride(e.target.value)}
                 aria-label="পরীক্ষার তারিখ"
-                className="h-8.5 px-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                className="h-8.5 px-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </>
           )}
@@ -224,7 +224,7 @@ export default function ExamAttendanceSheetsPage() {
             value={roomLabel}
             onChange={(e) => setRoomLabel(e.target.value)}
             placeholder="কক্ষ নং (ঐচ্ছিক)"
-            className="h-8.5 w-28 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+            className="h-8.5 w-28 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
 

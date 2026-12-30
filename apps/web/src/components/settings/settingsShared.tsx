@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -81,27 +81,28 @@ export function FormInput({
   icon?: React.ReactNode;
   mono?: boolean;
 }) {
+  const autoId = useId();
+  const inputId = id ? `${id}-input` : autoId;
+  const hintId = hint ? `${inputId}-hint` : undefined;
   return (
     <div id={id} className="space-y-1.5 scroll-mt-28">
-      <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-        {icon && <span className="text-slate-400 dark:text-slate-500">{icon}</span>}
-        {label}
-        {required && <span className="text-rose-500 ml-0.5">*</span>}
+      <label htmlFor={inputId} className="form-label">
+        {icon && <span className="text-slate-400 dark:text-slate-500" aria-hidden="true">{icon}</span>}
+        <span>{label}</span>
+        {required && <span className="text-rose-500 ml-0.5" aria-hidden="true">*</span>}
       </label>
       <input
+        id={inputId}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         required={required}
-        className={`w-full px-3.5 py-2.5 bg-slate-50/80 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-semibold text-slate-900 dark:text-white
-          focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 outline-none transition-all
-          placeholder:text-slate-400 dark:placeholder:text-slate-500 placeholder:font-normal ${
-            mono ? 'font-mono tracking-wide' : ''
-          }`}
+        aria-describedby={hintId}
+        className={`form-input ${mono ? 'font-mono tracking-wide' : ''}`}
       />
       {hint && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{hint}</p>
+        <p id={hintId} className="form-hint">{hint}</p>
       )}
     </div>
   );

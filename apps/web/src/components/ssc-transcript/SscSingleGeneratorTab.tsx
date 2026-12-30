@@ -65,95 +65,95 @@ export default function SscSingleGeneratorTab({ form, onSubmit }: SscSingleGener
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs font-bold">
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">শিক্ষার্থীর নাম (Name in English) *</label>
-            <input
+            <label htmlFor="df-38cdb9-1" className="text-slate-700 dark:text-slate-300">শিক্ষার্থীর নাম (Name in English) *</label>
+            <input id="df-38cdb9-1"
               type="text"
               required
               value={form.studentName}
               onChange={(e) => form.setStudentName(e.target.value)}
               placeholder="e.g. MOHAMMAD SHIHAB UDDIN"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-black text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">পিতার নাম (Father&apos;s Name) *</label>
-            <input
+            <label htmlFor="df-38cdb9-2" className="text-slate-700 dark:text-slate-300">পিতার নাম (Father&apos;s Name) *</label>
+            <input id="df-38cdb9-2"
               type="text"
               required
               value={form.fatherName}
               onChange={(e) => form.setFatherName(e.target.value)}
               placeholder="e.g. Md. Ibrahim"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">মাতার নাম (Mother&apos;s Name) *</label>
-            <input
+            <label htmlFor="df-38cdb9-3" className="text-slate-700 dark:text-slate-300">মাতার নাম (Mother&apos;s Name) *</label>
+            <input id="df-38cdb9-3"
               type="text"
               required
               value={form.motherName}
               onChange={(e) => form.setMotherName(e.target.value)}
               placeholder="e.g. Begum Fatema"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">গ্রাম (Village) *</label>
-            <input
+            <label htmlFor="df-38cdb9-4" className="text-slate-700 dark:text-slate-300">গ্রাম (Village) *</label>
+            <input id="df-38cdb9-4"
               type="text"
               required
               value={form.village}
               onChange={(e) => form.setVillage(e.target.value)}
               placeholder="e.g. Boraitoli"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">ডাকঘর (Post Office) *</label>
-            <input
+            <label htmlFor="df-38cdb9-5" className="text-slate-700 dark:text-slate-300">ডাকঘর (Post Office) *</label>
+            <input id="df-38cdb9-5"
               type="text"
               required
               value={form.postOffice}
               onChange={(e) => form.setPostOffice(e.target.value)}
               placeholder="e.g. Boraitoli"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">উপজেলা (Upazilla) *</label>
-            <input
+            <label htmlFor="df-38cdb9-6" className="text-slate-700 dark:text-slate-300">উপজেলা (Upazilla) *</label>
+            <input id="df-38cdb9-6"
               type="text"
               required
               value={form.upazilla}
               onChange={(e) => form.setUpazilla(e.target.value)}
               placeholder="e.g. Chakaria"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">জেলা (District) *</label>
-            <input
+            <label htmlFor="df-38cdb9-7" className="text-slate-700 dark:text-slate-300">জেলা (District) *</label>
+            <input id="df-38cdb9-7"
               type="text"
               required
               value={form.district}
               onChange={(e) => form.setDistrict(e.target.value)}
               placeholder="e.g. Cox's Bazar"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">লিঙ্গ (Gender for Pronouns) *</label>
-            <select
+            <label htmlFor="df-38cdb9-8" className="text-slate-700 dark:text-slate-300">লিঙ্গ (Gender for Pronouns) *</label>
+            <select id="df-38cdb9-8"
               value={form.gender}
               onChange={(e) => form.setGender(e.target.value as 'Male' | 'Female' | 'Other')}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="Male">ছাত্র / Male (son, He, his)</option>
               <option value="Female">ছাত্রী / Female (daughter, She, her)</option>
@@ -162,22 +162,22 @@ export default function SscSingleGeneratorTab({ form, onSubmit }: SscSingleGener
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">জন্ম তারিখ (Date of Birth) *</label>
-            <input
+            <label htmlFor="df-38cdb9-9" className="text-slate-700 dark:text-slate-300">জন্ম তারিখ (Date of Birth) *</label>
+            <input id="df-38cdb9-9"
               type="date"
               required
               value={form.dob}
               onChange={(e) => form.setDob(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">বিভাগ / গ্রুপ (Group in English) *</label>
-            <select
+            <label htmlFor="df-38cdb9-10" className="text-slate-700 dark:text-slate-300">বিভাগ / গ্রুপ (Group in English) *</label>
+            <select id="df-38cdb9-10"
               value={form.group}
               onChange={(e) => form.setGroup(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="Science">Science (বিজ্ঞান)</option>
               <option value="Humanities">Humanities (মানবিক)</option>
@@ -186,32 +186,32 @@ export default function SscSingleGeneratorTab({ form, onSubmit }: SscSingleGener
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">বোর্ড রোল নম্বর (Board Roll) *</label>
-            <input
+            <label htmlFor="df-38cdb9-11" className="text-slate-700 dark:text-slate-300">বোর্ড রোল নম্বর (Board Roll) *</label>
+            <input id="df-38cdb9-11"
               type="text"
               required
               value={form.boardRoll}
               onChange={(e) => form.setBoardRoll(e.target.value)}
               placeholder="102931"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-black text-indigo-700 dark:text-indigo-300"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-black text-indigo-700 dark:text-indigo-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">রেজিস্ট্রেশন নম্বর (Board Reg No) *</label>
-            <input
+            <label htmlFor="df-38cdb9-12" className="text-slate-700 dark:text-slate-300">রেজিস্ট্রেশন নম্বর (Board Reg No) *</label>
+            <input id="df-38cdb9-12"
               type="text"
               required
               value={form.boardReg}
               onChange={(e) => form.setBoardReg(e.target.value)}
               placeholder="1810293819"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">প্রাপ্ত জিপিএ (GPA Out of 5.00) *</label>
-            <input
+            <label htmlFor="df-38cdb9-13" className="text-slate-700 dark:text-slate-300">প্রাপ্ত জিপিএ (GPA Out of 5.00) *</label>
+            <input id="df-38cdb9-13"
               type="text"
               required
               value={form.gpa}
@@ -227,69 +227,69 @@ export default function SscSingleGeneratorTab({ form, onSubmit }: SscSingleGener
                 else form.setGradeLetter('D');
               }}
               placeholder="5.00"
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-black text-emerald-700 dark:text-emerald-300 text-sm"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-black text-emerald-700 dark:text-emerald-300 text-sm focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">লেটার গ্রেড (Letter Grade)</label>
-            <input
+            <label htmlFor="df-38cdb9-14" className="text-slate-700 dark:text-slate-300">লেটার গ্রেড (Letter Grade)</label>
+            <input id="df-38cdb9-14"
               type="text"
               value={form.gradeLetter}
               onChange={(e) => form.setGradeLetter(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-black text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">পরীক্ষার সন (Passing Year)</label>
-            <input
+            <label htmlFor="df-38cdb9-15" className="text-slate-700 dark:text-slate-300">পরীক্ষার সন (Passing Year)</label>
+            <input id="df-38cdb9-15"
               type="text"
               value={form.passingYear}
               onChange={(e) => form.setPassingYear(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">স্মারক নম্বর (Ref No)</label>
-            <input
+            <label htmlFor="df-38cdb9-16" className="text-slate-700 dark:text-slate-300">স্মারক নম্বর (Ref No)</label>
+            <input id="df-38cdb9-16"
               type="text"
               value={form.refNo}
               onChange={(e) => form.setRefNo(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">ইস্যুর তারিখ (Issue Date)</label>
-            <input
+            <label htmlFor="df-38cdb9-17" className="text-slate-700 dark:text-slate-300">ইস্যুর তারিখ (Issue Date)</label>
+            <input id="df-38cdb9-17"
               type="date"
               value={form.issueDate}
               onChange={(e) => form.setIssueDate(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-slate-700 dark:text-slate-300">সেশন (Session)</label>
-            <input
+            <label htmlFor="df-38cdb9-18" className="text-slate-700 dark:text-slate-300">সেশন (Session)</label>
+            <input id="df-38cdb9-18"
               type="text"
               value={form.session}
               onChange={(e) => form.setSession(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
 
         <div className="space-y-1.5 text-xs font-bold">
-          <label className="text-slate-700 dark:text-slate-300">চারিত্রিক মন্তব্য (English Character Remarks)</label>
-          <input
+          <label htmlFor="df-38cdb9-19" className="text-slate-700 dark:text-slate-300">চারিত্রিক মন্তব্য (English Character Remarks)</label>
+          <input id="df-38cdb9-19"
             type="text"
             value={form.remarks}
             onChange={(e) => form.setRemarks(e.target.value)}
             placeholder="He bears an exemplary moral character."
-            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-medium text-slate-900 dark:text-white"
+            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-medium text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
 

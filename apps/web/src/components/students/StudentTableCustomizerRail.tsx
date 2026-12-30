@@ -354,11 +354,11 @@ export function StudentTableCustomizerRail({
                   onSubmit={handleAddColSubmit}
                   className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5"
                 >
-                  <label className="block text-[10.5px] font-black text-slate-700 dark:text-slate-200">
+                  <label htmlFor="df-745bb8-1" className="block text-[10.5px] font-black text-slate-700 dark:text-slate-200">
                     + নতুন কাস্টম ফাঁকা কলাম যোগ করুন
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <input
+                    <input id="df-745bb8-1"
                       type="text"
                       value={newColBn}
                       onChange={(e) => setNewColBn(e.target.value)}
@@ -369,7 +369,7 @@ export function StudentTableCustomizerRail({
                       value={newColWidth}
                       onChange={(e) => setNewColWidth(e.target.value as ColumnWidthPreset)}
                       aria-label="কাস্টম কলামের প্রস্থ"
-                      className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                      className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="narrow">ছোট</option>
                       <option value="medium">মাঝারি</option>
@@ -511,7 +511,7 @@ export function StudentTableCustomizerRail({
                       value={newTplName}
                       onChange={(e) => setNewTplName(e.target.value)}
                       placeholder="টেমপ্লেটের নাম লিখে সেভ করুন..."
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white outline-none"
+                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                     <button
                       type="submit"
@@ -616,11 +616,11 @@ export function StudentTableCustomizerRail({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">শাখা</label>
-                <select
+                <label htmlFor="df-745bb8-2" className="block text-[11px] font-bold text-slate-400 mb-0.5">শাখা</label>
+                <select id="df-745bb8-2"
                   value={filters.branch}
                   onChange={(e) => onUpdateFilters({ branch: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল শাখা</option>
                   {sectionOptions.map((sec) => (
@@ -631,11 +631,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">বিভাগ</label>
-                <select
+                <label htmlFor="df-745bb8-3" className="block text-[11px] font-bold text-slate-400 mb-0.5">বিভাগ</label>
+                <select id="df-745bb8-3"
                   value={filters.group}
                   onChange={(e) => onUpdateFilters({ group: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল বিভাগ</option>
                   <option value="সাধারণ">সাধারণ</option>
@@ -645,11 +645,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">লিঙ্গ</label>
-                <select
+                <label htmlFor="df-745bb8-4" className="block text-[11px] font-bold text-slate-400 mb-0.5">লিঙ্গ</label>
+                <select id="df-745bb8-4"
                   value={filters.gender}
                   onChange={(e) => onUpdateFilters({ gender: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">ছাত্র ও ছাত্রী</option>
                   <option value="পুরুষ">শুধু ছাত্র</option>
@@ -657,11 +657,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">ধর্ম</label>
-                <select
+                <label htmlFor="df-745bb8-5" className="block text-[11px] font-bold text-slate-400 mb-0.5">ধর্ম</label>
+                <select id="df-745bb8-5"
                   value={filters.religion}
                   onChange={(e) => onUpdateFilters({ religion: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল ধর্ম</option>
                   <option value="ইসলাম">ইসলাম</option>
@@ -671,11 +671,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">উপবৃত্তি</label>
-                <select
+                <label htmlFor="df-745bb8-6" className="block text-[11px] font-bold text-slate-400 mb-0.5">উপবৃত্তি</label>
+                <select id="df-745bb8-6"
                   value={filters.stipend}
                   onChange={(e) => onUpdateFilters({ stipend: e.target.value })}
-                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল শিক্ষার্থী</option>
                   <option value="stipend_only">শুধু উপবৃত্তিপ্রাপ্ত</option>
@@ -693,7 +693,7 @@ export function StudentTableCustomizerRail({
             {/* Language & Year */}
             <div className="grid grid-cols-5 gap-2">
               <div className="col-span-3 space-y-1">
-                <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                <label className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
                   <Globe size={11} className="text-indigo-500" />
                   প্রিন্ট ভাষা (একক)
                 </label>
@@ -719,14 +719,14 @@ export function StudentTableCustomizerRail({
                 </div>
               </div>
               <div className="col-span-2 space-y-1">
-                <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 block">
+                <label htmlFor="df-745bb8-7" className="text-[11px] font-black text-slate-600 dark:text-slate-300 block">
                   শিক্ষাবর্ষ
                 </label>
-                <input
+                <input id="df-745bb8-7"
                   type="text"
                   value={year}
                   onChange={(e) => onYearChange(e.target.value)}
-                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono font-black text-center text-slate-900 dark:text-white"
+                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono font-black text-center text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -755,11 +755,11 @@ export function StudentTableCustomizerRail({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">পৃষ্ঠার মার্জিন</label>
-                <select
+                <label htmlFor="df-745bb8-8" className="block text-[11px] font-bold text-slate-400 mb-0.5">পৃষ্ঠার মার্জিন</label>
+                <select id="df-745bb8-8"
                   value={marginPreset}
                   onChange={(e) => onMarginChange(e.target.value as TableMarginPreset)}
-                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer"
+                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="compact">কমপ্যাক্ট (৮ মিমি)</option>
                   <option value="normal">স্ট্যান্ডার্ড (১১ মিমি)</option>
@@ -767,11 +767,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">প্রিন্ট প্রবাহ</label>
-                <select
+                <label htmlFor="df-745bb8-9" className="block text-[11px] font-bold text-slate-400 mb-0.5">প্রিন্ট প্রবাহ</label>
+                <select id="df-745bb8-9"
                   value={rowsPerPage}
                   onChange={(e) => onRowsPerPageChange(Number(e.target.value))}
-                  className="w-full px-2 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[11px] font-black text-[#0B5D3B] dark:text-emerald-300 cursor-pointer"
+                  className="w-full px-2 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[11px] font-black text-[#0B5D3B] dark:text-emerald-300 cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value={0}>অটো (শূন্য ফাঁকা প্রবাহ)</option>
                   <option value={15}>প্রতি পাতায় ১৫ জন</option>
@@ -784,33 +784,33 @@ export function StudentTableCustomizerRail({
 
             {/* Custom Title & Subtitle */}
             <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="block text-[10px] font-black text-slate-600 dark:text-slate-300">
+              <label htmlFor="df-745bb8-10" className="block text-[11px] font-black text-slate-600 dark:text-slate-300">
                 কাস্টম শিরোনাম ও উপ-শিরোনাম
               </label>
-              <input
+              <input id="df-745bb8-10"
                 type="text"
                 value={styleConfig.customTitle}
                 onChange={(e) => onUpdateStyle({ customTitle: e.target.value })}
                 placeholder="যেমন: ৯ম শ্রেণি — বই বিতরণ ও স্বাক্ষর তালিকা"
-                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white"
+                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <input
                 type="text"
                 value={styleConfig.customSubtitle}
                 onChange={(e) => onUpdateStyle({ customSubtitle: e.target.value })}
                 placeholder="ঐচ্ছিক উপ-শিরোনাম (যেমন: কক্ষ নং ১০১)"
-                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
 
             {/* Header Theme, Font & Density */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">হেডার থিম</label>
-                <select
+                <label htmlFor="df-745bb8-11" className="block text-[11px] font-bold text-slate-400 mb-0.5">হেডার থিম</label>
+                <select id="df-745bb8-11"
                   value={styleConfig.headerTheme}
                   onChange={(e) => onUpdateStyle({ headerTheme: e.target.value as TableHeaderTheme })}
-                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white"
+                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="classic_bw">সাদা-কালো ক্লাসিক</option>
                   <option value="dark_navy">গাঢ় নেভি</option>
@@ -818,11 +818,11 @@ export function StudentTableCustomizerRail({
                 </select>
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5">ফন্ট সাইজ</label>
-                <select
+                <label htmlFor="df-745bb8-12" className="block text-[11px] font-bold text-slate-400 mb-0.5">ফন্ট সাইজ</label>
+                <select id="df-745bb8-12"
                   value={styleConfig.fontSize}
                   onChange={(e) => onUpdateStyle({ fontSize: e.target.value as TableFontSize })}
-                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white"
+                  className="w-full px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-800 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="sm">ছোট (৯px)</option>
                   <option value="md">মাঝারি (১০.৫px)</option>
@@ -899,7 +899,7 @@ export function StudentTableCustomizerRail({
                                 : { labelBn: e.target.value },
                             )
                           }
-                          className="flex-1 min-w-0 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white"
+                          className="flex-1 min-w-0 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <button
                           type="button"

@@ -86,7 +86,7 @@ export function AcademicSettingsTab({
                     updated[idx] = e.target.value;
                     setExamNames(updated);
                   }}
-                  className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all"
+                  className="flex-1 px-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none transition-all"
                 />
                 {examNames.length > 1 && (
                   <button

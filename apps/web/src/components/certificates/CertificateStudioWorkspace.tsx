@@ -816,7 +816,7 @@ export default function CertificateStudioWorkspace({
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         placeholder="নাম বা রোল খুঁজুন..."
-                        className="w-full pl-7 pr-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold"
+                        className="w-full pl-7 pr-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     {syncListKind === 'active' && (
@@ -826,7 +826,7 @@ export default function CertificateStudioWorkspace({
                           setGradeFilter(e.target.value);
                           setSectionFilter('all');
                         }}
-                        className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold"
+                        className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="all">সব শ্রেণি</option>
                         {uniqueGrades.map((g) => (
@@ -840,7 +840,7 @@ export default function CertificateStudioWorkspace({
                       <select
                         value={sectionFilter}
                         onChange={(e) => setSectionFilter(e.target.value)}
-                        className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold"
+                        className="px-2 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="all">শাখা</option>
                         {uniqueSections.map((sec) => (
@@ -969,29 +969,29 @@ export default function CertificateStudioWorkspace({
                 setIsTitleLocked(true);
                 setCustomTitle(e.target.value);
               }}
-              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-black text-slate-900 dark:text-white disabled:opacity-40"
+              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-black text-slate-900 dark:text-white disabled:opacity-40 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
+              <label htmlFor="df-52d54f-1" className="block text-[10.5px] font-bold text-slate-500 mb-1">
                 স্মারক / সূত্র নং
               </label>
-              <input
+              <input id="df-52d54f-1"
                 type="text"
                 value={refNo}
                 onChange={(e) => setRefNo(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold"
+                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-[10.5px] font-bold text-slate-500 mb-1">তারিখ</label>
-              <input
+              <label htmlFor="df-52d54f-2" className="block text-[10.5px] font-bold text-slate-500 mb-1">তারিখ</label>
+              <input id="df-52d54f-2"
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold"
+                className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -999,10 +999,10 @@ export default function CertificateStudioWorkspace({
           {/* Recipient Name + Gender */}
           {sourceMode === 'custom' && customSubMode === 'freeform' ? (
             <div>
-              <label className="block text-[10.5px] font-bold text-slate-500 mb-1">
+              <label htmlFor="df-52d54f-3" className="block text-[10.5px] font-bold text-slate-500 mb-1">
                 প্রাপকের নাম
               </label>
-              <input
+              <input id="df-52d54f-3"
                 type="text"
                 value={draft.studentName}
                 onChange={(e) => {
@@ -1025,7 +1025,7 @@ export default function CertificateStudioWorkspace({
                   });
                 }}
                 placeholder="যার নামে সনদ দেওয়া হচ্ছে..."
-                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+                className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           ) : (
@@ -1060,18 +1060,18 @@ export default function CertificateStudioWorkspace({
                       )
                     }
                     placeholder="পূর্ণ নাম লিখুন"
-                    className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+                    className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div className="col-span-4">
-                  <label className="block text-[10.5px] font-bold text-slate-500 mb-1">লিঙ্গ</label>
-                  <select
+                  <label htmlFor="df-52d54f-4" className="block text-[10.5px] font-bold text-slate-500 mb-1">লিঙ্গ</label>
+                  <select id="df-52d54f-4"
                     value={draft.gender}
                     onChange={(e) => {
                       setIsBodyLocked(false);
                       setDraft((p) => ({ ...p, gender: e.target.value as CertificateGender }));
                     }}
-                    className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+                    className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="male">ছাত্র</option>
                     <option value="female">ছাত্রী</option>
@@ -1092,7 +1092,7 @@ export default function CertificateStudioWorkspace({
                     )
                   }
                   placeholder={language === 'en' ? "Father's Name" : 'পিতার নাম'}
-                  className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-semibold"
+                  className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <input
                   type="text"
@@ -1105,7 +1105,7 @@ export default function CertificateStudioWorkspace({
                     )
                   }
                   placeholder={language === 'en' ? "Mother's Name" : 'মাতার নাম'}
-                  className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-semibold"
+                  className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
@@ -1115,28 +1115,28 @@ export default function CertificateStudioWorkspace({
                   value={draft.grade}
                   onChange={(e) => setDraft((p) => ({ ...p, grade: e.target.value }))}
                   placeholder="শ্রেণি"
-                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <input
                   type="text"
                   value={draft.roll}
                   onChange={(e) => setDraft((p) => ({ ...p, roll: e.target.value }))}
                   placeholder="রোল"
-                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold"
+                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <input
                   type="text"
                   value={draft.group}
                   onChange={(e) => setDraft((p) => ({ ...p, group: e.target.value }))}
                   placeholder="বিভাগ"
-                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <input
                   type="text"
                   value={draft.session}
                   onChange={(e) => setDraft((p) => ({ ...p, session: e.target.value }))}
                   placeholder="সেশন"
-                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold"
+                  className="px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
@@ -1154,14 +1154,14 @@ export default function CertificateStudioWorkspace({
                 <div className="space-y-2 p-2.5 rounded-xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                      <label htmlFor="df-52d54f-5" className="block text-[11px] font-bold text-slate-500 mb-0.5">
                         জন্ম তারিখ
                       </label>
-                      <input
+                      <input id="df-52d54f-5"
                         type="date"
                         value={draft.dob}
                         onChange={(e) => setDraft((p) => ({ ...p, dob: e.target.value }))}
-                        className="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono text-[11px]"
+                        className="w-full px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div className="flex items-end pb-1">
@@ -1186,28 +1186,28 @@ export default function CertificateStudioWorkspace({
                       value={draft.village}
                       onChange={(e) => setDraft((p) => ({ ...p, village: e.target.value }))}
                       placeholder="গ্রাম"
-                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                     <input
                       type="text"
                       value={draft.postOffice}
                       onChange={(e) => setDraft((p) => ({ ...p, postOffice: e.target.value }))}
                       placeholder="ডাকঘর"
-                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                     <input
                       type="text"
                       value={draft.upazila}
                       onChange={(e) => setDraft((p) => ({ ...p, upazila: e.target.value }))}
                       placeholder="উপজেলা"
-                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                     <input
                       type="text"
                       value={draft.district}
                       onChange={(e) => setDraft((p) => ({ ...p, district: e.target.value }))}
                       placeholder="জেলা"
-                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg"
+                      className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
 
@@ -1217,7 +1217,7 @@ export default function CertificateStudioWorkspace({
                         <select
                           value={draft.examType}
                           onChange={(e) => setDraft((p) => ({ ...p, examType: e.target.value }))}
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           {BOARD_EXAM_TYPES.map((ex) => (
                             <option key={ex.id} value={ex.id}>
@@ -1228,7 +1228,7 @@ export default function CertificateStudioWorkspace({
                         <select
                           value={draft.boardName}
                           onChange={(e) => setDraft((p) => ({ ...p, boardName: e.target.value }))}
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           {EDUCATION_BOARDS.map((b) => (
                             <option key={b.bn} value={b.bn}>
@@ -1243,28 +1243,28 @@ export default function CertificateStudioWorkspace({
                           value={draft.boardRoll}
                           onChange={(e) => setDraft((p) => ({ ...p, boardRoll: e.target.value }))}
                           placeholder="বোর্ড রোল"
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <input
                           type="text"
                           value={draft.boardReg}
                           onChange={(e) => setDraft((p) => ({ ...p, boardReg: e.target.value }))}
                           placeholder="রেজি. নং"
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <input
                           type="text"
                           value={draft.passingYear}
                           onChange={(e) => setDraft((p) => ({ ...p, passingYear: e.target.value }))}
                           placeholder="পাসের সন"
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <input
                           type="text"
                           value={draft.gpa}
                           onChange={(e) => setDraft((p) => ({ ...p, gpa: e.target.value }))}
                           placeholder="GPA"
-                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono font-bold text-emerald-700"
+                          className="px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-mono font-bold text-emerald-700 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
                     </div>
@@ -1282,7 +1282,7 @@ export default function CertificateStudioWorkspace({
                         setAchievementTitle(e.target.value);
                       }}
                       placeholder="অর্জন / কৃতিত্ব (যেমন: বার্ষিক ক্রীড়া ১ম স্থান)"
-                      className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold"
+                      className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   )}
                 </div>
@@ -1315,7 +1315,7 @@ export default function CertificateStudioWorkspace({
               setCustomBody(e.target.value);
             }}
             placeholder="প্রত্যয়নের মূল লেখা এখানে থাকবে..."
-            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs leading-relaxed font-serif"
+            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs leading-relaxed font-serif focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
 
@@ -1379,7 +1379,7 @@ export default function CertificateStudioWorkspace({
             value={secondarySignerTitle}
             onChange={(e) => setSecondarySignerTitle(e.target.value)}
             placeholder="২য় স্বাক্ষরকারীর পদবি (যেমন: শ্রেণি শিক্ষক)"
-            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold"
+            className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         )}
       </div>

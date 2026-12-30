@@ -220,10 +220,10 @@ export function AppIconAndFaviconCard({
         {/* Customization Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
           <div>
-            <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-efc22d-1" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
               আইকন ব্যাকগ্রাউন্ড
             </label>
-            <select
+            <select id="df-efc22d-1"
               value={cfg.backgroundStyle}
               onChange={(e) =>
                 setCfg((p) => ({
@@ -231,7 +231,7 @@ export function AppIconAndFaviconCard({
                   backgroundStyle: e.target.value as IconBackgroundStyle,
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="white">সাদা ব্যাজ (#FFFFFF) ★</option>
               <option value="school_green">স্কুল গ্রিন (#0B5D3B)</option>
@@ -241,10 +241,10 @@ export function AppIconAndFaviconCard({
           </div>
 
           <div>
-            <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-efc22d-2" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
               আইকনের আকৃতি
             </label>
-            <select
+            <select id="df-efc22d-2"
               value={cfg.shape}
               onChange={(e) =>
                 setCfg((p) => ({
@@ -252,7 +252,7 @@ export function AppIconAndFaviconCard({
                   shape: e.target.value as IconShapeStyle,
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="rounded">রাউন্ডেড অ্যাপ স্টাইল</option>
               <option value="circle">বৃত্তাকার (Circle)</option>
@@ -261,10 +261,10 @@ export function AppIconAndFaviconCard({
           </div>
 
           <div>
-            <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-efc22d-3" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
               চারপাশের মার্জিন: {cfg.paddingPct}%
             </label>
-            <input
+            <input id="df-efc22d-3"
               type="range"
               min={0}
               max={24}
@@ -278,17 +278,17 @@ export function AppIconAndFaviconCard({
           </div>
 
           <div>
-            <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-efc22d-4" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1.5">
               মোবাইল অ্যাপ নাম
             </label>
-            <input
+            <input id="df-efc22d-4"
               type="text"
               value={cfg.appShortName}
               onChange={(e) =>
                 setCfg((p) => ({ ...p, appShortName: e.target.value }))
               }
               placeholder="BHS APP"
-              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>

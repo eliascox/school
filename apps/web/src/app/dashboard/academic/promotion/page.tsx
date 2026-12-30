@@ -1507,7 +1507,7 @@ export default function StudentPromotionPage() {
               value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}
               aria-label="বিভাগ ফিল্টার"
-              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer shrink-0"
+              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer shrink-0 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল বিভাগ</option>
               <option value="সাধারণ">সাধারণ (অপেক্ষমাণ)</option>
@@ -2507,7 +2507,7 @@ export default function StudentPromotionPage() {
                         value={lateReason}
                         onChange={(e) => setLateReason(e.target.value)}
                         placeholder="যেমন: অভিভাবকের লিখিত অঙ্গীকারনামা ও কমিটির সিদ্ধান্তে অনুমোদিত"
-                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0B5D3B] dark:focus:border-emerald-400 outline-none"
                       />
                     </div>
 
@@ -2524,7 +2524,7 @@ export default function StudentPromotionPage() {
                         value={lateRefNo}
                         onChange={(e) => setLateRefNo(e.target.value)}
                         placeholder="ঐচ্ছিক (যেমন: আব-১২)"
-                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0B5D3B] dark:focus:border-emerald-400 outline-none"
                       />
                     </div>
 
@@ -2541,7 +2541,7 @@ export default function StudentPromotionPage() {
                         value={lateApprovedBy}
                         onChange={(e) => setLateApprovedBy(e.target.value)}
                         placeholder="প্রধান শিক্ষক"
-                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-indigo-600 outline-none"
+                        className="w-full h-9 px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#0B5D3B] dark:focus:border-emerald-400 outline-none"
                       />
                     </div>
                   </div>
@@ -2638,7 +2638,7 @@ export default function StudentPromotionPage() {
                                       }))
                                     }
                                     aria-label={`${st.name}-এর টার্গেট বিভাগ`}
-                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer"
+                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                                   >
                                     {lateDestinationGradeKey === '9th' && (
                                       <option value="সাধারণ">সাধারণ (পরে বিভাগ)</option>
@@ -2657,7 +2657,7 @@ export default function StudentPromotionPage() {
                                       }))
                                     }
                                     aria-label={`${st.name}-এর টার্গেট শাখা`}
-                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer"
+                                    className="h-7 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                                   >
                                     <option value="A">শাখা A</option>
                                     <option value="B">শাখা B</option>

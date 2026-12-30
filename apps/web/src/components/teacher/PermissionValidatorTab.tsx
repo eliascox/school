@@ -90,10 +90,10 @@ export default function PermissionValidatorTab({
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+            <label htmlFor="df-4e68a8-1" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
               লগইনকৃত শিক্ষক *
             </label>
-            <select
+            <select id="df-4e68a8-1"
               value={testSubjectTeacherId}
               onChange={(e) => setTestSubjectTeacherId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"
@@ -136,10 +136,10 @@ export default function PermissionValidatorTab({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+              <label htmlFor="df-4e68a8-2" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
                 শ্রেণি
               </label>
-              <select
+              <select id="df-4e68a8-2"
                 value={testSubjectClassId}
                 onChange={(e) => {
                   const nextClass = e.target.value;
@@ -159,10 +159,10 @@ export default function PermissionValidatorTab({
               </select>
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+              <label htmlFor="df-4e68a8-3" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
                 বিষয়
               </label>
-              <select
+              <select id="df-4e68a8-3"
                 value={testSubjectId}
                 onChange={(e) => setTestSubjectId(e.target.value)}
                 className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B]"
@@ -178,10 +178,10 @@ export default function PermissionValidatorTab({
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+              <label htmlFor="df-4e68a8-4" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
                 প্রাপ্ত নম্বর
               </label>
-              <input
+              <input id="df-4e68a8-4"
                 type="number"
                 value={testObtainedMarks}
                 onChange={(e) => setTestObtainedMarks(Number(e.target.value))}
@@ -189,10 +189,10 @@ export default function PermissionValidatorTab({
               />
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+              <label htmlFor="df-4e68a8-5" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
                 পূর্ণমান
               </label>
-              <input
+              <input id="df-4e68a8-5"
                 type="number"
                 value={testFullMarks}
                 onChange={(e) => setTestFullMarks(Number(e.target.value))}
@@ -277,10 +277,10 @@ export default function PermissionValidatorTab({
           </div>
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+            <label htmlFor="df-4e68a8-6" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
               লগইনকৃত শিক্ষক *
             </label>
-            <select
+            <select id="df-4e68a8-6"
               value={testAttendTeacherId}
               onChange={(e) => setTestAttendTeacherId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"
@@ -320,10 +320,10 @@ export default function PermissionValidatorTab({
           })()}
 
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
+            <label htmlFor="df-4e68a8-7" className="block text-slate-600 dark:text-slate-400 mb-1 text-[11px]">
               হাজিরা গ্রহণের শ্রেণি ও শাখা
             </label>
-            <select
+            <select id="df-4e68a8-7"
               value={testAttendClassId}
               onChange={(e) => setTestAttendClassId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B]"

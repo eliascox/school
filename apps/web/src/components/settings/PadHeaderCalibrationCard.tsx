@@ -90,7 +90,7 @@ export default function PadHeaderCalibrationCard({
       {cfg.placement === 'pad_header_boxes' && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               সূত্র উপর থেকে (mm)
             </label>
             <input
@@ -100,12 +100,12 @@ export default function PadHeaderCalibrationCard({
               max={120}
               value={cfg.refTopMm}
               onChange={(e) => updateNum('refTopMm', e.target.value, 10, 120)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               সূত্র বাম থেকে (mm)
             </label>
             <input
@@ -115,45 +115,45 @@ export default function PadHeaderCalibrationCard({
               max={120}
               value={cfg.refLeftMm}
               onChange={(e) => updateNum('refLeftMm', e.target.value, 5, 120)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-indigo-700 dark:text-indigo-300 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-ec46f5-1" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               তারিখ বক্স উপর (mm)
             </label>
-            <input
+            <input id="df-ec46f5-1"
               type="number"
               step="0.5"
               min={10}
               max={120}
               value={cfg.dateTopMm}
               onChange={(e) => updateNum('dateTopMm', e.target.value, 10, 120)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-ec46f5-2" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               তারিখ বক্স বাম (mm)
             </label>
-            <input
+            <input id="df-ec46f5-2"
               type="number"
               step="0.5"
               min={80}
               max={200}
               value={cfg.dateLeftMm}
               onChange={(e) => updateNum('dateLeftMm', e.target.value, 80, 200)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-black text-emerald-700 dark:text-emerald-300 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-ec46f5-3" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               দিন/মাস বক্স প্রস্থ (mm)
             </label>
-            <input
+            <input id="df-ec46f5-3"
               type="number"
               step="0.2"
               min={5}
@@ -169,52 +169,52 @@ export default function PadHeaderCalibrationCard({
                   monthWidthMm: clamped + 0.2,
                 });
               }}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-ec46f5-4" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               সাল বক্স প্রস্থ (mm)
             </label>
-            <input
+            <input id="df-ec46f5-4"
               type="number"
               step="0.2"
               min={8}
               max={30}
               value={cfg.yearWidthMm}
               onChange={(e) => updateNum('yearWidthMm', e.target.value, 8, 30)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-ec46f5-5" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               বক্সের উচ্চতা (mm)
             </label>
-            <input
+            <input id="df-ec46f5-5"
               type="number"
               step="0.2"
               min={4}
               max={15}
               value={cfg.boxHeightMm}
               onChange={(e) => updateNum('boxHeightMm', e.target.value, 4, 15)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="bg-white dark:bg-slate-900 p-2 rounded-xl border border-indigo-100 dark:border-slate-800 space-y-1">
-            <label className="text-[10px] font-bold text-slate-600 dark:text-slate-400 block flex items-center gap-1">
+            <label htmlFor="df-ec46f5-6" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block flex items-center gap-1">
               <Sliders size={10} /> ফন্ট (px)
             </label>
-            <input
+            <input id="df-ec46f5-6"
               type="number"
               step="0.5"
               min={9}
               max={18}
               value={cfg.fontSizePx}
               onChange={(e) => updateNum('fontSizePx', e.target.value, 9, 18)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs"
+              className="w-full px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold text-slate-800 dark:text-slate-200 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>

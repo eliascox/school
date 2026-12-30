@@ -306,7 +306,7 @@ export default function SlotEditorModal({
         {/* Subject & Room Row */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="df-c96fbc-1" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
               বিষয় (Subject) *
             </label>
             <div className="relative">
@@ -314,7 +314,7 @@ export default function SlotEditorModal({
                 size={14}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
-              <input
+              <input id="df-c96fbc-1"
                 list="routine-slot-subjects"
                 required
                 value={formSubject}
@@ -331,7 +331,7 @@ export default function SlotEditorModal({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+            <label htmlFor="df-c96fbc-2" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
               কক্ষ নম্বর (Room) *
             </label>
             <div className="relative">
@@ -339,7 +339,7 @@ export default function SlotEditorModal({
                 size={14}
                 className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
-              <input
+              <input id="df-c96fbc-2"
                 required
                 value={formRoomNo}
                 onChange={(e) => setFormRoomNo(e.target.value)}

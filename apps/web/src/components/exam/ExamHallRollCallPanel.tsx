@@ -239,43 +239,43 @@ export function ExamHallRollCallPanel({
         {/* Date, Shift, Subject & Invigilator Meta Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div>
-            <label className="block text-[10.5px] font-black text-slate-500 mb-1">পরীক্ষার তারিখ</label>
-            <input
+            <label htmlFor="df-b1e6bc-1" className="block text-[10.5px] font-black text-slate-500 mb-1">পরীক্ষার তারিখ</label>
+            <input id="df-b1e6bc-1"
               type="date"
               value={rollDate}
               onChange={(e) => setRollDate(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-black text-slate-500 mb-1">শিফট</label>
-            <select
+            <label htmlFor="df-b1e6bc-2" className="block text-[10.5px] font-black text-slate-500 mb-1">শিফট</label>
+            <select id="df-b1e6bc-2"
               value={rollShift}
               onChange={(e) => setRollShift(e.target.value as 'Morning' | 'Afternoon')}
-              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="Morning">সকাল (Morning)</option>
               <option value="Afternoon">বিকাল (Afternoon)</option>
             </select>
           </div>
           <div>
-            <label className="block text-[10.5px] font-black text-slate-500 mb-1">বিষয়ের নাম (প্রিন্টে দেখাবে)</label>
-            <input
+            <label htmlFor="df-b1e6bc-3" className="block text-[10.5px] font-black text-slate-500 mb-1">বিষয়ের নাম (প্রিন্টে দেখাবে)</label>
+            <input id="df-b1e6bc-3"
               type="text"
               value={currentRollCall?.subjectName || ''}
               onChange={(e) => handleMetaUpdate({ subjectName: e.target.value })}
               placeholder="যেমন: গণিত / বাংলা ১ম পত্র"
-              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-[10.5px] font-black text-slate-500 mb-1">পরিদর্শকের নাম</label>
-            <input
+            <label htmlFor="df-b1e6bc-4" className="block text-[10.5px] font-black text-slate-500 mb-1">পরিদর্শকের নাম</label>
+            <input id="df-b1e6bc-4"
               type="text"
               value={currentRollCall?.invigilatorName || ''}
               onChange={(e) => handleMetaUpdate({ invigilatorName: e.target.value })}
               placeholder="দায়িত্বপ্রাপ্ত শিক্ষকের নাম"
-              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -430,7 +430,7 @@ export function ExamHallRollCallPanel({
                         onChange={(e) => handleSerialChange(seat, e.target.value)}
                         disabled={status === 'absent'}
                         placeholder={status === 'absent' ? 'অনুপস্থিত' : 'খাতার নং'}
-                        className="w-full px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white disabled:opacity-45"
+                        className="w-full px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-white disabled:opacity-45 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </td>
                   </tr>

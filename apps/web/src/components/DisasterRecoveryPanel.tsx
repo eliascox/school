@@ -214,17 +214,17 @@ export default function DisasterRecoveryPanel() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
           <div className="md:col-span-2 space-y-1.5">
-            <label className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+            <label htmlFor="df-e875d4-1" className="text-xs font-medium text-slate-300 flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-indigo-400" />
               <span>কাস্টম এনক্রিপশন পাসওয়ার্ড (ঐচ্ছিক):</span>
             </label>
             <div className="relative">
-              <input
+              <input id="df-e875d4-1"
                 type={showPassword ? 'text' : 'password'}
                 value={customPassword}
                 onChange={(e) => setCustomPassword(e.target.value)}
                 placeholder="ডিফল্ট মেশিন-কি ব্যবহার করতে ফাঁকা রাখুন, নতুবা পাসওয়ার্ড দিন"
-                className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono pr-10"
+                className="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 font-mono pr-10"
               />
               <button
                 type="button"
@@ -440,17 +440,17 @@ export default function DisasterRecoveryPanel() {
 
               {selectedBackupForRestore.isPasswordProtected && (
                 <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-slate-300 flex items-center gap-1">
+                  <label htmlFor="df-e875d4-2" className="text-[11px] font-medium text-slate-300 flex items-center gap-1">
                     <Lock className="w-3 h-3 text-amber-400" />
                     <span>ব্যাকআপের পাসওয়ার্ড দিন:</span>
                   </label>
                   <div className="relative">
-                    <input
+                    <input id="df-e875d4-2"
                       type={showRestorePassword ? 'text' : 'password'}
                       value={restorePassword}
                       onChange={(e) => setRestorePassword(e.target.value)}
                       placeholder="পাসওয়ার্ড লিখুন..."
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 font-mono pr-8"
+                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 font-mono pr-8"
                     />
                     <button
                       type="button"

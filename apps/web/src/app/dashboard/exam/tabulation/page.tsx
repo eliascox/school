@@ -758,7 +758,7 @@ export default function DynamicTabulationSheetPage() {
                   value={paperSize}
                   onChange={(e) => setPaperSize(e.target.value as TabulationPaperSize)}
                   aria-label="Paper size"
-                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none"
+                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="a4">A4 Landscape</option>
                   <option value="legal">Legal Landscape</option>
@@ -775,7 +775,7 @@ export default function DynamicTabulationSheetPage() {
                   value={columns.fitMode}
                   onChange={(e) => handleFitModeChange(e.target.value as TabulationFitMode)}
                   aria-label="Fit to page"
-                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none"
+                  className="px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-bold text-slate-800 dark:text-white cursor-pointer outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="fit-page">Fit to page</option>
                   <option value="100">100%</option>
@@ -821,7 +821,7 @@ export default function DynamicTabulationSheetPage() {
                       <select
                         value={passMode}
                         onChange={(e) => setPassMode(e.target.value as PassEvaluationMode)}
-                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="curriculum">
                           {uiLang === 'bn' ? 'পাঠ্যক্রম অনুযায়ী (স্মার্ট)' : 'Curriculum Default'}

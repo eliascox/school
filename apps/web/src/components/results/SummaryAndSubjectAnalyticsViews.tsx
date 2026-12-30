@@ -284,7 +284,7 @@ export function SubjectWiseAnalysisView({
           <select
             value={String(selectedSubjectCode)}
             onChange={(e) => onSelectSubjectCode(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-black cursor-pointer min-w-[210px]"
+            className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-black cursor-pointer min-w-[210px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {subjects.map((sub, idx) => (
               <option key={`${String(sub.code)}_${idx}`} value={String(sub.code)}>

@@ -1383,8 +1383,8 @@ export default function ClassesClient() {
             <form onSubmit={handleAddClassSubmit} className="space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>শ্রেণির নাম (বাংলা) *</label>
-                  <input
+                  <label htmlFor="df-580000-1" className={LABEL_CLASS}>শ্রেণির নাম (বাংলা) *</label>
+                  <input id="df-580000-1"
                     type="text"
                     required
                     placeholder="যেমন: ৬ষ্ঠ শ্রেণি"
@@ -1394,8 +1394,8 @@ export default function ClassesClient() {
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLASS}>গ্রেড নম্বর *</label>
-                  <select
+                  <label htmlFor="df-580000-2" className={LABEL_CLASS}>গ্রেড নম্বর *</label>
+                  <select id="df-580000-2"
                     value={newClassForm.gradeNumber}
                     onChange={(e) =>
                       setNewClassForm({ ...newClassForm, gradeNumber: Number(e.target.value) })
@@ -1413,8 +1413,8 @@ export default function ClassesClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>শ্রেণি শিক্ষক (ঐচ্ছিক)</label>
-                  <input
+                  <label htmlFor="df-580000-3" className={LABEL_CLASS}>শ্রেণি শিক্ষক (ঐচ্ছিক)</label>
+                  <input id="df-580000-3"
                     type="text"
                     placeholder="যেমন: মো. করিম হোসেন"
                     value={newClassForm.classTeacher}
@@ -1425,8 +1425,8 @@ export default function ClassesClient() {
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLASS}>শিফট</label>
-                  <select
+                  <label htmlFor="df-580000-4" className={LABEL_CLASS}>শিফট</label>
+                  <select id="df-580000-4"
                     value={newClassForm.shift}
                     onChange={(e) =>
                       setNewClassForm({
@@ -1444,8 +1444,8 @@ export default function ClassesClient() {
 
               <div className="grid grid-cols-3 gap-3 pt-1">
                 <div className="col-span-2">
-                  <label className={LABEL_CLASS}>প্রাথমিক শাখার নাম</label>
-                  <input
+                  <label htmlFor="df-580000-5" className={LABEL_CLASS}>প্রাথমিক শাখার নাম</label>
+                  <input id="df-580000-5"
                     type="text"
                     value={newClassForm.firstSectionName}
                     onChange={(e) =>
@@ -1455,8 +1455,8 @@ export default function ClassesClient() {
                   />
                 </div>
                 <div>
-                  <label className={LABEL_CLASS}>রুম নম্বর</label>
-                  <input
+                  <label htmlFor="df-580000-6" className={LABEL_CLASS}>রুম নম্বর</label>
+                  <input id="df-580000-6"
                     type="text"
                     value={newClassForm.firstSectionRoom}
                     onChange={(e) =>
@@ -1468,8 +1468,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>প্রাথমিক আসন ক্ষমতা</label>
-                <input
+                <label htmlFor="df-580000-7" className={LABEL_CLASS}>প্রাথমিক আসন ক্ষমতা</label>
+                <input id="df-580000-7"
                   type="number"
                   min={1}
                   value={newClassForm.firstSectionCapacity}
@@ -1535,8 +1535,8 @@ export default function ClassesClient() {
 
             <form onSubmit={handleAddBranchSubmit} className="space-y-3.5">
               <div>
-                <label className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
-                <input
+                <label htmlFor="df-580000-8" className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
+                <input id="df-580000-8"
                   type="text"
                   required
                   placeholder={`যেমন: ${addBranchPlaceholder}`}
@@ -1548,8 +1548,8 @@ export default function ClassesClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>রুম নম্বর</label>
-                  <input
+                  <label htmlFor="df-580000-9" className={LABEL_CLASS}>রুম নম্বর</label>
+                  <input id="df-580000-9"
                     type="text"
                     value={newBranch.room}
                     onChange={(e) => setNewBranch({ ...newBranch, room: e.target.value })}
@@ -1558,8 +1558,8 @@ export default function ClassesClient() {
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
-                  <input
+                  <label htmlFor="df-580000-10" className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
+                  <input id="df-580000-10"
                     type="number"
                     min={1}
                     value={newBranch.capacity}
@@ -1572,8 +1572,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শাখা শিক্ষক (ঐচ্ছিক)</label>
-                <input
+                <label htmlFor="df-580000-11" className={LABEL_CLASS}>শাখা শিক্ষক (ঐচ্ছিক)</label>
+                <input id="df-580000-11"
                   type="text"
                   placeholder="শিক্ষকের নাম লিখুন (খালি রাখতে পারেন)"
                   value={newBranch.sectionTeacher}
@@ -1583,8 +1583,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শিফট</label>
-                <select
+                <label htmlFor="df-580000-12" className={LABEL_CLASS}>শিফট</label>
+                <select id="df-580000-12"
                   value={newBranch.shift}
                   onChange={(e) =>
                     setNewBranch({
@@ -1651,8 +1651,8 @@ export default function ClassesClient() {
 
             <form onSubmit={handleEditClassSubmit} className="space-y-3.5">
               <div>
-                <label className={LABEL_CLASS}>শ্রেণির নাম (বাংলা) *</label>
-                <input
+                <label htmlFor="df-580000-13" className={LABEL_CLASS}>শ্রেণির নাম (বাংলা) *</label>
+                <input id="df-580000-13"
                   type="text"
                   required
                   value={editClassForm.nameBn}
@@ -1662,8 +1662,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শ্রেণি শিক্ষক (Class Teacher)</label>
-                <input
+                <label htmlFor="df-580000-14" className={LABEL_CLASS}>শ্রেণি শিক্ষক (Class Teacher)</label>
+                <input id="df-580000-14"
                   type="text"
                   placeholder="যেমন: মো. করিম হোসেন (ঐচ্ছিক - খালি রাখতে পারেন)"
                   value={editClassForm.classTeacher}
@@ -1675,8 +1675,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শিফট</label>
-                <select
+                <label htmlFor="df-580000-15" className={LABEL_CLASS}>শিফট</label>
+                <select id="df-580000-15"
                   value={editClassForm.shift}
                   onChange={(e) =>
                     setEditClassForm({
@@ -1743,8 +1743,8 @@ export default function ClassesClient() {
 
             <form onSubmit={handleEditBranchSubmit} className="space-y-3.5">
               <div>
-                <label className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
-                <input
+                <label htmlFor="df-580000-16" className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
+                <input id="df-580000-16"
                   type="text"
                   required
                   placeholder="যেমন: Section A (ক শাখা)"
@@ -1756,8 +1756,8 @@ export default function ClassesClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>রুম নম্বর</label>
-                  <input
+                  <label htmlFor="df-580000-17" className={LABEL_CLASS}>রুম নম্বর</label>
+                  <input id="df-580000-17"
                     type="text"
                     value={editBranchForm.room}
                     onChange={(e) => setEditBranchForm({ ...editBranchForm, room: e.target.value })}
@@ -1766,8 +1766,8 @@ export default function ClassesClient() {
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
-                  <input
+                  <label htmlFor="df-580000-18" className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
+                  <input id="df-580000-18"
                     type="number"
                     min={1}
                     value={editBranchForm.capacity}
@@ -1780,8 +1780,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শাখা শিক্ষক (Section Teacher)</label>
-                <input
+                <label htmlFor="df-580000-19" className={LABEL_CLASS}>শাখা শিক্ষক (Section Teacher)</label>
+                <input id="df-580000-19"
                   type="text"
                   placeholder="শিক্ষকের নাম লিখুন (খালি রাখতে পারেন)"
                   value={editBranchForm.sectionTeacher}
@@ -1793,8 +1793,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শিফট</label>
-                <select
+                <label htmlFor="df-580000-20" className={LABEL_CLASS}>শিফট</label>
+                <select id="df-580000-20"
                   value={editBranchForm.shift}
                   onChange={(e) =>
                     setEditBranchForm({
@@ -1888,8 +1888,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
-                <input
+                <label htmlFor="df-580000-21" className={LABEL_CLASS}>শাখার নাম (Section Name) *</label>
+                <input id="df-580000-21"
                   type="text"
                   required
                   placeholder={`যেমন: ${selectedGlobalPlaceholder}`}
@@ -1901,8 +1901,8 @@ export default function ClassesClient() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className={LABEL_CLASS}>রুম নম্বর</label>
-                  <input
+                  <label htmlFor="df-580000-22" className={LABEL_CLASS}>রুম নম্বর</label>
+                  <input id="df-580000-22"
                     type="text"
                     value={newBranch.room}
                     onChange={(e) => setNewBranch({ ...newBranch, room: e.target.value })}
@@ -1911,8 +1911,8 @@ export default function ClassesClient() {
                 </div>
 
                 <div>
-                  <label className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
-                  <input
+                  <label htmlFor="df-580000-23" className={LABEL_CLASS}>আসন ক্ষমতা (Capacity)</label>
+                  <input id="df-580000-23"
                     type="number"
                     min={1}
                     value={newBranch.capacity}
@@ -1925,8 +1925,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শাখা শিক্ষক (ঐচ্ছিক)</label>
-                <input
+                <label htmlFor="df-580000-24" className={LABEL_CLASS}>শাখা শিক্ষক (ঐচ্ছিক)</label>
+                <input id="df-580000-24"
                   type="text"
                   placeholder="শিক্ষকের নাম লিখুন (খালি রাখতে পারেন)"
                   value={newBranch.sectionTeacher}
@@ -1936,8 +1936,8 @@ export default function ClassesClient() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>শিফট</label>
-                <select
+                <label htmlFor="df-580000-25" className={LABEL_CLASS}>শিফট</label>
+                <select id="df-580000-25"
                   value={newBranch.shift}
                   onChange={(e) =>
                     setNewBranch({

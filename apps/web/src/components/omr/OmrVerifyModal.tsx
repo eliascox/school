@@ -348,10 +348,10 @@ export default function OmrVerifyModal({
               {/* Row 1: Decoded Class + Group + 3-Digit Subject Code */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                 <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="df-667498-1" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     শ্রেণি
                   </label>
-                  <select
+                  <select id="df-667498-1"
                     value={gradeInput}
                     onChange={(e) => {
                       const nextG = e.target.value;
@@ -359,7 +359,7 @@ export default function OmrVerifyModal({
                       setGroupInput(normalizeGroupToBn(nextG, groupInput));
                       setSelectedStudentId(null);
                     }}
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {OMR_GRADE_OPTIONS.map((g) => (
                       <option key={g.id} value={g.id}>
@@ -370,17 +370,17 @@ export default function OmrVerifyModal({
                 </div>
 
                 <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="df-667498-2" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     বিভাগ / গ্রুপ
                   </label>
-                  <select
+                  <select id="df-667498-2"
                     value={effectiveGroupBn}
                     disabled={!isGrade9or10}
                     onChange={(e) => {
                       setGroupInput(e.target.value);
                       setSelectedStudentId(null);
                     }}
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-60 text-xs font-bold text-slate-800 dark:text-slate-100"
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-60 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {isGrade9or10 ? (
                       OMR_GROUP_OPTIONS.filter((g) => g.id !== 'সাধারণ').map((g) => (
@@ -395,23 +395,23 @@ export default function OmrVerifyModal({
                 </div>
 
                 <div className="sm:col-span-5">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="df-667498-3" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     ৩-ডিজিট বিষয় কোড / বিষয়
                   </label>
                   <div className="flex items-center gap-1.5">
-                    <input
+                    <input id="df-667498-3"
                       type="text"
                       value={subjectCodeInput}
                       onChange={(e) => setSubjectCodeInput(e.target.value)}
                       placeholder="136"
-                      className="w-20 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-extrabold text-slate-900 dark:text-white"
+                      className="w-20 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-extrabold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                     <select
                       value={resolvedSubject?.subject.code || ''}
                       onChange={(e) => {
                         if (e.target.value) setSubjectCodeInput(e.target.value);
                       }}
-                      className="flex-1 min-w-0 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100"
+                      className="flex-1 min-w-0 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="">{effectiveSubjectName}</option>
                       {curriculumSubjectsForTarget.map((sub) => (
@@ -427,10 +427,10 @@ export default function OmrVerifyModal({
               {/* Row 2: Roll + Student Match + Set */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 <div className="sm:col-span-3">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="df-667498-4" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     রোল নম্বর
                   </label>
-                  <input
+                  <input id="df-667498-4"
                     type="text"
                     value={rollInput}
                     onChange={(e) => handleRollTyping(e.target.value)}
@@ -440,10 +440,10 @@ export default function OmrVerifyModal({
                 </div>
 
                 <div className="sm:col-span-6">
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                  <label htmlFor="df-667498-5" className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     শিক্ষার্থী নির্বাচন (শ্রেণি ও বিভাগ তালিকা থেকে)
                   </label>
-                  <select
+                  <select id="df-667498-5"
                     value={liveMatch.student?.id || ''}
                     onChange={(e) => handleStudentSelect(e.target.value)}
                     className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-700"

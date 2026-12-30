@@ -402,10 +402,10 @@ export function AddTeacherModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-1" className={LABEL_CLASS}>
                 {isStaff ? 'কর্মচারীর পূর্ণ নাম *' : 'শিক্ষকের পূর্ণ নাম *'}
               </label>
-              <input
+              <input id="df-7ef29e-1"
                 type="text"
                 required
                 value={form.name}
@@ -416,10 +416,10 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-2" className={LABEL_CLASS}>
                 {isStaff ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
               </label>
-              <input
+              <input id="df-7ef29e-2"
                 type="text"
                 required={!isStaff}
                 value={form.phone}
@@ -436,8 +436,8 @@ export function AddTeacherModal({
             />
 
             <div>
-              <label className={LABEL_CLASS}>শিক্ষাগত যোগ্যতা</label>
-              <input
+              <label htmlFor="df-7ef29e-3" className={LABEL_CLASS}>শিক্ষাগত যোগ্যতা</label>
+              <input id="df-7ef29e-3"
                 type="text"
                 value={form.qualification}
                 onChange={(e) => setForm((prev) => ({ ...prev, qualification: e.target.value }))}
@@ -447,8 +447,8 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>ইনডেক্স / এমপিও / স্টাফ আইডি</label>
-              <input
+              <label htmlFor="df-7ef29e-4" className={LABEL_CLASS}>ইনডেক্স / এমপিও / স্টাফ আইডি</label>
+              <input id="df-7ef29e-4"
                 type="text"
                 value={form.indexNo}
                 onChange={(e) => setForm((prev) => ({ ...prev, indexNo: e.target.value }))}
@@ -458,10 +458,10 @@ export function AddTeacherModal({
             </div>
 
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-5" className={LABEL_CLASS}>
                 {isStaff ? 'কাজের বিভাগ / দায়িত্বের ক্ষেত্র (ঐচ্ছিক)' : 'মূল বিষয় / দক্ষতা'}
               </label>
-              <input
+              <input id="df-7ef29e-5"
                 type="text"
                 value={form.subjectSpecialty}
                 onChange={(e) => setForm((prev) => ({ ...prev, subjectSpecialty: e.target.value }))}
@@ -471,8 +471,8 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>যোগদানের তারিখ</label>
-              <input
+              <label htmlFor="df-7ef29e-6" className={LABEL_CLASS}>যোগদানের তারিখ</label>
+              <input id="df-7ef29e-6"
                 type="date"
                 value={form.joiningDate}
                 onChange={(e) => setForm((prev) => ({ ...prev, joiningDate: e.target.value }))}
@@ -481,8 +481,8 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>জন্ম তারিখ</label>
-              <input
+              <label htmlFor="df-7ef29e-7" className={LABEL_CLASS}>জন্ম তারিখ</label>
+              <input id="df-7ef29e-7"
                 type="date"
                 value={form.dob}
                 onChange={(e) => setForm((prev) => ({ ...prev, dob: e.target.value }))}
@@ -491,8 +491,8 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>রক্তের গ্রুপ</label>
-              <select
+              <label htmlFor="df-7ef29e-8" className={LABEL_CLASS}>রক্তের গ্রুপ</label>
+              <select id="df-7ef29e-8"
                 value={form.bloodGroup}
                 onChange={(e) => setForm((prev) => ({ ...prev, bloodGroup: e.target.value }))}
                 className={INPUT_CLASS}
@@ -507,8 +507,8 @@ export function AddTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>ইমেইল (ঐচ্ছিক)</label>
-              <input
+              <label htmlFor="df-7ef29e-9" className={LABEL_CLASS}>ইমেইল (ঐচ্ছিক)</label>
+              <input inputMode="email" id="df-7ef29e-9"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
@@ -876,10 +876,10 @@ export function EditTeacherModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-10" className={LABEL_CLASS}>
                 {data.staffCategory === 'staff' ? 'কর্মচারীর পূর্ণ নাম *' : 'শিক্ষকের পূর্ণ নাম *'}
               </label>
-              <input
+              <input id="df-7ef29e-10"
                 type="text"
                 required
                 value={data.name}
@@ -889,10 +889,10 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-11" className={LABEL_CLASS}>
                 {data.staffCategory === 'staff' ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
               </label>
-              <input
+              <input id="df-7ef29e-11"
                 type="text"
                 required={data.staffCategory !== 'staff'}
                 value={data.phone}
@@ -936,8 +936,8 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>শিক্ষাগত যোগ্যতা</label>
-              <input
+              <label htmlFor="df-7ef29e-12" className={LABEL_CLASS}>শিক্ষাগত যোগ্যতা</label>
+              <input id="df-7ef29e-12"
                 type="text"
                 value={data.qualification || ''}
                 onChange={(e) => setData({ ...data, qualification: e.target.value })}
@@ -947,8 +947,8 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>ইনডেক্স / এমপিও নম্বর</label>
-              <input
+              <label htmlFor="df-7ef29e-13" className={LABEL_CLASS}>ইনডেক্স / এমপিও নম্বর</label>
+              <input id="df-7ef29e-13"
                 type="text"
                 value={data.indexNo || ''}
                 onChange={(e) => setData({ ...data, indexNo: e.target.value })}
@@ -958,10 +958,10 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>
+              <label htmlFor="df-7ef29e-14" className={LABEL_CLASS}>
                 {data.staffCategory === 'staff' ? 'কাজের বিভাগ / শাখা' : 'মূল বিষয় / দক্ষতা'}
               </label>
-              <input
+              <input id="df-7ef29e-14"
                 type="text"
                 value={data.subjectSpecialty || ''}
                 onChange={(e) => setData({ ...data, subjectSpecialty: e.target.value })}
@@ -971,8 +971,8 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>যোগদানের তারিখ</label>
-              <input
+              <label htmlFor="df-7ef29e-15" className={LABEL_CLASS}>যোগদানের তারিখ</label>
+              <input id="df-7ef29e-15"
                 type="date"
                 value={data.joiningDate || ''}
                 onChange={(e) => setData({ ...data, joiningDate: e.target.value })}
@@ -981,8 +981,8 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>জন্ম তারিখ</label>
-              <input
+              <label htmlFor="df-7ef29e-16" className={LABEL_CLASS}>জন্ম তারিখ</label>
+              <input id="df-7ef29e-16"
                 type="date"
                 value={data.dob}
                 onChange={(e) => setData({ ...data, dob: e.target.value })}
@@ -991,8 +991,8 @@ export function EditTeacherModal({
             </div>
 
             <div>
-              <label className={LABEL_CLASS}>রক্তের গ্রুপ</label>
-              <select
+              <label htmlFor="df-7ef29e-17" className={LABEL_CLASS}>রক্তের গ্রুপ</label>
+              <select id="df-7ef29e-17"
                 value={data.bloodGroup || ''}
                 onChange={(e) => setData({ ...data, bloodGroup: e.target.value })}
                 className={INPUT_CLASS}
@@ -1007,8 +1007,8 @@ export function EditTeacherModal({
             </div>
 
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASS}>ইমেইল</label>
-              <input
+              <label htmlFor="df-7ef29e-18" className={LABEL_CLASS}>ইমেইল</label>
+              <input inputMode="email" id="df-7ef29e-18"
                 type="email"
                 value={data.email || ''}
                 onChange={(e) => setData({ ...data, email: e.target.value })}
@@ -1018,9 +1018,9 @@ export function EditTeacherModal({
             </div>
 
             <div className="sm:col-span-2">
-              <label className={LABEL_CLASS}>নতুন পাসওয়ার্ড (পরিবর্তন না করলে খালি রাখুন)</label>
+              <label htmlFor="df-7ef29e-19" className={LABEL_CLASS}>নতুন পাসওয়ার্ড (পরিবর্তন না করলে খালি রাখুন)</label>
               <div className="relative">
-                <input
+                <input id="df-7ef29e-19"
                   type={showPwd ? 'text' : 'password'}
                   value={data.password || ''}
                   onChange={(e) => setData({ ...data, password: e.target.value })}

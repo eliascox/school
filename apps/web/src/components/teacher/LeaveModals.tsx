@@ -132,12 +132,12 @@ export function LeaveReviewModal({
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">পর্যালোচনা ও নির্দেশনা মন্তব্য:</label>
-          <textarea
+          <label htmlFor="df-5691cd-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">পর্যালোচনা ও নির্দেশনা মন্তব্য:</label>
+          <textarea id="df-5691cd-1"
             value={reviewRemarks}
             onChange={(e) => setReviewRemarks(e.target.value)}
             rows={2}
-            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500/20"
+            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             placeholder="কোনো বিশেষ নির্দেশনা থাকলে লিখুন..."
           />
         </div>

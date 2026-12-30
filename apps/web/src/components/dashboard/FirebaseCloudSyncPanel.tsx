@@ -370,7 +370,7 @@ export default function FirebaseCloudSyncPanel() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-              <input
+              <input inputMode="email"
                 id="firebase-cloud-admin-email"
                 type="email"
                 name="firebase_cloud_admin_email"

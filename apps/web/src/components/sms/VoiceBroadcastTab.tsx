@@ -354,7 +354,7 @@ export default function VoiceBroadcastTab({
                   setAbsentDate(e.target.value);
                   setCampaignTitle(`অনুপস্থিতি ভয়েস কল (${e.target.value})`);
                 }}
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none"
+                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           )}
@@ -382,15 +382,15 @@ export default function VoiceBroadcastTab({
 
           {audience === 'custom' && (
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1">
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
+              <label htmlFor="df-623a14-1" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
                 মোবাইল নম্বরসমূহ (কমা বা নতুন লাইনে):
               </label>
-              <textarea
+              <textarea id="df-623a14-1"
                 rows={4}
                 value={customNumbersText}
                 onChange={(e) => setCustomNumbersText(e.target.value)}
                 placeholder={'017XXXXXXXX\n018XXXXXXXX\n019XXXXXXXX'}
-                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none"
+                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           )}
@@ -469,28 +469,28 @@ export default function VoiceBroadcastTab({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-623a14-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 BulkSMSDhaka Voice Code (`voicecode`) *
               </label>
-              <input
+              <input id="df-623a14-2"
                 type="text"
                 value={voiceCode}
                 onChange={(e) => setVoiceCode(e.target.value)}
                 placeholder="যেমন: 1024"
-                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-black outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-black outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              <label htmlFor="df-623a14-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
                 ক্যাম্পেইন শিরোনাম (`title`)
               </label>
-              <input
+              <input id="df-623a14-3"
                 type="text"
                 value={campaignTitle}
                 onChange={(e) => setCampaignTitle(e.target.value)}
                 placeholder="যেমন: আজকের অনুপস্থিতি কল"
-                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
             </div>
           </div>

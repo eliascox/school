@@ -142,7 +142,7 @@ export const SecurityDeleteModal: React.FC<SecurityDeleteModalProps> = ({
 
           {/* Comment Requirement Box */}
           <div className="space-y-2 pt-1">
-            <label className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
+            <label htmlFor="df-bcd93f-1" className="text-xs font-black text-slate-900 dark:text-white flex items-center justify-between">
               <span className="flex items-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-rose-600" />
                 নিরাপত্তা কমেন্ট / মুছে ফেলার কারণ লিখুন:
@@ -153,7 +153,7 @@ export const SecurityDeleteModal: React.FC<SecurityDeleteModalProps> = ({
               </span>
             </label>
 
-            <textarea
+            <textarea id="df-bcd93f-1"
               rows={2}
               value={comment}
               onChange={(e) => {

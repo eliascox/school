@@ -567,14 +567,14 @@ export default function SMSDashboardPage() {
                     type="date"
                     value={absentDate}
                     onChange={(e) => setAbsentDate(e.target.value)}
-                    className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-xs font-bold"
+                    className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               )}
 
               {targetGroup === 'grade_students' && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1">
-                  <label className="block text-[10px] uppercase text-slate-500 dark:text-slate-400 font-bold">
+                  <label className="block text-[11px] uppercase text-slate-500 dark:text-slate-400 font-bold">
                     শ্রেণি নির্বাচন:
                   </label>
                   <div className="grid grid-cols-5 gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
@@ -599,27 +599,27 @@ export default function SMSDashboardPage() {
               {targetGroup === 'custom' && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs font-bold">
                   <div>
-                    <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                    <label htmlFor="df-118672-1" className="block text-slate-600 dark:text-slate-400 mb-1">
                       প্রাপকের নাম:
                     </label>
-                    <input
+                    <input id="df-118672-1"
                       type="text"
                       value={customName}
                       onChange={(e) => setCustomName(e.target.value)}
                       placeholder="যেমন: অভিভাবক"
-                      className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none"
+                      className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                    <label htmlFor="df-118672-2" className="block text-slate-600 dark:text-slate-400 mb-1">
                       মোবাইল নম্বর (১১ ডিজিট):
                     </label>
-                    <input
+                    <input id="df-118672-2"
                       type="text"
                       value={customMobile}
                       onChange={(e) => setCustomMobile(e.target.value)}
                       placeholder="018XXXXXXXX"
-                      className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono"
+                      className="w-full p-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -648,13 +648,13 @@ export default function SMSDashboardPage() {
             </div>
 
             <div className="space-y-1 text-xs font-bold">
-              <label className="block text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+              <label htmlFor="df-118672-3" className="block text-slate-500 dark:text-slate-400 uppercase text-[11px]">
                 প্রস্তুতকৃত টেমপ্লেট নির্বাচন করুন:
               </label>
-              <select
+              <select id="df-118672-3"
                 value={selectedTemplateId}
                 onChange={(e) => setSelectedTemplateId(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer font-bold text-slate-800 dark:text-slate-100"
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer font-bold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 {templates.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>
@@ -665,7 +665,7 @@ export default function SMSDashboardPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-slate-500 dark:text-slate-400 uppercase text-[10px] font-bold">
+              <label className="block text-slate-500 dark:text-slate-400 uppercase text-[11px] font-bold">
                 অটো-ম্যাপিং ভেরিয়েবল ট্যাগসমূহ (ক্লিক করে যুক্ত করুন):
               </label>
               <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -818,7 +818,7 @@ export default function SMSDashboardPage() {
                   value={logSearch}
                   onChange={(e) => setLogSearch(e.target.value)}
                   placeholder="নাম, মোবাইল বা বার্তা দিয়ে খুঁজুন..."
-                  className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white"
+                  className="w-full pl-8 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none font-bold text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
                 <Search
                   size={13}

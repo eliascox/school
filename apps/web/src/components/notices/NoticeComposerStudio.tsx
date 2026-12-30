@@ -231,7 +231,7 @@ export default function NoticeComposerStudio({
                     type="text"
                     value={picker.value}
                     onChange={(e) => picker.onChange(e.target.value)}
-                    className="w-full px-2 py-1 text-[11px] font-mono font-bold bg-slate-50 dark:bg-slate-950 border rounded"
+                    className="w-full px-2 py-1 text-[11px] font-mono font-bold bg-slate-50 dark:bg-slate-950 border rounded focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -349,7 +349,7 @@ export default function NoticeComposerStudio({
                       value={feeItem.examFee}
                       onChange={(e) => onUpdateClassFee(idx, e.target.value)}
                       placeholder="ফি"
-                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-black font-mono text-indigo-950 dark:text-indigo-200 text-right outline-none focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900"
+                      className="w-full px-2 py-1 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-black font-mono text-indigo-950 dark:text-indigo-200 text-right outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-900"
                     />
                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">৳</span>
                   </div>
@@ -398,17 +398,17 @@ export default function NoticeComposerStudio({
                 placeholder="যেমন: অর্ধবার্ষিক পরীক্ষা, শ্রেণি ভিত্তিক পরীক্ষার ফি ও বকেয়া বেতন পরিশোধ সংক্রান্ত বিজ্ঞপ্তি"
                 value={title}
                 onChange={(e) => onTitleChange(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl font-black text-sm text-slate-950 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 shadow-2xs"
+                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl font-black text-sm text-slate-950 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 shadow-2xs"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">ক্যাটাগরি</label>
-                <select
+                <label htmlFor="df-dccfa1-1" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">ক্যাটাগরি</label>
+                <select id="df-dccfa1-1"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as Notice['category'])}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
                 >
                   <option value="exam">পরীক্ষা সংক্রান্ত (Exam)</option>
                   <option value="holiday">ছুটি সংক্রান্ত (Holiday)</option>
@@ -420,11 +420,11 @@ export default function NoticeComposerStudio({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">অগ্রাধিকার</label>
-                <select
+                <label htmlFor="df-dccfa1-2" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">অগ্রাধিকার</label>
+                <select id="df-dccfa1-2"
                   value={priority}
                   onChange={(e) => setPriority(e.target.value as Notice['priority'])}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
                 >
                   <option value="urgent">জরুরি (Urgent)</option>
                   <option value="important">গুরুত্বপূর্ণ (Important)</option>
@@ -433,11 +433,11 @@ export default function NoticeComposerStudio({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">উদ্দিষ্ট প্রাপক</label>
-                <select
+                <label htmlFor="df-dccfa1-3" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">উদ্দিষ্ট প্রাপক</label>
+                <select id="df-dccfa1-3"
                   value={targetAudience}
                   onChange={(e) => setTargetAudience(e.target.value as Notice['targetAudience'])}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
                 >
                   <option value="all">সকলের জন্য (All)</option>
                   <option value="students">শিক্ষার্থীগণ</option>
@@ -449,22 +449,22 @@ export default function NoticeComposerStudio({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">স্মারক নম্বর (Ref No)</label>
-                <input
+                <label htmlFor="df-dccfa1-4" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">স্মারক নম্বর (Ref No)</label>
+                <input id="df-dccfa1-4"
                   type="text"
                   placeholder="বউবি/নোটিশ/২০২৬/১০৪"
                   value={refNo}
                   onChange={(e) => setRefNo(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-mono font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">প্রকাশের তারিখ</label>
-                <input
+                <label htmlFor="df-dccfa1-5" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">প্রকাশের তারিখ</label>
+                <input id="df-dccfa1-5"
                   type="date"
                   value={publishedDate}
                   onChange={(e) => setPublishedDate(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
             </div>
@@ -566,27 +566,27 @@ export default function NoticeComposerStudio({
                 placeholder="নোটিশের পূর্ণাঙ্গ প্রাতিষ্ঠানিক বিবরণ লিখুন..."
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-normal text-slate-900 dark:text-white text-sm leading-relaxed outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white dark:focus:bg-slate-900 font-sans"
+                className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-normal text-slate-900 dark:text-white text-sm leading-relaxed outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 focus:bg-white dark:focus:bg-slate-900 font-sans"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-100 dark:border-slate-800">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">জারিকারকের নাম</label>
-                <input
+                <label htmlFor="df-dccfa1-6" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">জারিকারকের নাম</label>
+                <input id="df-dccfa1-6"
                   type="text"
                   value={publisherName}
                   onChange={(e) => setPublisherName(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">পদবী</label>
-                <input
+                <label htmlFor="df-dccfa1-7" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">পদবী</label>
+                <input id="df-dccfa1-7"
                   type="text"
                   value={publisherRole}
                   onChange={(e) => setPublisherRole(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
             </div>

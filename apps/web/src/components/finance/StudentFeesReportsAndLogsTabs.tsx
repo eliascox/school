@@ -401,7 +401,7 @@ export function StudentFeesReportsAndLogsTabs({
             <select
               value={historyGradeFilter}
               onChange={(e) => setHistoryGradeFilter(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
             >
               <option value="all">🎓 সব শ্রেণি</option>
               <option value="6th">৬ষ্ঠ শ্রেণি</option>
@@ -413,7 +413,7 @@ export function StudentFeesReportsAndLogsTabs({
             <select
               value={historyMonthFilter}
               onChange={(e) => setHistoryMonthFilter(e.target.value)}
-              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+              className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 cursor-pointer"
             >
               <option value="all">📅 সব মাস</option>
               {MONTHS_LIST.map((month) => (
@@ -429,7 +429,7 @@ export function StudentFeesReportsAndLogsTabs({
                 placeholder="রসিদ/নাম/TrxID..."
                 value={paymentHistorySearch}
                 onChange={(e) => setPaymentHistorySearch(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 placeholder:text-slate-400"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-2.5 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 placeholder:text-slate-400"
               />
             </div>
             {hasActiveFilter && (
@@ -722,7 +722,7 @@ export function StudentFeesReportsAndLogsTabs({
             placeholder="লগ খুঁজুন (অ্যাকশন, ইউজার, বিবরণ)..."
             value={auditSearch}
             onChange={(e) => setAuditSearch(e.target.value)}
-            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+            className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
           />
         </div>
       </div>

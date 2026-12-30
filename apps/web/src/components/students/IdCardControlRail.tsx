@@ -271,13 +271,13 @@ export function IdCardControlRail({
       {activeTab === 'students' && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 space-y-3 shadow-2xs">
           <div>
-            <label className="block text-[11px] font-extrabold text-slate-600 dark:text-slate-300 mb-1">
+            <label htmlFor="df-82edb6-1" className="block text-[11px] font-extrabold text-slate-600 dark:text-slate-300 mb-1">
               শ্রেণি নির্বাচন
             </label>
-            <select
+            <select id="df-82edb6-1"
               value={gradeFilter}
               onChange={(e) => onGradeFilterChange(e.target.value)}
-              className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল শ্রেণি ({toBanglaDigits(totalStudentsCount)} জন)</option>
               <option value="6th">৬ষ্ঠ শ্রেণি ({toBanglaDigits(gradeCounts['6th'] || 0)} জন)</option>
@@ -320,20 +320,20 @@ export function IdCardControlRail({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="নাম, রোল বা আইডি খুঁজুন..."
-              className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white"
+              className="w-full h-9 pl-8 pr-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-500 mb-1">
+              <label htmlFor="df-82edb6-2" className="block text-[11px] font-extrabold text-slate-500 mb-1">
                 শিক্ষাবর্ষ / সেশন
               </label>
-              <input
+              <input id="df-82edb6-2"
                 type="text"
                 value={sessionYear}
                 onChange={(e) => onSessionYearChange(e.target.value)}
-                className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div className="flex items-end">
@@ -549,15 +549,15 @@ export function IdCardControlRail({
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-3.5 space-y-3 shadow-2xs">
           {/* Page Size Selector */}
           <div>
-            <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+            <label htmlFor="df-82edb6-3" className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
               পেইজ সাইজ (পেপার ফরমেট)
             </label>
-            <select
+            <select id="df-82edb6-3"
               value={pageSettings.pageSize}
               onChange={(e) =>
                 onUpdatePageSettings({ pageSize: e.target.value as IdCardPageSizeId })
               }
-              className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+              className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               {(Object.keys(PAGE_SIZE_PRESETS) as IdCardPageSizeId[]).map((key) => (
                 <option key={key} value={key}>
@@ -574,7 +574,7 @@ export function IdCardControlRail({
           {pageSettings.pageSize === 'custom' && (
             <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
                   প্রস্থ (mm)
                 </label>
                 <input
@@ -586,11 +586,11 @@ export function IdCardControlRail({
                   onChange={(e) =>
                     onUpdatePageSettings({ customPageWidthMm: Number(e.target.value) || 210 })
                   }
-                  className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                  className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
                   উচ্চতা (mm)
                 </label>
                 <input
@@ -602,7 +602,7 @@ export function IdCardControlRail({
                   onChange={(e) =>
                     onUpdatePageSettings({ customPageHeightMm: Number(e.target.value) || 297 })
                   }
-                  className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+                  className="w-full h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -611,7 +611,7 @@ export function IdCardControlRail({
           {/* Page & Card Orientations */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-500 mb-1">
+              <label className="block text-[11px] font-extrabold text-slate-500 mb-1">
                 পেইজ ওরিয়েন্টেশন
               </label>
               <div className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-950 p-0.5 border border-slate-200 dark:border-slate-800">
@@ -633,7 +633,7 @@ export function IdCardControlRail({
               </div>
             </div>
             <div>
-              <label className="block text-[10px] font-extrabold text-slate-500 mb-1">
+              <label className="block text-[11px] font-extrabold text-slate-500 mb-1">
                 কার্ডের ধরন
               </label>
               <div className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-950 p-0.5 border border-slate-200 dark:border-slate-800">
@@ -739,7 +739,7 @@ export function IdCardControlRail({
                       onChange={(e) =>
                         onUpdatePageSettings({ [item.key]: Math.max(0, Number(e.target.value)) })
                       }
-                      className="w-full h-7 px-1 text-center rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold"
+                      className="w-full h-7 px-1 text-center rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 ))}
@@ -747,8 +747,8 @@ export function IdCardControlRail({
 
               <div className="grid grid-cols-3 gap-1.5">
                 <div>
-                  <label className="block text-[9.5px] text-slate-500">গ্যাপ X (mm)</label>
-                  <input
+                  <label htmlFor="df-82edb6-4" className="block text-[9.5px] text-slate-500">গ্যাপ X (mm)</label>
+                  <input id="df-82edb6-4"
                     type="number"
                     min={0}
                     max={25}
@@ -757,12 +757,12 @@ export function IdCardControlRail({
                     onChange={(e) =>
                       onUpdatePageSettings({ gapXMm: Math.max(0, Number(e.target.value)) })
                     }
-                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold"
+                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[9.5px] text-slate-500">গ্যাপ Y (mm)</label>
-                  <input
+                  <label htmlFor="df-82edb6-5" className="block text-[9.5px] text-slate-500">গ্যাপ Y (mm)</label>
+                  <input id="df-82edb6-5"
                     type="number"
                     min={0}
                     max={25}
@@ -771,12 +771,12 @@ export function IdCardControlRail({
                     onChange={(e) =>
                       onUpdatePageSettings({ gapYMm: Math.max(0, Number(e.target.value)) })
                     }
-                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold"
+                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[9.5px] text-slate-500">স্কেল (%)</label>
-                  <input
+                  <label htmlFor="df-82edb6-6" className="block text-[9.5px] text-slate-500">স্কেল (%)</label>
+                  <input id="df-82edb6-6"
                     type="number"
                     min={90}
                     max={110}
@@ -787,7 +787,7 @@ export function IdCardControlRail({
                         printScalePercent: Math.max(90, Math.min(110, Number(e.target.value) || 100)),
                       })
                     }
-                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold"
+                    className="w-full h-7 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -819,10 +819,10 @@ export function IdCardControlRail({
               {!pageSettings.autoGrid && (
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-[10px] text-slate-500">
+                    <label htmlFor="df-82edb6-7" className="block text-[11px] text-slate-500">
                       কলাম (সর্বোচ্চ {metrics.maxCols})
                     </label>
-                    <input
+                    <input id="df-82edb6-7"
                       type="number"
                       min={1}
                       max={metrics.maxCols}
@@ -830,14 +830,14 @@ export function IdCardControlRail({
                       onChange={(e) =>
                         onUpdatePageSettings({ manualCols: Math.max(1, Number(e.target.value) || 1) })
                       }
-                      className="w-full h-8 px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                      className="w-full h-8 px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-slate-500">
+                    <label htmlFor="df-82edb6-8" className="block text-[11px] text-slate-500">
                       সারি (সর্বোচ্চ {metrics.maxRows})
                     </label>
-                    <input
+                    <input id="df-82edb6-8"
                       type="number"
                       min={1}
                       max={metrics.maxRows}
@@ -845,7 +845,7 @@ export function IdCardControlRail({
                       onChange={(e) =>
                         onUpdatePageSettings({ manualRows: Math.max(1, Number(e.target.value) || 1) })
                       }
-                      className="w-full h-8 px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                      className="w-full h-8 px-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -909,7 +909,7 @@ export function IdCardControlRail({
                   value={pageRangeExpr}
                   onChange={(e) => onPageRangeExprChange(e.target.value)}
                   placeholder="যেমন: 1-3, 5"
-                  className="w-full h-8 mt-1.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                  className="w-full h-8 mt-1.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               )}
             </div>

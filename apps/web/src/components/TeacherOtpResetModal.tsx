@@ -446,7 +446,7 @@ export default function TeacherOtpResetModal({
         {step === 1 && (
           <form onSubmit={handleSendOtp} className="space-y-4 text-xs">
             <div className="space-y-1.5">
-              <label className="text-slate-700 font-bold flex items-center justify-between gap-2">
+              <label htmlFor="df-897655-1" className="text-slate-700 font-bold flex items-center justify-between gap-2">
                 <span>
                   {isAdminMode
                     ? 'অ্যাডমিনের নিবন্ধিত মোবাইল নম্বর'
@@ -460,7 +460,7 @@ export default function TeacherOtpResetModal({
               </label>
               <div className="relative">
                 <Phone className="w-4 h-4 text-[#6366F1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
+                <input inputMode="tel" id="df-897655-1"
                   type="tel"
                   required
                   autoFocus
@@ -564,12 +564,12 @@ export default function TeacherOtpResetModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-700 font-bold block">
+              <label htmlFor="df-897655-2" className="text-slate-700 font-bold block">
                 নতুন পিন/পাসওয়ার্ড (কমপক্ষে {minPassLen} অক্ষর) *
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#6366F1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
+                <input id="df-897655-2"
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={minPassLen}
@@ -595,12 +595,12 @@ export default function TeacherOtpResetModal({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-slate-700 font-bold block">
+              <label htmlFor="df-897655-3" className="text-slate-700 font-bold block">
                 নতুন পিন/পাসওয়ার্ড নিশ্চিত করুন *
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#6366F1] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
+                <input id="df-897655-3"
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={minPassLen}

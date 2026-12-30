@@ -529,7 +529,7 @@ function ResultStudioContent() {
                   <select
                     value={passMode}
                     onChange={(e) => setPassMode(e.target.value as PassEvaluationMode)}
-                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                    className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="curriculum">
                       {lang === 'bn' ? 'পাঠ্যক্রম অনুযায়ী (স্মার্ট)' : 'Curriculum Default'}
@@ -651,7 +651,7 @@ function ResultStudioContent() {
                 userPickedExamRef.current = true;
                 setSelectedExam(e.target.value);
               }}
-              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             >
               {examOptions.map((title) => (
                 <option key={title} value={title}>
@@ -680,7 +680,7 @@ function ResultStudioContent() {
                   setSelectedBranch('A');
                 }
               }}
-              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             >
               {Object.entries(GRADE_LABELS).map(([key, labels]) => {
                 const count = populatedMeta.gradeCounts[key] || 0;
@@ -717,7 +717,7 @@ function ResultStudioContent() {
                   setSelectedGroup('সাধারণ');
                 }
               }}
-              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-indigo-500"
+              className="flex-1 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white font-semibold cursor-pointer outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
             >
               {isClass9or10 ? (
                 <>

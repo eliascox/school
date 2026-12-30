@@ -676,14 +676,14 @@ export default function PadSettingsPanel({
                     value={autoPad.titleText ?? ''}
                     onChange={(e) => updateAutoPad('titleText', e.target.value)}
                     placeholder={settings.schoolName || 'বরইতলী উচ্চ বিদ্যালয় (ফাঁকা রাখলে মূল সেটিংস থেকে নেবে)'}
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                   <input
                     type="text"
                     value={autoPad.titleTextEn ?? ''}
                     onChange={(e) => updateAutoPad('titleTextEn', e.target.value)}
                     placeholder={settings.schoolNameEn || 'English Pad Title (e.g. Baraitali High School)'}
-                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                    className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
@@ -742,7 +742,7 @@ export default function PadSettingsPanel({
                       value={autoPad.addressLine ?? ''}
                       onChange={(e) => updateAutoPad('addressLine', e.target.value)}
                       placeholder={settings.address || 'ডাকঘর: বরইতলী, উপজেলা: চকরিয়া, জেলা: কক্সবাজার।'}
-                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
@@ -752,7 +752,7 @@ export default function PadSettingsPanel({
                       value={autoPad.addressLineEn ?? ''}
                       onChange={(e) => updateAutoPad('addressLineEn', e.target.value)}
                       placeholder={settings.addressEn || "Baraitali, Chakaria, Cox's Bazar"}
-                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                      className="w-full px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
 
@@ -775,7 +775,7 @@ export default function PadSettingsPanel({
                           }));
                         }}
                         placeholder="৪৩৩২"
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div>
@@ -785,7 +785,7 @@ export default function PadSettingsPanel({
                         value={autoPad.eiinText ?? ''}
                         onChange={(e) => updateAutoPad('eiinText', e.target.value)}
                         placeholder={settings.eiin || '106184'}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div>
@@ -795,7 +795,7 @@ export default function PadSettingsPanel({
                         value={autoPad.estdText ?? ''}
                         onChange={(e) => updateAutoPad('estdText', e.target.value)}
                         placeholder={settings.estdYear || '১৯৬৯'}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   </div>
@@ -808,7 +808,7 @@ export default function PadSettingsPanel({
                         value={autoPad.emailText ?? ''}
                         onChange={(e) => updateAutoPad('emailText', e.target.value)}
                         placeholder={settings.email || 'baraitalischool@gmail.com'}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div>
@@ -818,7 +818,7 @@ export default function PadSettingsPanel({
                         value={autoPad.phoneText ?? ''}
                         onChange={(e) => updateAutoPad('phoneText', e.target.value)}
                         placeholder={settings.phone || '০১৮১৪-৩৩১৬৮৫'}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   </div>
@@ -830,7 +830,7 @@ export default function PadSettingsPanel({
                         type="text"
                         value={autoPad.refLabel}
                         onChange={(e) => updateAutoPad('refLabel', e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div>
@@ -839,7 +839,7 @@ export default function PadSettingsPanel({
                         type="text"
                         value={autoPad.dateLabel}
                         onChange={(e) => updateAutoPad('dateLabel', e.target.value)}
-                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs"
+                        className="w-full px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   </div>
@@ -1051,16 +1051,16 @@ export default function PadSettingsPanel({
 
                 {/* Institutional Ref Prefix */}
                 <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
-                  <label className="font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <label htmlFor="df-7ebe89-1" className="font-black text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <FileText size={13} className="text-indigo-600" />
                     ডিফল্ট স্মারক / সূত্র প্রিফিক্স
                   </label>
-                  <input
+                  <input id="df-7ebe89-1"
                     type="text"
                     value={settings.padRefPrefix || ''}
                     onChange={(e) => setSettings({ ...settings, padRefPrefix: e.target.value })}
                     placeholder="যেমন: ব.উ.বি বা MHS"
-                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono font-bold text-xs"
+                    className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-mono font-bold text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                   <p className="text-[10.5px] text-slate-500">
                     নমুনা স্মারক:{' '}
@@ -1348,7 +1348,7 @@ export default function PadSettingsPanel({
                                   const v = parseFloat(e.target.value);
                                   if (!Number.isNaN(v)) updateHeaderField(f.key, v);
                                 }}
-                                className="w-full px-2 py-1 text-center rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 font-mono font-black text-indigo-700 dark:text-indigo-300"
+                                className="w-full px-2 py-1 text-center rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 font-mono font-black text-indigo-700 dark:text-indigo-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                               <button
                                 type="button"
@@ -1426,7 +1426,7 @@ export default function PadSettingsPanel({
                                     updateHeaderField(f.key, v);
                                   }
                                 }}
-                                className="w-full px-2 py-1 text-center rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 font-mono font-black text-emerald-700 dark:text-emerald-300"
+                                className="w-full px-2 py-1 text-center rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 font-mono font-black text-emerald-700 dark:text-emerald-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                               <button
                                 type="button"

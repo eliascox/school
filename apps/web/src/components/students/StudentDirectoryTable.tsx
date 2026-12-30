@@ -811,10 +811,10 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                   {/* Section & Group Selects */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                      <label htmlFor="df-526fd4-1" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
                         {currentLang === 'en' ? 'Section' : 'শাখা'}
                       </label>
-                      <select
+                      <select id="df-526fd4-1"
                         value={branchFilter}
                         onChange={(e) => setBranchFilter(e.target.value)}
                         className="w-full h-9 px-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 outline-none focus:border-[#0B5D3B] cursor-pointer"
@@ -829,10 +829,10 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                     </div>
 
                     <div>
-                      <label className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
+                      <label htmlFor="df-526fd4-2" className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1">
                         {currentLang === 'en' ? 'Group' : 'বিভাগ'}
                       </label>
-                      <select
+                      <select id="df-526fd4-2"
                         value={groupFilter}
                         onChange={(e) => setGroupFilter(e.target.value)}
                         className="w-full h-9 px-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-200 outline-none focus:border-[#0B5D3B] cursor-pointer"

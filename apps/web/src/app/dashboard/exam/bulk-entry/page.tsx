@@ -1147,14 +1147,14 @@ export default function BulkMarkEntryPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-bold">
 
           <div>
-            <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Exam)</label>
-            <select
+            <label htmlFor="df-25198c-1" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Exam)</label>
+            <select id="df-25198c-1"
               value={selectedExam}
               onChange={(e) => {
                 userPickedExamRef.current = true;
                 setSelectedExam(e.target.value);
               }}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               {examOptions.map((examTitle) => (
                 <option key={examTitle} value={examTitle}>
@@ -1165,11 +1165,11 @@ export default function BulkMarkEntryPage() {
           </div>
 
           <div>
-            <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">২. শ্রেণি (Class)</label>
-            <select
+            <label htmlFor="df-25198c-2" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">২. শ্রেণি (Class)</label>
+            <select id="df-25198c-2"
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
               <option value="7th">৭ম শ্রেণি (Class 7)</option>
@@ -1180,13 +1180,13 @@ export default function BulkMarkEntryPage() {
           </div>
 
           <div>
-            <label className="block text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+            <label htmlFor="df-25198c-3" className="block text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
               {isClass9or10 ? '৩. বিভাগ / গ্রুপ (Department / Group)' : '৩. শাখা (Section)'}
             </label>
-            <select
+            <select id="df-25198c-3"
               value={isClass9or10 ? selectedGroup : selectedBranch}
               onChange={(e) => handleGroupBranchChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
               {isClass9or10
                 ? groupsForGrade.map((grp) => (
@@ -1408,7 +1408,7 @@ export default function BulkMarkEntryPage() {
                                         ? 'border-rose-400 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300'
                                         : bd.cqStatus === 'A'
                                           ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
-                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-300'
+                                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25'
                                   }`}
                                   title={isAllowed ? `CQ max ${flags.cqMax} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                                 />
@@ -1508,10 +1508,10 @@ export default function BulkMarkEntryPage() {
                                     : singleStatus === 'A'
                                       ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200'
                                       : (row.marks[sub.code] || 0) === 0
-                                        ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-400 focus:ring-2 focus:ring-indigo-300'
+                                        ? 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25'
                                         : (row.marks[sub.code] || 0) < subFull * 0.33
-                                          ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 focus:ring-2 focus:ring-indigo-300'
-                                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-300'
+                                          ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25'
+                                          : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25'
                               }`}
                               title={isAllowed ? `পূর্ণমান ${subFull} (অনুপস্থিত হলে A, খাতা মিসিং হলে M)` : 'এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)'}
                             />

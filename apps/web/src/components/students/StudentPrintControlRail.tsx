@@ -187,7 +187,7 @@ export function StudentPrintControlRail({
               value={filters.group}
               onChange={(e) => onUpdateFilters({ group: e.target.value })}
               aria-label="বিভাগ ফিল্টার"
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল বিভাগ</option>
               <option value="সাধারণ">সাধারণ</option>
@@ -199,7 +199,7 @@ export function StudentPrintControlRail({
               value={filters.gender}
               onChange={(e) => onUpdateFilters({ gender: e.target.value })}
               aria-label="লিঙ্গ ফিল্টার"
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">ছাত্র ও ছাত্রী</option>
               <option value="পুরুষ">শুধু ছাত্র</option>
@@ -212,7 +212,7 @@ export function StudentPrintControlRail({
               value={filters.religion}
               onChange={(e) => onUpdateFilters({ religion: e.target.value })}
               aria-label="ধর্ম ফিল্টার"
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল ধর্ম</option>
               <option value="ইসলাম">ইসলাম</option>
@@ -224,7 +224,7 @@ export function StudentPrintControlRail({
               value={filters.stipend}
               onChange={(e) => onUpdateFilters({ stipend: e.target.value })}
               aria-label="উপবৃত্তি ফিল্টার"
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল (উপবৃত্তি)</option>
               <option value="stipend_only">শুধু উপবৃত্তিপ্রাপ্ত</option>
@@ -250,7 +250,7 @@ export function StudentPrintControlRail({
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="grid grid-cols-5 gap-2">
             <div className="col-span-3 space-y-1">
-              <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
+              <label className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
                 <Globe size={11} className="text-indigo-500" />
                 প্রিন্ট ভাষা (একক)
               </label>
@@ -280,14 +280,14 @@ export function StudentPrintControlRail({
               </div>
             </div>
             <div className="col-span-2 space-y-1">
-              <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 block">
+              <label htmlFor="df-9197a6-1" className="text-[11px] font-black text-slate-600 dark:text-slate-300 block">
                 শিক্ষাবর্ষ
               </label>
-              <input
+              <input id="df-9197a6-1"
                 type="text"
                 value={year}
                 onChange={(e) => onYearChange(e.target.value)}
-                className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none"
+                className="w-full px-2 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-black text-center text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -322,7 +322,7 @@ export function StudentPrintControlRail({
               value={marginPreset}
               onChange={(e) => onMarginChange(e.target.value as StudentPrintMargin)}
               aria-label="পৃষ্ঠার মার্জিন"
-              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+              className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="normal">মার্জিন: ১২ মিমি</option>
               <option value="wide">মার্জিন: ১৮ মিমি</option>
@@ -333,7 +333,7 @@ export function StudentPrintControlRail({
                 value={rowsPerPage}
                 onChange={(e) => onRowsPerPageChange(Number(e.target.value))}
                 aria-label="পৃষ্ঠায় সারি সংখ্যা"
-                className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer"
+                className="px-2.5 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-[11px] font-bold text-slate-800 dark:text-white outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value={0}>পৃষ্ঠায়: অটো</option>
                 <option value={15}>পৃষ্ঠায়: ১৫ জন</option>

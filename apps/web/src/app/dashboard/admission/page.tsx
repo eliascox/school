@@ -890,7 +890,7 @@ export default function AdmissionPage() {
                     <select
                       value={appGroupFilter}
                       onChange={(e) => setAppGroupFilter(e.target.value)}
-                      className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer"
+                      className="h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="all">{isBn ? 'সকল বিভাগ' : 'All Groups'}</option>
                       <option value="সাধারণ">{isBn ? 'সাধারণ' : 'General'}</option>
@@ -1245,10 +1245,10 @@ export default function AdmissionPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
                 <div>
-                  <label className={labelClass}>
+                  <label htmlFor="df-141479-1" className={labelClass}>
                     {isBn ? 'ভর্তির শিক্ষাবর্ষ' : 'Session'} <span className="text-rose-500">*</span>
                   </label>
-                  <select
+                  <select id="df-141479-1"
                     value={admissionSession}
                     onChange={(e) => {
                       setAdmissionSession(e.target.value);
@@ -1264,10 +1264,10 @@ export default function AdmissionPage() {
 
                 {showClassSelection && (
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-2" className={labelClass}>
                       {isBn ? 'ভর্তির শ্রেণি' : 'Class'} <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <select id="df-141479-2"
                       value={selectedClass}
                       onChange={(e) => {
                         setSelectedClass(e.target.value);
@@ -1330,10 +1330,10 @@ export default function AdmissionPage() {
 
                 {showSectionSelection && (
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-3" className={labelClass}>
                       {isBn ? 'নির্ধারিত শাখা' : 'Section'} <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <select id="df-141479-3"
                       value={section}
                       onChange={(e) => {
                         setSection(e.target.value);
@@ -1349,10 +1349,10 @@ export default function AdmissionPage() {
                 )}
 
                 <div>
-                  <label className={labelClass}>
+                  <label htmlFor="df-141479-4" className={labelClass}>
                     {isBn ? 'বিভাগ (৯ম-১০ম)' : 'Group (9-10)'}
                   </label>
-                  <select
+                  <select id="df-141479-4"
                     value={group}
                     onChange={(e) => {
                       setGroup(e.target.value as 'সাধারণ' | 'বিজ্ঞান' | 'মানবিক' | 'ব্যবসায় শিক্ষা');
@@ -1377,10 +1377,10 @@ export default function AdmissionPage() {
                 </div>
 
                 <div>
-                  <label className={labelClass}>
+                  <label htmlFor="df-141479-5" className={labelClass}>
                     {isBn ? 'ঐচ্ছিক / ৪র্থ বিষয়' : 'Optional Subject'}
                   </label>
-                  <select
+                  <select id="df-141479-5"
                     value={optionalSubject}
                     onChange={(e) => setOptionalSubject(e.target.value)}
                     disabled={isOptionalDisabled}
@@ -1416,7 +1416,7 @@ export default function AdmissionPage() {
                     <select
                       value={stipendCategory}
                       onChange={(e) => setStipendCategory(e.target.value)}
-                      className="h-8 px-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none"
+                      className="h-8 px-3 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="সাধারণ উপবৃত্তি">সাধারণ উপবৃত্তি</option>
                       <option value="মেধাভিত্তিক উপবৃত্তি">মেধাভিত্তিক উপবৃত্তি</option>
@@ -1452,11 +1452,11 @@ export default function AdmissionPage() {
                 {/* Left: Form Inputs */}
                 <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="sm:col-span-2">
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-6" className={labelClass}>
                       {isBn ? 'শিক্ষার্থীর পূর্ণ নাম (বাংলায়)' : 'Student Full Name (Bangla)'}{' '}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <input
+                    <input id="df-141479-6"
                       type="text"
                       required
                       value={fullName}
@@ -1467,14 +1467,14 @@ export default function AdmissionPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-7" className={labelClass}>
                       <span className="inline-flex items-center gap-1">
                         <Phone size={12} className="text-[#0B5D3B] dark:text-emerald-400" />
                         {isBn ? 'অভিভাবকের মোবাইল' : 'Guardian Mobile'}
                         <span className="text-rose-500">*</span>
                       </span>
                     </label>
-                    <input
+                    <input inputMode="tel" id="df-141479-7"
                       type="tel"
                       required
                       value={mobile}
@@ -1485,10 +1485,10 @@ export default function AdmissionPage() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-8" className={labelClass}>
                       {isBn ? 'শিক্ষার্থীর নাম (ইংরেজিতে ক্যাপিটাল অক্ষরে)' : 'Full Name (English Block Letters)'}
                     </label>
-                    <input
+                    <input id="df-141479-8"
                       type="text"
                       value={fullNameEn}
                       onChange={(e) => setFullNameEn(e.target.value.toUpperCase())}
@@ -1498,14 +1498,14 @@ export default function AdmissionPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-9" className={labelClass}>
                       <span className="inline-flex items-center gap-1">
                         <Calendar size={12} className="text-[#0B5D3B] dark:text-emerald-400" />
                         {isBn ? 'জন্ম তারিখ' : 'Date of Birth'}
                         <span className="text-rose-500">*</span>
                       </span>
                     </label>
-                    <input
+                    <input id="df-141479-9"
                       type="date"
                       required
                       value={dob}
@@ -1541,10 +1541,10 @@ export default function AdmissionPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-10" className={labelClass}>
                       {isBn ? 'লিঙ্গ' : 'Gender'} <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <select id="df-141479-10"
                       value={gender}
                       onChange={(e) => setGender(e.target.value as 'পুরুষ' | 'নারী' | 'অন্যান্য')}
                       className={selectClass}
@@ -1556,10 +1556,10 @@ export default function AdmissionPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-11" className={labelClass}>
                       {isBn ? 'ধর্ম' : 'Religion'} <span className="text-rose-500">*</span>
                     </label>
-                    <select
+                    <select id="df-141479-11"
                       value={religion}
                       onChange={(e) =>
                         setReligion(
@@ -1577,13 +1577,13 @@ export default function AdmissionPage() {
                   </div>
 
                   <div>
-                    <label className={labelClass}>
+                    <label htmlFor="df-141479-12" className={labelClass}>
                       <span className="inline-flex items-center gap-1">
                         <Droplet size={12} className="text-rose-500" />
                         {isBn ? 'রক্তের গ্রুপ' : 'Blood Group'}
                       </span>
                     </label>
-                    <select
+                    <select id="df-141479-12"
                       value={bloodGroup}
                       onChange={(e) => setBloodGroup(e.target.value)}
                       className={selectClass}
@@ -1672,10 +1672,10 @@ export default function AdmissionPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>
+                      <label htmlFor="df-141479-13" className={labelClass}>
                         {isBn ? 'পিতার নাম (বাংলায়)' : "Father's Name (Bangla)"} <span className="text-rose-500">*</span>
                       </label>
-                      <input
+                      <input id="df-141479-13"
                         type="text"
                         required
                         value={fatherName}
@@ -1685,8 +1685,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'পিতার নাম (ইংরেজি)' : "Father's Name (EN)"}</label>
-                      <input
+                      <label htmlFor="df-141479-14" className={labelClass}>{isBn ? 'পিতার নাম (ইংরেজি)' : "Father's Name (EN)"}</label>
+                      <input id="df-141479-14"
                         type="text"
                         value={fatherNameEn}
                         onChange={(e) => setFatherNameEn(e.target.value.toUpperCase())}
@@ -1697,8 +1697,8 @@ export default function AdmissionPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className={labelClass}>{isBn ? 'পিতার মোবাইল' : 'Mobile'}</label>
-                      <input
+                      <label htmlFor="df-141479-15" className={labelClass}>{isBn ? 'পিতার মোবাইল' : 'Mobile'}</label>
+                      <input inputMode="tel" id="df-141479-15"
                         type="tel"
                         value={fatherMobile}
                         onChange={(e) => setFatherMobile(e.target.value)}
@@ -1707,8 +1707,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'পিতার এনআইডি' : "Father's NID"}</label>
-                      <input
+                      <label htmlFor="df-141479-16" className={labelClass}>{isBn ? 'পিতার এনআইডি' : "Father's NID"}</label>
+                      <input id="df-141479-16"
                         type="text"
                         value={fatherNid}
                         onChange={(e) => setFatherNid(e.target.value)}
@@ -1717,8 +1717,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'পিতার পেশা' : 'Occupation'}</label>
-                      <input
+                      <label htmlFor="df-141479-17" className={labelClass}>{isBn ? 'পিতার পেশা' : 'Occupation'}</label>
+                      <input id="df-141479-17"
                         type="text"
                         value={fatherOcc}
                         onChange={(e) => setFatherOcc(e.target.value)}
@@ -1737,10 +1737,10 @@ export default function AdmissionPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className={labelClass}>
+                      <label htmlFor="df-141479-18" className={labelClass}>
                         {isBn ? 'মাতার নাম (বাংলায়)' : "Mother's Name (Bangla)"} <span className="text-rose-500">*</span>
                       </label>
-                      <input
+                      <input id="df-141479-18"
                         type="text"
                         required
                         value={motherName}
@@ -1750,8 +1750,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'মাতার নাম (ইংরেজি)' : "Mother's Name (EN)"}</label>
-                      <input
+                      <label htmlFor="df-141479-19" className={labelClass}>{isBn ? 'মাতার নাম (ইংরেজি)' : "Mother's Name (EN)"}</label>
+                      <input id="df-141479-19"
                         type="text"
                         value={motherNameEn}
                         onChange={(e) => setMotherNameEn(e.target.value.toUpperCase())}
@@ -1762,8 +1762,8 @@ export default function AdmissionPage() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className={labelClass}>{isBn ? 'মাতার মোবাইল' : 'Mobile'}</label>
-                      <input
+                      <label htmlFor="df-141479-20" className={labelClass}>{isBn ? 'মাতার মোবাইল' : 'Mobile'}</label>
+                      <input inputMode="tel" id="df-141479-20"
                         type="tel"
                         value={motherMobile}
                         onChange={(e) => setMotherMobile(e.target.value)}
@@ -1772,8 +1772,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'মাতার এনআইডি' : "Mother's NID"}</label>
-                      <input
+                      <label htmlFor="df-141479-21" className={labelClass}>{isBn ? 'মাতার এনআইডি' : "Mother's NID"}</label>
+                      <input id="df-141479-21"
                         type="text"
                         value={motherNid}
                         onChange={(e) => setMotherNid(e.target.value)}
@@ -1782,8 +1782,8 @@ export default function AdmissionPage() {
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>{isBn ? 'মাতার পেশা' : 'Occupation'}</label>
-                      <input
+                      <label htmlFor="df-141479-22" className={labelClass}>{isBn ? 'মাতার পেশা' : 'Occupation'}</label>
+                      <input id="df-141479-22"
                         type="text"
                         value={motherOcc}
                         onChange={(e) => setMotherOcc(e.target.value)}
@@ -1815,10 +1815,10 @@ export default function AdmissionPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-6">
-                  <label className={labelClass}>
+                  <label htmlFor="df-141479-23" className={labelClass}>
                     {isBn ? 'পূর্ববর্তী বিদ্যালয়ের নাম' : 'Previous School Name'}
                   </label>
-                  <input
+                  <input id="df-141479-23"
                     type="text"
                     value={prevSchoolName}
                     onChange={(e) => setPrevSchoolName(e.target.value)}
@@ -1827,10 +1827,10 @@ export default function AdmissionPage() {
                   />
                 </div>
                 <div className="sm:col-span-4">
-                  <label className={labelClass}>
+                  <label htmlFor="df-141479-24" className={labelClass}>
                     {isBn ? 'সর্বশেষ উত্তীর্ণ ফলাফল / জিপিএ' : 'Last Exam Result / GPA'}
                   </label>
-                  <input
+                  <input id="df-141479-24"
                     type="text"
                     value={prevGpa}
                     onChange={(e) => setPrevGpa(e.target.value)}
@@ -1839,8 +1839,8 @@ export default function AdmissionPage() {
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className={labelClass}>{isBn ? 'পূর্বের রোল' : 'Prev. Roll'}</label>
-                  <input
+                  <label htmlFor="df-141479-25" className={labelClass}>{isBn ? 'পূর্বের রোল' : 'Prev. Roll'}</label>
+                  <input id="df-141479-25"
                     type="text"
                     value={prevRoll}
                     onChange={(e) => setPrevRoll(e.target.value)}

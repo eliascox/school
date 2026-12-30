@@ -156,10 +156,10 @@ export function SecuritySettingsTab({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <label htmlFor="df-51dd84-1" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   বর্তমান Firebase পাসওয়ার্ড
                 </label>
-                <input
+                <input id="df-51dd84-1"
                   type={showCloudPassFields ? 'text' : 'password'}
                   name="firebase_cloud_current_password"
                   autoComplete="new-password"
@@ -171,10 +171,10 @@ export function SecuritySettingsTab({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <label htmlFor="df-51dd84-2" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   নতুন পাসওয়ার্ড (৮+ অক্ষর)
                 </label>
-                <input
+                <input id="df-51dd84-2"
                   type={showCloudPassFields ? 'text' : 'password'}
                   name="firebase_cloud_new_password"
                   autoComplete="new-password"
@@ -186,10 +186,10 @@ export function SecuritySettingsTab({
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                <label htmlFor="df-51dd84-3" className="text-xs font-bold text-slate-700 dark:text-slate-300">
                   নতুন পাসওয়ার্ড নিশ্চিত করুন
                 </label>
-                <input
+                <input id="df-51dd84-3"
                   type={showCloudPassFields ? 'text' : 'password'}
                   name="firebase_cloud_confirm_password"
                   autoComplete="new-password"
@@ -256,11 +256,11 @@ export function SecuritySettingsTab({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <label htmlFor="df-51dd84-4" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-slate-400" />
               অ্যাডমিন ইউজার আইডি / ফোন
             </label>
-            <input
+            <input id="df-51dd84-4"
               type="text"
               name="school_local_admin_identifier"
               autoComplete="off"
@@ -268,17 +268,17 @@ export function SecuritySettingsTab({
               value={adminPhoneInput}
               onChange={(e) => setAdminPhoneInput(e.target.value)}
               placeholder="যেমন: admin অথবা 018XXXXXXXX"
-              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all"
+              className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none transition-all"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+            <label htmlFor="df-51dd84-5" className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-slate-400" />
               অ্যাডমিন পাসওয়ার্ড
             </label>
             <div className="relative">
-              <input
+              <input id="df-51dd84-5"
                 type={showPasswordAdmin ? 'text' : 'password'}
                 name="school_local_admin_new_password"
                 autoComplete="new-password"
@@ -286,7 +286,7 @@ export function SecuritySettingsTab({
                 value={adminPassInput}
                 onChange={(e) => setAdminPassInput(e.target.value)}
                 placeholder="পরিবর্তন করতে নতুন পাসওয়ার্ড লিখুন"
-                className="w-full px-4 py-2.5 pr-11 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all"
+                className="w-full px-4 py-2.5 pr-11 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none transition-all"
               />
               <button
                 type="button"
@@ -315,12 +315,12 @@ export function SecuritySettingsTab({
                 <ExternalLink className="w-3 h-3" />
               </Link>
             </div>
-            <input
+            <input inputMode="tel"
               type="tel"
               value={adminRecoveryPhoneInput}
               onChange={(e) => setAdminRecoveryPhoneInput(e.target.value)}
               placeholder="অ্যাডমিনের ১১ ডিজিটের মোবাইল নম্বর (যেমন: 018XXXXXXXX)"
-              className="w-full px-4 py-2.5 bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none transition-all"
+              className="w-full px-4 py-2.5 bg-white dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800 rounded-xl text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none transition-all"
             />
             <p className="text-[11px] text-indigo-900/80 dark:text-indigo-200/80 leading-relaxed">
               অ্যাডমিন পাসওয়ার্ড ভুলে গেলে লগইন পেইজ থেকে <strong>শুধুমাত্র এই নম্বরে</strong> SMS গেটওয়ের মাধ্যমে ৬ ডিজিটের OTP যাবে। শিক্ষকগণ তাঁদের নিজস্ব নিবন্ধিত মোবাইল নম্বরে OTP পাবেন।
@@ -429,7 +429,7 @@ export function SecuritySettingsTab({
               placeholder="নাম বা ফোন নম্বর খুঁজুন..."
               value={teacherSearchQuery}
               onChange={(e) => setTeacherSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold outline-none focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900"
+              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-900"
             />
           </div>
         </div>
@@ -479,7 +479,7 @@ export function SecuritySettingsTab({
                             value={teacherPasswords[t.id] ?? ''}
                             onChange={(e) => setTeacherPasswords({ ...teacherPasswords, [t.id]: e.target.value })}
                             placeholder="নতুন পাসওয়ার্ড লিখুন"
-                            className="w-full px-3 py-1.5 pr-8 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900"
+                            className="w-full px-3 py-1.5 pr-8 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:bg-white dark:focus:bg-slate-900"
                           />
                           <button
                             type="button"

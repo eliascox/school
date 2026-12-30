@@ -58,10 +58,10 @@ export function LandingHeaderTab({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* School Name */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-1" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               বিদ্যালয়ের পূর্ণ নাম (বাংলা)
             </label>
-            <input
+            <input id="df-fe4349-1"
               type="text"
               value={config.header.schoolName}
               onChange={(e) =>
@@ -70,7 +70,7 @@ export function LandingHeaderTab({
                   header: { ...config.header, schoolName: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
               placeholder="যেমন: বরইতলী উচ্চ বিদ্যালয়"
             />
             <span className="text-[11px] text-slate-400 mt-1 block">
@@ -80,10 +80,10 @@ export function LandingHeaderTab({
 
           {/* Slogan */}
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-2" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               বিদ্যালয়ের মূল বাণী বা স্লোগান
             </label>
-            <input
+            <input id="df-fe4349-2"
               type="text"
               value={config.header.schoolSlogan}
               onChange={(e) =>
@@ -92,7 +92,7 @@ export function LandingHeaderTab({
                   header: { ...config.header, schoolSlogan: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
               placeholder="যেমন: জ্ঞানে ও আলোয় আলোকিত ভবিষ্যৎ"
             />
           </div>
@@ -174,7 +174,7 @@ export function LandingHeaderTab({
                         console.error(err);
                       }
                     }}
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
                     placeholder="অথবা লোগোর সরাসরি URL পেস্ট করুন (/logo.png বা ডাটা URL)"
                   />
                 </div>
@@ -228,8 +228,8 @@ export function LandingHeaderTab({
           <h3 className="text-sm font-black text-slate-900 dark:text-white mb-4">টপ কন্টাক্ট বার ইনফরমেশন</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">হেল্পলাইন ফোন নম্বর</label>
-              <input
+              <label htmlFor="df-fe4349-3" className="block text-xs font-bold text-slate-500 mb-1">হেল্পলাইন ফোন নম্বর</label>
+              <input id="df-fe4349-3"
                 type="text"
                 value={config.header.topbarPhone}
                 onChange={(e) =>
@@ -238,12 +238,12 @@ export function LandingHeaderTab({
                     header: { ...config.header, topbarPhone: e.target.value },
                   })
                 }
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">অফিসিয়াল ইমেইল</label>
-              <input
+              <label htmlFor="df-fe4349-4" className="block text-xs font-bold text-slate-500 mb-1">অফিসিয়াল ইমেইল</label>
+              <input id="df-fe4349-4"
                 type="text"
                 value={config.header.topbarEmail}
                 onChange={(e) =>
@@ -252,12 +252,12 @@ export function LandingHeaderTab({
                     header: { ...config.header, topbarEmail: e.target.value },
                   })
                 }
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">সংক্ষিপ্ত ঠিকানা</label>
-              <input
+              <label htmlFor="df-fe4349-5" className="block text-xs font-bold text-slate-500 mb-1">সংক্ষিপ্ত ঠিকানা</label>
+              <input id="df-fe4349-5"
                 type="text"
                 value={config.header.topbarAddress}
                 onChange={(e) =>
@@ -266,7 +266,7 @@ export function LandingHeaderTab({
                     header: { ...config.header, topbarAddress: e.target.value },
                   })
                 }
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -321,7 +321,7 @@ export function LandingHeaderTab({
                     updated[idx].label = e.target.value;
                     handleUpdateConfig({ ...config, header: { ...config.header, navLinks: updated } });
                   }}
-                  className="w-full sm:w-40 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold outline-none"
+                  className="w-full sm:w-40 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   placeholder="মেনু নাম"
                 />
 
@@ -333,7 +333,7 @@ export function LandingHeaderTab({
                     updated[idx].href = e.target.value;
                     handleUpdateConfig({ ...config, header: { ...config.header, navLinks: updated } });
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono outline-none"
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   placeholder="লিংক বা #id"
                 />
 
@@ -564,7 +564,7 @@ export function LandingHeroTab({
               value={slideUrlInput}
               onChange={(e) => setSlideUrlInput(e.target.value)}
               placeholder="অথবা সরাসরি কোনো ছবির অনলাইন লিঙ্ক পেস্ট করুন..."
-              className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-medium outline-none focus:border-indigo-500 w-full"
+              className="flex-1 px-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono font-medium outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 w-full"
             />
             <button
               type="button"
@@ -650,7 +650,7 @@ export function LandingHeroTab({
                             });
                           }}
                           placeholder="স্লাইড শিরোনাম"
-                          className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-900 focus:bg-white outline-none"
+                          className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold bg-slate-50 dark:bg-slate-900 focus:bg-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <input
                           type="text"
@@ -666,7 +666,7 @@ export function LandingHeroTab({
                             });
                           }}
                           placeholder="উপশিরোনাম / বিবরণী..."
-                          className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium bg-slate-50 dark:bg-slate-900 focus:bg-white outline-none"
+                          className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-medium bg-slate-50 dark:bg-slate-900 focus:bg-white outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
 
@@ -712,10 +712,10 @@ export function LandingHeroTab({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-6" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               শীর্ষ ব্যাজ বা স্ট্যাটাস টেক্সট
             </label>
-            <input
+            <input id="df-fe4349-6"
               type="text"
               value={config.hero.badgeText}
               onChange={(e) =>
@@ -724,16 +724,16 @@ export function LandingHeroTab({
                   hero: { ...config.hero, badgeText: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
               placeholder="যেমন: 🏛️ ঐতিহ্যের ৫৫ বছর | স্থাপিত ১৯৬৯"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-7" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               প্রধান শিরোনাম
             </label>
-            <input
+            <input id="df-fe4349-7"
               type="text"
               value={config.hero.title}
               onChange={(e) =>
@@ -742,16 +742,16 @@ export function LandingHeroTab({
                   hero: { ...config.hero, title: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
               placeholder="যেমন: বরইতলী উচ্চ বিদ্যালয়"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-8" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               উপ-শিরোনাম বা অবস্থান
             </label>
-            <input
+            <input id="df-fe4349-8"
               type="text"
               value={config.hero.subtitle}
               onChange={(e) =>
@@ -760,16 +760,16 @@ export function LandingHeroTab({
                   hero: { ...config.hero, subtitle: e.target.value },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
               placeholder="যেমন: 📍 Baritali, Chakaria, Cox's Bazar."
             />
           </div>
 
           <div>
-            <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+            <label htmlFor="df-fe4349-9" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
               হিরো ব্যাকগ্রাউন্ডের ধরন
             </label>
-            <select
+            <select id="df-fe4349-9"
               value={config.hero.bgType}
               onChange={(e) =>
                 handleUpdateConfig({
@@ -777,7 +777,7 @@ export function LandingHeroTab({
                   hero: { ...config.hero, bgType: e.target.value as HeroConfig['bgType'] },
                 })
               }
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-bold focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
             >
               <option value="gradient">আধুনিক ডার্ক গ্রেডিয়েন্ট</option>
               <option value="image">ক্যাম্পাস ব্যাকগ্রাউন্ড ছবি</option>
@@ -788,8 +788,8 @@ export function LandingHeroTab({
 
         {/* Description */}
         <div>
-          <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">সংক্ষিপ্ত বিবরণ</label>
-          <textarea
+          <label htmlFor="df-fe4349-10" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">সংক্ষিপ্ত বিবরণ</label>
+          <textarea id="df-fe4349-10"
             rows={3}
             value={config.hero.description}
             onChange={(e) =>
@@ -798,7 +798,7 @@ export function LandingHeroTab({
                 hero: { ...config.hero, description: e.target.value },
               })
             }
-            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-medium focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none"
             placeholder="বিদ্যালয়ের বৈশিষ্ট্য ও মিশন সম্পর্কিত ২-৩ লাইনের বিবরণ"
           />
         </div>
@@ -829,8 +829,8 @@ export function LandingHeroTab({
                 </label>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">বাটনের লেখা</label>
-                <input
+                <label htmlFor="df-fe4349-11" className="block text-xs font-bold text-slate-500 mb-1">বাটনের লেখা</label>
+                <input id="df-fe4349-11"
                   type="text"
                   value={config.hero.primaryCta.text}
                   onChange={(e) =>
@@ -842,12 +842,12 @@ export function LandingHeroTab({
                       },
                     })
                   }
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">টার্গেট লিংক</label>
-                <input
+                <label htmlFor="df-fe4349-12" className="block text-xs font-bold text-slate-500 mb-1">টার্গেট লিংক</label>
+                <input id="df-fe4349-12"
                   type="text"
                   value={config.hero.primaryCta.href}
                   onChange={(e) =>
@@ -859,7 +859,7 @@ export function LandingHeroTab({
                       },
                     })
                   }
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -886,8 +886,8 @@ export function LandingHeroTab({
                 </label>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">বাটনের লেখা</label>
-                <input
+                <label htmlFor="df-fe4349-13" className="block text-xs font-bold text-slate-500 mb-1">বাটনের লেখা</label>
+                <input id="df-fe4349-13"
                   type="text"
                   value={config.hero.secondaryCta.text}
                   onChange={(e) =>
@@ -899,12 +899,12 @@ export function LandingHeroTab({
                       },
                     })
                   }
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">টার্গেট লিংক</label>
-                <input
+                <label htmlFor="df-fe4349-14" className="block text-xs font-bold text-slate-500 mb-1">টার্গেট লিংক</label>
+                <input id="df-fe4349-14"
                   type="text"
                   value={config.hero.secondaryCta.href}
                   onChange={(e) =>
@@ -916,7 +916,7 @@ export function LandingHeroTab({
                       },
                     })
                   }
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>

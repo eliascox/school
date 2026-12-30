@@ -245,13 +245,13 @@ export default function AlumniPortalPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="নাম, রোল, রেজিস্ট্রেশন বা বর্তমান প্রতিষ্ঠান..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
         <select
           value={yearFilter}
           onChange={(e) => setYearFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
         >
           <option value="all">সকল ব্যাচ / সন</option>
           {passingYears.map((yr) => (
@@ -261,7 +261,7 @@ export default function AlumniPortalPage() {
         <select
           value={groupFilter}
           onChange={(e) => setGroupFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
         >
           <option value="all">সকল বিভাগ</option>
           {GROUP_OPTIONS.map((g) => (
@@ -271,7 +271,7 @@ export default function AlumniPortalPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
         >
           <option value="all">সকল অবস্থান</option>
           {STATUS_OPTIONS.map((st) => (
@@ -400,67 +400,67 @@ export default function AlumniPortalPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-bold">
               <div>
-                <label className="block text-slate-500 mb-1">পূর্ণ নাম *</label>
-                <input
+                <label htmlFor="df-86c683-1" className="block text-slate-500 mb-1">পূর্ণ নাম *</label>
+                <input id="df-86c683-1"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">পিতার নাম</label>
-                <input
+                <label htmlFor="df-86c683-2" className="block text-slate-500 mb-1">পিতার নাম</label>
+                <input id="df-86c683-2"
                   type="text"
                   value={fatherName}
                   onChange={(e) => setFatherName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">পাসের সন *</label>
-                <input
+                <label htmlFor="df-86c683-3" className="block text-slate-500 mb-1">পাসের সন *</label>
+                <input id="df-86c683-3"
                   type="text"
                   value={passingYear}
                   onChange={(e) => setPassingYear(e.target.value)}
                   required
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">ব্যাচ লেবেল</label>
-                <input
+                <label htmlFor="df-86c683-4" className="block text-slate-500 mb-1">ব্যাচ লেবেল</label>
+                <input id="df-86c683-4"
                   type="text"
                   value={batch}
                   onChange={(e) => setBatch(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">এসএসসি রোল</label>
-                <input
+                <label htmlFor="df-86c683-5" className="block text-slate-500 mb-1">এসএসসি রোল</label>
+                <input id="df-86c683-5"
                   type="text"
                   value={sscRoll}
                   onChange={(e) => setSscRoll(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">বোর্ড রেজিস্ট্রেশন</label>
-                <input
+                <label htmlFor="df-86c683-6" className="block text-slate-500 mb-1">বোর্ড রেজিস্ট্রেশন</label>
+                <input id="df-86c683-6"
                   type="text"
                   value={regNo}
                   onChange={(e) => setRegNo(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">বিভাগ</label>
-                <select
+                <label htmlFor="df-86c683-7" className="block text-slate-500 mb-1">বিভাগ</label>
+                <select id="df-86c683-7"
                   value={group}
                   onChange={(e) => setGroup(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {GROUP_OPTIONS.map((g) => (
                     <option key={g} value={g}>{g}</option>
@@ -468,21 +468,21 @@ export default function AlumniPortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">প্রাপ্ত GPA</label>
-                <input
+                <label htmlFor="df-86c683-8" className="block text-slate-500 mb-1">প্রাপ্ত GPA</label>
+                <input id="df-86c683-8"
                   type="text"
                   value={gpa}
                   onChange={(e) => setGpa(e.target.value)}
                   placeholder="যেমন: 5.00"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">বর্তমান অবস্থান</label>
-                <select
+                <label htmlFor="df-86c683-9" className="block text-slate-500 mb-1">বর্তমান অবস্থান</label>
+                <select id="df-86c683-9"
                   value={currentStatus}
                   onChange={(e) => setCurrentStatus(e.target.value as NonNullable<AlumniRecord['currentStatus']>)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {STATUS_OPTIONS.map((st) => (
                     <option key={st} value={st}>{st}</option>
@@ -490,31 +490,31 @@ export default function AlumniPortalPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">মোবাইল নম্বর</label>
-                <input
+                <label htmlFor="df-86c683-10" className="block text-slate-500 mb-1">মোবাইল নম্বর</label>
+                <input id="df-86c683-10"
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-slate-500 mb-1">বর্তমান বিশ্ববিদ্যালয় / কর্মক্ষেত্র</label>
-                <input
+                <label htmlFor="df-86c683-11" className="block text-slate-500 mb-1">বর্তমান বিশ্ববিদ্যালয় / কর্মক্ষেত্র</label>
+                <input id="df-86c683-11"
                   type="text"
                   value={institutionOrWork}
                   onChange={(e) => setInstitutionOrWork(e.target.value)}
                   placeholder="যেমন: ঢাকা বিশ্ববিদ্যালয় / চট্টগ্রাম মেডিকেল কলেজ"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="block text-slate-500 mb-1">স্থায়ী ঠিকানা</label>
-                <input
+                <label htmlFor="df-86c683-12" className="block text-slate-500 mb-1">স্থায়ী ঠিকানা</label>
+                <input id="df-86c683-12"
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>

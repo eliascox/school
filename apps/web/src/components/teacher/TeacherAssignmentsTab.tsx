@@ -192,10 +192,10 @@ export default function TeacherAssignmentsTab({
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs font-bold items-end"
         >
           <div className={isClass9or10 ? 'lg:col-span-3' : 'lg:col-span-4'}>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+            <label htmlFor="df-8375ea-1" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
               শিক্ষক নির্বাচন *
             </label>
-            <select
+            <select id="df-8375ea-1"
               value={assignTeacherId}
               onChange={(e) => setAssignTeacherId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"
@@ -210,10 +210,10 @@ export default function TeacherAssignmentsTab({
           </div>
 
           <div className="lg:col-span-2">
-            <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+            <label htmlFor="df-8375ea-2" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
               শ্রেণি *
             </label>
-            <select
+            <select id="df-8375ea-2"
               value={assignClassId}
               onChange={(e) => setAssignClassId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"
@@ -250,10 +250,10 @@ export default function TeacherAssignmentsTab({
           )}
 
           <div className={isClass9or10 ? 'lg:col-span-3' : 'lg:col-span-4'}>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+            <label htmlFor="df-8375ea-3" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
               বিষয় *
             </label>
-            <select
+            <select id="df-8375ea-3"
               value={assignSubjectId}
               onChange={(e) => setAssignSubjectId(e.target.value)}
               className="w-full h-10 px-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:bg-white dark:focus:bg-slate-900 transition"

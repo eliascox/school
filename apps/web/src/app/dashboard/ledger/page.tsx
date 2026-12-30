@@ -439,11 +439,11 @@ export default function LedgerDashboardPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs font-bold pt-1">
           {/* Time Period Filter */}
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1">সময়সীমা (Time Period) *</label>
-            <select
+            <label htmlFor="df-5907bc-1" className="block text-slate-600 dark:text-slate-400 mb-1">সময়সীমা (Time Period) *</label>
+            <select id="df-5907bc-1"
               value={filterPeriod}
               onChange={(e) => setFilterPeriod(e.target.value as any)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="all">সকল সময় (All Records)</option>
               <option value="today">আজকের বিবরণী (Daily / Today)</option>
@@ -455,11 +455,11 @@ export default function LedgerDashboardPage() {
 
           {/* Class Filter */}
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1">শ্রেণি (Class Filter) *</label>
-            <select
+            <label htmlFor="df-5907bc-2" className="block text-slate-600 dark:text-slate-400 mb-1">শ্রেণি (Class Filter) *</label>
+            <select id="df-5907bc-2"
               value={filterGrade}
               onChange={(e) => setFilterGrade(e.target.value)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="All">সকল শ্রেণি (All Classes)</option>
               <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
@@ -472,11 +472,11 @@ export default function LedgerDashboardPage() {
 
           {/* Transaction Type */}
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1">লেনদেনের ধরন *</label>
-            <select
+            <label htmlFor="df-5907bc-3" className="block text-slate-600 dark:text-slate-400 mb-1">লেনদেনের ধরন *</label>
+            <select id="df-5907bc-3"
               value={filterType}
               onChange={(e) => setFilterType(e.target.value as any)}
-              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+              className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="All">সকল লেনদেন (Income & Expense)</option>
               <option value="Income">শুধুমাত্র আয় (Income Only)</option>
@@ -486,14 +486,14 @@ export default function LedgerDashboardPage() {
 
           {/* Search Input */}
           <div>
-            <label className="block text-slate-600 dark:text-slate-400 mb-1">খুঁজুন (Search)</label>
+            <label htmlFor="df-5907bc-4" className="block text-slate-600 dark:text-slate-400 mb-1">খুঁজুন (Search)</label>
             <div className="relative">
-              <input
+              <input id="df-5907bc-4"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ভাউচার, নাম বা তথ্য..."
-                className="w-full p-2.5 pl-8 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white"
+                className="w-full p-2.5 pl-8 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <Search size={14} className="absolute left-2.5 top-3 text-slate-400" />
             </div>
@@ -504,21 +504,21 @@ export default function LedgerDashboardPage() {
         {filterPeriod === 'custom' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs font-bold">
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1">প্রারম্ভিক তারিখ (From Date)</label>
-              <input
+              <label htmlFor="df-5907bc-5" className="block text-slate-600 dark:text-slate-400 mb-1">প্রারম্ভিক তারিখ (From Date)</label>
+              <input id="df-5907bc-5"
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 mb-1">শেষ তারিখ (To Date)</label>
-              <input
+              <label htmlFor="df-5907bc-6" className="block text-slate-600 dark:text-slate-400 mb-1">শেষ তারিখ (To Date)</label>
+              <input id="df-5907bc-6"
                 type="date"
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -834,7 +834,7 @@ export default function LedgerDashboardPage() {
                     <select
                       value={formCategory}
                       onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+                      className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="মাসিক বেতন">মাসিক বেতন (Tuition Fee)</option>
                       <option value="ভর্তি ফি">ভর্তি ফি (Admission Fee)</option>
@@ -847,7 +847,7 @@ export default function LedgerDashboardPage() {
                     <select
                       value={formCategory}
                       onChange={(e) => setFormCategory(e.target.value)}
-                      className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+                      className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="শিক্ষক বেতন">শিক্ষক ও কর্মচারী বেতন</option>
                       <option value="বিদ্যুৎ বিল">বিদ্যুৎ ও ইউটিলিটি বিল</option>
@@ -861,11 +861,11 @@ export default function LedgerDashboardPage() {
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">শ্রেণি (Class) *</label>
-                  <select
+                  <label htmlFor="df-5907bc-7" className="block text-slate-700 dark:text-slate-300 mb-1">শ্রেণি (Class) *</label>
+                  <select id="df-5907bc-7"
                     value={formGrade}
                     onChange={(e) => setFormGrade(e.target.value)}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="all">সকল শ্রেণি (General / Common)</option>
                     <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
@@ -880,26 +880,26 @@ export default function LedgerDashboardPage() {
               {/* Amount & Voucher No */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">পরিমাণ (টাকা/৳) *</label>
-                  <input
+                  <label htmlFor="df-5907bc-8" className="block text-slate-700 dark:text-slate-300 mb-1">পরিমাণ (টাকা/৳) *</label>
+                  <input id="df-5907bc-8"
                     type="number"
                     required
                     min="1"
                     value={formAmount}
                     onChange={(e) => setFormAmount(e.target.value)}
                     placeholder="যেমন: 1500"
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white text-sm font-black"
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white text-sm font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">ভাউচার / রশিদ নম্বর</label>
-                  <input
+                  <label htmlFor="df-5907bc-9" className="block text-slate-700 dark:text-slate-300 mb-1">ভাউচার / রশিদ নম্বর</label>
+                  <input id="df-5907bc-9"
                     type="text"
                     value={formVoucherNo}
                     onChange={(e) => setFormVoucherNo(e.target.value)}
                     placeholder="খালি রাখলে অটো জেনারেট হবে"
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -908,23 +908,23 @@ export default function LedgerDashboardPage() {
               {formType === 'Income' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-indigo-50/50 dark:bg-indigo-950/50 p-3 rounded-2xl border border-indigo-100 dark:border-indigo-800/60">
                   <div>
-                    <label className="block text-slate-700 dark:text-slate-300 mb-1">শিক্ষার্থীর নাম (ঐচ্ছিক)</label>
-                    <input
+                    <label htmlFor="df-5907bc-10" className="block text-slate-700 dark:text-slate-300 mb-1">শিক্ষার্থীর নাম (ঐচ্ছিক)</label>
+                    <input id="df-5907bc-10"
                       type="text"
                       value={formStudentName}
                       onChange={(e) => setFormStudentName(e.target.value)}
                       placeholder="যেমন: আরিফুল ইসলাম"
-                      className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white"
+                      className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-700 dark:text-slate-300 mb-1">শ্রেণি রোল (ঐচ্ছিক)</label>
-                    <input
+                    <label htmlFor="df-5907bc-11" className="block text-slate-700 dark:text-slate-300 mb-1">শ্রেণি রোল (ঐচ্ছিক)</label>
+                    <input id="df-5907bc-11"
                       type="text"
                       value={formStudentRoll}
                       onChange={(e) => setFormStudentRoll(e.target.value)}
                       placeholder="যেমন: 101"
-                      className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+                      className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -933,22 +933,22 @@ export default function LedgerDashboardPage() {
               {/* Date & Payment Method */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">তারিখ *</label>
-                  <input
+                  <label htmlFor="df-5907bc-12" className="block text-slate-700 dark:text-slate-300 mb-1">তারিখ *</label>
+                  <input id="df-5907bc-12"
                     type="date"
                     required
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white"
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-mono text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1">পেমেন্ট মাধ্যম *</label>
-                  <select
+                  <label htmlFor="df-5907bc-13" className="block text-slate-700 dark:text-slate-300 mb-1">পেমেন্ট মাধ্যম *</label>
+                  <select id="df-5907bc-13"
                     value={formPaymentMethod}
                     onChange={(e) => setFormPaymentMethod(e.target.value as any)}
-                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer"
+                    className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="Cash">ক্যাশ (Cash)</option>
                     <option value="bKash">বিকাশ (bKash)</option>
@@ -960,14 +960,14 @@ export default function LedgerDashboardPage() {
 
               {/* Description */}
               <div>
-                <label className="block text-slate-700 dark:text-slate-300 mb-1">বিবরণ / রিমার্কস *</label>
-                <textarea
+                <label htmlFor="df-5907bc-14" className="block text-slate-700 dark:text-slate-300 mb-1">বিবরণ / রিমার্কস *</label>
+                <textarea id="df-5907bc-14"
                   rows={2}
                   required
                   value={formDescription}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="লেনদেনের সংক্ষিপ্ত বিবরণ লিখুন..."
-                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white"
+                  className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-xl outline-none text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 

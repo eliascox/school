@@ -558,10 +558,10 @@ export default function ClassRoutineManagerPage() {
             {/* Compact Toolbar inside Class Grid Card */}
             <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
-                <label className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
+                <label htmlFor="df-04deb7-1" className="text-xs font-extrabold text-slate-600 dark:text-slate-300">
                   শ্রেণি ও শাখা:
                 </label>
-                <select
+                <select id="df-04deb7-1"
                   value={activeClassOpt?.classId || selectedClassId}
                   onChange={(e) => {
                     setSelectedClassId(e.target.value);

@@ -528,7 +528,7 @@ export function NinthGradeGroupSplitModal({
                             disabled={!assign?.targetGroup}
                             onChange={(e) => handleSetStudentOptional(st, e.target.value)}
                             aria-label={`${st.name}-এর ৪র্থ বিষয়`}
-                            className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-45 outline-none cursor-pointer"
+                            className="w-full h-8 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold disabled:opacity-45 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                           >
                             {OPTIONAL_SUBJECT_CHOICES.map((subj) => (
                               <option key={subj} value={subj}>

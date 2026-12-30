@@ -142,7 +142,7 @@ export function SettingsSlimHeader({
             }
           }}
           placeholder="সেটিংস খুঁজুন... (যেমন: লোগো, প্যাড, পাসওয়ার্ড, ব্যাকআপ, SMS)"
-          className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
+          className="w-full pl-9 pr-8 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-[#0B5D3B] dark:focus:border-emerald-400 focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
         />
         {query && (
           <button

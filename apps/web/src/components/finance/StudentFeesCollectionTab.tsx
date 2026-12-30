@@ -483,7 +483,7 @@ export function StudentFeesCollectionTab({
             placeholder="নাম / রোল / আইডি দিয়ে খুঁজুন..."
             value={feeSearch}
             onChange={(e) => setFeeSearch(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 placeholder:text-slate-400"
+            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 placeholder:text-slate-400"
           />
         </div>
 
@@ -626,7 +626,7 @@ export function StudentFeesCollectionTab({
                       <select
                         value={stipendStartMonthOverride}
                         onChange={(e) => setStipendStartMonthOverride(e.target.value)}
-                        className="bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 rounded-lg px-2 py-0.5 text-xs font-bold text-purple-700 dark:text-purple-300 outline-none cursor-pointer"
+                        className="bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 rounded-lg px-2 py-0.5 text-xs font-bold text-purple-700 dark:text-purple-300 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         {BANGLA_MONTHS.map((m) => (
                           <option key={m} value={m}>
@@ -844,25 +844,25 @@ export function StudentFeesCollectionTab({
             {/* Payment Options */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-8f2507-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                   বিশেষ ছাড় / মওকুফ (টাকা)
                 </label>
-                <input
+                <input id="df-8f2507-1"
                   type="number"
                   min="0"
                   max={currentSubtotal}
                   value={discountAmount || ''}
                   placeholder="০"
                   onChange={(e) => setDiscountAmount(Number(e.target.value) || 0)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">পেমেন্ট মাধ্যম</label>
-                <select
+                <label htmlFor="df-8f2507-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">পেমেন্ট মাধ্যম</label>
+                <select id="df-8f2507-2"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as FeePaymentMethod)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 font-bold cursor-pointer"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-bold cursor-pointer"
                 >
                   <option value="Cash">💵 নগদ ক্যাশ</option>
                   <option value="bKash">📱 বিকাশ (bKash)</option>
@@ -873,7 +873,7 @@ export function StudentFeesCollectionTab({
                   <select
                     value={selectedBankAccountId || bankAccounts[0]?.id || ''}
                     onChange={(e) => setSelectedBankAccountId(e.target.value)}
-                    className="mt-1.5 w-full bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-indigo-900 dark:text-indigo-200 outline-none cursor-pointer"
+                    className="mt-1.5 w-full bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-indigo-900 dark:text-indigo-200 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {bankAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -884,15 +884,15 @@ export function StudentFeesCollectionTab({
                 )}
               </div>
               <div>
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                <label htmlFor="df-8f2507-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                   {paymentMethod === 'Cash' ? 'ক্যাশ রসিদ রেফারেন্স' : 'TrxID / ট্রানজেকশন নং'}
                 </label>
-                <input
+                <input id="df-8f2507-3"
                   type="text"
                   placeholder={paymentMethod === 'Cash' ? 'অটো-জেনারেটেড' : 'যেমন: TRX92810481'}
                   value={trxIdInput}
                   onChange={(e) => setTrxIdInput(e.target.value)}
-                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono"
                 />
               </div>
             </div>
@@ -949,7 +949,7 @@ export function StudentFeesCollectionTab({
                     value={paymentAmountInput}
                     onChange={(e) => setPaymentAmountInput(e.target.value)}
                     placeholder="টাকার অংক লিখুন..."
-                    className="w-full bg-white dark:bg-slate-900 border-2 border-indigo-500 rounded-2xl pl-9 pr-3 py-2.5 text-xl font-black text-indigo-900 dark:text-emerald-400 font-mono shadow-inner outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    className="w-full bg-white dark:bg-slate-900 border-2 border-indigo-500 rounded-2xl pl-9 pr-3 py-2.5 text-xl font-black text-indigo-900 dark:text-emerald-400 font-mono shadow-inner outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   />
                 </div>
                 <div

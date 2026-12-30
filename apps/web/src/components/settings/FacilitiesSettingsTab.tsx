@@ -366,8 +366,8 @@ export function FacilitiesSettingsTab() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">আইব্রো ট্যাগ</label>
-              <input
+              <label htmlFor="df-e4c517-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">আইব্রো ট্যাগ</label>
+              <input id="df-e4c517-1"
                 type="text"
                 value={facilitiesConfig.eyebrow || ''}
                 onChange={(e) => setFacilitiesConfig((prev) => ({ ...prev, eyebrow: e.target.value }))}
@@ -377,8 +377,8 @@ export function FacilitiesSettingsTab() {
             </div>
 
             <div>
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">সেকশনের প্রধান শিরোনাম</label>
-              <input
+              <label htmlFor="df-e4c517-2" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">সেকশনের প্রধান শিরোনাম</label>
+              <input id="df-e4c517-2"
                 type="text"
                 value={facilitiesConfig.title || ''}
                 onChange={(e) => setFacilitiesConfig((prev) => ({ ...prev, title: e.target.value }))}
@@ -388,8 +388,8 @@ export function FacilitiesSettingsTab() {
             </div>
 
             <div className="sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">সেকশনের সাবটাইটেল / বিবরণী</label>
-              <textarea
+              <label htmlFor="df-e4c517-3" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">সেকশনের সাবটাইটেল / বিবরণী</label>
+              <textarea id="df-e4c517-3"
                 rows={2}
                 value={facilitiesConfig.subtitle || ''}
                 onChange={(e) => setFacilitiesConfig((prev) => ({ ...prev, subtitle: e.target.value }))}
@@ -593,10 +593,10 @@ export function FacilitiesSettingsTab() {
             <form onSubmit={handleSaveFacilityItem} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label htmlFor="df-e4c517-4" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     সুবিধার বাংলা শিরোনাম <span className="text-rose-500">*</span>
                   </label>
-                  <input
+                  <input id="df-e4c517-4"
                     type="text"
                     value={facilityForm.title || ''}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, title: e.target.value }))}
@@ -607,8 +607,8 @@ export function FacilitiesSettingsTab() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">ইংরেজি নাম</label>
-                  <input
+                  <label htmlFor="df-e4c517-5" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">ইংরেজি নাম</label>
+                  <input id="df-e4c517-5"
                     type="text"
                     value={facilityForm.titleEn || ''}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, titleEn: e.target.value }))}
@@ -618,8 +618,8 @@ export function FacilitiesSettingsTab() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">হাইলাইট ব্যাজ / ট্যাগ</label>
-                  <input
+                  <label htmlFor="df-e4c517-6" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">হাইলাইট ব্যাজ / ট্যাগ</label>
+                  <input id="df-e4c517-6"
                     type="text"
                     value={facilityForm.badge || ''}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, badge: e.target.value }))}
@@ -629,8 +629,8 @@ export function FacilitiesSettingsTab() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">আইকন প্রতীক</label>
-                  <select
+                  <label htmlFor="df-e4c517-7" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">আইকন প্রতীক</label>
+                  <select id="df-e4c517-7"
                     value={facilityForm.icon || 'Monitor'}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, icon: e.target.value }))}
                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-teal-500 outline-none transition cursor-pointer"
@@ -651,8 +651,8 @@ export function FacilitiesSettingsTab() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">কালার থিম</label>
-                  <select
+                  <label htmlFor="df-e4c517-8" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">কালার থিম</label>
+                  <select id="df-e4c517-8"
                     value={facilityForm.color || 'indigo'}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, color: e.target.value }))}
                     className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:border-teal-500 outline-none transition cursor-pointer"
@@ -667,10 +667,10 @@ export function FacilitiesSettingsTab() {
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  <label htmlFor="df-e4c517-9" className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
                     বিস্তারিত বিবরণী <span className="text-rose-500">*</span>
                   </label>
-                  <textarea
+                  <textarea id="df-e4c517-9"
                     rows={3}
                     value={facilityForm.description || ''}
                     onChange={(e) => setFacilityForm((prev) => ({ ...prev, description: e.target.value }))}

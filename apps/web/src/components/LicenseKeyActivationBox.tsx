@@ -49,25 +49,25 @@ export default function LicenseKeyActivationBox({
     <div className="space-y-3 pt-2">
       <form onSubmit={handleActivate} className="space-y-2.5 text-left">
         <div>
-          <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+          <label htmlFor="df-8fa91c-1" className="block text-[11px] font-semibold text-slate-300 mb-1">
             প্রতিষ্ঠান কোড (ঐচ্ছিক, যেমন: SCH-106184)
           </label>
-          <input
+          <input id="df-8fa91c-1"
             type="text"
             value={schoolCode}
             onChange={(e) => setSchoolCode(e.target.value)}
             placeholder="SCH-106184"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 uppercase font-mono"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400 uppercase font-mono"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] font-semibold text-slate-300 mb-1">
+          <label htmlFor="df-8fa91c-2" className="block text-[11px] font-semibold text-slate-300 mb-1">
             অনুমোদিত লাইসেন্স কী (License Key) *
           </label>
           <div className="relative">
             <KeyRound className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <input id="df-8fa91c-2"
               type="text"
               required
               value={licenseKey}

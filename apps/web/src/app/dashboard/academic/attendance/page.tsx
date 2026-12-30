@@ -450,9 +450,9 @@ export default function AttendancePage() {
           {/* Selection controls */}
           <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-bold print:hidden">
             <div>
-              <label className="block text-slate-500 dark:text-slate-400 mb-1">শ্রেণি নির্বাচন (Grade)</label>
-              <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer">
+              <label htmlFor="df-a6e7d1-1" className="block text-slate-500 dark:text-slate-400 mb-1">শ্রেণি নির্বাচন (Grade)</label>
+              <select id="df-a6e7d1-1" value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)}
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20">
                 <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
                 <option value="7th">৭ম শ্রেণি (Class 7)</option>
                 <option value="8th">৮ম শ্রেণি (Class 8)</option>
@@ -462,11 +462,11 @@ export default function AttendancePage() {
             </div>
             
             <div>
-              <label className="block text-slate-500 dark:text-slate-400 mb-1">
+              <label htmlFor="df-a6e7d1-2" className="block text-slate-500 dark:text-slate-400 mb-1">
                 {isClass9or10 ? 'বিভাগ / সেকশন (Department / Group)' : 'শাখা / সেকশন (Section)'}
               </label>
-              <select value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer font-extrabold text-slate-900 dark:text-white">
+              <select id="df-a6e7d1-2" value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)}
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer font-extrabold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20">
                 {isClass9or10
                   ? groupsForGrade.map((grp) => (
                       <option key={grp.branch} value={grp.branch}>
@@ -562,7 +562,7 @@ export default function AttendancePage() {
                       <div className="w-full sm:w-auto flex items-center gap-1 border-t sm:border-t-0 pt-2 sm:pt-0">
                         <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase shrink-0">কারণ:</span>
                         <input type="text" disabled={!canTakeAttendance} value={st.reason || ''} onChange={(e) => handleReasonChange(st.id, e.target.value)}
-                          placeholder="অনুপস্থিতির কারণ..." className="w-full sm:w-36 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[10px] disabled:opacity-50" />
+                          placeholder="অনুপস্থিতির কারণ..." className="w-full sm:w-36 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[10px] disabled:opacity-50 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20" />
                       </div>
                     )}
                   </div>
@@ -840,9 +840,9 @@ export default function AttendancePage() {
 
             {/* Report type selector */}
             <div className="space-y-1.5">
-              <label className="block text-slate-500 dark:text-slate-400">তালিকার ধরণ</label>
-              <select value={printReportType} onChange={(e) => setPrintReportType(e.target.value as 'all' | 'present' | 'absent')}
-                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer">
+              <label htmlFor="df-a6e7d1-3" className="block text-slate-500 dark:text-slate-400">তালিকার ধরণ</label>
+              <select id="df-a6e7d1-3" value={printReportType} onChange={(e) => setPrintReportType(e.target.value as 'all' | 'present' | 'absent')}
+                className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20">
                 <option value="absent">অনুপস্থিত ও ছুটিপ্রাপ্ত তালিকা</option>
                 <option value="present">উপস্থিত শিক্ষার্থীদের তালিকা</option>
                 <option value="all">সম্পূর্ণ দৈনিক হাজিরা রেজিস্টার</option>

@@ -107,13 +107,13 @@ export function StudentUidBackfillModal({
         <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
-              <label className="font-bold text-slate-600 dark:text-slate-300">
+              <label htmlFor="df-87e82c-1" className="font-bold text-slate-600 dark:text-slate-300">
                 ভর্তির শিক্ষাবর্ষ (সেশন না থাকলে):
               </label>
-              <select
+              <select id="df-87e82c-1"
                 value={defaultSessionYear}
                 onChange={(e) => setDefaultSessionYear(e.target.value)}
-                className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"
+                className="h-8 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="2025">2025 (25)</option>
                 <option value="2026">2026 (26)</option>

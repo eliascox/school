@@ -454,7 +454,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 value={promptValue}
                 onChange={(e) => setPromptValue(e.target.value)}
                 placeholder={activePrompt.placeholder || 'এখানে লিখুন...'}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
             </div>
 

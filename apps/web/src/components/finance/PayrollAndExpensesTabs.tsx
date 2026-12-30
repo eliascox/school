@@ -1038,7 +1038,7 @@ export function PayrollAndExpensesTabs({
                 <select
                   value={payrollMonthFilter}
                   onChange={(e) => setPayrollMonthFilter(e.target.value)}
-                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল মাস ({payrolls.length})</option>
                   {MONTHS_LIST.map((m) => (
@@ -1050,7 +1050,7 @@ export function PayrollAndExpensesTabs({
                 <select
                   value={payrollStatusFilter}
                   onChange={(e) => setPayrollStatusFilter(e.target.value as 'all' | 'Paid' | 'Pending')}
-                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                  className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল অবস্থা</option>
                   <option value="Paid">পরিশোধিত (Paid)</option>
@@ -1180,10 +1180,10 @@ export function PayrollAndExpensesTabs({
               <form onSubmit={handleSavePayroll} className="space-y-3">
                 {teachersList.length > 0 && !editingPayrollId && (
                   <div>
-                    <label className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block mb-1">
+                    <label htmlFor="df-42fb8c-1" className="text-xs font-bold text-emerald-700 dark:text-emerald-400 block mb-1">
                       HR তালিকা থেকে নির্বাচন করুন (বেতন কাঠামো অটো-ফিল হবে)
                     </label>
-                    <select
+                    <select id="df-42fb8c-1"
                       value={payrollForm.teacherId}
                       onChange={(e) => handleSelectTeacherInModal(e.target.value)}
                       className="w-full bg-emerald-50/50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-emerald-500 cursor-pointer"
@@ -1209,35 +1209,35 @@ export function PayrollAndExpensesTabs({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">নাম *</label>
-                    <input
+                    <label htmlFor="df-42fb8c-2" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">নাম *</label>
+                    <input id="df-42fb8c-2"
                       type="text"
                       value={payrollForm.teacherName}
                       onChange={(e) => setPayrollForm({ ...payrollForm, teacherName: e.target.value })}
                       placeholder="শিক্ষক/কর্মচারীর নাম"
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                       required
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পদবি</label>
-                    <input
+                    <label htmlFor="df-42fb8c-3" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পদবি</label>
+                    <input id="df-42fb8c-3"
                       type="text"
                       value={payrollForm.designation}
                       onChange={(e) => setPayrollForm({ ...payrollForm, designation: e.target.value })}
                       placeholder="যেমন: সহকারী শিক্ষক"
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-indigo-500"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মাস</label>
-                    <select
+                    <label htmlFor="df-42fb8c-4" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মাস</label>
+                    <select id="df-42fb8c-4"
                       value={payrollForm.month}
                       onChange={(e) => setPayrollForm({ ...payrollForm, month: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {MONTHS_LIST.map((m) => (
                         <option key={m} value={m}>
@@ -1247,20 +1247,20 @@ export function PayrollAndExpensesTabs({
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">বছর</label>
-                    <input
+                    <label htmlFor="df-42fb8c-5" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">বছর</label>
+                    <input id="df-42fb8c-5"
                       type="number"
                       value={payrollForm.year}
                       onChange={(e) => setPayrollForm({ ...payrollForm, year: Number(e.target.value) })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">COA খাত</label>
-                    <select
+                    <label htmlFor="df-42fb8c-6" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">COA খাত</label>
+                    <select id="df-42fb8c-6"
                       value={payrollForm.staffCategory}
                       onChange={(e) => setPayrollForm({ ...payrollForm, staffCategory: e.target.value as StaffCategory })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="teacher">শিক্ষক (5010)</option>
                       <option value="staff">স্টাফ (5020)</option>
@@ -1270,67 +1270,67 @@ export function PayrollAndExpensesTabs({
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">মূল বেতন *</label>
-                    <input
+                    <label htmlFor="df-42fb8c-7" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">মূল বেতন *</label>
+                    <input id="df-42fb8c-7"
                       type="number"
                       min="0"
                       value={payrollForm.baseSalary || ''}
                       placeholder="0"
                       onChange={(e) => setPayrollForm({ ...payrollForm, baseSalary: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       required
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">ভাতা</label>
-                    <input
+                    <label htmlFor="df-42fb8c-8" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">ভাতা</label>
+                    <input id="df-42fb8c-8"
                       type="number"
                       min="0"
                       value={payrollForm.allowances || ''}
                       placeholder="0"
                       onChange={(e) => setPayrollForm({ ...payrollForm, allowances: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">বোনাস</label>
-                    <input
+                    <label htmlFor="df-42fb8c-9" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">বোনাস</label>
+                    <input id="df-42fb8c-9"
                       type="number"
                       min="0"
                       value={payrollForm.bonus || ''}
                       placeholder="0"
                       onChange={(e) => setPayrollForm({ ...payrollForm, bonus: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-sky-600 dark:text-sky-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">PF (2020)</label>
-                    <input
+                    <label htmlFor="df-42fb8c-10" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">PF (2020)</label>
+                    <input id="df-42fb8c-10"
                       type="number"
                       min="0"
                       value={payrollForm.pfDeduction || ''}
                       placeholder="0"
                       onChange={(e) => setPayrollForm({ ...payrollForm, pfDeduction: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-rose-600 dark:text-rose-400"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-rose-600 dark:text-rose-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">অন্য কর্তন</label>
-                    <input
+                    <label htmlFor="df-42fb8c-11" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">অন্য কর্তন</label>
+                    <input id="df-42fb8c-11"
                       type="number"
                       min="0"
                       value={payrollForm.otherDeduction || ''}
                       placeholder="0"
                       onChange={(e) => setPayrollForm({ ...payrollForm, otherDeduction: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-amber-600 dark:text-amber-400"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold text-amber-600 dark:text-amber-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পরিশোধের মাধ্যম</label>
-                    <select
+                    <label htmlFor="df-42fb8c-12" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পরিশোধের মাধ্যম</label>
+                    <select id="df-42fb8c-12"
                       value={payrollForm.paymentMethod}
                       onChange={(e) =>
                         setPayrollForm({
@@ -1338,7 +1338,7 @@ export function PayrollAndExpensesTabs({
                           paymentMethod: e.target.value as PayrollRecord['paymentMethod'],
                         })
                       }
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="Bank Transfer">ব্যাংক ট্রান্সফার</option>
                       <option value="Cash">নগদ ক্যাশ</option>
@@ -1347,11 +1347,11 @@ export function PayrollAndExpensesTabs({
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">স্ট্যাটাস</label>
-                    <select
+                    <label htmlFor="df-42fb8c-13" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">স্ট্যাটাস</label>
+                    <select id="df-42fb8c-13"
                       value={payrollForm.status}
                       onChange={(e) => setPayrollForm({ ...payrollForm, status: e.target.value as 'Paid' | 'Pending' })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="Paid">এখনই পরিশোধ (Paid &amp; Post)</option>
                       <option value="Pending">ড্রাফট রাখুন (Pending)</option>
@@ -1361,11 +1361,11 @@ export function PayrollAndExpensesTabs({
 
                 {payrollForm.paymentMethod === 'Bank Transfer' && bankAccounts.length > 0 && (
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যাংক হিসাব নির্বাচন</label>
-                    <select
+                    <label htmlFor="df-42fb8c-14" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যাংক হিসাব নির্বাচন</label>
+                    <select id="df-42fb8c-14"
                       value={payrollForm.bankAccountId}
                       onChange={(e) => setPayrollForm({ ...payrollForm, bankAccountId: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       {bankAccounts.map((b) => (
                         <option key={b.id} value={b.id}>
@@ -1435,24 +1435,24 @@ export function PayrollAndExpensesTabs({
               <form onSubmit={handleSaveSalaryProfileModal} className="space-y-3">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">COA ক্যাটাগরি</label>
-                    <select
+                    <label htmlFor="df-42fb8c-15" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">COA ক্যাটাগরি</label>
+                    <select id="df-42fb8c-15"
                       value={profileForm.staffCategory}
                       onChange={(e) => setProfileForm({ ...profileForm, staffCategory: e.target.value as StaffCategory })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="teacher">শিক্ষক (5010)</option>
                       <option value="staff">অফিস স্টাফ (5020)</option>
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মূল বেতন (৳) *</label>
-                    <input
+                    <label htmlFor="df-42fb8c-16" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">মূল বেতন (৳) *</label>
+                    <input id="df-42fb8c-16"
                       type="number"
                       min="0"
                       value={profileForm.baseSalary || ''}
                       onChange={(e) => setProfileForm({ ...profileForm, baseSalary: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       required
                     />
                   </div>
@@ -1460,42 +1460,42 @@ export function PayrollAndExpensesTabs({
 
                 <div className="grid grid-cols-3 gap-2.5">
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">বাড়িভাড়া (৳)</label>
-                    <input
+                    <label htmlFor="df-42fb8c-17" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">বাড়িভাড়া (৳)</label>
+                    <input id="df-42fb8c-17"
                       type="number"
                       min="0"
                       value={profileForm.houseRent || ''}
                       onChange={(e) => setProfileForm({ ...profileForm, houseRent: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">চিকিৎসা (৳)</label>
-                    <input
+                    <label htmlFor="df-42fb8c-18" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">চিকিৎসা (৳)</label>
+                    <input id="df-42fb8c-18"
                       type="number"
                       min="0"
                       value={profileForm.medicalAllowance || ''}
                       onChange={(e) => setProfileForm({ ...profileForm, medicalAllowance: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">PF (%)</label>
-                    <input
+                    <label htmlFor="df-42fb8c-19" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">PF (%)</label>
+                    <input id="df-42fb8c-19"
                       type="number"
                       min="0"
                       max="50"
                       value={profileForm.pfPercent || ''}
                       onChange={(e) => setProfileForm({ ...profileForm, pfPercent: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ডিফল্ট মাধ্যম</label>
-                    <select
+                    <label htmlFor="df-42fb8c-20" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ডিফল্ট মাধ্যম</label>
+                    <select id="df-42fb8c-20"
                       value={profileForm.defaultPaymentMethod}
                       onChange={(e) =>
                         setProfileForm({
@@ -1503,7 +1503,7 @@ export function PayrollAndExpensesTabs({
                           defaultPaymentMethod: e.target.value as PayrollRecord['paymentMethod'],
                         })
                       }
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="Bank Transfer">ব্যাংক ট্রান্সফার</option>
                       <option value="Cash">নগদ ক্যাশ</option>
@@ -1512,13 +1512,13 @@ export function PayrollAndExpensesTabs({
                     </select>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">অন্যান্য ভাতা (৳)</label>
-                    <input
+                    <label htmlFor="df-42fb8c-21" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">অন্যান্য ভাতা (৳)</label>
+                    <input id="df-42fb8c-21"
                       type="number"
                       min="0"
                       value={profileForm.otherAllowance || ''}
                       onChange={(e) => setProfileForm({ ...profileForm, otherAllowance: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -1684,20 +1684,20 @@ export function PayrollAndExpensesTabs({
                 type="date"
                 value={expenseFromDate}
                 onChange={(e) => setExpenseFromDate(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 title="শুরুর তারিখ"
               />
               <input
                 type="date"
                 value={expenseToDate}
                 onChange={(e) => setExpenseToDate(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 title="শেষ তারিখ"
               />
               <select
                 value={expenseCategoryFilter}
                 onChange={(e) => setExpenseCategoryFilter(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল ব্যয়ের খাত</option>
                 {EXPENSE_CATEGORIES.map((c) => (
@@ -1709,7 +1709,7 @@ export function PayrollAndExpensesTabs({
               <select
                 value={expenseMethodFilter}
                 onChange={(e) => setExpenseMethodFilter(e.target.value)}
-                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer"
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল মাধ্যম</option>
                 <option value="Cash">নগদ ক্যাশ</option>
@@ -1843,11 +1843,11 @@ export function PayrollAndExpensesTabs({
 
               <form onSubmit={handleSaveExpense} className="space-y-3">
                 <div>
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যয় খাত</label>
-                  <select
+                  <label htmlFor="df-42fb8c-22" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যয় খাত</label>
+                  <select id="df-42fb8c-22"
                     value={expenseForm.category}
                     onChange={(e) => setExpenseForm({ ...expenseForm, category: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1859,45 +1859,45 @@ export function PayrollAndExpensesTabs({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">টাকার পরিমাণ *</label>
-                    <input
+                    <label htmlFor="df-42fb8c-23" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">টাকার পরিমাণ *</label>
+                    <input id="df-42fb8c-23"
                       type="number"
                       min="1"
                       value={expenseForm.amount || ''}
                       placeholder="0"
                       onChange={(e) => setExpenseForm({ ...expenseForm, amount: Number(e.target.value) || 0 })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       required
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">তারিখ</label>
-                    <input
+                    <label htmlFor="df-42fb8c-24" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">তারিখ</label>
+                    <input id="df-42fb8c-24"
                       type="date"
                       value={expenseForm.date}
                       onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       required
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">প্রাপক / ভেন্ডরের নাম *</label>
-                  <input
+                  <label htmlFor="df-42fb8c-25" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">প্রাপক / ভেন্ডরের নাম *</label>
+                  <input id="df-42fb8c-25"
                     type="text"
                     placeholder="যেমন: পল্লী বিদ্যুৎ সমিতি / পেপার হাউস"
                     value={expenseForm.paidTo}
                     onChange={(e) => setExpenseForm({ ...expenseForm, paidTo: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     required
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পরিশোধ মাধ্যম</label>
-                    <select
+                    <label htmlFor="df-42fb8c-26" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">পরিশোধ মাধ্যম</label>
+                    <select id="df-42fb8c-26"
                       value={expenseForm.paymentMethod}
                       onChange={(e) =>
                         setExpenseForm({
@@ -1905,7 +1905,7 @@ export function PayrollAndExpensesTabs({
                           paymentMethod: e.target.value as ExpenseRecord['paymentMethod'],
                         })
                       }
-                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="Cash">নগদ ক্যাশ (Cash)</option>
                       <option value="bKash">বিকাশ (bKash)</option>
@@ -1915,11 +1915,11 @@ export function PayrollAndExpensesTabs({
                   </div>
                   {expenseForm.paymentMethod === 'Bank Check' && bankAccounts.length > 0 && (
                     <div>
-                      <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যাংক হিসাব</label>
-                      <select
+                      <label htmlFor="df-42fb8c-27" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">ব্যাংক হিসাব</label>
+                      <select id="df-42fb8c-27"
                         value={expenseForm.bankAccountId}
                         onChange={(e) => setExpenseForm({ ...expenseForm, bankAccountId: e.target.value })}
-                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white"
+                        className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         {bankAccounts.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -1932,13 +1932,13 @@ export function PayrollAndExpensesTabs({
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">খরচের বিবরণ / নোট</label>
-                  <input
+                  <label htmlFor="df-42fb8c-28" className="text-xs font-bold text-slate-600 dark:text-slate-400 block mb-1">খরচের বিবরণ / নোট</label>
+                  <input id="df-42fb8c-28"
                     type="text"
                     placeholder="সংক্ষিপ্ত বিবরণ..."
                     value={expenseForm.note}
                     onChange={(e) => setExpenseForm({ ...expenseForm, note: e.target.value })}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 

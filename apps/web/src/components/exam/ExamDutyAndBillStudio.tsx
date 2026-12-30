@@ -686,13 +686,13 @@ export function ExamDutyAndBillStudio({
                 </h3>
 
                 <div>
-                  <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-36b030-1" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                     হল সচিব (ডিফল্ট: প্রধান শিক্ষক)
                   </label>
-                  <select
+                  <select id="df-36b030-1"
                     value={hallSecretaryId}
                     onChange={(e) => handleCommitteeChange(e.target.value, hallSuperId)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {split.teachers.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -703,13 +703,13 @@ export function ExamDutyAndBillStudio({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-36b030-2" className="block text-[11px] font-black text-slate-600 dark:text-slate-300 mb-1">
                     হল সুপার (শিক্ষকদের মধ্য থেকে ১ জন)
                   </label>
-                  <select
+                  <select id="df-36b030-2"
                     value={hallSuperId}
                     onChange={(e) => handleCommitteeChange(hallSecretaryId, e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="">নির্বাচন করুন</option>
                     {split.teachers
@@ -732,13 +732,13 @@ export function ExamDutyAndBillStudio({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    <label htmlFor="df-36b030-3" className="block text-[11px] font-bold text-slate-500 mb-1">
                       প্রতি কক্ষে পরিদর্শক
                     </label>
-                    <select
+                    <select id="df-36b030-3"
                       value={teachersPerRoom}
                       onChange={(e) => setTeachersPerRoom(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value={1}>১ জন ({toBanglaDigits(rooms.length)} কক্ষে {toBanglaDigits(rooms.length)} জন)</option>
                       <option value={2}>২ জন ({toBanglaDigits(rooms.length * 2)} জন)</option>
@@ -746,13 +746,13 @@ export function ExamDutyAndBillStudio({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    <label htmlFor="df-36b030-4" className="block text-[11px] font-bold text-slate-500 mb-1">
                       প্রতি শিফটে রিলিভার
                     </label>
-                    <select
+                    <select id="df-36b030-4"
                       value={relieversPerSession}
                       onChange={(e) => setRelieversPerSession(Number(e.target.value))}
-                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                      className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value={1}>১ জন রিলিভার</option>
                       <option value={2}>২ জন রিলিভার</option>
@@ -814,10 +814,10 @@ export function ExamDutyAndBillStudio({
 
                   {staffAllocationMode === 'per_session_count' ? (
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label htmlFor="df-36b030-5" className="block text-[11px] font-bold text-slate-500 mb-1">
                         প্রতি পরীক্ষা শিফটে কর্মচারী সংখ্যা
                       </label>
-                      <input
+                      <input id="df-36b030-5"
                         type="number"
                         min={0}
                         max={15}
@@ -825,15 +825,15 @@ export function ExamDutyAndBillStudio({
                         onChange={(e) =>
                           setStaffPerSession(Math.max(0, Number(e.target.value)))
                         }
-                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   ) : (
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label htmlFor="df-36b030-6" className="block text-[11px] font-bold text-slate-500 mb-1">
                         সকল পরীক্ষা মিলে প্রত্যেক কর্মচারীর মোট ডিউটি সংখ্যা
                       </label>
-                      <input
+                      <input id="df-36b030-6"
                         type="number"
                         min={0}
                         max={40}
@@ -841,7 +841,7 @@ export function ExamDutyAndBillStudio({
                         onChange={(e) =>
                           setStaffTargetDutiesPerPerson(Math.max(0, Number(e.target.value)))
                         }
-                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white"
+                        className="w-full px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   )}
@@ -917,21 +917,21 @@ export function ExamDutyAndBillStudio({
 
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
-                    <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    <label htmlFor="df-36b030-7" className="block text-[11px] font-bold text-slate-500 mb-1">
                       শুরুর তারিখ
                     </label>
-                    <input
+                    <input id="df-36b030-7"
                       type="date"
                       value={quickStartDate}
                       onChange={(e) => setQuickStartDate(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    <label htmlFor="df-36b030-8" className="block text-[11px] font-bold text-slate-500 mb-1">
                       মোট দিন
                     </label>
-                    <input
+                    <input id="df-36b030-8"
                       type="number"
                       min={1}
                       max={25}
@@ -939,7 +939,7 @@ export function ExamDutyAndBillStudio({
                       onChange={(e) =>
                         setQuickDaysCount(Math.max(1, Number(e.target.value)))
                       }
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black"
+                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
                 </div>
@@ -955,7 +955,7 @@ export function ExamDutyAndBillStudio({
                           | 'afternoon_only'
                       )
                     }
-                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     <option value="both_shifts">প্রতিদিন সকাল ও বিকাল উভয় শিফট</option>
                     <option value="morning_only">শুধু সকাল শিফট</option>
@@ -1012,14 +1012,14 @@ export function ExamDutyAndBillStudio({
                         type="date"
                         value={singleAddDate}
                         onChange={(e) => setSingleAddDate(e.target.value)}
-                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
+                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                       <select
                         value={singleAddShift}
                         onChange={(e) =>
                           setSingleAddShift(e.target.value as 'Morning' | 'Afternoon')
                         }
-                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
+                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="Morning">সকাল</option>
                         <option value="Afternoon">বিকাল</option>
@@ -1136,7 +1136,7 @@ export function ExamDutyAndBillStudio({
                                 });
                               }}
                               placeholder="বিষয়/নোট লিখুন..."
-                              className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold w-44"
+                              className="px-2.5 py-1 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold w-44 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                             />
                           ) : (
                             sess.subjectSummary && (
@@ -1280,7 +1280,7 @@ export function ExamDutyAndBillStudio({
                                         e.target.value
                                       )
                                     }
-                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-bold"
+                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                                   >
                                     <option value="">— বাদ দিন —</option>
                                     {split.teachers
@@ -1349,7 +1349,7 @@ export function ExamDutyAndBillStudio({
                                         staffId: e.target.value,
                                       })
                                     }
-                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs font-bold w-full sm:w-56"
+                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-xs font-bold w-full sm:w-56 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                                   >
                                     <option value="">— বাদ দিন —</option>
                                     {split.staff.map((st) => {
@@ -1376,7 +1376,7 @@ export function ExamDutyAndBillStudio({
                                       })
                                     }
                                     placeholder="দায়িত্বের বিবরণ"
-                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex-1"
+                                    className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold flex-1 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                                   />
                                 </div>
                               ) : (
@@ -1433,7 +1433,7 @@ export function ExamDutyAndBillStudio({
                 <select
                   value={selectedPrintSessionId}
                   onChange={(e) => setSelectedPrintSessionId(e.target.value)}
-                  className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                  className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">
                     সব শিফট একসাথে ({toBanglaDigits(plan.sessions.length)} পাতা)
@@ -1582,10 +1582,10 @@ export function ExamDutyAndBillStudio({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300">
+                    <label htmlFor="df-36b030-9" className="text-[10.5px] font-black text-slate-600 dark:text-slate-300">
                       হল সচিব হার (৳)
                     </label>
-                    <select
+                    <select id="df-36b030-9"
                       value={rates.hallSecretaryMode}
                       onChange={(e) =>
                         commitBillUpdate(
@@ -1617,16 +1617,16 @@ export function ExamDutyAndBillStudio({
                         overrides
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300">
+                    <label htmlFor="df-36b030-10" className="text-[10.5px] font-black text-slate-600 dark:text-slate-300">
                       হল সুপার হার (৳)
                     </label>
-                    <select
+                    <select id="df-36b030-10"
                       value={rates.hallSuperMode}
                       onChange={(e) =>
                         commitBillUpdate(
@@ -1658,15 +1658,15 @@ export function ExamDutyAndBillStudio({
                         overrides
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-                  <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
+                  <label htmlFor="df-36b030-11" className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
                     কক্ষ পরিদর্শক / ডিউটি (৳)
                   </label>
-                  <input
+                  <input id="df-36b030-11"
                     type="number"
                     min={0}
                     value={rates.invigilatorRatePerDuty}
@@ -1679,15 +1679,15 @@ export function ExamDutyAndBillStudio({
                         overrides
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-                  <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
+                  <label htmlFor="df-36b030-12" className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
                     রিলিভার / ডিউটি (৳)
                   </label>
-                  <input
+                  <input id="df-36b030-12"
                     type="number"
                     min={0}
                     value={rates.relieverRatePerDuty}
@@ -1700,15 +1700,15 @@ export function ExamDutyAndBillStudio({
                         overrides
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
-                  <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
+                  <label htmlFor="df-36b030-13" className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300">
                     কর্মচারী / ডিউটি (৳)
                   </label>
-                  <input
+                  <input id="df-36b030-13"
                     type="number"
                     min={0}
                     value={rates.staffRatePerDuty}
@@ -1721,7 +1721,7 @@ export function ExamDutyAndBillStudio({
                         overrides
                       )
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
@@ -1799,7 +1799,7 @@ export function ExamDutyAndBillStudio({
                                     dutyAdjustment: Number(e.target.value) || 0,
                                   })
                                 }
-                                className="w-16 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-black"
+                                className="w-16 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-black focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                             </td>
                             <td className="p-1.5 border border-slate-200 dark:border-slate-800 text-center">
@@ -1815,7 +1815,7 @@ export function ExamDutyAndBillStudio({
                                     ),
                                   })
                                 }
-                                className="w-20 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-bold"
+                                className="w-20 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                             </td>
                             <td className="p-1.5 border border-slate-200 dark:border-slate-800 text-center">
@@ -1831,7 +1831,7 @@ export function ExamDutyAndBillStudio({
                                     ),
                                   })
                                 }
-                                className="w-20 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-bold"
+                                className="w-20 px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-center font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                             </td>
                             <td className="p-1.5 border border-slate-200 dark:border-slate-800 text-right font-black text-[#0B5D3B] dark:text-emerald-400">
@@ -1847,7 +1847,7 @@ export function ExamDutyAndBillStudio({
                                   })
                                 }
                                 placeholder="নোট..."
-                                className="w-full px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px]"
+                                className="w-full px-2 py-1 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                               />
                             </td>
                           </tr>
@@ -1864,14 +1864,14 @@ export function ExamDutyAndBillStudio({
                         value={extraPersonName}
                         onChange={(e) => setExtraPersonName(e.target.value)}
                         placeholder="অতিরিক্ত ব্যক্তির নাম..."
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold w-44"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold w-44 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                       <input
                         type="text"
                         value={extraPersonDesig}
                         onChange={(e) => setExtraPersonDesig(e.target.value)}
                         placeholder="পদবী"
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold w-36"
+                        className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold w-36 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                       <input
                         type="number"
@@ -1880,7 +1880,7 @@ export function ExamDutyAndBillStudio({
                         onChange={(e) =>
                           setExtraPersonDuties(Math.max(1, Number(e.target.value)))
                         }
-                        className="px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black w-16"
+                        className="px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-black w-16 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         title="ডিউটি সংখ্যা"
                       />
                       <button

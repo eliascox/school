@@ -128,15 +128,15 @@ export function IdCardCustomTemplateModal({
           {/* Left Controls */}
           <div className="lg:col-span-6 p-4 sm:p-5 space-y-4 overflow-y-auto">
             <div>
-              <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+              <label htmlFor="df-fdf40d-1" className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
                 টেম্পলেটের নাম
               </label>
-              <input
+              <input id="df-fdf40d-1"
                 type="text"
                 value={draft.name}
                 onChange={(e) => patch({ name: e.target.value })}
                 placeholder="যেমন: ৯ম-১০ম বিজ্ঞান স্পেশাল কার্ড ২০২৬"
-                className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                className="w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
 
@@ -196,13 +196,13 @@ export function IdCardCustomTemplateModal({
             {/* Header Style & Photo Frame */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                <label htmlFor="df-fdf40d-2" className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
                   হেডার স্টাইল
                 </label>
-                <select
+                <select id="df-fdf40d-2"
                   value={draft.headerStyle}
                   onChange={(e) => patch({ headerStyle: e.target.value as IdCardHeaderStyle })}
-                  className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                  className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="wave">কার্ভড ওয়েভ (Modern Wave)</option>
                   <option value="angled">অ্যাঙ্গেল্ড রিবন (Geometric)</option>
@@ -211,13 +211,13 @@ export function IdCardCustomTemplateModal({
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                <label htmlFor="df-fdf40d-3" className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1">
                   ছবির ফ্রেম
                 </label>
-                <select
+                <select id="df-fdf40d-3"
                   value={draft.photoShape}
                   onChange={(e) => patch({ photoShape: e.target.value as IdCardPhotoShape })}
-                  className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold"
+                  className="w-full h-9 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="circle">গোল (Circle Halo)</option>
                   <option value="rounded">রাউন্ডেড বক্স (Modern)</option>
@@ -347,40 +347,40 @@ export function IdCardCustomTemplateModal({
             {/* Validity & Back Notice */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-fdf40d-4" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                   মেয়াদ টেক্সট (বাংলা)
                 </label>
-                <input
+                <input id="df-fdf40d-4"
                   type="text"
                   value={draft.validityTextBn}
                   onChange={(e) => patch({ validityTextBn: e.target.value })}
-                  className="w-full h-8 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+                  className="w-full h-8 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
-                <label className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-fdf40d-5" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                   Validity Text (English)
                 </label>
-                <input
+                <input id="df-fdf40d-5"
                   type="text"
                   value={draft.validityTextEn}
                   onChange={(e) => patch({ validityTextEn: e.target.value })}
-                  className="w-full h-8 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+                  className="w-full h-8 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="df-fdf40d-6" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                 পেছনের দিকের নির্দেশনা ({docLang === 'en' ? 'English' : 'বাংলা'})
               </label>
-              <textarea
+              <textarea id="df-fdf40d-6"
                 rows={2}
                 value={docLang === 'en' ? draft.backNoticeEn : draft.backNoticeBn}
                 onChange={(e) =>
                   patch(docLang === 'en' ? { backNoticeEn: e.target.value } : { backNoticeBn: e.target.value })
                 }
-                className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold"
+                className="w-full p-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>

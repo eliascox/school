@@ -212,7 +212,7 @@ export function FinanceModalsAndPrints({
                   <select
                     value={voucherFormType}
                     onChange={(e) => setVoucherFormType(e.target.value as VoucherType)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-bold"
                   >
                     <option value="Payment">
                       {currentLang === 'en' ? 'Payment Voucher (PV)' : 'পেমেন্ট ভাউচার (PV)'}
@@ -229,28 +229,28 @@ export function FinanceModalsAndPrints({
                   </select>
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">রেফারেন্স / প্রাপক / উৎস</label>
-                  <input
+                  <label htmlFor="df-e4c26b-1" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">রেফারেন্স / প্রাপক / উৎস</label>
+                  <input id="df-e4c26b-1"
                     type="text"
                     placeholder="যেমন: বিজ্ঞান ল্যাব রাসায়নিক ক্রয়"
                     value={voucherFormRef}
                     onChange={(e) => setVoucherFormRef(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                     required
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-xs text-slate-600 dark:text-slate-400 block mb-1">
+                <label htmlFor="df-e4c26b-2" className="text-xs text-slate-600 dark:text-slate-400 block mb-1">
                   {currentLang === 'en' ? 'General Narration' : 'সার্বিক বিবরণ'}
                 </label>
-                <input
+                <input id="df-e4c26b-2"
                   type="text"
                   placeholder="ভাউচারের বিস্তারিত কারণ ও বিবরণ..."
                   value={voucherFormNarration}
                   onChange={(e) => setVoucherFormNarration(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
 
@@ -278,7 +278,7 @@ export function FinanceModalsAndPrints({
                         <select
                           value={row.accountCode}
                           onChange={(e) => updateVoucherRow(idx, 'accountCode', e.target.value)}
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white font-medium"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-slate-900 dark:text-white font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         >
                           {chartOfAccounts.map((a) => (
                             <option key={a.code} value={a.code}>
@@ -293,7 +293,7 @@ export function FinanceModalsAndPrints({
                           placeholder="ডেবিট ৳"
                           value={row.debit || ''}
                           onChange={(e) => updateVoucherRow(idx, 'debit', Number(e.target.value) || 0)}
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold text-right"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-bold text-right focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
                       <div className="col-span-3">
@@ -302,7 +302,7 @@ export function FinanceModalsAndPrints({
                           placeholder="ক্রেডিট ৳"
                           value={row.credit || ''}
                           onChange={(e) => updateVoucherRow(idx, 'credit', Number(e.target.value) || 0)}
-                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-rose-600 dark:text-rose-400 font-bold text-right"
+                          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-lg px-2 py-1.5 text-xs text-rose-600 dark:text-rose-400 font-bold text-right focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                       </div>
                       <div className="col-span-2 text-right">

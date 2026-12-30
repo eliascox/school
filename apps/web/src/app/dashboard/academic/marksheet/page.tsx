@@ -723,10 +723,10 @@ export default function AcademicMarksheetPage() {
             <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 space-y-2.5">
               {/* Live Exam Select */}
               <div>
-                <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-0e3c0d-1" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">
                   পরীক্ষা নির্বাচন
                 </label>
-                <select
+                <select id="df-0e3c0d-1"
                   value={selectedExam}
                   onChange={(e) => {
                     userPickedExamRef.current = true;

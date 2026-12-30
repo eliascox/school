@@ -942,14 +942,14 @@ export default function ProfessionalMarkEntryPage() {
           
           {/* Exam Selector */}
           <div>
-            <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Examination)</label>
-            <select
+            <label htmlFor="df-8cfd72-1" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">১. পরীক্ষা (Examination)</label>
+            <select id="df-8cfd72-1"
               value={selectedExam}
               onChange={(e) => {
                 userPickedExamRef.current = true;
                 setSelectedExam(e.target.value);
               }}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               {examOptions.map((examTitle) => (
                 <option key={examTitle} value={examTitle}>
@@ -961,11 +961,11 @@ export default function ProfessionalMarkEntryPage() {
 
           {/* Class Selector */}
           <div>
-            <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">২. শ্রেণি (Class)</label>
-            <select
+            <label htmlFor="df-8cfd72-2" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase mb-1">২. শ্রেণি (Class)</label>
+            <select id="df-8cfd72-2"
               value={selectedGrade}
               onChange={(e) => setSelectedGrade(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-900 dark:text-white font-bold cursor-pointer"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white font-bold cursor-pointer"
             >
               <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
               <option value="7th">৭ম শ্রেণি (Class 7)</option>
@@ -977,13 +977,13 @@ export default function ProfessionalMarkEntryPage() {
 
           {/* Single Section or Group Selector */}
           <div>
-            <label className="block text-[10px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+            <label htmlFor="df-8cfd72-3" className="block text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
               {isClass9or10 ? '৩. বিভাগ / গ্রুপ (Department / Group)' : '৩. শাখা / সেকশন (Section)'}
             </label>
-            <select
+            <select id="df-8cfd72-3"
               value={isClass9or10 ? selectedGroup : selectedBranch}
               onChange={(e) => handleGroupBranchChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
               {isClass9or10
                 ? groupsForGrade.map((grp) => (
@@ -1001,7 +1001,7 @@ export default function ProfessionalMarkEntryPage() {
 
           {/* Subject Selector (Strict RBAC filtering for Teachers) */}
           <div>
-            <label className="block text-[10px] font-extrabold uppercase mb-1 flex items-center justify-between">
+            <label className="block text-[11px] font-extrabold uppercase mb-1 flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400">৪. বিষয় নির্বাচন (Subject)</span>
               {isTeacherRole && (
                 <span className="text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded text-[9px] font-black">
@@ -1018,7 +1018,7 @@ export default function ProfessionalMarkEntryPage() {
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="w-full px-3 py-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-200 text-indigo-950 dark:text-indigo-200 font-black cursor-pointer"
+                className="w-full px-3 py-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-indigo-950 dark:text-indigo-200 font-black cursor-pointer"
               >
                 {availableSubjects.map((sub: string, idx: number) => (
                   <option key={idx} value={sub}>{sub}</option>
@@ -1206,7 +1206,7 @@ export default function ProfessionalMarkEntryPage() {
                               ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
                               : st.writtenStatus === 'A'
                                 ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
-                                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
+                                : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 focus:bg-white dark:focus:bg-slate-900'
                         }`}
                         title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                       />
@@ -1231,7 +1231,7 @@ export default function ProfessionalMarkEntryPage() {
                                 ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
                                 : st.mcqStatus === 'A'
                                   ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
-                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 focus:bg-white dark:focus:bg-slate-900'
                           }`}
                           title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                         />
@@ -1257,7 +1257,7 @@ export default function ProfessionalMarkEntryPage() {
                                 ? 'bg-rose-50 dark:bg-rose-950/60 border-rose-400 dark:border-rose-700 text-rose-700 dark:text-rose-300 ring-1 ring-rose-300/70 focus:ring-2 focus:ring-rose-300'
                                 : st.practicalStatus === 'A'
                                   ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-400 dark:border-amber-700 text-amber-800 dark:text-amber-200 focus:ring-2 focus:ring-amber-300'
-                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-200 focus:bg-white dark:focus:bg-slate-900'
+                                  : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 focus:bg-white dark:focus:bg-slate-900'
                           }`}
                           title="প্রাপ্ত নম্বর, অনুপস্থিত হলে A, অথবা খাতা মিসিং হলে M লিখুন"
                         />

@@ -293,13 +293,13 @@ export default function CertificateDesignControls({
 
           {/* Border Frame Selector */}
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
+            <label htmlFor="df-d07494-1" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 block">
               বর্ডার ফ্রেম ডিজাইন
             </label>
-            <select
+            <select id="df-d07494-1"
               value={design.borderPreset}
               onChange={(e) => update('borderPreset', e.target.value)}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer"
+              className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               {CERTIFICATE_BORDER_PRESETS.filter((b) => b.id !== 'no_border_pad').map((b) => (
                 <option key={b.id} value={b.id}>
@@ -346,7 +346,7 @@ export default function CertificateDesignControls({
       {design.showSecondarySigner && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
-            <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
               ২য় স্বাক্ষরকারীর পদবি
             </label>
             <input
@@ -354,11 +354,11 @@ export default function CertificateDesignControls({
               value={design.secondarySignerTitle}
               onChange={(e) => update('secondarySignerTitle', e.target.value)}
               placeholder="যেমন: শ্রেণি শিক্ষক / সহকারী প্রধান শিক্ষক"
-              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold"
+              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+            <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
               ২য় স্বাক্ষরকারীর নাম (ঐচ্ছিক)
             </label>
             <input
@@ -366,7 +366,7 @@ export default function CertificateDesignControls({
               value={design.secondarySignerName}
               onChange={(e) => update('secondarySignerName', e.target.value)}
               placeholder="শিক্ষকের নাম"
-              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold"
+              className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>

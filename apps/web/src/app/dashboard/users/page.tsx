@@ -832,10 +832,10 @@ export default function UsersRoleManagementPage() {
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label htmlFor="df-860397-1" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                         সম্পূর্ণ নাম <span className="text-rose-500">*</span>
                       </label>
-                      <input
+                      <input id="df-860397-1"
                         type="text"
                         required
                         value={formName}
@@ -845,10 +845,10 @@ export default function UsersRoleManagementPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label htmlFor="df-860397-2" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                         পদবি (Designation)
                       </label>
-                      <input
+                      <input id="df-860397-2"
                         type="text"
                         value={formDesignation}
                         onChange={(e) => setFormDesignation(e.target.value)}
@@ -860,10 +860,10 @@ export default function UsersRoleManagementPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label htmlFor="df-860397-3" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                         ইউজারনেম (ইংরেজি) <span className="text-rose-500">*</span>
                       </label>
-                      <input
+                      <input id="df-860397-3"
                         type="text"
                         required
                         value={formUsername}
@@ -873,10 +873,10 @@ export default function UsersRoleManagementPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label htmlFor="df-860397-4" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                         ১১-ডিজিট মোবাইল নম্বর <span className="text-rose-500">*</span>
                       </label>
-                      <input
+                      <input inputMode="tel" id="df-860397-4"
                         type="tel"
                         required
                         value={formMobile}
@@ -925,12 +925,12 @@ export default function UsersRoleManagementPage() {
 
               {(modalMode === 'create' || modalMode === 'password') && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label htmlFor="df-860397-5" className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     {modalMode === 'create' ? 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)'}{' '}
                     <span className="text-rose-500">*</span>
                   </label>
                   <div className="relative">
-                    <input
+                    <input id="df-860397-5"
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}

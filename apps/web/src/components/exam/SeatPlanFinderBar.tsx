@@ -61,7 +61,7 @@ export function SeatPlanFinderBar({
           aria-label="শ্রেণি ফিল্টার"
           value={gradeFilter}
           onChange={(e) => setGradeFilter(e.target.value)}
-          className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+          className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
         >
           <option value="all">সব শ্রেণি</option>
           <option value="6th">৬ষ্ঠ শ্রেণি</option>

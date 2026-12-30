@@ -1246,10 +1246,10 @@ export default function SessionManagementPage() {
               className="space-y-3.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
             >
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="df-4a1b30-1" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                   সেশনের নাম (বাংলা) *
                 </label>
-                <input
+                <input id="df-4a1b30-1"
                   type="text"
                   required
                   value={newSession.nameBn}
@@ -1265,10 +1265,10 @@ export default function SessionManagementPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-2" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শিক্ষাবর্ষ (সাল) *
                   </label>
-                  <input
+                  <input id="df-4a1b30-2"
                     type="number"
                     required
                     min={2000}
@@ -1280,10 +1280,10 @@ export default function SessionManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-3" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     ভর্তি অবস্থা
                   </label>
-                  <select
+                  <select id="df-4a1b30-3"
                     value={newSession.admissionStatus}
                     onChange={(e) =>
                       setNewSession({
@@ -1302,10 +1302,10 @@ export default function SessionManagementPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-4" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শুরুর তারিখ *
                   </label>
-                  <input
+                  <input id="df-4a1b30-4"
                     type="date"
                     required
                     value={newSession.startDate}
@@ -1317,10 +1317,10 @@ export default function SessionManagementPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-5" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শেষের তারিখ *
                   </label>
-                  <input
+                  <input id="df-4a1b30-5"
                     type="date"
                     required
                     min={newSession.startDate || undefined}
@@ -1335,10 +1335,10 @@ export default function SessionManagementPage() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="df-4a1b30-6" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                   মন্তব্য / বিবরণ
                 </label>
-                <input
+                <input id="df-4a1b30-6"
                   type="text"
                   value={newSession.remarks}
                   onChange={(e) => setNewSession({ ...newSession, remarks: e.target.value })}
@@ -1418,10 +1418,10 @@ export default function SessionManagementPage() {
               className="space-y-3.5 text-xs font-semibold text-slate-800 dark:text-slate-100"
             >
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="df-4a1b30-7" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                   সেশনের নাম (বাংলা) *
                 </label>
-                <input
+                <input id="df-4a1b30-7"
                   type="text"
                   required
                   value={editSessionModal.nameBn}
@@ -1435,10 +1435,10 @@ export default function SessionManagementPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-8" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শিক্ষাবর্ষ (সাল) *
                   </label>
-                  <input
+                  <input id="df-4a1b30-8"
                     type="number"
                     required
                     min={2000}
@@ -1453,10 +1453,10 @@ export default function SessionManagementPage() {
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-9" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     ভর্তি অবস্থা
                   </label>
-                  <select
+                  <select id="df-4a1b30-9"
                     value={editSessionModal.admissionStatus}
                     onChange={(e) =>
                       setEditSessionModal({
@@ -1475,10 +1475,10 @@ export default function SessionManagementPage() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-10" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শুরুর তারিখ *
                   </label>
-                  <input
+                  <input id="df-4a1b30-10"
                     type="date"
                     required
                     value={editSessionModal.startDate}
@@ -1490,10 +1490,10 @@ export default function SessionManagementPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-11" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     শেষের তারিখ *
                   </label>
-                  <input
+                  <input id="df-4a1b30-11"
                     type="date"
                     required
                     min={editSessionModal.startDate || undefined}
@@ -1509,10 +1509,10 @@ export default function SessionManagementPage() {
 
               {!editSessionModal.isCurrent && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label htmlFor="df-4a1b30-12" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                     সেশন স্ট্যাটাস
                   </label>
-                  <select
+                  <select id="df-4a1b30-12"
                     value={editSessionModal.status}
                     onChange={(e) =>
                       setEditSessionModal({
@@ -1529,10 +1529,10 @@ export default function SessionManagementPage() {
               )}
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="df-4a1b30-13" className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                   মন্তব্য / বিবরণ
                 </label>
-                <input
+                <input id="df-4a1b30-13"
                   type="text"
                   value={editSessionModal.remarks || ''}
                   onChange={(e) =>

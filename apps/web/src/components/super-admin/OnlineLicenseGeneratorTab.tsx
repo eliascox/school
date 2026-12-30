@@ -220,8 +220,8 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">স্কুল আইডি / EIIN *</label>
-            <input
+            <label htmlFor="df-f59dfa-1" className="block text-[11px] font-bold text-slate-400 mb-1">স্কুল আইডি / EIIN *</label>
+            <input id="df-f59dfa-1"
               required
               value={schoolId}
               onChange={(e) => setSchoolId(e.target.value)}
@@ -230,8 +230,8 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">স্কুলের নাম *</label>
-            <input
+            <label htmlFor="df-f59dfa-2" className="block text-[11px] font-bold text-slate-400 mb-1">স্কুলের নাম *</label>
+            <input id="df-f59dfa-2"
               required
               value={schoolName}
               onChange={(e) => setSchoolName(e.target.value)}
@@ -240,10 +240,10 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">
+            <label htmlFor="df-f59dfa-3" className="block text-[11px] font-bold text-slate-400 mb-1">
               ডিভাইস ফিঙ্গারপ্রিন্ট (`HW-...` অথবা সব পিসির জন্য `*`) *
             </label>
-            <input
+            <input id="df-f59dfa-3"
               required
               value={deviceFingerprint}
               onChange={(e) => setDeviceFingerprint(e.target.value)}
@@ -252,8 +252,8 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">প্ল্যান</label>
-            <select
+            <label htmlFor="df-f59dfa-4" className="block text-[11px] font-bold text-slate-400 mb-1">প্ল্যান</label>
+            <select id="df-f59dfa-4"
               value={plan}
               onChange={(e) => setPlan(e.target.value as 'standard' | 'pro' | 'enterprise')}
               className="w-full h-10 px-3 rounded-xl bg-slate-950 border border-slate-700 text-white font-bold outline-none focus:border-emerald-500"
@@ -264,8 +264,8 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             </select>
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">মেয়াদ (দিন)</label>
-            <input
+            <label htmlFor="df-f59dfa-5" className="block text-[11px] font-bold text-slate-400 mb-1">মেয়াদ (দিন)</label>
+            <input id="df-f59dfa-5"
               type="number"
               min={1}
               max={3650}
@@ -275,8 +275,8 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             />
           </div>
           <div>
-            <label className="block text-[11px] font-bold text-slate-400 mb-1">সর্বোচ্চ শিক্ষার্থী (0 = আনলিমিটেড)</label>
-            <input
+            <label htmlFor="df-f59dfa-6" className="block text-[11px] font-bold text-slate-400 mb-1">সর্বোচ্চ শিক্ষার্থী (0 = আনলিমিটেড)</label>
+            <input id="df-f59dfa-6"
               type="number"
               min={0}
               value={maxStudents}
@@ -334,7 +334,7 @@ export function OnlineLicenseGeneratorTab({ onNotify }: OnlineLicenseGeneratorTa
             readOnly
             value={latestIssued.compactKey}
             rows={3}
-            className="w-full p-2.5 rounded-xl bg-slate-950 border border-emerald-800/70 text-emerald-200 font-mono text-[11px] break-all"
+            className="w-full p-2.5 rounded-xl bg-slate-950 border border-emerald-800/70 text-emerald-200 font-mono text-[11px] break-all focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
         </div>
       )}

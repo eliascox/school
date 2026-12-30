@@ -221,10 +221,10 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
         {/* Form Fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
+            <label htmlFor="df-4075ed-1" className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
               <Calendar size={12} /> টিসি কার্যকর তারিখ *
             </label>
-            <input
+            <input id="df-4075ed-1"
               type="date"
               required
               value={tcDate}
@@ -234,10 +234,10 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
           </div>
 
           <div>
-            <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
+            <label htmlFor="df-4075ed-2" className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
               <FileText size={12} /> স্মারক / TC নম্বর (ঐচ্ছিক)
             </label>
-            <input
+            <input id="df-4075ed-2"
               type="text"
               value={tcRefNo}
               onChange={(e) => setTcRefNo(e.target.value)}
@@ -248,10 +248,10 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
         </div>
 
         <div>
-          <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 block mb-1">
+          <label htmlFor="df-4075ed-3" className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 block mb-1">
             টিসি নেওয়ার কারণ *
           </label>
-          <select
+          <select id="df-4075ed-3"
             value={reasonPreset}
             onChange={(e) => setReasonPreset(e.target.value)}
             className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
@@ -274,10 +274,10 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
         </div>
 
         <div>
-          <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
+          <label htmlFor="df-4075ed-4" className="text-[11px] font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1">
             <School size={12} /> গন্তব্য বিদ্যালয়ের নাম (ঐচ্ছিক)
           </label>
-          <input
+          <input id="df-4075ed-4"
             type="text"
             value={tcDestinationSchool}
             onChange={(e) => setTcDestinationSchool(e.target.value)}

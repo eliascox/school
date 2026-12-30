@@ -221,10 +221,10 @@ export function AdmitCardControlRail({
       <div className="p-3.5 space-y-4 text-xs overflow-y-auto max-h-[calc(100vh-140px)]">
         {/* 1. Exam Selector */}
         <div className="space-y-1.5">
-          <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+          <label htmlFor="df-5a4c66-1" className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
             ১. পরীক্ষা নির্বাচন
           </label>
-          <select
+          <select id="df-5a4c66-1"
             value={selectedExam}
             onChange={(e) => onSelectExam(e.target.value)}
             className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-[#0B5D3B] cursor-pointer"
@@ -566,7 +566,7 @@ export function AdmitCardControlRail({
         {/* 8. Strict Single-Language Toggle + Session Year */}
         <div className="grid grid-cols-5 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="col-span-3 space-y-1">
-            <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
               <Globe size={11} className="text-indigo-500" />
               প্রিন্ট ভাষা (একক)
             </label>
@@ -596,10 +596,10 @@ export function AdmitCardControlRail({
             </div>
           </div>
           <div className="col-span-2 space-y-1">
-            <label className="text-[10px] font-black text-slate-600 dark:text-slate-300 block">
+            <label htmlFor="df-5a4c66-2" className="text-[11px] font-black text-slate-600 dark:text-slate-300 block">
               শিক্ষাবর্ষ
             </label>
-            <input
+            <input id="df-5a4c66-2"
               type="text"
               value={design.sessionYear}
               onChange={(e) => onUpdateDesign({ sessionYear: e.target.value })}
@@ -692,14 +692,14 @@ export function AdmitCardControlRail({
                     type="date"
                     value={autoStartDate}
                     onChange={(e) => setAutoStartDate(e.target.value)}
-                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold"
+                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                   <input
                     type="text"
                     value={autoExamTime}
                     onChange={(e) => setAutoExamTime(e.target.value)}
                     placeholder="10:00 AM - 01:00 PM"
-                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold"
+                    className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <button
@@ -739,7 +739,7 @@ export function AdmitCardControlRail({
                         type="text"
                         value={row.subjectCode}
                         onChange={(e) => handleScheduleField(idx, 'subjectCode', e.target.value)}
-                        className="w-12 px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-black text-center text-slate-800 dark:text-slate-200"
+                        className="w-12 px-1.5 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-black text-center text-slate-800 dark:text-slate-200 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         placeholder="কোড"
                       />
                       <input
@@ -752,7 +752,7 @@ export function AdmitCardControlRail({
                             e.target.value,
                           )
                         }
-                        className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10.5px] font-bold text-slate-900 dark:text-white"
+                        className="flex-1 min-w-0 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10.5px] font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         placeholder="বিষয়ের নাম"
                       />
                       <button
@@ -769,14 +769,14 @@ export function AdmitCardControlRail({
                         type="text"
                         value={row.examDate}
                         onChange={(e) => handleScheduleField(idx, 'examDate', e.target.value)}
-                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300"
+                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         placeholder="DD/MM/YYYY"
                       />
                       <input
                         type="text"
                         value={row.examTime}
                         onChange={(e) => handleScheduleField(idx, 'examTime', e.target.value)}
-                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300"
+                        className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         placeholder="10:00 AM - 01:00 PM"
                       />
                     </div>

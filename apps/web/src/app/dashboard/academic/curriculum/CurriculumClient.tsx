@@ -576,7 +576,7 @@ export default function CurriculumClient() {
                 placeholder="পাঠ্যবই বা কোড খুঁজুন..."
                 value={bookSearchQuery}
                 onChange={(e) => setBookSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-indigo-500"
+                className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold outline-none focus:border-[#0B5D3B] dark:focus:border-emerald-400"
               />
             </div>
           </div>

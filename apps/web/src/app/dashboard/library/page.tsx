@@ -336,7 +336,7 @@ export default function LibraryPage() {
                 onChange={(e) => setAccessionNo(e.target.value)}
                 placeholder="যেমন: ACC-1024"
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
@@ -347,26 +347,26 @@ export default function LibraryPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="যেমন: উচ্চতর গণিত সহায়িকা"
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">লেখক / প্রকাশক</label>
-              <input
+              <label htmlFor="df-2f7f83-1" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">লেখক / প্রকাশক</label>
+              <input id="df-2f7f83-1"
                 type="text"
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 placeholder="লেখকের নাম"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">বিভাগ</label>
-                <select
+                <label htmlFor="df-2f7f83-2" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">বিভাগ</label>
+                <select id="df-2f7f83-2"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {BOOK_CATEGORIES.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -374,23 +374,23 @@ export default function LibraryPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">সেল্ফ নং</label>
-                <input
+                <label htmlFor="df-2f7f83-3" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">সেল্ফ নং</label>
+                <input id="df-2f7f83-3"
                   type="text"
                   value={shelfNo}
                   onChange={(e) => setShelfNo(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">মোট কপি</label>
-              <input
+              <label htmlFor="df-2f7f83-4" className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">মোট কপি</label>
+              <input id="df-2f7f83-4"
                 type="number"
                 min={1}
                 value={totalCopies}
                 onChange={(e) => setTotalCopies(Math.max(1, Number(e.target.value) || 1))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <button
@@ -410,13 +410,13 @@ export default function LibraryPage() {
                   value={bookSearch}
                   onChange={(e) => setBookSearch(e.target.value)}
                   placeholder="বইয়ের নাম, অ্যাকসেশন বা লেখক খুঁজুন..."
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল বিভাগ</option>
                 {BOOK_CATEGORIES.map((c) => (
@@ -509,12 +509,12 @@ export default function LibraryPage() {
           </h2>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">বই নির্বাচন করুন *</label>
-            <select
+            <label htmlFor="df-2f7f83-5" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">বই নির্বাচন করুন *</label>
+            <select id="df-2f7f83-5"
               value={selectedBookId}
               onChange={(e) => setSelectedBookId(e.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="">-- ক্যাটালগ থেকে বই বাছুন --</option>
               {books.map((b) => (
@@ -527,14 +527,14 @@ export default function LibraryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">গ্রহীতার ধরন</label>
-              <select
+              <label htmlFor="df-2f7f83-6" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">গ্রহীতার ধরন</label>
+              <select id="df-2f7f83-6"
                 value={borrowerType}
                 onChange={(e) => {
                   setBorrowerType(e.target.value as 'student' | 'teacher');
                   setSelectedBorrowerId('');
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="student">শিক্ষার্থী</option>
                 <option value="teacher">শিক্ষক / স্টাফ</option>
@@ -546,7 +546,7 @@ export default function LibraryPage() {
                 <select
                   value={borrowerGrade}
                   onChange={(e) => setBorrowerGrade(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল শ্রেণি</option>
                   {['6th', '7th', '8th', '9th', '10th'].map((g) => (
@@ -556,24 +556,24 @@ export default function LibraryPage() {
               </div>
             )}
             <div className={borrowerType === 'teacher' ? 'sm:col-span-2' : ''}>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">নাম বা রোল খুঁজুন</label>
-              <input
+              <label htmlFor="df-2f7f83-7" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">নাম বা রোল খুঁজুন</label>
+              <input id="df-2f7f83-7"
                 type="text"
                 value={borrowerQuery}
                 onChange={(e) => setBorrowerQuery(e.target.value)}
                 placeholder="সার্চ করুন..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">গ্রহীতা নির্বাচন করুন *</label>
-            <select
+            <label htmlFor="df-2f7f83-8" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">গ্রহীতা নির্বাচন করুন *</label>
+            <select id="df-2f7f83-8"
               value={selectedBorrowerId}
               onChange={(e) => setSelectedBorrowerId(e.target.value)}
               required
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="">-- তালিকা থেকে বাছাই করুন ({borrowerCandidates.length} জন) --</option>
               {borrowerCandidates.map((c) => (
@@ -586,33 +586,33 @@ export default function LibraryPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">ইস্যু তারিখ</label>
-              <input
+              <label htmlFor="df-2f7f83-9" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">ইস্যু তারিখ</label>
+              <input id="df-2f7f83-9"
                 type="date"
                 value={issueDate}
                 onChange={(e) => setIssueDate(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">ফেরতের শেষ তারিখ</label>
-              <input
+              <label htmlFor="df-2f7f83-10" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">ফেরতের শেষ তারিখ</label>
+              <input id="df-2f7f83-10"
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
                 required
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">দৈনিক বিলম্ব জরিমানা (৳)</label>
-              <input
+              <label htmlFor="df-2f7f83-11" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">দৈনিক বিলম্ব জরিমানা (৳)</label>
+              <input id="df-2f7f83-11"
                 type="number"
                 min={0}
                 value={finePerDay}
                 onChange={(e) => setFinePerDay(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -659,7 +659,7 @@ export default function LibraryPage() {
                   type="date"
                   value={returnDate}
                   onChange={(e) => setReturnDate(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+                  className="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">

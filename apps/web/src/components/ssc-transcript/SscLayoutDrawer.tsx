@@ -193,7 +193,7 @@ export default function SscLayoutDrawer({
                 : schoolSettings?.phone || '01819-640163'
             }
             onChange={(e) => onUpdateLayoutConfig({ customPhone: e.target.value })}
-            className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono font-black text-amber-400 outline-none"
+            className="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-mono font-black text-amber-400 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
           <p className="text-[10px] text-slate-400">প্রশংসাপত্রের হেডারে ঠিকানা ও EIIN-এর পাশে প্রদর্শিত হবে।</p>
         </div>

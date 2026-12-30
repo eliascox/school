@@ -427,13 +427,13 @@ export default function OmrSheetStudioTab({
             {/* Roll Digits + Option Language */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+                <label htmlFor="df-9215bc-1" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
                   রোল ডিজিট সংখ্যা
                 </label>
-                <select
+                <select id="df-9215bc-1"
                   value={session.rollDigits}
                   onChange={(e) => onUpdateConfig({ rollDigits: Number(e.target.value) })}
-                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-800 dark:text-slate-100"
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {[2, 3, 4, 5, 6].map((d) => (
                     <option key={d} value={d}>
@@ -649,7 +649,7 @@ export default function OmrSheetStudioTab({
                   <select
                     value={previewStudent1?.id || ''}
                     onChange={(e) => setPreviewStudentId(e.target.value)}
-                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200"
+                    className="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {eligibleStudents.map((st) => (
                       <option key={st.id} value={st.id}>

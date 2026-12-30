@@ -238,12 +238,13 @@ export default function BatchCertificateStudio({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <select
+              aria-label="সনদের ধরন নির্বাচন করুন"
               value={certType}
               onChange={(e) => {
                 setCertType(e.target.value as CertificateType);
                 setGeneratedRecords([]);
               }}
-              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold"
+              className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               {ALL_CERTIFICATE_TYPES.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -265,7 +266,7 @@ export default function BatchCertificateStudio({
                     setGeneratedRecords([]);
                   }}
                   className={`px-2.5 py-1 rounded-lg cursor-pointer ${
-                    language === l.id ? 'bg-indigo-600 text-white' : 'text-slate-500'
+                    language === l.id ? 'bg-[#0B5D3B] dark:bg-emerald-500 text-white dark:text-slate-950' : 'text-slate-500'
                   }`}
                 >
                   {l.label}
@@ -275,9 +276,10 @@ export default function BatchCertificateStudio({
 
             <input
               type="date"
+              aria-label="ইস্যু তারিখ"
               value={issueDate}
               onChange={(e) => setIssueDate(e.target.value)}
-              className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold"
+              className="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-mono font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
 
             <label className="flex items-center gap-1.5 font-bold text-slate-600 dark:text-slate-300 cursor-pointer px-2">
@@ -338,7 +340,7 @@ export default function BatchCertificateStudio({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="নাম বা রোল..."
-                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold"
+                  className="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <select
@@ -347,7 +349,7 @@ export default function BatchCertificateStudio({
                   setGradeFilter(e.target.value);
                   setSectionFilter('all');
                 }}
-                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold"
+                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 <option value="all">সকল শ্রেণি ({students.length})</option>
                 {uniqueGrades.map((g) => (
@@ -360,7 +362,7 @@ export default function BatchCertificateStudio({
                 <select
                   value={sectionFilter}
                   onChange={(e) => setSectionFilter(e.target.value)}
-                  className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold"
+                  className="px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল শাখা</option>
                   {uniqueSections.map((sec) => (

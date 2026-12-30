@@ -72,7 +72,7 @@ export function SscSettingsTab({
                 key={slotIdx}
                 className={`p-5 rounded-3xl border-2 transition-all flex flex-col justify-between ${
                   isSelected
-                    ? 'border-indigo-600 bg-indigo-50/40 dark:bg-indigo-950/50 shadow-md ring-2 ring-indigo-300'
+                    ? 'border-[#0B5D3B] dark:border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/40 shadow-md ring-2 ring-[#0B5D3B]/25 dark:ring-emerald-500/30'
                     : border
                       ? 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
                       : 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/50'
@@ -98,7 +98,7 @@ export function SscSettingsTab({
                           <button
                             type="button"
                             onClick={() => onSelectBorder(border.id)}
-                            className="px-3 py-1.5 bg-indigo-600 text-white text-xs font-black rounded-xl cursor-pointer shadow hover:bg-indigo-700"
+                            className="px-3 py-1.5 bg-[#0B5D3B] text-white text-xs font-black rounded-xl cursor-pointer shadow hover:bg-[#08492E]"
                           >
                             সক্রিয় করুন
                           </button>
@@ -133,6 +133,7 @@ export function SscSettingsTab({
                     <input
                       type="file"
                       accept="image/png"
+                      aria-label={`বর্ডার ${slotIdx + 1} PNG ফাইল আপলোড`}
                       onChange={(e) => onUploadBorderSlot(slotIdx, e)}
                       className="sr-only"
                     />
@@ -339,7 +340,7 @@ export function SscSettingsTab({
                 : schoolSettings?.phone || '01819-000000'
             }
             onChange={(e) => onUpdateLayoutConfig({ customPhone: e.target.value })}
-            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-black text-indigo-700 dark:text-indigo-300 outline-none"
+            className="w-full p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-mono font-black text-indigo-700 dark:text-indigo-300 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           />
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             EIIN ও Established লাইনের ঠিক নিচে Mobile লাইনে প্রদর্শিত হবে।

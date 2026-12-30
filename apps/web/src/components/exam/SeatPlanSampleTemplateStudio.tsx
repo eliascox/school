@@ -218,7 +218,7 @@ export function SeatPlanSampleTemplateStudio({
                 value={presetSaveName}
                 onChange={(e) => setPresetSaveName(e.target.value)}
                 placeholder="নমুনার নাম লিখুন (যেমন: অর্ধবার্ষিক ৩-আসন)..."
-                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 w-52 sm:w-64"
+                className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 w-52 sm:w-64 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <button
                 type="button"
@@ -440,7 +440,7 @@ export function SeatPlanSampleTemplateStudio({
                                 },
                               }))
                             }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100"
+                            className="w-full px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                           >
                             <option value="auto_a">স্বয়ংক্রিয় শ্রেণি A (দুই পাশে)</option>
                             <option value="auto_b">স্বয়ংক্রিয় ভিন্ন শ্রেণি B</option>
@@ -459,10 +459,10 @@ export function SeatPlanSampleTemplateStudio({
 
               {/* Smart Gender Overflow Policy */}
               <div className="pt-1">
-                <label className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
+                <label htmlFor="df-e6a80f-1" className="block text-xs font-black text-slate-700 dark:text-slate-300 mb-1.5">
                   কক্ষে ছাত্রী বা ছাত্র কম থাকলে অবশিষ্ট আসন সমন্বয় নীতি
                 </label>
-                <select
+                <select id="df-e6a80f-1"
                   value={draft.genderOverflowPolicy}
                   onChange={(e) =>
                     setDraft((p) => ({
@@ -470,7 +470,7 @@ export function SeatPlanSampleTemplateStudio({
                       genderOverflowPolicy: e.target.value as GenderOverflowPolicy,
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="smart_separate_benches">
                     স্মার্ট সমন্বয় (প্রস্তাবিত): ছাত্রী/ছাত্র কম থাকলে খালি সারি ও খালি বেঞ্চে অবশিষ্টদের বসানো হবে (একই বেঞ্চে মিশবে না)
@@ -539,14 +539,14 @@ export function SeatPlanSampleTemplateStudio({
                           value={field.label}
                           onChange={(e) => handleUpdateField(field.id, { label: e.target.value })}
                           placeholder="ফিল্ডের নাম (যেমন: কেন্দ্র কোড)"
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white w-full sm:w-40"
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white w-full sm:w-40 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <input
                           type="text"
                           value={field.value}
                           onChange={(e) => handleUpdateField(field.id, { value: e.target.value })}
                           placeholder="মান (খালি রাখলে কলমে লেখার ফাঁকা ঘর হবে)"
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex-1"
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 flex-1 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <button
                           type="button"
@@ -585,65 +585,65 @@ export function SeatPlanSampleTemplateStudio({
               {/* Header / Footer / Signature Custom Inputs */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  <label htmlFor="df-e6a80f-2" className="block text-[11px] font-bold text-slate-500 mb-1">
                     কেন্দ্র / ভেন্যু সাব-হেডার (ঐচ্ছিক)
                   </label>
-                  <input
+                  <input id="df-e6a80f-2"
                     type="text"
                     value={draft.venueOrCenterLabel}
                     onChange={(e) => setDraft((p) => ({ ...p, venueOrCenterLabel: e.target.value }))}
                     placeholder="যেমন: কেন্দ্র-০১ (মূল একাডেমিক ভবন)"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  <label htmlFor="df-e6a80f-3" className="block text-[11px] font-bold text-slate-500 mb-1">
                     পরীক্ষার সময় / শিফট লাইন (ঐচ্ছিক)
                   </label>
-                  <input
+                  <input id="df-e6a80f-3"
                     type="text"
                     value={draft.examShiftOrTimeText}
                     onChange={(e) => setDraft((p) => ({ ...p, examShiftOrTimeText: e.target.value }))}
                     placeholder="যেমন: সময়: সকাল ১০:০০ – দুপুর ১:০০"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  <label htmlFor="df-e6a80f-4" className="block text-[11px] font-bold text-slate-500 mb-1">
                     ফুটার বিশেষ নির্দেশনা (ঐচ্ছিক)
                   </label>
-                  <input
+                  <input id="df-e6a80f-4"
                     type="text"
                     value={draft.specialInstructionFooter}
                     onChange={(e) =>
                       setDraft((p) => ({ ...p, specialInstructionFooter: e.target.value }))
                     }
                     placeholder="যেমন: পরীক্ষা শুরুর ১৫ মিনিট পূর্বে নির্ধারিত আসনে বসতে হবে।"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  <label htmlFor="df-e6a80f-5" className="block text-[11px] font-bold text-slate-500 mb-1">
                     বাম স্বাক্ষরের পদবী (ডিফল্ট: পরীক্ষা নিয়ন্ত্রক)
                   </label>
-                  <input
+                  <input id="df-e6a80f-5"
                     type="text"
                     value={draft.leftSignatureTitle}
                     onChange={(e) => setDraft((p) => ({ ...p, leftSignatureTitle: e.target.value }))}
                     placeholder="পরীক্ষা নিয়ন্ত্রক / আহ্বায়ক"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  <label htmlFor="df-e6a80f-6" className="block text-[11px] font-bold text-slate-500 mb-1">
                     ডান স্বাক্ষরের পদবী (ডিফল্ট: প্রধান শিক্ষক)
                   </label>
-                  <input
+                  <input id="df-e6a80f-6"
                     type="text"
                     value={draft.rightSignatureTitle}
                     onChange={(e) => setDraft((p) => ({ ...p, rightSignatureTitle: e.target.value }))}
                     placeholder="প্রধান শিক্ষক / কেন্দ্র সচিব"
-                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white"
+                    className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>

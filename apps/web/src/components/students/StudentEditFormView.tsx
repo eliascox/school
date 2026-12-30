@@ -116,15 +116,15 @@ export function StudentEditFormView<T extends StudentRecord>({
 
         <form onSubmit={onSubmit} className="space-y-6">
           {/* Student Photo Preview & Upload Card */}
-          <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-5 rounded-2xl text-white flex flex-col sm:flex-row items-center gap-5 shadow-sm border border-indigo-900/50">
+          <div className="bg-gradient-to-r from-[#063825] via-[#0B5D3B] to-slate-900 p-5 rounded-2xl text-white flex flex-col sm:flex-row items-center gap-5 shadow-sm border border-emerald-800/50">
             <div className="relative group shrink-0">
-              <div className="w-24 h-28 sm:w-28 sm:h-32 rounded-2xl bg-white/10 border-2 border-indigo-400/40 overflow-hidden flex flex-col items-center justify-center text-center shadow-lg relative">
+              <div className="w-24 h-28 sm:w-28 sm:h-32 rounded-2xl bg-white/10 border-2 border-emerald-400/40 overflow-hidden flex flex-col items-center justify-center text-center shadow-lg relative">
                 {editFormData.photo ? (
                   <img src={editFormData.photo} alt={editFormData.name} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-300 p-2">
-                    <User size={36} className="text-indigo-300 mb-1" />
-                    <span className="text-[10px] font-extrabold text-indigo-200">কোনো ছবি নেই</span>
+                  <div className="flex flex-col items-center justify-center text-slate-200 p-2">
+                    <User size={36} className="text-emerald-300 mb-1" />
+                    <span className="text-[11px] font-extrabold text-emerald-100">কোনো ছবি নেই</span>
                   </div>
                 )}
               </div>
@@ -139,17 +139,17 @@ export function StudentEditFormView<T extends StudentRecord>({
               <div>
                 <h4 className="text-sm font-black text-white flex items-center justify-center sm:justify-start gap-2">
                   শিক্ষার্থীর পাসপোর্ট ছবি (Student Photo)
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/30 text-indigo-300 font-bold border border-indigo-400/30">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-100 font-bold border border-emerald-300/30">
                     পাসপোর্ট সাইজ
                   </span>
                 </h4>
-                <p className="text-xs text-slate-300 font-medium mt-0.5">
+                <p className="text-xs text-emerald-50/85 font-medium mt-0.5">
                   ছবি আপলোড করলে স্বয়ংক্রিয়ভাবে পাসপোর্ট সাইজে অপ্টিমাইজড ও ডাটাবেজে সংরক্ষিত হবে।
                 </p>
               </div>
 
               <div className="flex items-center justify-center sm:justify-start gap-2.5 flex-wrap pt-1">
-                <label className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold text-xs rounded-xl shadow cursor-pointer transition flex items-center gap-1.5">
+                <label className="px-4 py-2 min-h-[40px] bg-white hover:bg-emerald-50 active:scale-95 text-[#0B5D3B] font-extrabold text-xs rounded-xl shadow cursor-pointer transition flex items-center gap-1.5">
                   <Camera size={15} />
                   {editFormData.photo ? 'নতুন ছবি পরিবর্তন / আপলোড' : 'ছবি আপলোড করুন'}
                   <input
@@ -185,71 +185,71 @@ export function StudentEditFormView<T extends StudentRecord>({
 
           {/* Section 1: Personal Details */}
           <div className="bg-slate-50 dark:bg-slate-950 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
-            <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h3 className="text-xs font-black text-[#0B5D3B] dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
               <User size={15} /> ১. শিক্ষার্থীর ব্যক্তিগত তথ্য
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold">
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">শিক্ষার্থীর পূর্ণ নাম *</label>
-                <input
+                <label htmlFor="df-d52fde-1" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">শিক্ষার্থীর পূর্ণ নাম *</label>
+                <input id="df-d52fde-1"
                   type="text"
                   required
                   value={editFormData.name}
                   onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">ইংরেজি নাম (সনদ/প্রশংসাপত্রের জন্য)</label>
-                <input
+                <label htmlFor="df-d52fde-2" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">ইংরেজি নাম (সনদ/প্রশংসাপত্রের জন্য)</label>
+                <input id="df-d52fde-2"
                   type="text"
                   value={editFormData.nameEn || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, nameEn: e.target.value })}
                   placeholder="Student Name in English"
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার ইংরেজি নাম (ঐচ্ছিক)</label>
-                <input
+                <label htmlFor="df-d52fde-3" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার ইংরেজি নাম (ঐচ্ছিক)</label>
+                <input id="df-d52fde-3"
                   type="text"
                   value={editFormData.fatherNameEn || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, fatherNameEn: e.target.value })}
                   placeholder="Father Name in English"
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">মাতার ইংরেজি নাম (ঐচ্ছিক)</label>
-                <input
+                <label htmlFor="df-d52fde-4" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">মাতার ইংরেজি নাম (ঐচ্ছিক)</label>
+                <input id="df-d52fde-4"
                   type="text"
                   value={editFormData.motherNameEn || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, motherNameEn: e.target.value })}
                   placeholder="Mother Name in English"
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">জন্ম তারিখ (DOB)</label>
-                <input
+                <label htmlFor="df-d52fde-5" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">জন্ম তারিখ (DOB)</label>
+                <input id="df-d52fde-5"
                   type="date"
                   value={editFormData.dob || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, dob: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">লিঙ্গ (Gender)</label>
-                <select
+                <label htmlFor="df-d52fde-6" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">লিঙ্গ (Gender)</label>
+                <select id="df-d52fde-6"
                   value={editFormData.gender || 'পুরুষ'}
                   onChange={(e) => setEditFormData({ ...editFormData, gender: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer"
                 >
                   <option value="পুরুষ">{currentLang === 'en' ? 'Male' : 'পুরুষ'}</option>
                   <option value="নারী">{currentLang === 'en' ? 'Female' : 'নারী'}</option>
@@ -257,11 +257,11 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">ধর্ম (Religion)</label>
-                <select
+                <label htmlFor="df-d52fde-7" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">ধর্ম (Religion)</label>
+                <select id="df-d52fde-7"
                   value={editFormData.religion || 'ইসলাম'}
                   onChange={(e) => setEditFormData({ ...editFormData, religion: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer"
                 >
                   <option value="ইসলাম">{currentLang === 'en' ? 'Islam' : 'ইসলাম'}</option>
                   <option value="হিন্দু">{currentLang === 'en' ? 'Hinduism' : 'হিন্দু'}</option>
@@ -271,41 +271,41 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">১৭ ডিজিটের ডিজিটাল জন্ম নিবন্ধন নম্বর</label>
-                <input
+                <label htmlFor="df-d52fde-8" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">১৭ ডিজিটের ডিজিটাল জন্ম নিবন্ধন নম্বর</label>
+                <input id="df-d52fde-8"
                   type="text"
                   value={editFormData.birthRegNo || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, birthRegNo: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
                 />
               </div>
             </div>
           </div>
 
           {/* Section 2: Academic Details */}
-          <div className="bg-indigo-50/50 dark:bg-indigo-950/50 p-5 rounded-2xl border border-indigo-100 dark:border-indigo-800/60 space-y-4">
-            <h3 className="text-xs font-black text-indigo-900 dark:text-indigo-200 uppercase tracking-wider flex items-center gap-2 border-b border-indigo-200/60 dark:border-indigo-800/60 pb-2">
+          <div className="bg-emerald-50/40 dark:bg-emerald-950/30 p-5 rounded-2xl border border-emerald-200/70 dark:border-emerald-800/50 space-y-4">
+            <h3 className="text-xs font-black text-[#0B5D3B] dark:text-emerald-300 uppercase tracking-wider flex items-center gap-2 border-b border-emerald-200/70 dark:border-emerald-800/60 pb-2">
               <GraduationCap size={15} /> ২. একাডেমিক তথ্য
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs font-bold">
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">শ্রেণি রোল *</label>
-                <input
+                <label htmlFor="df-d52fde-9" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">শ্রেণি রোল *</label>
+                <input id="df-d52fde-9"
                   type="text"
                   required
                   value={editFormData.roll}
                   onChange={(e) => setEditFormData({ ...editFormData, roll: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">শ্রেণি (Grade) *</label>
-                <select
+                <label htmlFor="df-d52fde-10" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">শ্রেণি (Grade) *</label>
+                <select id="df-d52fde-10"
                   value={editFormData.grade}
                   onChange={(e) => setEditFormData({ ...editFormData, grade: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer"
                 >
                   <option value="6th">৬ষ্ঠ শ্রেণি (Class 6)</option>
                   <option value="7th">৭ম শ্রেণি (Class 7)</option>
@@ -316,7 +316,7 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">
+                <label htmlFor="df-d52fde-11" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">
                   {editFormData.grade === '9th' || editFormData.grade === '10th'
                     ? currentLang === 'en'
                       ? 'Group'
@@ -325,10 +325,10 @@ export function StudentEditFormView<T extends StudentRecord>({
                       ? 'Section'
                       : 'শাখা'}
                 </label>
-                <select
+                <select id="df-d52fde-11"
                   value={editFormData.branch}
                   onChange={(e) => setEditFormData({ ...editFormData, branch: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer"
                 >
                   {sectionsForGrade.map((sec) => (
                     <option key={sec.id} value={sec.value}>
@@ -343,12 +343,12 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">বিভাগ / গ্রুপ</label>
-                <select
+                <label htmlFor="df-d52fde-12" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">বিভাগ / গ্রুপ</label>
+                <select id="df-d52fde-12"
                   value={is9or10 ? editFormData.group : 'সাধারণ'}
                   onChange={(e) => setEditFormData({ ...editFormData, group: e.target.value })}
                   disabled={!is9or10}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer disabled:opacity-70"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer disabled:opacity-70"
                 >
                   {is9or10 ? (
                     groupsForGrade.map((grp) => (
@@ -365,20 +365,20 @@ export function StudentEditFormView<T extends StudentRecord>({
               {['9th', '10th'].includes(editFormData.grade) && (
                 <>
                   <div>
-                    <label className="block text-[10px] text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+                    <label htmlFor="df-d52fde-13" className="block text-[11px] text-indigo-700 dark:text-indigo-300 uppercase mb-1">
                       বোর্ড রেজিস্ট্রেশন নম্বর (৯ম-১০ম)
                     </label>
-                    <input
+                    <input id="df-d52fde-13"
                       type="text"
                       placeholder="১০ ডিজিটের নম্বর..."
                       value={editFormData.registrationNo || ''}
                       onChange={(e) => setEditFormData({ ...editFormData, registrationNo: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-800/60 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-800/60 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] text-teal-700 dark:text-teal-300 uppercase mb-1">এসএসসি রোল (SSC Roll)</label>
-                    <input
+                    <label htmlFor="df-d52fde-14" className="block text-[11px] text-teal-700 dark:text-teal-300 uppercase mb-1">এসএসসি রোল (SSC Roll)</label>
+                    <input id="df-d52fde-14"
                       type="text"
                       placeholder="৬ ডিজিটের এসএসসি রোল..."
                       value={editFormData.sscRoll || ''}
@@ -390,11 +390,11 @@ export function StudentEditFormView<T extends StudentRecord>({
               )}
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">ঐচ্ছিক বিষয়</label>
-                <select
+                <label htmlFor="df-d52fde-15" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">ঐচ্ছিক বিষয়</label>
+                <select id="df-d52fde-15"
                   value={editFormData.optionalSubject}
                   onChange={(e) => setEditFormData({ ...editFormData, optionalSubject: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white cursor-pointer"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-900 dark:text-white cursor-pointer"
                 >
                   <option value="কৃষি শিক্ষা">কৃষি শিক্ষা</option>
                   {is9or10 && <option value="উচ্চতর গণিত">উচ্চতর গণিত</option>}
@@ -404,12 +404,12 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">GPA / গ্রেড পয়েন্ট</label>
-                <input
+                <label htmlFor="df-d52fde-16" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">GPA / গ্রেড পয়েন্ট</label>
+                <input id="df-d52fde-16"
                   type="text"
                   value={editFormData.gpa || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, gpa: e.target.value })}
-                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
                 />
               </div>
 
@@ -433,11 +433,11 @@ export function StudentEditFormView<T extends StudentRecord>({
 
                 {Boolean(editFormData.isStipend) && (
                   <div className="flex items-center gap-2 shrink-0">
-                    <label className="text-[10px] font-black text-amber-800 dark:text-amber-200 uppercase">ক্যাটাগরি:</label>
-                    <select
+                    <label htmlFor="df-d52fde-17" className="text-[11px] font-black text-amber-800 dark:text-amber-200 uppercase">ক্যাটাগরি:</label>
+                    <select id="df-d52fde-17"
                       value={editFormData.stipendCategory || 'সাধারণ উপবৃত্তি'}
                       onChange={(e) => setEditFormData({ ...editFormData, stipendCategory: e.target.value })}
-                      className="px-3 py-1.5 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800/60 rounded-xl font-bold text-xs text-amber-900 dark:text-amber-200 outline-none"
+                      className="px-3 py-1.5 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-800/60 rounded-xl font-bold text-xs text-amber-900 dark:text-amber-200 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="সাধারণ উপবৃত্তি">সাধারণ উপবৃত্তি</option>
                       <option value="মেধাভিত্তিক উপবৃত্তি">মেধাভিত্তিক উপবৃত্তি</option>
@@ -457,8 +457,8 @@ export function StudentEditFormView<T extends StudentRecord>({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-xs font-bold">
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার নাম *</label>
-                <input
+                <label htmlFor="df-d52fde-18" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার নাম *</label>
+                <input id="df-d52fde-18"
                   type="text"
                   required
                   value={editFormData.guardian || ''}
@@ -468,8 +468,8 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার NID</label>
-                <input
+                <label htmlFor="df-d52fde-19" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">পিতার NID</label>
+                <input id="df-d52fde-19"
                   type="text"
                   value={editFormData.fatherNid || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, fatherNid: e.target.value })}
@@ -478,8 +478,8 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div>
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">মাতার নাম</label>
-                <input
+                <label htmlFor="df-d52fde-20" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">মাতার নাম</label>
+                <input id="df-d52fde-20"
                   type="text"
                   value={editFormData.motherName || ''}
                   onChange={(e) => setEditFormData({ ...editFormData, motherName: e.target.value })}
@@ -488,8 +488,8 @@ export function StudentEditFormView<T extends StudentRecord>({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] text-slate-500 dark:text-slate-400 uppercase mb-1">মোবাইল নম্বর *</label>
-                <input
+                <label htmlFor="df-d52fde-21" className="block text-[11px] text-slate-500 dark:text-slate-400 uppercase mb-1">মোবাইল নম্বর *</label>
+                <input inputMode="tel" id="df-d52fde-21"
                   type="tel"
                   required
                   value={editFormData.mobile || ''}
@@ -521,17 +521,17 @@ export function StudentEditFormView<T extends StudentRecord>({
           </div>
 
           {/* Form Footer Action */}
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
+          <div className="sticky bottom-0 z-20 -mx-6 sm:-mx-8 px-6 sm:px-8 py-4 border-t border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md rounded-b-3xl flex items-center justify-end gap-3 shadow-[0_-6px_18px_rgba(15,23,42,0.06)]">
             <button
               type="button"
               onClick={onCancel}
-              className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs rounded-xl transition cursor-pointer"
+              className="form-btn-secondary"
             >
               বাতিল
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs rounded-xl shadow-lg transition flex items-center gap-2 cursor-pointer active:scale-95"
+              className="form-btn-primary"
             >
               <Save size={16} /> পরিবর্তনসমূহ সেভ করুন
             </button>

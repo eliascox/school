@@ -234,10 +234,12 @@ export default function RoutineSetupTab({
               }`}
             >
               <div className="sm:col-span-4">
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5 sm:hidden">
+                <label htmlFor={`period-name-${p.periodNo}`} className="block text-[11px] font-bold text-slate-400 mb-0.5 sm:hidden">
                   পিরিয়ডের নাম
                 </label>
                 <input
+                  id={`period-name-${p.periodNo}`}
+                  aria-label={`${p.periodName} নাম`}
                   type="text"
                   value={p.periodName}
                   onChange={(e) =>
@@ -248,10 +250,12 @@ export default function RoutineSetupTab({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5 sm:hidden">
+                <label htmlFor={`period-start-${p.periodNo}`} className="block text-[11px] font-bold text-slate-400 mb-0.5 sm:hidden">
                   শুরু
                 </label>
                 <input
+                  id={`period-start-${p.periodNo}`}
+                  aria-label={`${p.periodName} শুরুর সময়`}
                   type="text"
                   value={p.startTime}
                   onChange={(e) =>
@@ -263,10 +267,12 @@ export default function RoutineSetupTab({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-bold text-slate-400 mb-0.5 sm:hidden">
+                <label htmlFor={`period-end-${p.periodNo}`} className="block text-[11px] font-bold text-slate-400 mb-0.5 sm:hidden">
                   শেষ
                 </label>
                 <input
+                  id={`period-end-${p.periodNo}`}
+                  aria-label={`${p.periodName} শেষের সময়`}
                   type="text"
                   value={p.endTime}
                   onChange={(e) =>

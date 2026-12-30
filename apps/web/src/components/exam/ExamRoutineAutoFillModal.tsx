@@ -368,7 +368,7 @@ export function ExamRoutineAutoFillModal({
               <select
                 value={selectedExam}
                 onChange={(e) => handleLoadScope(e.target.value, selectedGrade)}
-                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 {(examOptions.length > 0 ? examOptions : [selectedExam]).map((ex) => (
                   <option key={ex} value={ex}>
@@ -383,7 +383,7 @@ export function ExamRoutineAutoFillModal({
               <select
                 value={selectedGrade}
                 onChange={(e) => handleLoadScope(selectedExam, e.target.value as ExamRoutineGradeKey)}
-                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                className="w-full h-9 px-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               >
                 {GRADES.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -399,7 +399,7 @@ export function ExamRoutineAutoFillModal({
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="w-full h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white"
+                className="w-full h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </label>
 
@@ -411,7 +411,7 @@ export function ExamRoutineAutoFillModal({
                 max={7}
                 value={gapDays}
                 onChange={(e) => setGapDays(Number(e.target.value) || 0)}
-                className="w-full h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-center text-slate-900 dark:text-white"
+                className="w-full h-9 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-center text-slate-900 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </label>
           </div>
@@ -427,7 +427,7 @@ export function ExamRoutineAutoFillModal({
                 aria-label="সকাল শুরুর সময়"
                 value={morningStartTime}
                 onChange={(e) => setMorningStartTime(e.target.value)}
-                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px]"
+                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <span className="text-slate-400 font-bold">–</span>
               <input
@@ -435,7 +435,7 @@ export function ExamRoutineAutoFillModal({
                 aria-label="সকাল শেষের সময়"
                 value={morningEndTime}
                 onChange={(e) => setMorningEndTime(e.target.value)}
-                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px]"
+                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
 
@@ -448,7 +448,7 @@ export function ExamRoutineAutoFillModal({
                 aria-label="বিকাল শুরুর সময়"
                 value={afternoonStartTime}
                 onChange={(e) => setAfternoonStartTime(e.target.value)}
-                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px]"
+                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
               <span className="text-slate-400 font-bold">–</span>
               <input
@@ -456,7 +456,7 @@ export function ExamRoutineAutoFillModal({
                 aria-label="বিকাল শেষের সময়"
                 value={afternoonEndTime}
                 onChange={(e) => setAfternoonEndTime(e.target.value)}
-                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px]"
+                className="flex-1 min-w-0 h-7.5 px-1.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
               />
             </div>
           </div>
@@ -506,7 +506,7 @@ export function ExamRoutineAutoFillModal({
                   value={copyTargetGrade}
                   onChange={(e) => setCopyTargetGrade(e.target.value as ExamRoutineGradeKey)}
                   aria-label="কপি করার টার্গেট শ্রেণি"
-                  className="h-8.5 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold"
+                  className="h-8.5 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {GRADES.filter((g) => g.id !== selectedGrade).map((g) => (
                     <option key={g.id} value={g.id}>

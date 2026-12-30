@@ -188,7 +188,7 @@ export default function CombinedMultiExamResultPage() {
             value={selectedGrade}
             onChange={(e) => setSelectedGrade(e.target.value as GradeKey)}
             aria-label="শ্রেণি নির্বাচন"
-            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             {GRADES.map((g) => (
               <option key={g.id} value={g.id}>
@@ -202,7 +202,7 @@ export default function CombinedMultiExamResultPage() {
               value={selectedGroup}
               onChange={(e) => setSelectedGroup(e.target.value)}
               aria-label="বিভাগ নির্বাচন"
-              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               <option value="বিজ্ঞান">বিজ্ঞান</option>
               <option value="মানবিক">মানবিক</option>
@@ -213,7 +213,7 @@ export default function CombinedMultiExamResultPage() {
               value={selectedSection}
               onChange={(e) => setSelectedSection(e.target.value)}
               aria-label="শাখা নির্বাচন"
-              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+              className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             >
               {(sectionsForGrade.length > 0
                 ? sectionsForGrade.map((s) => s.value)
@@ -232,7 +232,7 @@ export default function CombinedMultiExamResultPage() {
               setMaxFailAllowed(e.target.value === 'all' ? null : Number(e.target.value))
             }
             aria-label="র‍্যাংকিং অনুমোদন সীমা"
-            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold"
+            className="h-8.5 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
           >
             <option value="0">র‍্যাংক: সকল পাশ</option>
             <option value="1">র‍্যাংক: +১ ফেল</option>
@@ -332,7 +332,7 @@ export default function CombinedMultiExamResultPage() {
                       prev.map((t, i) => (i === idx ? { ...t, examTitle: e.target.value } : t)),
                     )
                   }
-                  className="flex-1 min-w-0 h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold truncate"
+                  className="flex-1 min-w-0 h-8 px-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold truncate focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   {(examOptions.length > 0 ? examOptions : [term.examTitle]).map((ex) => (
                     <option key={ex} value={ex}>
@@ -353,7 +353,7 @@ export default function CombinedMultiExamResultPage() {
                         ),
                       )
                     }
-                    className="w-14 h-8 px-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-extrabold"
+                    className="w-14 h-8 px-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-center font-mono font-extrabold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                   <span className="font-bold">%</span>
                 </div>

@@ -572,7 +572,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <main
           id="main-content"
           tabIndex={-1}
-          className={`flex-1 overflow-y-auto print:p-0 print:m-0 print:overflow-visible print:block print:w-full ${
+          className={`flex-1 overflow-y-auto dashboard-forms-scope print:p-0 print:m-0 print:overflow-visible print:block print:w-full ${
             isFlushSubHeaderRoute
               ? 'p-0 pb-20 lg:pb-0'
               : 'p-4 pb-20 sm:p-6 sm:pb-20 lg:p-8'

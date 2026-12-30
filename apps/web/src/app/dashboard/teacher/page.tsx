@@ -1071,7 +1071,7 @@ function TeacherManagementContent() {
 
                     {uniqueDesignations.length > 1 && (
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                        <label className="block text-[10px] font-extrabold text-slate-500 dark:text-slate-400">
+                        <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
                           পদবী অনুযায়ী
                         </label>
                         <select

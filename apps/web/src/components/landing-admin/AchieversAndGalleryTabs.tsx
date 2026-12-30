@@ -183,8 +183,8 @@ export function LandingAchieversTab({
         {/* Section Settings Header */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
-            <input
+            <label htmlFor="df-c21cb0-1" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
+            <input id="df-c21cb0-1"
               type="text"
               value={config.achievers.title}
               onChange={(e) =>
@@ -193,14 +193,14 @@ export function LandingAchieversTab({
                   achievers: { ...config.achievers, title: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="df-c21cb0-2" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
               সাবটাইটেল / বিবরণ
             </label>
-            <input
+            <input id="df-c21cb0-2"
               type="text"
               value={config.achievers.subtitle}
               onChange={(e) =>
@@ -209,7 +209,7 @@ export function LandingAchieversTab({
                   achievers: { ...config.achievers, subtitle: e.target.value },
                 })
               }
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -353,14 +353,14 @@ export function LandingAchieversTab({
                       updated[idx] = { ...updated[idx], photo: e.target.value };
                       handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                     }}
-                    className="w-full px-2 py-0.5 rounded text-[10px] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 truncate"
+                    className="w-full px-2 py-0.5 rounded text-[10px] border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 truncate focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 mb-0.5">শিক্ষার্থীর নাম</label>
-                <input
+                <label htmlFor="df-c21cb0-3" className="block text-[11px] font-bold text-slate-500 mb-0.5">শিক্ষার্থীর নাম</label>
+                <input id="df-c21cb0-3"
                   type="text"
                   value={st.name}
                   onChange={(e) => {
@@ -368,14 +368,14 @@ export function LandingAchieversTab({
                     updated[idx].name = e.target.value;
                     handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                   }}
-                  className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                  className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">শ্রেণি</label>
-                  <input
+                  <label htmlFor="df-c21cb0-4" className="block text-[11px] font-bold text-slate-500 mb-0.5">শ্রেণি</label>
+                  <input id="df-c21cb0-4"
                     type="text"
                     value={st.class}
                     onChange={(e) => {
@@ -383,12 +383,12 @@ export function LandingAchieversTab({
                       updated[idx].class = e.target.value;
                       handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                     }}
-                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">রোল নং</label>
-                  <input
+                  <label htmlFor="df-c21cb0-5" className="block text-[11px] font-bold text-slate-500 mb-0.5">রোল নং</label>
+                  <input id="df-c21cb0-5"
                     type="text"
                     value={st.roll}
                     onChange={(e) => {
@@ -396,15 +396,15 @@ export function LandingAchieversTab({
                       updated[idx].roll = e.target.value;
                       handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                     }}
-                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">শিক্ষাবর্ষ / সাল</label>
-                  <input
+                  <label htmlFor="df-c21cb0-6" className="block text-[11px] font-bold text-slate-500 mb-0.5">শিক্ষাবর্ষ / সাল</label>
+                  <input id="df-c21cb0-6"
                     type="text"
                     value={st.year}
                     onChange={(e) => {
@@ -412,12 +412,12 @@ export function LandingAchieversTab({
                       updated[idx].year = e.target.value;
                       handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                     }}
-                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-0.5">জিপিএ / ফলাফল</label>
-                  <input
+                  <label htmlFor="df-c21cb0-7" className="block text-[11px] font-bold text-slate-500 mb-0.5">জিপিএ / ফলাফল</label>
+                  <input id="df-c21cb0-7"
                     type="text"
                     value={st.gpa || ''}
                     placeholder="৫.০০"
@@ -426,14 +426,14 @@ export function LandingAchieversTab({
                       updated[idx].gpa = e.target.value;
                       handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                     }}
-                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                    className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ট্রফি / সম্মাননা ব্যাজ</label>
-                <input
+                <label htmlFor="df-c21cb0-8" className="block text-[11px] font-bold text-slate-500 mb-0.5">ট্রফি / সম্মাননা ব্যাজ</label>
+                <input id="df-c21cb0-8"
                   type="text"
                   value={st.awardBadge}
                   onChange={(e) => {
@@ -441,7 +441,7 @@ export function LandingAchieversTab({
                     updated[idx].awardBadge = e.target.value;
                     handleUpdateConfig({ ...config, achievers: { ...config.achievers, students: updated } });
                   }}
-                  className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-amber-600 dark:text-amber-400"
+                  className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-amber-600 dark:text-amber-400 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
             </div>
@@ -492,14 +492,14 @@ export function LandingAchieversTab({
                   placeholder="নাম, রোল বা আইডি দিয়ে খুঁজুন..."
                   value={importSearch}
                   onChange={(e) => setImportSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 />
               </div>
               <div>
                 <select
                   value={importClassFilter}
                   onChange={(e) => setImportClassFilter(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                 >
                   <option value="all">সকল শ্রেণি</option>
                   <option value="Class 10">১০ম শ্রেণি</option>
@@ -708,36 +708,36 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
         {/* Section Settings */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800">
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
-            <input
+            <label htmlFor="df-c21cb0-9" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">সেকশন শিরোনাম</label>
+            <input id="df-c21cb0-9"
               type="text"
               value={config.gallery?.title || 'ছবি এবং ভিডিও গ্যালারী'}
               onChange={(e) => {
                 const currentGallery = config.gallery || DEFAULT_GALLERY_CONFIG;
                 handleUpdateConfig({ ...config, gallery: { ...currentGallery, title: e.target.value } });
               }}
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="df-c21cb0-10" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
               আইব্রো ট্যাগ (Eyebrow)
             </label>
-            <input
+            <input id="df-c21cb0-10"
               type="text"
               value={config.gallery?.eyebrow || 'ক্যাম্পাস লাইফ ও স্মৃতি'}
               onChange={(e) => {
                 const currentGallery = config.gallery || DEFAULT_GALLERY_CONFIG;
                 handleUpdateConfig({ ...config, gallery: { ...currentGallery, eyebrow: e.target.value } });
               }}
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-emerald-600"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-emerald-600 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
+            <label htmlFor="df-c21cb0-11" className="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">
               সাবটাইটেল / বিবরণ
             </label>
-            <input
+            <input id="df-c21cb0-11"
               type="text"
               value={
                 config.gallery?.subtitle ||
@@ -747,7 +747,7 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                 const currentGallery = config.gallery || DEFAULT_GALLERY_CONFIG;
                 handleUpdateConfig({ ...config, gallery: { ...currentGallery, subtitle: e.target.value } });
               }}
-              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium"
+              className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
             />
           </div>
         </div>
@@ -937,15 +937,15 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                         const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                         handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                       }}
-                      className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                      className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
 
                   {/* Type and Category */}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-0.5">মিডিয়া টাইপ</label>
-                      <select
+                      <label htmlFor="df-c21cb0-12" className="block text-[11px] font-bold text-slate-500 mb-0.5">মিডিয়া টাইপ</label>
+                      <select id="df-c21cb0-12"
                         value={item.type}
                         onChange={(e) => {
                           const updated = [...currentItems];
@@ -956,15 +956,15 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                           const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                           handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       >
                         <option value="image">📷 ছবি</option>
                         <option value="video">🎥 ভিডিও</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ক্যাটাগরি</label>
-                      <input
+                      <label htmlFor="df-c21cb0-13" className="block text-[11px] font-bold text-slate-500 mb-0.5">ক্যাটাগরি</label>
+                      <input id="df-c21cb0-13"
                         type="text"
                         value={item.category}
                         placeholder="অ্যাকাডেমিক / বিজ্ঞান"
@@ -974,15 +974,15 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                           const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                           handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   </div>
 
                   {isVideo && (
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ভিডিও এম্বেড লিংক</label>
-                      <input
+                      <label htmlFor="df-c21cb0-14" className="block text-[11px] font-bold text-slate-500 mb-0.5">ভিডিও এম্বেড লিংক</label>
+                      <input id="df-c21cb0-14"
                         type="text"
                         placeholder="https://www.youtube.com/embed/..."
                         value={item.videoUrl || ''}
@@ -992,14 +992,14 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                           const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                           handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                         }}
-                        className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-rose-600 font-mono"
+                        className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-rose-600 font-mono focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-0.5">শিরোনাম</label>
-                    <input
+                    <label htmlFor="df-c21cb0-15" className="block text-[11px] font-bold text-slate-500 mb-0.5">শিরোনাম</label>
+                    <input id="df-c21cb0-15"
                       type="text"
                       value={item.title}
                       onChange={(e) => {
@@ -1008,14 +1008,14 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                         const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                         handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                       }}
-                      className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                      className="w-full px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     />
                   </div>
 
                   <div className="grid grid-cols-3 gap-2">
                     <div className="col-span-1">
-                      <label className="block text-[11px] font-bold text-slate-500 mb-0.5">তারিখ</label>
-                      <input
+                      <label htmlFor="df-c21cb0-16" className="block text-[11px] font-bold text-slate-500 mb-0.5">তারিখ</label>
+                      <input id="df-c21cb0-16"
                         type="text"
                         value={item.date}
                         placeholder="১২ অক্টোবর ২০২৬"
@@ -1025,12 +1025,12 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                           const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                           handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                     <div className="col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-500 mb-0.5">ক্যাপশন / বিবরণ</label>
-                      <input
+                      <label htmlFor="df-c21cb0-17" className="block text-[11px] font-bold text-slate-500 mb-0.5">ক্যাপশন / বিবরণ</label>
+                      <input id="df-c21cb0-17"
                         type="text"
                         value={item.caption}
                         onChange={(e) => {
@@ -1039,7 +1039,7 @@ export function LandingGalleryTab({ config, handleUpdateConfig, showToast }: Lan
                           const curGal = config.gallery || DEFAULT_GALLERY_CONFIG;
                           handleUpdateConfig({ ...config, gallery: { ...curGal, items: updated } });
                         }}
-                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                        className="w-full px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                       />
                     </div>
                   </div>

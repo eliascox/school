@@ -156,28 +156,28 @@ export function TranscriptWorkspace({
           {mode === 'single_transcript' ? (
             <>
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
+                <label htmlFor="df-3b3b13-1" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
                   {lang === 'bn' ? 'শিক্ষার্থী খুঁজুন (নাম / রোল / আইডি)' : 'Find Student (Name / Roll / ID)'}
                 </label>
                 <div className="relative">
                   <Search size={14} className="absolute left-3 top-3 text-slate-400" />
-                  <input
+                  <input id="df-3b3b13-1"
                     type="text"
                     value={studentQuery}
                     onChange={(e) => setStudentQuery(e.target.value)}
                     placeholder={lang === 'bn' ? 'রোল বা নাম লিখুন...' : 'Type roll or name...'}
-                    className="w-full pl-9 pr-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full pl-9 pr-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   />
                 </div>
               </div>
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
+                <label htmlFor="df-3b3b13-2" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
                   {lang === 'bn' ? 'নির্বাচিত শিক্ষার্থী' : 'Select Student'}
                 </label>
-                <select
+                <select id="df-3b3b13-2"
                   value={activeSingleStudent?.id || ''}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 cursor-pointer"
                 >
                   {filteredSingleCandidates.length === 0 ? (
                     <option value="">{lang === 'bn' ? 'কোনো শিক্ষার্থী নেই' : 'No students matched'}</option>
@@ -194,27 +194,27 @@ export function TranscriptWorkspace({
           ) : (
             <>
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
+                <label htmlFor="df-3b3b13-3" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
                   {lang === 'bn' ? 'রোল সীমা থেকে (ঐচ্ছিক)' : 'Roll From (Optional)'}
                 </label>
-                <input
+                <input id="df-3b3b13-3"
                   type="text"
                   value={rollFrom}
                   onChange={(e) => setRollFrom(e.target.value)}
                   placeholder="01"
-                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
+                <label htmlFor="df-3b3b13-4" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400 mb-1">
                   {lang === 'bn' ? 'রোল পর্যন্ত (ঐচ্ছিক)' : 'Roll To (Optional)'}
                 </label>
-                <input
+                <input id="df-3b3b13-4"
                   type="text"
                   value={rollTo}
                   onChange={(e) => setRollTo(e.target.value)}
                   placeholder={lang === 'bn' ? 'শেষ রোল' : 'End roll'}
-                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full px-3 py-2 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                 />
               </div>
             </>
