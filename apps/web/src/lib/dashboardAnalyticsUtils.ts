@@ -1,7 +1,13 @@
 import { attendanceService } from '@/services/attendanceService';
+import { studentService, type Student } from '@/services/studentService';
+import {
+  ACADEMIC_SESSIONS_STORAGE_KEY,
+  DEFAULT_ACADEMIC_SESSIONS,
+  normalizeLoadedSessions,
+  toAsciiDigits,
+} from '@/lib/academicSessionUtils';
 import type { MonthlyClassAttendanceItem } from '@/components/dashboard/MonthlyAttendanceChart';
 import type { AppLanguage } from '@/services/languageService';
-import type { Student } from '@/services/studentService';
 
 export interface ClassOrderItem {
   key: '6th' | '7th' | '8th' | '9th' | '10th';
@@ -14,8 +20,13 @@ export interface ClassDemographicRow {
   gradeLabel: string;
   male: number;
   female: number;
+  unspecifiedGender: number;
   muslim: number;
   hindu: number;
+  buddhist: number;
+  christian: number;
+  other: number;
+  unspecified: number;
   stipend: number;
   total: number;
 }
@@ -32,7 +43,40 @@ export interface GroupStreamRow {
   commerceMale: number;
   commerceFemale: number;
   commerceTotal: number;
+  generalMale: number;
+  generalFemale: number;
+  generalTotal: number;
+  unassignedMale: number;
+  unassignedFemale: number;
+  unassignedTotal: number;
   total: number;
+}
+
+export type AnalyticsGroupFilter =
+  | 'all'
+  | 'science'
+  | 'humanities'
+  | 'commerce'
+  | 'general'
+  | 'unassigned';
+
+export interface AnalyticsFilterOptions {
+  session?: string;
+  activeSessionYear?: string;
+  grade?: string;
+  section?: string;
+  group?: AnalyticsGroupFilter | string;
+  includeTc?: boolean;
+}
+
+export interface AnalyticsCsvRow {
+  gradeLabel: string;
+  subjectName: string;
+  assessedCount: number;
+  passCount: number;
+  failCount: number;
+  passRate: number;
+  avgMarks: number;
 }
 
 export function getDashboardClassOrder(lang: AppLanguage): ClassOrderItem[] {
@@ -90,6 +134,7 @@ export function getReligionBucket(
     .toString()
     .toLowerCase()
     .trim();
+  if (!rel) return 'unspecified';
   if (rel.includes('islam') || rel.includes('ইসলাম') || rel.includes('muslim') || rel.includes('মুসলিম')) {
     return 'muslim';
   }
@@ -99,8 +144,133 @@ export function getReligionBucket(
   if (rel.includes('buddhist') || rel.includes('বৌদ্ধ')) return 'buddhist';
   if (rel.includes('christian') || rel.includes('খ্রিস্টান') || rel.includes('খ্রিষ্টান')) return 'christian';
   if (rel.includes('other') || rel.includes('অন্যান্য')) return 'other';
-  if (!rel) return 'unspecified';
   return 'other';
+}
+
+export function getGroupBucket(
+  s: Student,
+): 'science' | 'humanities' | 'commerce' | 'general' | 'unassigned' {
+  const grp = (s.group || '').toString().toLowerCase().trim();
+  if (!grp) return 'unassigned';
+  if (grp.includes('science') || grp.includes('বিজ্ঞান')) return 'science';
+  if (grp.includes('humanities') || grp.includes('মানবিক') || grp.includes('arts')) return 'humanities';
+  if (
+    grp.includes('commerce') ||
+    grp.includes('ব্যবসায়') ||
+    grp.includes('ব্যবসায়') ||
+    grp.includes('business')
+  ) {
+    return 'commerce';
+  }
+  if (grp.includes('general') || grp.includes('সাধারণ')) return 'general';
+  return 'unassigned';
+}
+
+export function normalizeYearToken(raw?: string | number | null): string {
+  const ascii = toAsciiDigits(raw ?? '').trim();
+  const match = ascii.match(/\d{4}/);
+  if (match) return match[0];
+  return ascii;
+}
+
+export function resolveActiveSessionYear(): string {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(ACADEMIC_SESSIONS_STORAGE_KEY);
+      const parsed = raw ? normalizeLoadedSessions(JSON.parse(raw)) : DEFAULT_ACADEMIC_SESSIONS;
+      const current = parsed.find((s) => s.isCurrent) || parsed[0];
+      if (current?.year) return normalizeYearToken(current.year);
+    } catch {
+      // Fall through to default
+    }
+  }
+  const fallback = DEFAULT_ACADEMIC_SESSIONS.find((s) => s.isCurrent) || DEFAULT_ACADEMIC_SESSIONS[0];
+  return normalizeYearToken(fallback?.year || String(new Date().getFullYear()));
+}
+
+export function resolveAvailableAnalyticsSessions(
+  students: Student[],
+  activeSessionYear?: string,
+): string[] {
+  const years = new Set<string>();
+  const activeYear = normalizeYearToken(activeSessionYear);
+  if (activeYear && /^\d{4}$/.test(activeYear)) years.add(activeYear);
+
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(ACADEMIC_SESSIONS_STORAGE_KEY);
+      if (raw) {
+        for (const s of normalizeLoadedSessions(JSON.parse(raw))) {
+          const y = normalizeYearToken(s.year);
+          if (/^\d{4}$/.test(y)) years.add(y);
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  for (const st of students) {
+    const y = normalizeYearToken(st.session);
+    if (/^\d{4}$/.test(y)) years.add(y);
+  }
+
+  return Array.from(years).sort((a, b) => Number(b) - Number(a));
+}
+
+export function filterAnalyticsStudents(
+  students: Student[],
+  options: AnalyticsFilterOptions = {},
+): Student[] {
+  const {
+    session = 'all',
+    activeSessionYear,
+    grade = 'all',
+    section = 'all',
+    group = 'all',
+    includeTc = false,
+  } = options;
+
+  const targetYear = session && session !== 'all' ? normalizeYearToken(session) : 'all';
+  const activeYear = normalizeYearToken(activeSessionYear);
+  const targetSection = section && section !== 'all' ? section.trim().toLowerCase() : 'all';
+  const targetGroup = group && group !== 'all' ? group.trim().toLowerCase() : 'all';
+
+  return students.filter((st) => {
+    if (!includeTc && !studentService.isActiveStudent(st)) return false;
+
+    if (targetYear !== 'all') {
+      const rawSession = toAsciiDigits(st.session ?? '').trim();
+      if (!rawSession) {
+        // Legacy untagged students belong only to the active session
+        if (!activeYear || targetYear !== activeYear) return false;
+      } else {
+        const years = rawSession.match(/\d{4}/g);
+        if (years) {
+          if (years[years.length - 1] !== targetYear && !years.includes(targetYear)) {
+            return false;
+          }
+        } else if (rawSession !== targetYear) {
+          return false;
+        }
+      }
+    }
+
+    if (grade && grade !== 'all' && !matchesGrade(st, grade)) {
+      return false;
+    }
+
+    if (targetSection !== 'all') {
+      const sec = (st.section || st.branch || '').toString().trim().toLowerCase();
+      if (sec !== targetSection) return false;
+    }
+
+    if (targetGroup !== 'all') {
+      if (getGroupBucket(st) !== targetGroup) return false;
+    }
+
+    return true;
+  });
 }
 
 export function buildClassDemographics(
@@ -111,18 +281,28 @@ export function buildClassDemographics(
     const classStudents = students.filter((s) => matchesGrade(s, c.key));
     let male = 0;
     let female = 0;
+    let unspecifiedGender = 0;
     let muslim = 0;
     let hindu = 0;
+    let buddhist = 0;
+    let christian = 0;
+    let other = 0;
+    let unspecified = 0;
     let stipend = 0;
 
     classStudents.forEach((s) => {
       const gBucket = getGenderBucket(s);
       if (gBucket === 'female') female++;
       else if (gBucket === 'male') male++;
+      else unspecifiedGender++;
 
       const rBucket = getReligionBucket(s);
-      if (rBucket === 'hindu') hindu++;
-      else if (rBucket === 'muslim') muslim++;
+      if (rBucket === 'muslim') muslim++;
+      else if (rBucket === 'hindu') hindu++;
+      else if (rBucket === 'buddhist') buddhist++;
+      else if (rBucket === 'christian') christian++;
+      else if (rBucket === 'other') other++;
+      else unspecified++;
 
       if (s.isStipend || s.stipendStatus === 'Active') stipend++;
     });
@@ -132,8 +312,13 @@ export function buildClassDemographics(
       gradeLabel: c.label,
       male,
       female,
+      unspecifiedGender,
       muslim,
       hindu,
+      buddhist,
+      christian,
+      other,
+      unspecified,
       stipend,
       total: classStudents.length,
     };
@@ -153,33 +338,37 @@ export function buildGroupStreams(students: Student[], lang: AppLanguage): Group
     let humanitiesFemale = 0;
     let commerceMale = 0;
     let commerceFemale = 0;
+    let generalMale = 0;
+    let generalFemale = 0;
+    let unassignedMale = 0;
+    let unassignedFemale = 0;
 
     gStudents.forEach((s) => {
-      const grp = (s.group || '').toLowerCase();
+      const bucket = getGroupBucket(s);
       const female = getGenderBucket(s) === 'female';
-      if (grp.includes('science') || grp.includes('বিজ্ঞান')) {
+      if (bucket === 'science') {
         if (female) scienceFemale++;
         else scienceMale++;
-      } else if (grp.includes('humanities') || grp.includes('মানবিক') || grp.includes('arts')) {
+      } else if (bucket === 'humanities') {
         if (female) humanitiesFemale++;
         else humanitiesMale++;
-      } else if (
-        grp.includes('commerce') ||
-        grp.includes('ব্যবসায়') ||
-        grp.includes('ব্যবসায়') ||
-        grp.includes('business')
-      ) {
+      } else if (bucket === 'commerce') {
         if (female) commerceFemale++;
         else commerceMale++;
+      } else if (bucket === 'general') {
+        if (female) generalFemale++;
+        else generalMale++;
       } else {
-        if (female) scienceFemale++;
-        else scienceMale++;
+        if (female) unassignedFemale++;
+        else unassignedMale++;
       }
     });
 
     const scienceTotal = scienceMale + scienceFemale;
     const humanitiesTotal = humanitiesMale + humanitiesFemale;
     const commerceTotal = commerceMale + commerceFemale;
+    const generalTotal = generalMale + generalFemale;
+    const unassignedTotal = unassignedMale + unassignedFemale;
     return {
       gradeKey: gItem.key,
       gradeLabel: gItem.label,
@@ -192,7 +381,13 @@ export function buildGroupStreams(students: Student[], lang: AppLanguage): Group
       commerceMale,
       commerceFemale,
       commerceTotal,
-      total: scienceTotal + humanitiesTotal + commerceTotal,
+      generalMale,
+      generalFemale,
+      generalTotal,
+      unassignedMale,
+      unassignedFemale,
+      unassignedTotal,
+      total: scienceTotal + humanitiesTotal + commerceTotal + generalTotal + unassignedTotal,
     };
   });
 }
@@ -238,4 +433,41 @@ export function buildMonthlyAttendanceItems(params: {
       todayRate: Math.round(fallbackTodayRate),
     };
   });
+}
+
+function escapeCsvCell(value: string | number): string {
+  const str = String(value ?? '');
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+export function exportAnalyticsRowsToCsv(
+  rows: AnalyticsCsvRow[],
+  lang: AppLanguage = 'bn',
+): string {
+  const headers =
+    lang === 'en'
+      ? ['Class', 'Subject', 'Assessed', 'Passed', 'Failed', 'Pass Rate (%)', 'Average Marks']
+      : ['শ্রেণি', 'বিষয়', 'পরীক্ষার্থী', 'উত্তীর্ণ', 'অকৃতকার্য', 'পাসের হার (%)', 'গড় নম্বর'];
+
+  const lines = [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((r) =>
+      [
+        r.gradeLabel,
+        r.subjectName,
+        r.assessedCount,
+        r.passCount,
+        r.failCount,
+        r.passRate,
+        r.avgMarks,
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    ),
+  ];
+
+  return `\uFEFF${lines.join('\r\n')}`;
 }

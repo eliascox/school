@@ -43,7 +43,7 @@ export default function BulkStudentImportPage() {
             <div className="hidden md:flex items-center gap-1.5 text-xs font-semibold text-slate-400">
               <ChevronRight size={13} />
               <span className="text-slate-800 dark:text-slate-100 font-extrabold inline-flex items-center gap-1.5">
-                <FileSpreadsheet size={14} className="text-indigo-600 dark:text-indigo-400" />
+                <FileSpreadsheet size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
                 বাল্ক শিক্ষার্থী ইম্পোর্ট (Excel / CSV)
               </span>
             </div>
@@ -64,7 +64,7 @@ export default function BulkStudentImportPage() {
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
                       reached
-                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/60'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
                         : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200/70 dark:border-slate-700/70'
                     }`}
                   >
@@ -82,7 +82,7 @@ export default function BulkStudentImportPage() {
               href="/dashboard/students"
               className="h-8 px-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition"
             >
-              <Users size={13} className="text-indigo-600 dark:text-indigo-400" />
+              <Users size={13} className="text-[#0B5D3B] dark:text-emerald-400" />
               <span>সকল শিক্ষার্থী</span>
             </Link>
             <Link

@@ -101,7 +101,7 @@ export function IdCardCustomTemplateModal({
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-400 flex items-center justify-center shrink-0">
               <Palette className="w-4.5 h-4.5" />
             </div>
             <div className="min-w-0">
@@ -142,9 +142,9 @@ export function IdCardCustomTemplateModal({
 
             {/* Quick Palette Swatches */}
             <div>
-              <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
+              <span className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
                 দ্রুত কালার থিম ও কাস্টম রঙ
-              </label>
+              </span>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {CURATED_SWATCHES.map((sw) => (
                   <button
@@ -157,7 +157,7 @@ export function IdCardCustomTemplateModal({
                         accentColor: sw.accent,
                       })
                     }
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[10px] font-bold hover:border-slate-400 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px] font-bold hover:border-slate-400 cursor-pointer"
                   >
                     <span
                       className="w-3 h-3 rounded-full"
@@ -177,15 +177,17 @@ export function IdCardCustomTemplateModal({
                 ).map((c) => (
                   <label
                     key={c.key}
+                    htmlFor={`idcard-tpl-color-${c.key}`}
                     className="flex items-center gap-2 p-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 cursor-pointer"
                   >
                     <input
+                      id={`idcard-tpl-color-${c.key}`}
                       type="color"
                       value={draft[c.key]}
                       onChange={(e) => patch({ [c.key]: e.target.value })}
                       className="w-6 h-6 rounded border-0 bg-transparent cursor-pointer"
                     />
-                    <span className="text-[10.5px] font-bold text-slate-700 dark:text-slate-300">
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
                       {c.label}
                     </span>
                   </label>
@@ -230,7 +232,7 @@ export function IdCardCustomTemplateModal({
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5">
-                  <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
+                  <ImageIcon className="w-3.5 h-3.5 text-[#0B5D3B]" />
                   নিজস্ব ব্যাকগ্রাউন্ড ফ্রেম / স্বাক্ষর আপলোড (ঐচ্ছিক)
                 </span>
               </div>
@@ -249,14 +251,15 @@ export function IdCardCustomTemplateModal({
                       key={item.field}
                       className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-2 text-center space-y-1.5"
                     >
-                      <p className="text-[10px] font-extrabold text-slate-700 dark:text-slate-200">
+                      <p className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
                         {item.label}
                       </p>
                       <div className="flex items-center justify-center gap-1">
-                        <label className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-indigo-100">
+                        <label htmlFor={`idcard-tpl-upload-${item.field}`} className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:bg-emerald-100">
                           <Upload className="w-3 h-3" />
                           <span>{hasImg ? 'পরিবর্তন' : 'আপলোড'}</span>
                           <input
+                            id={`idcard-tpl-upload-${item.field}`}
                             type="file"
                             accept="image/png,image/jpeg,image/webp"
                             className="hidden"
@@ -285,7 +288,7 @@ export function IdCardCustomTemplateModal({
 
               {(draft.customFrontBgDataUrl || draft.customBackBgDataUrl) && (
                 <div className="flex items-center gap-2 pt-1">
-                  <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                  <span className="text-[11px] font-bold text-slate-500 shrink-0">
                     ব্যাকগ্রাউন্ড স্বচ্ছতা:
                   </span>
                   <input
@@ -297,14 +300,14 @@ export function IdCardCustomTemplateModal({
                     onChange={(e) => patch({ artworkOverlayOpacity: Number(e.target.value) })}
                     className="flex-1 accent-[#0B5D3B]"
                   />
-                  <span className="text-[10px] font-bold text-slate-700 dark:text-slate-300 w-9 text-right">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 w-9 text-right">
                     {Math.round((draft.artworkOverlayOpacity ?? 0.14) * 100)}%
                   </span>
                 </div>
               )}
 
               {uploadStatus && (
-                <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                   {uploadStatus}
                 </p>
               )}
@@ -312,9 +315,9 @@ export function IdCardCustomTemplateModal({
 
             {/* Toggleable Fields */}
             <div>
-              <label className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
+              <span className="block text-[11px] font-extrabold text-slate-700 dark:text-slate-200 mb-1.5">
                 কার্ডে যে তথ্যগুলো দেখাবে
-              </label>
+              </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
                 {(
                   [
@@ -330,9 +333,11 @@ export function IdCardCustomTemplateModal({
                 ).map((f) => (
                   <label
                     key={f.key}
+                    htmlFor={`idcard-tpl-flag-${f.key}`}
                     className="inline-flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     <input
+                      id={`idcard-tpl-flag-${f.key}`}
                       type="checkbox"
                       checked={Boolean(draft[f.key])}
                       onChange={(e) => patch({ [f.key]: e.target.checked })}
@@ -347,7 +352,7 @@ export function IdCardCustomTemplateModal({
             {/* Validity & Back Notice */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="df-fdf40d-4" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-fdf40d-4" className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                   মেয়াদ টেক্সট (বাংলা)
                 </label>
                 <input id="df-fdf40d-4"
@@ -358,7 +363,7 @@ export function IdCardCustomTemplateModal({
                 />
               </div>
               <div>
-                <label htmlFor="df-fdf40d-5" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label htmlFor="df-fdf40d-5" className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                   Validity Text (English)
                 </label>
                 <input id="df-fdf40d-5"
@@ -371,7 +376,7 @@ export function IdCardCustomTemplateModal({
             </div>
 
             <div>
-              <label htmlFor="df-fdf40d-6" className="block text-[10.5px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="df-fdf40d-6" className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                 পেছনের দিকের নির্দেশনা ({docLang === 'en' ? 'English' : 'বাংলা'})
               </label>
               <textarea id="df-fdf40d-6"
@@ -398,7 +403,7 @@ export function IdCardCustomTemplateModal({
                     key={ori}
                     type="button"
                     onClick={() => setPreviewOri(ori)}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold cursor-pointer ${
                       previewOri === ori
                         ? 'bg-[#0B5D3B] text-white'
                         : 'text-slate-500 dark:text-slate-400'
@@ -423,7 +428,7 @@ export function IdCardCustomTemplateModal({
               />
             </div>
 
-            <p className="text-[10.5px] text-slate-500 dark:text-slate-400 text-center max-w-sm">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center max-w-sm">
               এই কাস্টম টেম্পলেটটি লোকাল স্টোরেজে সংরক্ষিত থাকবে এবং চাইলে `.json` ফাইল হিসেবে ব্যাকআপ বা অন্য কম্পিউটারে ব্যবহার করতে পারবেন।
             </p>
           </div>
@@ -436,7 +441,7 @@ export function IdCardCustomTemplateModal({
             onClick={() => onExportJson(draft)}
             className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-slate-100 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-indigo-600" />
+            <Download className="w-3.5 h-3.5 text-[#0B5D3B]" />
             <span>JSON ব্যাকআপ</span>
           </button>
 

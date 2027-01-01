@@ -889,8 +889,8 @@ function StudentListPageContent() {
       {/* Loading Overlay State for seamless in-page transitions */}
       {(!mounted || isLoadingView) && (
         <div className="py-12 text-center space-y-3">
-          <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-xs font-extrabold text-indigo-900 dark:text-indigo-200 uppercase tracking-widest">
+          <div className="w-10 h-10 border-4 border-emerald-300 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <p className="text-xs font-extrabold text-emerald-950 dark:text-emerald-200 uppercase tracking-widest">
             {!mounted ? 'শিক্ষার্থী ডিরেক্টরি লোড হচ্ছে...' : 'পৃষ্ঠা প্রস্তুত করা হচ্ছে...'}
           </p>
         </div>

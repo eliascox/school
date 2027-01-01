@@ -126,11 +126,48 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
         id: 'analytics',
         title: 'Analytics & Heatmap',
         titleBn: 'অ্যানালিটিক্স ও হিটম্যাপ',
-        href: '/dashboard/analytics',
         icon: 'analytics',
         iconColor: 'text-emerald-600 dark:text-emerald-400',
         keywords:
           'analytics heatmap pass fail charts demographics enrollment attendance অ্যানালিটিক্স হিটম্যাপ বিশ্লেষণ চার্ট পরিসংখ্যান',
+        subItems: [
+          {
+            id: 'analytics_overview',
+            label: 'Analytics Overview',
+            labelBn: 'ওভারভিউ ড্যাশবোর্ড',
+            href: '/dashboard/analytics?tab=overview',
+            icon: 'analytics',
+            iconColor: 'text-emerald-600 dark:text-emerald-400',
+            keywords: 'analytics overview summary charts অ্যানালিটিক্স ওভারভিউ সারসংক্ষেপ',
+          },
+          {
+            id: 'analytics_performance',
+            label: 'Subject Performance',
+            labelBn: 'বিষয়ভিত্তিক ফলাফল ও হিটম্যাপ',
+            href: '/dashboard/analytics?tab=performance',
+            icon: 'trendingUp',
+            iconColor: 'text-emerald-600 dark:text-emerald-400',
+            keywords: 'subject heatmap pass fail marks average বিষয়ভিত্তিক ফলাফল হিটম্যাপ',
+          },
+          {
+            id: 'analytics_attendance',
+            label: 'Attendance Analysis',
+            labelBn: 'উপস্থিতি বিশ্লেষণ',
+            href: '/dashboard/analytics?tab=attendance',
+            icon: 'attendance',
+            iconColor: 'text-amber-600 dark:text-amber-400',
+            keywords: 'attendance monthly trend rate উপস্থিতি বিশ্লেষণ হাজিরা',
+          },
+          {
+            id: 'analytics_demographics',
+            label: 'Students & Streams',
+            labelBn: 'শিক্ষার্থী ও বিভাগ বিন্যাস',
+            href: '/dashboard/analytics?tab=demographics',
+            icon: 'users',
+            iconColor: 'text-teal-600 dark:text-teal-400',
+            keywords: 'demographics gender religion group stream লিঙ্গ ধর্ম বিভাগ পরিসংখ্যান',
+          },
+        ],
       },
     ],
   },
@@ -144,10 +181,10 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
         title: 'Students',
         titleBn: 'শিক্ষার্থী ব্যবস্থাপনা',
         icon: 'users',
-        iconColor: 'text-indigo-600 dark:text-indigo-400',
+        iconColor: 'text-[#0B5D3B] dark:text-emerald-400',
         badgeKey: 'students',
         badgeColor:
-          'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-500/30',
+          'bg-emerald-50 dark:bg-emerald-500/15 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30',
         keywords: 'students admission enrollment promotion alumni bulk upload শিক্ষার্থী ভর্তি প্রোমোশন',
         subItems: [
           {
@@ -156,7 +193,7 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
             labelBn: 'সকল শিক্ষার্থী তালিকা',
             href: '/dashboard/students',
             icon: 'userCheck',
-            iconColor: 'text-indigo-600 dark:text-indigo-400',
+            iconColor: 'text-[#0B5D3B] dark:text-emerald-400',
             badgeKey: 'students',
             keywords: 'student list directory profile শিক্ষার্থী তালিকা',
           },
@@ -994,6 +1031,9 @@ export function isNavHrefActive(
       }
       if (base === '/dashboard/teacher-portal') {
         return (currentTab || 'home') === paramTab;
+      }
+      if (base === '/dashboard/analytics') {
+        return (currentTab || 'overview') === paramTab;
       }
       return currentTab === paramTab;
     }

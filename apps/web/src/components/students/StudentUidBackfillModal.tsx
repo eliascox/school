@@ -128,17 +128,17 @@ export function StudentUidBackfillModal({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5">
-              <span className="text-[10.5px] font-bold text-slate-500 block">মোট শিক্ষার্থী</span>
+              <span className="text-[11px] font-bold text-slate-500 block">মোট শিক্ষার্থী</span>
               <strong className="text-lg font-black">{plan.totalStudents}</strong>
             </div>
             <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5">
-              <span className="text-[10.5px] font-bold text-slate-500 block">আগে থেকেই আছে</span>
+              <span className="text-[11px] font-bold text-slate-500 block">আগে থেকেই আছে</span>
               <strong className="text-lg font-black text-slate-600 dark:text-slate-300">
                 {plan.alreadyAssignedCount}
               </strong>
             </div>
             <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-2.5">
-              <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300 block">
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 block">
                 নতুন অ্যাসাইন হবে
               </span>
               <strong className="text-lg font-black text-[#0B5D3B] dark:text-emerald-300">
@@ -146,7 +146,7 @@ export function StudentUidBackfillModal({
               </strong>
             </div>
             <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-2.5">
-              <span className="text-[10.5px] font-bold text-amber-800 dark:text-amber-300 block">
+              <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 block">
                 শাখা-রোল অফসেট (০ ডুপ্লিকেট)
               </span>
               <strong className="text-lg font-black text-amber-800 dark:text-amber-300">

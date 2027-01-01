@@ -90,7 +90,7 @@ export function StudentPrintControlRail({
             <h2 className="text-xs font-black text-slate-900 dark:text-white truncate">
               শিক্ষার্থী রেজিস্টার প্রিন্ট স্টুডিও
             </h2>
-            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
               ৪টি প্রিসেট, কলাম, ভাষা ও এক্সেল
             </p>
           </div>
@@ -111,10 +111,10 @@ export function StudentPrintControlRail({
       <div className="p-3.5 space-y-4 text-xs overflow-y-auto max-h-[calc(100vh-140px)]">
         {/* 1. 4 Official Register Presets */}
         <div className="space-y-1.5">
-          <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
+          <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
             <LayoutList size={12} className="text-[#0B5D3B]" />
             ১. অফিশিয়াল রেজিস্টার প্রিসেট
-          </label>
+          </span>
           <div className="grid grid-cols-2 gap-1.5">
             {(Object.keys(STUDENT_PRINT_PRESETS) as StudentPrintPresetId[]).map((pid) => {
               const p = STUDENT_PRINT_PRESETS[pid];
@@ -148,9 +148,9 @@ export function StudentPrintControlRail({
 
         {/* 2. Class Pills with Live Counts */}
         <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <label className="block text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+          <span className="block text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide">
             ২. শ্রেণি নির্বাচন
-          </label>
+          </span>
           <div className="grid grid-cols-6 gap-1">
             {GRADE_PILLS.map((g) => {
               const active = filters.grade === g.id;
@@ -166,7 +166,7 @@ export function StudentPrintControlRail({
                       : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-400'
                   }`}
                 >
-                  <div className="text-[10.5px] font-black leading-tight">{g.labelBn}</div>
+                  <div className="text-[11px] font-black leading-tight">{g.labelBn}</div>
                   <div
                     className={`text-[9px] font-bold mt-0.5 ${
                       active ? 'text-emerald-100' : cnt > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'
@@ -250,10 +250,10 @@ export function StudentPrintControlRail({
         <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="grid grid-cols-5 gap-2">
             <div className="col-span-3 space-y-1">
-              <label className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                <Globe size={11} className="text-indigo-500" />
+              <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                <Globe size={11} className="text-[#0B5D3B]" />
                 প্রিন্ট ভাষা (একক)
-              </label>
+              </span>
               <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
@@ -271,7 +271,7 @@ export function StudentPrintControlRail({
                   onClick={() => onDocLangChange('en')}
                   className={`py-1.5 rounded-lg text-[11px] font-black cursor-pointer transition ${
                     docLang === 'en'
-                      ? 'bg-indigo-600 text-white shadow-2xs'
+                      ? 'bg-[#0B5D3B] text-white shadow-2xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -349,11 +349,11 @@ export function StudentPrintControlRail({
         {reportType === 'detailed' && (
           <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between">
-              <label className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
-                <Columns3 size={12} className="text-indigo-500" />
+              <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase tracking-wide flex items-center gap-1">
+                <Columns3 size={12} className="text-[#0B5D3B]" />
                 ৩. কলাম নির্বাচন
-              </label>
-              <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+              </span>
+              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                 {toBanglaDigits(activeColCount)}টি চালু
               </span>
             </div>
@@ -365,7 +365,7 @@ export function StudentPrintControlRail({
                     key={col.key}
                     type="button"
                     onClick={() => onToggleColumn(col.key)}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                       active
                         ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
                         : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:border-emerald-400'

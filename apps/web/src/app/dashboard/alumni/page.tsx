@@ -299,10 +299,10 @@ export default function AlumniPortalPage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300">
                       {a.batch} ({a.passingYear})
                     </span>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
                       {a.currentStatus || 'উচ্চশিক্ষা'}
                     </span>
                   </div>
@@ -313,7 +313,7 @@ export default function AlumniPortalPage() {
                 <div className="flex items-center gap-1 no-print">
                   <Link
                     href={`/dashboard/certificates?action=create&alumniId=${a.id}&type=ssc_testimonial`}
-                    className="px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-[10px] font-black transition flex items-center gap-1"
+                    className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-black transition flex items-center gap-1"
                     title="এই প্রাক্তন শিক্ষার্থীর প্রশংসাপত্র / সনদ তৈরি করুন"
                   >
                     <Award className="w-3 h-3" /> প্রশংসাপত্র
@@ -339,15 +339,15 @@ export default function AlumniPortalPage() {
 
               <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 text-[11px] font-bold">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">এসএসসি রোল</span>
+                  <span className="text-slate-400 block text-[11px]">এসএসসি রোল</span>
                   <span>{a.sscRoll || '—'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">বিভাগ</span>
+                  <span className="text-slate-400 block text-[11px]">বিভাগ</span>
                   <span>{a.group || 'সাধারণ'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">GPA</span>
+                  <span className="text-slate-400 block text-[11px]">GPA</span>
                   <span className="inline-flex items-center gap-0.5 text-emerald-600 font-black">
                     <Award className="w-3 h-3" /> {a.gpa || '—'}
                   </span>

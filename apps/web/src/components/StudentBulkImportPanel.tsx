@@ -502,7 +502,7 @@ export default function StudentBulkImportPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm sm:text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <Upload size={16} className="text-indigo-600 dark:text-indigo-400" />
+                  <Upload size={16} className="text-[#0B5D3B] dark:text-emerald-400" />
                   এক্সেল / CSV ফাইল আপলোড করুন
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -529,14 +529,14 @@ export default function StudentBulkImportPanel({
                     onClick={() => setTargetGrade(g.key)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-black inline-flex items-center gap-1.5 transition cursor-pointer border ${
                       active
-                        ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-500 shadow-2xs'
+                        ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-500 shadow-2xs'
                         : 'bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200/80 dark:border-slate-800'
                     }`}
                   >
                     <span>{g.labelBn}</span>
                     {existingInGrade > 0 && (
                       <span
-                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-black leading-none ${
+                        className={`px-1.5 py-0.5 rounded-md text-[11px] font-mono font-black leading-none ${
                           active
                             ? 'bg-emerald-400 text-slate-950'
                             : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400'
@@ -579,15 +579,15 @@ export default function StudentBulkImportPanel({
             }}
             className={`relative rounded-2xl border-2 border-dashed p-6 sm:p-8 text-center transition-all flex flex-col items-center justify-center gap-3 ${
               isDragging
-                ? 'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 scale-[1.01]'
-                : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/50 hover:border-indigo-400 hover:bg-indigo-50/30 dark:hover:bg-slate-800/40'
+                ? 'border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/40 scale-[1.01]'
+                : 'border-slate-300 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/50 hover:border-emerald-300 hover:bg-emerald-50/30 dark:hover:bg-slate-800/40'
             }`}
           >
             <div
               className={`w-12 h-12 rounded-2xl flex items-center justify-center transition ${
                 isDragging
-                  ? 'bg-indigo-600 text-white scale-110 shadow-md'
-                  : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50'
+                  ? 'bg-[#0B5D3B] text-white scale-110 shadow-md'
+                  : 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-400 border border-emerald-300 dark:border-emerald-300/50'
               }`}
             >
               {parsing ? <RefreshCw size={22} className="animate-spin" /> : <FileSpreadsheet size={22} />}
@@ -607,7 +607,7 @@ export default function StudentBulkImportPanel({
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <label className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black shadow-2xs inline-flex items-center gap-1.5 cursor-pointer transition active:scale-95">
+              <label className="px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] text-white text-xs font-black shadow-2xs inline-flex items-center gap-1.5 cursor-pointer transition active:scale-95">
                 <Upload size={14} />
                 <span>{file ? 'অন্য ফাইল নির্বাচন করুন' : 'ফাইল ব্রাউজ করুন'}</span>
                 <input
@@ -659,19 +659,19 @@ export default function StudentBulkImportPanel({
                     : `${activeGradeMeta.labelBn}-এর সাধারণ পাঠ্যক্রম ও সেটআপকৃত শাখা (${sectionsForGrade.map((s) => s.value).join(', ')}) অনুযায়ী প্রস্তুতকৃত ফাইল।`}
                 </p>
               </div>
-              <span className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10.5px] font-black shrink-0">
+              <span className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-black shrink-0">
                 {activeGradeMeta.shortBn} শ্রেণি
               </span>
             </div>
 
             {/* Active Class Curriculum Summary Strip */}
             <div className="p-2.5 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
-              <div className="flex items-center justify-between text-[10.5px] font-extrabold text-emerald-900 dark:text-emerald-300">
+              <div className="flex items-center justify-between text-[11px] font-extrabold text-emerald-900 dark:text-emerald-300">
                 <span className="inline-flex items-center gap-1">
                   <BookOpen size={12} className="text-emerald-600 dark:text-emerald-400" />
                   {activeGradeMeta.labelBn}-এর সংযুক্ত পাঠ্যক্রম ({enToBnDigits(activeCurriculumPreviewRows.length)}টি বিষয়)
                 </span>
-                <span className="text-[10px] font-bold text-emerald-700/90 dark:text-emerald-400/90">
+                <span className="text-[11px] font-bold text-emerald-700/90 dark:text-emerald-400/90">
                   {isSecondaryStreamClass
                     ? 'বিভাগভিত্তিক শিটসহ'
                     : `শাখা: ${sectionsForGrade.map((s) => s.label).join(', ')}`}
@@ -681,13 +681,13 @@ export default function StudentBulkImportPanel({
                 {activeCurriculumPreviewRows.slice(0, 8).map((row, idx) => (
                   <span
                     key={`${String(row['বিষয় কোড'] || idx)}-${idx}`}
-                    className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800/60 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                    className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-800/60 text-[11px] font-bold text-slate-700 dark:text-slate-200"
                   >
                     {String(row['বিষয়ের নাম'] || '')}
                   </span>
                 ))}
                 {activeCurriculumPreviewRows.length > 8 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-900/50 text-[10px] font-black text-emerald-800 dark:text-emerald-200">
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-900/50 text-[11px] font-black text-emerald-800 dark:text-emerald-200">
                     +{enToBnDigits(activeCurriculumPreviewRows.length - 8)}টি
                   </span>
                 )}
@@ -699,14 +699,14 @@ export default function StudentBulkImportPanel({
               <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-black">
                       বাংলা ফরম্যাট
                     </span>
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                       {activeGradeMeta.labelBn} বাংলা টেমপ্লেট
                     </span>
                   </div>
-                  <span className="text-[10.5px] font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
                     {enToBnDigits(activeFieldGuideRows.length)} কলাম • ৩ শিট
                   </span>
                 </div>
@@ -732,14 +732,14 @@ export default function StudentBulkImportPanel({
               <div className="p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black">
+                    <span className="px-2 py-0.5 rounded-md bg-[#0B5D3B] text-white text-[11px] font-black">
                       English Format
                     </span>
                     <span className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
                       {activeGradeMeta.labelEn} Standard Headers
                     </span>
                   </div>
-                  <span className="text-[10.5px] font-bold text-indigo-700 dark:text-indigo-400">
+                  <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400">
                     {activeFieldGuideRows.length} Cols • 3 Sheets
                   </span>
                 </div>
@@ -747,7 +747,7 @@ export default function StudentBulkImportPanel({
                   <button
                     type="button"
                     onClick={() => downloadExcelTemplate('en')}
-                    className="flex-1 h-8.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-2xs"
+                    className="flex-1 h-8.5 px-3 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-2xs"
                   >
                     <FileSpreadsheet size={13} /> English Excel (.xlsx)
                   </button>
@@ -770,7 +770,7 @@ export default function StudentBulkImportPanel({
             className="w-full py-2 px-3 rounded-xl bg-slate-100/90 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold flex items-center justify-between cursor-pointer transition"
           >
             <span className="inline-flex items-center gap-1.5">
-              <Info size={14} className="text-indigo-600 dark:text-indigo-400" />
+              <Info size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
               {activeGradeMeta.labelBn}-এর {enToBnDigits(activeFieldGuideRows.length)}টি কলাম ও ফিল্ড নির্দেশিকা দেখুন
             </span>
             {showGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
@@ -783,7 +783,7 @@ export default function StudentBulkImportPanel({
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-950/60">
             <span className="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-              <BookOpen size={14} className="text-indigo-600 dark:text-indigo-400" />
+              <BookOpen size={14} className="text-[#0B5D3B] dark:text-emerald-400" />
               {activeGradeMeta.labelBn} কলাম ও ফিল্ড নির্দেশিকা (মোট {enToBnDigits(activeFieldGuideRows.length)}টি কলাম)
             </span>
             <span className="text-[11px] font-semibold text-slate-500">
@@ -806,11 +806,11 @@ export default function StudentBulkImportPanel({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
                 {activeFieldGuideRows.map((g, i) => (
                   <tr key={i} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                    <td className="py-2 px-3.5 font-mono font-bold text-indigo-700 dark:text-indigo-400">{g.field}</td>
+                    <td className="py-2 px-3.5 font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">{g.field}</td>
                     <td className="py-2 px-3 font-bold text-slate-900 dark:text-white">{g.bnName}</td>
                     <td className="py-2 px-3">
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-black ${
                           g.required.includes('আবশ্যক')
                             ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60'
                             : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
@@ -891,7 +891,7 @@ export default function StudentBulkImportPanel({
               <div>
                 <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                   <span>প্রিভিউ ও চূড়ান্ত সংরক্ষণ</span>
-                  <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-mono">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-mono">
                     {activeGradeMeta.labelBn} • {enToBnDigits(rolledResult.students.length)} জন
                   </span>
                 </h3>
@@ -911,7 +911,7 @@ export default function StudentBulkImportPanel({
                   onClick={() => setSelectedSaveMode('merge')}
                   className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
                     selectedSaveMode === 'merge'
-                      ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs font-black'
+                      ? 'bg-white dark:bg-slate-900 text-[#0B5D3B] dark:text-emerald-300 shadow-2xs font-black'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -962,7 +962,7 @@ export default function StudentBulkImportPanel({
                 onClick={() => setGroupTabFilter('all')}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer whitespace-nowrap border ${
                   groupTabFilter === 'all'
-                    ? 'bg-slate-900 dark:bg-indigo-600 text-white border-slate-900 dark:border-indigo-600'
+                    ? 'bg-slate-900 dark:bg-emerald-600 text-white border-slate-900 dark:border-emerald-600'
                     : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
                 }`}
               >
@@ -982,7 +982,7 @@ export default function StudentBulkImportPanel({
                   >
                     <span>বিজ্ঞান ({enToBnDigits(rolledResult.groupStats.science)})</span>
                     {rolledResult.rollRanges['বিজ্ঞান']?.rangeBn && (
-                      <span className="text-[10px] font-mono opacity-80">
+                      <span className="text-[11px] font-mono opacity-80">
                         [{rolledResult.rollRanges['বিজ্ঞান'].rangeBn}]
                       </span>
                     )}
@@ -998,7 +998,7 @@ export default function StudentBulkImportPanel({
                   >
                     <span>মানবিক ({enToBnDigits(rolledResult.groupStats.humanities)})</span>
                     {rolledResult.rollRanges['মানবিক']?.rangeBn && (
-                      <span className="text-[10px] font-mono opacity-80">
+                      <span className="text-[11px] font-mono opacity-80">
                         [{rolledResult.rollRanges['মানবিক'].rangeBn}]
                       </span>
                     )}
@@ -1014,7 +1014,7 @@ export default function StudentBulkImportPanel({
                   >
                     <span>ব্যবসায় ({enToBnDigits(rolledResult.groupStats.business)})</span>
                     {rolledResult.rollRanges['ব্যবসায় শিক্ষা']?.rangeBn && (
-                      <span className="text-[10px] font-mono opacity-80">
+                      <span className="text-[11px] font-mono opacity-80">
                         [{rolledResult.rollRanges['ব্যবসায় শিক্ষা'].rangeBn}]
                       </span>
                     )}
@@ -1026,7 +1026,7 @@ export default function StudentBulkImportPanel({
             {/* Right: Roll Strategy + Preview Search */}
             <div className="flex flex-wrap items-center gap-2 justify-end">
               <div className="inline-flex items-center gap-1.5">
-                <Hash size={13} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <Hash size={13} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
                 <select
                   value={
                     keepUploadedRoll
@@ -1125,7 +1125,7 @@ export default function StudentBulkImportPanel({
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${
+                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                             isSci
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
                               : isHum
@@ -1140,16 +1140,16 @@ export default function StudentBulkImportPanel({
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-bold text-slate-900 dark:text-white whitespace-nowrap">{st.name}</div>
-                        <span className="text-[10px] text-slate-400 font-medium">
+                        <span className="text-[11px] text-slate-400 font-medium">
                           {activeGradeMeta.labelBn} {st.section ? `• শাখা ${st.section}` : ''}
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold ${
                             isFemale
                               ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
-                              : 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
+                              : 'bg-emerald-50 text-[#0B5D3B] dark:bg-emerald-950/50 dark:text-emerald-300'
                           }`}
                         >
                           {isFemale ? 'ছাত্রী' : 'ছাত্র'}
@@ -1161,7 +1161,7 @@ export default function StudentBulkImportPanel({
                       </td>
                       <td className="py-2.5 px-3 text-center whitespace-nowrap">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                             st.religion === 'হিন্দু'
                               ? 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300'
                               : 'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/50 dark:text-teal-300'
@@ -1195,7 +1195,7 @@ export default function StudentBulkImportPanel({
                         <button
                           type="button"
                           onClick={() => setSelectedStudentDetail(st)}
-                          className="p-1.5 hover:bg-indigo-50 dark:hover:bg-slate-800 text-indigo-600 dark:text-indigo-400 rounded-lg transition cursor-pointer"
+                          className="p-1.5 hover:bg-emerald-50 dark:hover:bg-slate-800 text-[#0B5D3B] dark:text-emerald-400 rounded-lg transition cursor-pointer"
                           title="বিস্তারিত দেখুন"
                         >
                           <Eye size={14} />
@@ -1218,7 +1218,7 @@ export default function StudentBulkImportPanel({
 
           <div className="px-4 sm:px-5 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 font-semibold">
             <span className="inline-flex items-center gap-1.5">
-              <Users size={13} className="text-indigo-500" />
+              <Users size={13} className="text-[#0B5D3B]" />
               প্রিভিউ প্রদর্শিত: <strong className="font-mono text-slate-900 dark:text-white">{enToBnDigits(filteredPreview.length)}</strong> / {enToBnDigits(rolledResult.students.length)} জন
             </span>
             <span className="text-[11px]">সংরক্ষণের পর স্বয়ংক্রিয়ভাবে শিক্ষার্থী তালিকায় যুক্ত হবে</span>
@@ -1233,7 +1233,7 @@ export default function StudentBulkImportPanel({
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h4 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <GraduationCap size={18} className="text-indigo-600" />
+                  <GraduationCap size={18} className="text-[#0B5D3B]" />
                   {selectedStudentDetail.name} (রোল: {selectedStudentDetail.roll})
                 </h4>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1252,7 +1252,7 @@ export default function StudentBulkImportPanel({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">ব্যক্তিগত তথ্য</span>
+                <span className="text-[11px] text-slate-400 font-bold uppercase block">ব্যক্তিগত তথ্য</span>
                 <p><strong>জন্ম তারিখ:</strong> {selectedStudentDetail.dob || 'দেওয়া হয়নি'}</p>
                 <p><strong>জন্ম নিবন্ধন:</strong> {selectedStudentDetail.birthRegNo || 'দেওয়া হয়নি'}</p>
                 <p><strong>লিঙ্গ:</strong> {selectedStudentDetail.gender}</p>
@@ -1261,7 +1261,7 @@ export default function StudentBulkImportPanel({
               </div>
 
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">পিতা ও মাতা</span>
+                <span className="text-[11px] text-slate-400 font-bold uppercase block">পিতা ও মাতা</span>
                 <p><strong>পিতার নাম:</strong> {selectedStudentDetail.fatherName || 'দেওয়া হয়নি'}</p>
                 <p><strong>পিতার এনআইডি:</strong> {selectedStudentDetail.fatherNid || 'দেওয়া হয়নি'}</p>
                 <p><strong>মাতার নাম:</strong> {selectedStudentDetail.motherName || 'দেওয়া হয়নি'}</p>
@@ -1270,10 +1270,10 @@ export default function StudentBulkImportPanel({
               </div>
 
               <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-xl space-y-1 sm:col-span-2">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">যোগাযোগ ও একাডেমিক</span>
+                <span className="text-[11px] text-slate-400 font-bold uppercase block">যোগাযোগ ও একাডেমিক</span>
                 <p>
                   <strong>মোবাইল:</strong>{' '}
-                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                  <span className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-400">
                     {selectedStudentDetail.mobile || 'দেওয়া হয়নি'}
                   </span>
                 </p>
@@ -1288,7 +1288,7 @@ export default function StudentBulkImportPanel({
               <button
                 type="button"
                 onClick={() => setSelectedStudentDetail(null)}
-                className="px-4 py-2 bg-slate-900 dark:bg-indigo-600 text-white rounded-xl text-xs font-bold hover:opacity-90 cursor-pointer"
+                className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white rounded-xl text-xs font-bold hover:opacity-90 cursor-pointer"
               >
                 বন্ধ করুন
               </button>

@@ -702,7 +702,7 @@ export default function AdmissionPage() {
                   <Inbox size={13} />
                   <span>{isBn ? 'অনলাইন আবেদন' : 'Online Apps'}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
+                    className={`px-1.5 py-0.2 rounded-full text-[11px] font-black ${
                       activeTab === 'applications'
                         ? 'bg-white/20 text-white'
                         : 'bg-emerald-100 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-300'
@@ -843,7 +843,7 @@ export default function AdmissionPage() {
                         {s.done ? (
                           <CheckCircle2 size={12} className="text-emerald-600 dark:text-emerald-400" />
                         ) : (
-                          <span className="w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-black inline-flex items-center justify-center">
+                          <span className="w-4 h-4 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-black inline-flex items-center justify-center">
                             {s.num}
                           </span>
                         )}
@@ -1297,7 +1297,7 @@ export default function AdmissionPage() {
                             setUserEditedRoll(false);
                             setRoll(autoRollInfo.nextRollFormatted);
                           }}
-                          className="text-[10.5px] font-extrabold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+                          className="text-[11px] font-extrabold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
                         >
                           {isBn
                             ? `অটো (${toBanglaDigits(autoRollInfo.nextRollFormatted)})`
@@ -1316,7 +1316,7 @@ export default function AdmissionPage() {
                       placeholder={isBn ? 'যেমন: ৪২ বা 42' : 'e.g. 42'}
                       className={`${inputClass} font-mono`}
                     />
-                    <p className="mt-1 text-[10.5px] font-semibold text-[#0B5D3B] dark:text-emerald-400 leading-tight">
+                    <p className="mt-1 text-[11px] font-semibold text-[#0B5D3B] dark:text-emerald-400 leading-tight">
                       {autoRollInfo.maxRoll > 0
                         ? isBn
                           ? `${admissionSession} সেশনে সর্বশেষ রোল ${toBanglaDigits(String(autoRollInfo.maxRoll).padStart(2, '0'))} • পরবর্তী অটো রোল ${toBanglaDigits(autoRollInfo.nextRollFormatted)}`
@@ -1624,7 +1624,7 @@ export default function AdmissionPage() {
                         <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mt-1.5">
                           {isBn ? 'ছবি আপলোড করুন' : 'Upload Photo'}
                         </span>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
+                        <span className="text-[11px] text-slate-400 block mt-0.5">
                           {isBn ? 'অটো-ক্রপ • সর্বোচ্চ ৫MB' : 'Auto-crop • Max 5MB'}
                         </span>
                       </div>
@@ -1640,7 +1640,7 @@ export default function AdmissionPage() {
                       <span>{isBn ? 'ছবি সরান' : 'Remove Photo'}</span>
                     </button>
                   ) : (
-                    <p className="text-[10px] text-center text-slate-500 dark:text-slate-400">
+                    <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
                       {isBn ? 'স্বয়ংক্রিয়ভাবে পাসপোর্ট অনুপাতে ক্রপ হবে' : 'Auto-cropped to passport ratio'}
                     </p>
                   )}

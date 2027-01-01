@@ -92,7 +92,7 @@ export function StudentPortalLoginCard({
             <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-slate-100 truncate">
               {displaySchool}
             </p>
-            <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
               EIIN: {school.eiin || '106184'} · {isEn ? 'Student & Guardian Portal' : 'শিক্ষার্থী ও অভিভাবক পোর্টাল'}
             </p>
           </div>
@@ -191,31 +191,34 @@ export function StudentPortalLoginCard({
                 </div>
 
                 {loginMode === 'uid' ? (
-                  <label className="space-y-1.5 block">
-                    <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                  <div className="space-y-1.5">
+                    <label htmlFor="sp-login-uid" className="form-label">
                       {isEn ? 'Permanent Unique Student ID' : 'স্থায়ী ইউনিক স্টুডেন্ট আইডি'}
-                    </span>
+                    </label>
                     <input
+                      id="sp-login-uid"
                       type="text"
                       inputMode="numeric"
+                      autoComplete="username"
                       value={studentUid}
                       onChange={(e) => setStudentUid(e.target.value)}
                       placeholder={isEn ? 'e.g. 2606001' : 'যেমন: 2606001'}
                       required
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                      className="form-input font-mono tabular-nums"
                     />
-                  </label>
+                  </div>
                 ) : (
                   <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <label className="space-y-1.5 block">
-                    <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                  <div className="space-y-1.5">
+                    <label htmlFor="sp-login-grade" className="form-label">
                       {isEn ? 'Class' : 'শ্রেণি'}
-                    </span>
+                    </label>
                     <select
+                      id="sp-login-grade"
                       value={grade}
                       onChange={(e) => setGrade(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                      className="form-select"
                     >
                       {GRADES.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -223,33 +226,35 @@ export function StudentPortalLoginCard({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
 
-                  <label className="space-y-1.5 block">
-                    <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                  <div className="space-y-1.5">
+                    <label htmlFor="sp-login-roll" className="form-label">
                       {isEn ? 'Roll Number' : 'রোল নম্বর'}
-                    </span>
+                    </label>
                     <input
+                      id="sp-login-roll"
                       type="text"
                       inputMode="numeric"
                       value={roll}
                       onChange={(e) => setRoll(e.target.value)}
                       placeholder={isEn ? 'e.g. 01' : 'যেমন: 01'}
                       required
-                      className="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                      className="form-input font-mono tabular-nums"
                     />
-                  </label>
+                  </div>
                 </div>
 
                 {isUpper && (
-                  <label className="space-y-1.5 block">
-                    <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
+                  <div className="space-y-1.5">
+                    <label htmlFor="sp-login-group" className="form-label">
                       {isEn ? 'Department / Group' : 'বিভাগ'}
-                    </span>
+                    </label>
                     <select
+                      id="sp-login-group"
                       value={group}
                       onChange={(e) => setGroup(e.target.value)}
-                      className="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                      className="form-select"
                     >
                       {GROUPS.map((grp) => (
                         <option key={grp.id} value={grp.id}>
@@ -257,27 +262,31 @@ export function StudentPortalLoginCard({
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
                 )}
                   </>
                 )}
 
-                <label className="space-y-1.5 block">
-                  <span className="text-xs font-extrabold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <Lock className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
-                    {isEn
-                      ? "Last 4 digits of Guardian's Mobile (or DOB / PIN)"
-                      : 'অভিভাবকের মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ / পিন)'}
-                  </span>
+                <div className="space-y-1.5">
+                  <label htmlFor="sp-login-passcode" className="form-label">
+                    <Lock className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400 shrink-0" aria-hidden="true" />
+                    <span>
+                      {isEn
+                        ? "Last 4 digits of Guardian's Mobile (or DOB / PIN)"
+                        : 'অভিভাবকের মোবাইলের শেষ ৪ ডিজিট (বা জন্মতারিখ / পিন)'}
+                    </span>
+                  </label>
                   <div className="relative">
                     <input
+                      id="sp-login-passcode"
                       type={showPass ? 'text' : 'password'}
                       value={passcode}
                       onChange={(e) => setPasscode(e.target.value)}
                       placeholder={isEn ? 'e.g. 4821 or 2012-05-14' : 'যেমন: 4821 অথবা 2012-05-14'}
                       required
                       autoComplete="off"
-                      className="w-full h-11 pl-3.5 pr-11 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/40 focus:border-[#0B5D3B]"
+                      aria-describedby="sp-login-passcode-hint"
+                      className="form-input pr-11 font-mono"
                     />
                     <button
                       type="button"
@@ -288,12 +297,12 @@ export function StudentPortalLoginCard({
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  <p id="sp-login-passcode-hint" className="form-hint">
                     {isEn
                       ? 'You can also use the last 4 digits of Birth Registration / Board Reg. No., full Date of Birth (YYYY-MM-DD), or custom Portal PIN.'
                       : 'নিবন্ধিত মোবাইলের শেষ ৪ ডিজিট ছাড়াও জন্ম নিবন্ধন/বোর্ড রেজিঃ-এর শেষ ৪ ডিজিট, জন্মতারিখ (YYYY-MM-DD) অথবা কাস্টম পিন দিয়ে লগইন করা যাবে।'}
                   </p>
-                </label>
+                </div>
 
                 <button
                   type="submit"

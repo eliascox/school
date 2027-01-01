@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -12,6 +12,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 import { StudentRecord, formatGradeLabel, formatSectionLabel, toBanglaNumeral } from './studentTypes';
 
 export interface StudentTcSubmitPayload {
@@ -90,6 +91,10 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
   const [customReason, setCustomReason] = useState<string>('');
   const [tcDestinationSchool, setTcDestinationSchool] = useState<string>('');
   const [openCertificateStudio, setOpenCertificateStudio] = useState<boolean>(true);
+  const titleId = useId();
+  const dialogRef = useAccessibleModal<HTMLFormElement>(Boolean(student), onClose, {
+    initialFocusSelector: 'input:not([disabled]), select:not([disabled])',
+  });
 
   const clearance = useMemo(() => {
     if (!student) return { hasStipend: false, unreturnedBooks: 0, dueAmount: 0 };
@@ -123,13 +128,19 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
   return (
     <div
       className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+      role="presentation"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <form
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onSubmit={handleSubmit}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4"
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-6 space-y-4 dashboard-forms-scope"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -138,7 +149,7 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
               <Archive size={18} />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 id={titleId} className="text-base font-extrabold text-slate-900 dark:text-white">
                 টিসি (TC) ইস্যু ও আর্কাইভে সংরক্ষণ
               </h3>
               <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -158,7 +169,7 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
 
         {/* Student Summary Card */}
         <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3">
-          <div className="w-11 h-11 rounded-xl bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-black text-base flex items-center justify-center shrink-0 overflow-hidden">
+          <div className="w-11 h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-300 font-black text-base flex items-center justify-center shrink-0 overflow-hidden">
             {student.photo ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
@@ -263,13 +274,19 @@ export function StudentTcModal({ student, onClose, onConfirm }: StudentTcModalPr
             ))}
           </select>
           {reasonPreset === 'অন্যান্য' && (
-            <input
-              type="text"
-              value={customReason}
-              onChange={(e) => setCustomReason(e.target.value)}
-              placeholder="কারণ সংক্ষেপে লিখুন..."
-              className="mt-2 w-full h-9 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#0B5D3B]"
-            />
+            <>
+              <label htmlFor="tc-custom-reason" className="sr-only">
+                কাস্টম টিসি কারণ
+              </label>
+              <input
+                id="tc-custom-reason"
+                type="text"
+                value={customReason}
+                onChange={(e) => setCustomReason(e.target.value)}
+                placeholder="কারণ সংক্ষেপে লিখুন..."
+                className="mt-2 form-input form-input-compact"
+              />
+            </>
           )}
         </div>
 

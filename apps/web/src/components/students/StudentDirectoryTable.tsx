@@ -447,8 +447,8 @@ export function StudentDirectoryTable<T extends StudentRecord>({
         onClick={() => setOpenCertMenuId((prev) => (prev === st.id ? null : st.id))}
         className={`p-1.5 rounded-lg transition cursor-pointer ${
           openCertMenuId === st.id
-            ? 'bg-indigo-600 text-white'
-            : 'text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50'
+            ? 'bg-[#0B5D3B] text-white'
+            : 'text-[#0B5D3B] dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50'
         }`}
         title="এক-ক্লিক প্রত্যয়ন বা প্রশংসাপত্র তৈরি করুন"
       >
@@ -459,7 +459,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
           onMouseLeave={() => setOpenCertMenuId(null)}
           className="absolute right-0 top-8 z-30 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl p-1.5 text-left space-y-0.5"
         >
-          <div className="px-2.5 py-1 text-[10px] font-black text-slate-400 uppercase border-b border-slate-100 dark:border-slate-800">
+          <div className="px-2.5 py-1 text-[11px] font-black text-slate-400 uppercase border-b border-slate-100 dark:border-slate-800">
             সরাসরি সনদ ইস্যু
           </div>
           <Link
@@ -506,7 +506,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
           )}
           <Link
             href={`/dashboard/certificates?action=create&studentId=${st.id}&type=ssc_testimonial`}
-            className="block px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 hover:bg-indigo-100"
+            className="block px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100"
           >
             প্রশংসাপত্র (স্টুডিও)
           </Link>
@@ -523,7 +523,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
 
   const renderEmptyStateInner = () => (
     <div className="py-12 px-6 text-center space-y-4">
-      <div className="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-100 dark:border-indigo-900/50 flex items-center justify-center">
+      <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-400 border border-emerald-300 dark:border-emerald-300/50 flex items-center justify-center">
         {totalStudents === 0 ? <Sparkles size={22} /> : <Search size={22} />}
       </div>
 
@@ -544,7 +544,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <Link
               href="/dashboard/admission"
-              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-2xs transition"
+              className="px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] text-white text-xs font-black inline-flex items-center gap-1.5 shadow-2xs transition"
             >
               <Plus size={14} /> {currentLang === 'en' ? 'New Admission' : 'নতুন শিক্ষার্থী ভর্তি'}
             </Link>
@@ -574,7 +574,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
           <button
             type="button"
             onClick={onResetAllFilters}
-            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-indigo-600 hover:opacity-90 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition"
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:opacity-90 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer transition"
           >
             <X size={14} /> {currentLang === 'en' ? 'Reset All Filters' : 'সব ফিল্টার রিসেট করুন'}
           </button>
@@ -592,14 +592,14 @@ export function StudentDirectoryTable<T extends StudentRecord>({
             {toBanglaNumeral(totalStudents)}
           </strong>{' '}
           জন ({modeLabel}:{' '}
-          <strong className="text-indigo-600 dark:text-indigo-400 font-mono">
+          <strong className="text-[#0B5D3B] dark:text-emerald-400 font-mono">
             {toBanglaNumeral(liveStats.total)}
           </strong>
           )
         </span>
         <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">•</span>
         <span className="text-[11px] font-mono">
-          ছাত্র <strong className="text-indigo-600 dark:text-indigo-400">{toBanglaNumeral(liveStats.boys)}</strong> · ছাত্রী{' '}
+          ছাত্র <strong className="text-[#0B5D3B] dark:text-emerald-400">{toBanglaNumeral(liveStats.boys)}</strong> · ছাত্রী{' '}
           <strong className="text-rose-500">{toBanglaNumeral(liveStats.girls)}</strong> · ইসলাম{' '}
           <strong className="text-teal-600 dark:text-teal-400">{toBanglaNumeral(liveStats.muslim)}</strong> · হিন্দু{' '}
           <strong className="text-orange-600 dark:text-orange-400">{toBanglaNumeral(liveStats.hindu)}</strong> · উপবৃত্তি{' '}
@@ -774,7 +774,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                 <SlidersHorizontal size={13} />
                 <span>{currentLang === 'en' ? 'Filter' : 'ফিল্টার'}</span>
                 {popoverFilterCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#0B5D3B] text-white text-[10px] font-mono font-extrabold leading-none">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#0B5D3B] text-white text-[11px] font-mono font-extrabold leading-none">
                     {currentLang === 'en' ? popoverFilterCount : toBanglaNumeral(popoverFilterCount)}
                   </span>
                 )}
@@ -1062,7 +1062,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                       <span>{currentLang === 'en' ? 'Bulk Photo Upload' : 'বাল্ক ছবি আপলোড'}</span>
                     </span>
                     {totalMissingPhotoAll > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[10px] font-mono font-extrabold leading-none">
+                      <span className="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 text-[11px] font-mono font-extrabold leading-none">
                         {currentLang === 'en' ? totalMissingPhotoAll : toBanglaNumeral(totalMissingPhotoAll)}
                       </span>
                     )}
@@ -1122,19 +1122,19 @@ export function StudentDirectoryTable<T extends StudentRecord>({
 
         {/* Contextual Bulk Selection Action Bar */}
         {selectedStudentIds.length > 0 && (
-          <div className="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-700 text-white px-4 py-2.5 rounded-2xl shadow-md flex flex-wrap items-center justify-between gap-2.5">
+          <div className="bg-gradient-to-r from-[#0B5D3B] via-emerald-700 to-violet-700 text-white px-4 py-2.5 rounded-2xl shadow-md flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 text-xs font-black">
               <span className="px-2.5 py-0.5 bg-white/20 rounded-full font-mono">
                 {toBanglaNumeral(selectedStudentIds.length)} জন নির্বাচিত
               </span>
-              <span className="hidden md:inline text-indigo-100 font-semibold">
+              <span className="hidden md:inline text-emerald-100 font-semibold">
                 নির্বাচিত শিক্ষার্থীদের জন্য ব্যাচ সনদ, এক্সেল বা বাল্ক অ্যাকশন নিন
               </span>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
               <Link
                 href={`/dashboard/certificates?action=batch&type=current_student&studentIds=${encodeURIComponent(selectedStudentIds.join(','))}`}
-                className="px-3 py-1.5 bg-white text-indigo-900 hover:bg-indigo-50 rounded-xl text-xs font-black transition inline-flex items-center gap-1.5 shadow-xs"
+                className="px-3 py-1.5 bg-white text-emerald-950 hover:bg-emerald-50 rounded-xl text-xs font-black transition inline-flex items-center gap-1.5 shadow-xs"
               >
                 <FileCheck size={13} /> ব্যাচ প্রত্যয়নপত্র
               </Link>
@@ -1195,13 +1195,13 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                         type="checkbox"
                         checked={allVisibleSelected}
                         onChange={(e) => toggleSelectAll(e.target.checked)}
-                        className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 cursor-pointer"
+                        className="rounded border-slate-300 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-400 focus:ring-[#0B5D3B]/25 cursor-pointer"
                         aria-label="Select all visible students"
                       />
                     </th>
                     <th className="py-3 px-3.5 min-w-[230px]">
                       {currentLang === 'en' ? 'Student & Photo' : 'শিক্ষার্থী ও ছবি'}
-                      <span className="text-[10px] text-indigo-500 font-bold ml-1.5 hidden sm:inline">
+                      <span className="text-[11px] text-[#0B5D3B] font-bold ml-1.5 hidden sm:inline">
                         ({currentLang === 'en' ? 'drag photo' : 'ছবি ড্রপ'})
                       </span>
                     </th>
@@ -1230,7 +1230,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                         <tr
                           key={st.id}
                           className={`hover:bg-slate-50/90 dark:hover:bg-slate-800/50 transition group ${
-                            isSelected ? 'bg-indigo-50/40 dark:bg-indigo-950/40' : ''
+                            isSelected ? 'bg-emerald-50/40 dark:bg-emerald-950/40' : ''
                           }`}
                         >
                           <td className="py-3 px-3.5 text-center">
@@ -1238,7 +1238,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => toggleSelectOne(st.id)}
-                              className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 cursor-pointer"
+                              className="rounded border-slate-300 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-400 focus:ring-[#0B5D3B]/25 cursor-pointer"
                               aria-label={`Select ${st.name}`}
                             />
                           </td>
@@ -1247,7 +1247,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                           <td
                             className={`py-3 px-3.5 transition-colors ${
                               dragOverStudentId === st.id
-                                ? 'bg-indigo-50/90 dark:bg-indigo-950/60 ring-2 ring-indigo-500/50 rounded-xl'
+                                ? 'bg-emerald-50/90 dark:bg-emerald-950/60 ring-2 ring-[#0B5D3B]/25 rounded-xl'
                                 : ''
                             }`}
                             onDragOver={(e) => {
@@ -1279,11 +1279,11 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 title="ছবি ড্রাগ করে এখানে ছেড়ে দিন অথবা ক্লিক করে ছবি আপলোড করুন"
                                 className={`relative w-10 h-10 rounded-full cursor-pointer transition-all duration-200 group/avatar shrink-0 select-none ${
                                   dragOverStudentId === st.id
-                                    ? 'ring-4 ring-indigo-500 ring-offset-2 scale-110 shadow-lg bg-indigo-100'
-                                    : 'hover:ring-2 hover:ring-indigo-400 hover:scale-105'
+                                    ? 'ring-4 ring-[#0B5D3B]/25 ring-offset-2 scale-110 shadow-lg bg-emerald-100'
+                                    : 'hover:ring-2 hover:ring-[#0B5D3B]/25 hover:scale-105'
                                 }`}
                               >
-                                <div className="w-full h-full rounded-full overflow-hidden bg-indigo-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-black text-indigo-700 dark:text-indigo-300 text-sm">
+                                <div className="w-full h-full rounded-full overflow-hidden bg-emerald-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-black text-[#0B5D3B] dark:text-emerald-300 text-sm">
                                   {hasPhoto ? (
                                     <img src={st.photo} alt={st.name} className="w-full h-full object-cover" />
                                   ) : (
@@ -1301,7 +1301,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 <div
                                   className={`absolute inset-0 rounded-full flex items-center justify-center transition-all ${
                                     dragOverStudentId === st.id
-                                      ? 'opacity-100 bg-indigo-600/85 text-white'
+                                      ? 'opacity-100 bg-[#0B5D3B]/85 text-white'
                                       : 'opacity-0 group-hover/avatar:opacity-100 bg-black/50 text-white'
                                   }`}
                                 >
@@ -1311,7 +1311,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                   />
                                 </div>
                                 {dragOverStudentId === st.id && (
-                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-indigo-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-lg z-30 pointer-events-none">
+                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0B5D3B] text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-lg z-30 pointer-events-none">
                                     ছবি ড্রপ করুন
                                   </div>
                                 )}
@@ -1321,16 +1321,16 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 <button
                                   type="button"
                                   onClick={() => onViewStudent(st)}
-                                  className="font-extrabold text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 block text-xs leading-snug text-left truncate max-w-[200px] cursor-pointer transition"
+                                  className="font-extrabold text-slate-900 dark:text-white hover:text-[#0B5D3B] dark:hover:text-emerald-400 block text-xs leading-snug text-left truncate max-w-[200px] cursor-pointer transition"
                                 >
                                   {st.name}
                                 </button>
                                 {st.nameEn && st.nameEn !== st.name ? (
-                                  <span className="text-[10.5px] text-slate-400 font-medium block truncate max-w-[200px]">
+                                  <span className="text-[11px] text-slate-400 font-medium block truncate max-w-[200px]">
                                     {st.nameEn}
                                   </span>
                                 ) : (
-                                  <span className="text-[10px] text-slate-400 font-semibold block">
+                                  <span className="text-[11px] text-slate-400 font-semibold block">
                                     {st.bloodGroup ? `রক্ত: ${st.bloodGroup}` : st.group || 'সাধারণ'}
                                   </span>
                                 )}
@@ -1345,11 +1345,11 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 {currentLang === 'en' ? `Roll ${st.roll || '01'}` : `রোল ${toBanglaNumeral(st.roll || '01')}`}
                               </span>
                               {st.studentUid && (
-                                <span className="inline-flex items-center w-fit px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800 font-mono font-black text-[10px] text-[#0B5D3B] dark:text-emerald-300">
+                                <span className="inline-flex items-center w-fit px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800 font-mono font-black text-[11px] text-[#0B5D3B] dark:text-emerald-300">
                                   ID: {st.studentUid}
                                 </span>
                               )}
-                              <span className="font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                              <span className="font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500">
                                 {st.id}
                               </span>
                             </div>
@@ -1361,7 +1361,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               {formatGradeLabel(st.grade, currentLang)}
                             </div>
                             <div className="flex items-center gap-1.5 mt-0.5">
-                              <span className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">
+                              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                 {formatSectionLabel(st.branch || st.section, currentLang)}
                               </span>
                               {(() => {
@@ -1386,16 +1386,16 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                           <td className="py-3 px-3 whitespace-nowrap">
                             <div className="flex flex-col gap-1 items-start">
                               <span
-                                className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${getGroupBadgeClass(st.group)}`}
+                                className={`px-2 py-0.5 rounded-md border text-[11px] font-extrabold ${getGroupBadgeClass(st.group)}`}
                               >
                                 {st.group || 'সাধারণ'}
                               </span>
                               <span
-                                className={`text-[10.5px] font-bold inline-flex items-center gap-1 ${
-                                  female ? 'text-rose-600 dark:text-rose-400' : 'text-indigo-600 dark:text-indigo-400'
+                                className={`text-[11px] font-bold inline-flex items-center gap-1 ${
+                                  female ? 'text-rose-600 dark:text-rose-400' : 'text-[#0B5D3B] dark:text-emerald-400'
                                 }`}
                               >
-                                <span className={`w-1.5 h-1.5 rounded-full ${female ? 'bg-rose-500' : 'bg-indigo-500'}`} />
+                                <span className={`w-1.5 h-1.5 rounded-full ${female ? 'bg-rose-500' : 'bg-[#0B5D3B]'}`} />
                                 {female
                                   ? currentLang === 'en'
                                     ? 'Female'
@@ -1411,12 +1411,12 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                           <td className="py-3 px-3 whitespace-nowrap">
                             <div className="flex flex-col gap-1 items-start">
                               <span
-                                className={`px-2 py-0.5 rounded-md border text-[10px] font-extrabold ${getReligionBadgeClass(st.religion)}`}
+                                className={`px-2 py-0.5 rounded-md border text-[11px] font-extrabold ${getReligionBadgeClass(st.religion)}`}
                               >
                                 {st.religion || (currentLang === 'en' ? 'Not set' : 'উল্লেখ নেই')}
                               </span>
                               {isStipend && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-black">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-black">
                                   <Award size={10} /> {currentLang === 'en' ? 'Stipend' : 'উপবৃত্তি'}
                                 </span>
                               )}
@@ -1432,14 +1432,14 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               <div className="flex items-center gap-1.5 mt-0.5">
                                 <a
                                   href={`tel:${st.mobile}`}
-                                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                                  className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#0B5D3B] dark:hover:text-emerald-400 transition"
                                 >
                                   <Phone size={10} /> {st.mobile}
                                 </a>
                                 <button
                                   type="button"
                                   onClick={() => handleCopyPhone(st.id, st.mobile || '')}
-                                  className="text-slate-400 hover:text-indigo-600 cursor-pointer"
+                                  className="text-slate-400 hover:text-[#0B5D3B] cursor-pointer"
                                   title="নম্বর কপি করুন"
                                 >
                                   {copiedPhoneId === st.id ? (
@@ -1450,7 +1450,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 </button>
                               </div>
                             ) : (
-                              <span className="text-[10.5px] text-slate-400">—</span>
+                              <span className="text-[11px] text-slate-400">—</span>
                             )}
                           </td>
 
@@ -1458,7 +1458,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                           <td className="py-3 px-3 text-center whitespace-nowrap">
                             {studentService.isTcStudent(st) ? (
                               <div className="inline-flex flex-col items-center gap-0.5">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
                                   <Archive size={10} />
                                   {currentLang === 'en' ? 'TC Archived' : 'টিসি প্রাপ্ত'}
                                 </span>
@@ -1469,7 +1469,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 )}
                               </div>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                 {currentLang === 'en' ? 'Active' : 'সক্রিয়'}
                               </span>
@@ -1482,7 +1482,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               <button
                                 type="button"
                                 onClick={() => onViewStudent(st)}
-                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 rounded-lg transition cursor-pointer"
+                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-[#0B5D3B] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition cursor-pointer"
                                 title="প্রোফাইল দেখুন"
                               >
                                 <Eye size={15} />
@@ -1580,9 +1580,9 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                         }}
                         className={`bg-white dark:bg-slate-900 rounded-2xl border p-4 shadow-2xs hover:shadow-md transition flex flex-col justify-between gap-3.5 ${
                           dragOverStudentId === st.id
-                            ? 'border-indigo-500 ring-2 ring-indigo-500/30 bg-indigo-50/40 dark:bg-indigo-950/40'
+                            ? 'border-emerald-300 ring-2 ring-[#0B5D3B]/25 bg-emerald-50/40 dark:bg-emerald-950/40'
                             : isSelected
-                              ? 'border-indigo-400 dark:border-indigo-600 bg-indigo-50/20 dark:bg-indigo-950/30'
+                              ? 'border-emerald-300 dark:border-emerald-600 bg-emerald-50/20 dark:bg-emerald-950/30'
                               : 'border-slate-200/90 dark:border-slate-800'
                         }`}
                       >
@@ -1591,7 +1591,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                             <div
                               onClick={() => triggerSinglePhotoSelect(st.id)}
                               title="ছবি ড্রপ বা ক্লিক করে আপলোড করুন"
-                              className="relative w-12 h-12 rounded-2xl overflow-hidden bg-indigo-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-black text-indigo-700 dark:text-indigo-300 text-base shrink-0 cursor-pointer group/cardphoto"
+                              className="relative w-12 h-12 rounded-2xl overflow-hidden bg-emerald-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-black text-[#0B5D3B] dark:text-emerald-300 text-base shrink-0 cursor-pointer group/cardphoto"
                             >
                               {hasPhoto ? (
                                 <img src={st.photo} alt={st.name} className="w-full h-full object-cover" />
@@ -1607,11 +1607,11 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                               <button
                                 type="button"
                                 onClick={() => onViewStudent(st)}
-                                className="font-black text-slate-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 text-xs sm:text-sm leading-snug text-left truncate block w-full cursor-pointer"
+                                className="font-black text-slate-900 dark:text-white hover:text-[#0B5D3B] dark:hover:text-emerald-400 text-xs sm:text-sm leading-snug text-left truncate block w-full cursor-pointer"
                               >
                                 {st.name}
                               </button>
-                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10.5px] font-mono text-slate-500 dark:text-slate-400">
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                                 <span className="font-black text-slate-800 dark:text-slate-200">
                                   রোল {toBanglaNumeral(st.roll || '01')}
                                 </span>
@@ -1634,12 +1634,12 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelectOne(st.id)}
-                            className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer mt-0.5 shrink-0"
+                            className="rounded border-slate-300 dark:border-slate-700 text-[#0B5D3B] focus:ring-[#0B5D3B]/25 cursor-pointer mt-0.5 shrink-0"
                             aria-label={`Select ${st.name}`}
                           />
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold">
                           <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
                             {formatGradeLabel(st.grade, currentLang)} • {formatSectionLabel(st.branch || st.section, currentLang)}
                           </span>
@@ -1650,7 +1650,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                             className={`px-2 py-0.5 rounded-md ${
                               female
                                 ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300'
-                                : 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300'
+                                : 'bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300'
                             }`}
                           >
                             {female ? 'ছাত্রী' : 'ছাত্র'}
@@ -1686,7 +1686,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                           <button
                             type="button"
                             onClick={() => onViewStudent(st)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
                           >
                             <Eye size={12} /> প্রোফাইল
                           </button>

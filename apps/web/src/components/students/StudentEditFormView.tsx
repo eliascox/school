@@ -365,7 +365,7 @@ export function StudentEditFormView<T extends StudentRecord>({
               {['9th', '10th'].includes(editFormData.grade) && (
                 <>
                   <div>
-                    <label htmlFor="df-d52fde-13" className="block text-[11px] text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+                    <label htmlFor="df-d52fde-13" className="block text-[11px] text-[#0B5D3B] dark:text-emerald-300 uppercase mb-1">
                       বোর্ড রেজিস্ট্রেশন নম্বর (৯ম-১০ম)
                     </label>
                     <input id="df-d52fde-13"
@@ -373,7 +373,7 @@ export function StudentEditFormView<T extends StudentRecord>({
                       placeholder="১০ ডিজিটের নম্বর..."
                       value={editFormData.registrationNo || ''}
                       onChange={(e) => setEditFormData({ ...editFormData, registrationNo: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-800/60 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-[#0B5D3B]/40 dark:border-emerald-800/60 rounded-xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 font-mono text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>

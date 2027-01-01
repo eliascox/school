@@ -1566,7 +1566,7 @@ export default function StudentPromotionPage() {
             <Layers size={12} />
             <span className="hidden sm:inline">৯ম বিভাগ বিভাজন</span>
             {ninthGeneralTargetStudents.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#0B5D3B] text-white text-[10px] font-black">
+              <span className="px-1.5 py-0.2 rounded-full bg-[#0B5D3B] text-white text-[11px] font-black">
                 {toBanglaDigits(ninthGeneralTargetStudents.length)}
               </span>
             )}
@@ -1591,7 +1591,7 @@ export default function StudentPromotionPage() {
               <Printer size={13} className="text-[#0B5D3B] dark:text-emerald-400" />
               <span className="hidden sm:inline">প্রমোশন তালিকা প্রিন্ট</span>
               {targetSessionPromotedStudents.length > 0 && (
-                <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-200 text-[10px] font-black">
+                <span className="px-1.5 py-0.2 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-200 text-[11px] font-black">
                   {toBanglaDigits(targetSessionPromotedStudents.length)}
                 </span>
               )}
@@ -1608,7 +1608,7 @@ export default function StudentPromotionPage() {
             >
               <History size={13} className="text-slate-500" />
               <span className="hidden sm:inline">ইতিহাস</span>
-              <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-700 text-[10px] font-black">
+              <span className="px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-700 text-[11px] font-black">
                 {toBanglaDigits(promotionLogs.length)}
               </span>
             </button>
@@ -1701,7 +1701,7 @@ export default function StudentPromotionPage() {
           className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-2.5 shadow-2xs"
         >
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            <span className="text-[10.5px] font-extrabold text-slate-500 dark:text-slate-400 px-2 whitespace-nowrap shrink-0 hidden lg:inline">
+            <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 px-2 whitespace-nowrap shrink-0 hidden lg:inline">
               নিরাপদ ক্রম:
             </span>
             {pipelineOverview.map(({ gradeKey, step, sourceCount, collision, staged }) => {
@@ -1731,7 +1731,7 @@ export default function StudentPromotionPage() {
                       {toBanglaDigits(sourceCount)}
                     </span>
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[10px] font-bold">
+                  <div className="mt-1 flex items-center gap-1.5 text-[11px] font-bold">
                     {staged ? (
                       <span
                         className={`inline-flex items-center gap-0.5 ${
@@ -1853,9 +1853,9 @@ export default function StudentPromotionPage() {
 
         {/* ─── 9TH GRADE GENERAL -> DEPARTMENT SPLIT CALLOUT ─── */}
         {(fromGrade === '8th' || fromGrade === '9th') && ninthGeneralTargetStudents.length > 0 && (
-          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/75 dark:bg-indigo-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="rounded-2xl border border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/75 dark:bg-emerald-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#0B5D3B] text-white flex items-center justify-center shrink-0">
                 <Layers size={15} />
               </div>
               <div>
@@ -1871,7 +1871,7 @@ export default function StudentPromotionPage() {
             <button
               type="button"
               onClick={() => setShowGroupSplitModal(true)}
-              className="h-8.5 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0"
+              className="h-8.5 px-3.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition shrink-0"
             >
               <Layers size={13} />
               <span>৯ম শ্রেণি বিভাগ বিভাজন করুন</span>
@@ -2211,7 +2211,7 @@ export default function StudentPromotionPage() {
                             <p className="font-bold text-slate-900 dark:text-white group-hover:text-[#0B5D3B] transition-colors">
                               {st.name}
                             </p>
-                            <p className="font-mono text-[10.5px] text-slate-500 dark:text-slate-400">
+                            <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
                               {st.id}
                               {st.alreadyPromoted ? ' · ইতোমধ্যে প্রমোশন সম্পন্ন' : ''}
                             </p>
@@ -2256,7 +2256,7 @@ export default function StudentPromotionPage() {
                               </span>
                             </span>
                           ) : st.meritTier === 'special_approved' || st.isSpeciallyApproved ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-bold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-bold">
                               <span>
                                 বিশেষ বিবেচনা ({toBanglaDigits(st.failedCount || 0)} ফেল)
                               </span>
@@ -2388,17 +2388,17 @@ export default function StudentPromotionPage() {
             <section
               id="late-promotion-panel"
               aria-label="বিলম্বিত, ভর্তি-সাপেক্ষে প্রমোশন ও পুনঃভর্তি"
-              className="bg-white dark:bg-slate-900 border border-indigo-200/90 dark:border-indigo-900/70 rounded-2xl shadow-xs overflow-hidden"
+              className="bg-white dark:bg-slate-900 border border-emerald-300/90 dark:border-emerald-300/70 rounded-2xl shadow-xs overflow-hidden"
             >
-              <div className="px-5 py-3.5 bg-indigo-50/65 dark:bg-indigo-950/35 border-b border-indigo-100 dark:border-indigo-900/60 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="px-5 py-3.5 bg-emerald-50/65 dark:bg-emerald-950/35 border-b border-emerald-300 dark:border-emerald-300/60 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-start sm:items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#0B5D3B] text-white flex items-center justify-center shrink-0">
                     <UserPlus size={15} />
                   </div>
                   <div>
                     <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                       <span>ভর্তি-সাপেক্ষে বিলম্বিত প্রমোশন ও পুনঃভর্তি (অটো পরবর্তী রোল N+১)</span>
-                      <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 text-[10.5px] font-black">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/70 text-[#0B5D3B] dark:text-emerald-200 text-[11px] font-black">
                         ভর্তি ফরমের সাথে সিঙ্কড রোল
                       </span>
                     </h3>
@@ -2414,13 +2414,13 @@ export default function StudentPromotionPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {targetGradeKey !== 'Alumni' && (
-                    <div className="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-[11px] font-extrabold">
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-[11px] font-extrabold">
                       <button
                         type="button"
                         onClick={() => setLateActionMode('promote_next')}
                         className={`h-7 px-2.5 rounded-lg cursor-pointer transition ${
                           effectiveLateActionMode === 'promote_next'
-                            ? 'bg-indigo-600 text-white'
+                            ? 'bg-[#0B5D3B] text-white'
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -2431,7 +2431,7 @@ export default function StudentPromotionPage() {
                         onClick={() => setLateActionMode('repeat_same')}
                         className={`h-7 px-2.5 rounded-lg cursor-pointer transition ${
                           effectiveLateActionMode === 'repeat_same'
-                            ? 'bg-indigo-600 text-white'
+                            ? 'bg-[#0B5D3B] text-white'
                             : 'text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -2445,7 +2445,7 @@ export default function StudentPromotionPage() {
                       {lateScopeMaxSummary.map((item) => (
                         <span
                           key={item.scope}
-                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-950 dark:text-indigo-200 font-mono"
+                          className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-950 dark:text-emerald-200 font-mono"
                         >
                           {item.label}: সর্বশেষ {toBanglaDigits(String(item.maxRoll).padStart(2, '0'))}{' '}
                           ➔ পরবর্তী <strong>{toBanglaDigits(item.nextRoll)}</strong>
@@ -2474,7 +2474,7 @@ export default function StudentPromotionPage() {
                           onClick={() => setLatePromotionType('special_consideration')}
                           className={`h-9 px-2.5 rounded-xl font-extrabold text-[11.5px] border transition cursor-pointer ${
                             latePromotionType === 'special_consideration'
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                              ? 'bg-[#0B5D3B] text-white border-emerald-300 shadow-2xs'
                               : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                           }`}
                         >
@@ -2485,7 +2485,7 @@ export default function StudentPromotionPage() {
                           onClick={() => setLatePromotionType('application')}
                           className={`h-9 px-2.5 rounded-xl font-extrabold text-[11.5px] border transition cursor-pointer ${
                             latePromotionType === 'application'
-                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                              ? 'bg-[#0B5D3B] text-white border-emerald-300 shadow-2xs'
                               : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                           }`}
                         >
@@ -2587,7 +2587,7 @@ export default function StudentPromotionPage() {
                               key={st.id}
                               className={
                                 isChecked
-                                  ? 'bg-indigo-50/45 dark:bg-indigo-950/25'
+                                  ? 'bg-emerald-50/45 dark:bg-emerald-950/25'
                                   : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
                               }
                             >
@@ -2597,7 +2597,7 @@ export default function StudentPromotionPage() {
                                   checked={isChecked}
                                   onChange={() => handleToggleLateCandidate(st.id)}
                                   aria-label={`${st.name} বিশেষ প্রমোশনের জন্য নির্বাচন`}
-                                  className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                                  className="w-4 h-4 rounded accent-[#0B5D3B] cursor-pointer"
                                 />
                               </td>
                               <td className="py-2.5 px-3 text-center font-mono font-extrabold text-slate-700 dark:text-slate-200">
@@ -2607,7 +2607,7 @@ export default function StudentPromotionPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleToggleLateCandidate(st.id)}
-                                  className="text-left font-bold text-slate-900 dark:text-white hover:text-indigo-700 cursor-pointer"
+                                  className="text-left font-bold text-slate-900 dark:text-white hover:text-[#0B5D3B] cursor-pointer"
                                 >
                                   {st.name}
                                 </button>
@@ -2667,12 +2667,12 @@ export default function StudentPromotionPage() {
                               </td>
                               <td className="py-2.5 px-3 text-center">
                                 {isChecked && nextR ? (
-                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-900 dark:text-indigo-200 border border-indigo-300 dark:border-indigo-700 font-mono font-extrabold">
+                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-950 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700 font-mono font-extrabold">
                                     <span className="text-slate-400 font-semibold">
                                       {toBanglaDigits(prevR)}
                                     </span>
-                                    <ArrowRight size={11} className="text-indigo-600" />
-                                    <span className="text-indigo-700 dark:text-indigo-300 font-black">
+                                    <ArrowRight size={11} className="text-[#0B5D3B]" />
+                                    <span className="text-[#0B5D3B] dark:text-emerald-300 font-black">
                                       রোল {toBanglaDigits(nextR)}
                                     </span>
                                   </span>
@@ -2693,7 +2693,7 @@ export default function StudentPromotionPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                     <p className="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300">
                       নির্বাচিত:{' '}
-                      <strong className="text-indigo-700 dark:text-indigo-300 font-black">
+                      <strong className="text-[#0B5D3B] dark:text-emerald-300 font-black">
                         {toBanglaDigits(
                           lateCandidatePool.filter((s) => lateSelectedSet.has(s.id)).length,
                         )}{' '}
@@ -2713,7 +2713,7 @@ export default function StudentPromotionPage() {
                       disabled={
                         lateCandidatePool.filter((s) => lateSelectedSet.has(s.id)).length === 0
                       }
-                      className="h-9.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-45 text-white text-xs font-extrabold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                      className="h-9.5 px-4 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] disabled:opacity-45 text-white text-xs font-extrabold shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
                     >
                       <FileText size={14} />
                       <span>
@@ -2762,7 +2762,7 @@ export default function StudentPromotionPage() {
                       {toBanglaDigits(log.count)} জন
                     </span>
                     {log.promotionType && log.promotionType !== 'regular' ? (
-                      <span className="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800 font-extrabold text-[10.5px]">
+                      <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 font-extrabold text-[11px]">
                         {PROMOTION_TYPE_LABELS_BN[log.promotionType as PromotionType] ||
                           log.promotionType}
                       </span>
@@ -2774,7 +2774,7 @@ export default function StudentPromotionPage() {
                       </span>
                     )}
                     {log.rolledBackAt && (
-                      <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[10.5px]">
+                      <span className="px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
                         রোলব্যাক হয়েছে
                       </span>
                     )}
@@ -2943,7 +2943,7 @@ export default function StudentPromotionPage() {
           >
             <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-300 text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-center shrink-0">
                   <UserPlus size={18} />
                 </div>
                 <div>
@@ -2980,7 +2980,7 @@ export default function StudentPromotionPage() {
                 </div>
                 <div>
                   <span className="text-[11px] text-slate-500 block">ধরন ও অনুমোদনকারী</span>
-                  <span className="font-extrabold text-indigo-700 dark:text-indigo-300 mt-0.5 block">
+                  <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-300 mt-0.5 block">
                     {effectiveLateActionMode === 'repeat_same'
                       ? PROMOTION_TYPE_LABELS_BN.repeat_same_class
                       : PROMOTION_TYPE_LABELS_BN[latePromotionType]}{' '}
@@ -3012,8 +3012,8 @@ export default function StudentPromotionPage() {
                         </span>
                         <span className="font-mono font-bold text-slate-600 dark:text-slate-300 shrink-0 inline-flex items-center gap-1.5">
                           <span>রোল {toBanglaDigits(prevR)}</span>
-                          <ArrowRight size={11} className="text-indigo-600" />
-                          <span className="text-indigo-700 dark:text-indigo-300 font-black">
+                          <ArrowRight size={11} className="text-[#0B5D3B]" />
+                          <span className="text-[#0B5D3B] dark:text-emerald-300 font-black">
                             নতুন রোল {toBanglaDigits(nextR)}
                           </span>
                         </span>
@@ -3034,7 +3034,7 @@ export default function StudentPromotionPage() {
               <button
                 type="button"
                 onClick={handleConfirmExecuteLatePromotion}
-                className="h-9 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492E] text-white text-xs font-extrabold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 size={14} />
                 <span>হ্যাঁ, অটো রোলসহ প্রমোশন দিন</span>

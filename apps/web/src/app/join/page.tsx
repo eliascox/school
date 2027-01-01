@@ -165,7 +165,7 @@ function JoinPortalInner() {
           </div>
           <div className="min-w-0">
             <h1 className="text-xs sm:text-sm font-black truncate">{schoolName}</h1>
-            <p className="text-[10.5px] font-semibold text-slate-500 truncate">
+            <p className="text-[11px] font-semibold text-slate-500 truncate">
               QR দ্রুত শিক্ষার্থী তথ্য নিবন্ধন (অ্যাডমিন অনুমোদন সাপেক্ষে)
             </p>
           </div>
@@ -257,33 +257,38 @@ function JoinPortalInner() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <label className="space-y-1 block">
-                <span className="font-bold">শিক্ষার্থীর নাম (বাংলা / English) *</span>
+              <div className="space-y-1">
+                <label htmlFor="join-name" className="form-label">শিক্ষার্থীর নাম (বাংলা / English) *</label>
                 <input
+                  id="join-name"
                   required
+                  autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="পূর্ণ নাম"
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="form-input form-input-compact"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">নাম (ইংরেজি বড় হাতের — ঐচ্ছিক)</span>
+              <div className="space-y-1">
+                <label htmlFor="join-name-en" className="form-label">নাম (ইংরেজি বড় হাতের — ঐচ্ছিক)</label>
                 <input
+                  id="join-name-en"
+                  autoComplete="name"
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
                   placeholder="STUDENT NAME"
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="form-input form-input-compact uppercase"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">শ্রেণি *</span>
+              <div className="space-y-1">
+                <label htmlFor="join-grade" className="form-label">শ্রেণি *</label>
                 <select
+                  id="join-grade"
                   value={grade}
                   onChange={(e) => setGrade(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                  className="form-select form-select-compact"
                 >
                   {GRADES.map((g) => (
                     <option key={g.id} value={g.id}>
@@ -291,132 +296,147 @@ function JoinPortalInner() {
                     </option>
                   ))}
                 </select>
-              </label>
+              </div>
 
               {isUpper ? (
-                <label className="space-y-1 block">
-                  <span className="font-bold">বিভাগ *</span>
+                <div className="space-y-1">
+                  <label htmlFor="join-group" className="form-label">বিভাগ *</label>
                   <select
+                    id="join-group"
                     value={group}
                     onChange={(e) => setGroup(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="form-select form-select-compact"
                   >
                     <option value="বিজ্ঞান">বিজ্ঞান</option>
                     <option value="মানবিক">মানবিক</option>
                     <option value="ব্যবসায় শিক্ষা">ব্যবসায় শিক্ষা</option>
                   </select>
-                </label>
+                </div>
               ) : (
-                <label className="space-y-1 block">
-                  <span className="font-bold">শাখা</span>
+                <div className="space-y-1">
+                  <label htmlFor="join-section" className="form-label">শাখা</label>
                   <select
+                    id="join-section"
                     value={section}
                     onChange={(e) => setSection(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="form-select form-select-compact"
                   >
                     <option value="A">শাখা A (ক)</option>
                     <option value="B">শাখা B (খ)</option>
                     <option value="C">শাখা C (গ)</option>
                   </select>
-                </label>
+                </div>
               )}
 
-              <label className="space-y-1 block">
-                <span className="font-bold">পিতা / অভিভাবকের নাম *</span>
+              <div className="space-y-1">
+                <label htmlFor="join-father" className="form-label">পিতা / অভিভাবকের নাম *</label>
                 <input
+                  id="join-father"
                   required
                   value={fatherName}
                   onChange={(e) => setFatherName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="form-input form-input-compact"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">মাতার নাম</span>
+              <div className="space-y-1">
+                <label htmlFor="join-mother" className="form-label">মাতার নাম</label>
                 <input
+                  id="join-mother"
                   value={motherName}
                   onChange={(e) => setMotherName(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="form-input form-input-compact"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">অভিভাবকের মোবাইল (১১ ডিজিট) *</span>
+              <div className="space-y-1">
+                <label htmlFor="join-mobile" className="form-label">অভিভাবকের মোবাইল (১১ ডিজিট) *</label>
                 <input
+                  id="join-mobile"
                   required
                   type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
                   value={mobile}
                   onChange={(e) => setMobile(e.target.value)}
                   placeholder="01XXXXXXXXX"
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold"
+                  className="form-input form-input-compact font-mono"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">বর্তমান/পূর্বের রোল (থাকলে)</span>
+              <div className="space-y-1">
+                <label htmlFor="join-prev-roll" className="form-label">বর্তমান/পূর্বের রোল (থাকলে)</label>
                 <input
+                  id="join-prev-roll"
+                  inputMode="numeric"
                   value={previousRoll}
                   onChange={(e) => setPreviousRoll(e.target.value)}
                   placeholder="যেমন: 12"
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-mono font-bold"
+                  className="form-input form-input-compact font-mono tabular-nums"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1 block">
-                <span className="font-bold">জন্মতারিখ</span>
+              <div className="space-y-1">
+                <label htmlFor="join-dob" className="form-label">জন্মতারিখ</label>
                 <input
+                  id="join-dob"
                   type="date"
+                  autoComplete="bday"
                   value={dob}
                   onChange={(e) => setDob(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="form-input form-input-compact"
                 />
-              </label>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 block">
-                  <span className="font-bold">লিঙ্গ</span>
+                <div className="space-y-1">
+                  <label htmlFor="join-gender" className="form-label">লিঙ্গ</label>
                   <select
+                    id="join-gender"
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="form-select form-select-compact"
                   >
                     <option value="ছাত্র">ছাত্র</option>
                     <option value="ছাত্রী">ছাত্রী</option>
                   </select>
-                </label>
+                </div>
 
-                <label className="space-y-1 block">
-                  <span className="font-bold">ধর্ম</span>
+                <div className="space-y-1">
+                  <label htmlFor="join-religion" className="form-label">ধর্ম</label>
                   <select
+                    id="join-religion"
                     value={religion}
                     onChange={(e) => setReligion(e.target.value)}
-                    className="w-full h-10 px-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-bold"
+                    className="form-select form-select-compact"
                   >
                     <option value="ইসলাম">ইসলাম</option>
                     <option value="হিন্দু">হিন্দু</option>
                     <option value="বৌদ্ধ">বৌদ্ধ</option>
                     <option value="খ্রিস্টান">খ্রিস্টান</option>
                   </select>
-                </label>
+                </div>
               </div>
             </div>
 
-            <label className="space-y-1 block">
-              <span className="font-bold">বর্তমান ঠিকানা</span>
+            <div className="space-y-1">
+              <label htmlFor="join-address" className="form-label">বর্তমান ঠিকানা</label>
               <input
+                id="join-address"
+                autoComplete="street-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="গ্রাম / পাড়া, ইউনিয়ন, উপজেলা"
-                className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 font-semibold"
+                className="form-input form-input-compact"
               />
-            </label>
+            </div>
 
             <button
               type="submit"
               disabled={submitting || !joinEnabled}
-              className="w-full h-10 rounded-xl bg-[#0B5D3B] hover:bg-[#094a2f] disabled:opacity-50 text-white font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              className="form-btn-primary w-full"
             >
-              <Send className="w-3.5 h-3.5" />
+              <Send className="w-4 h-4" />
               <span>{submitting ? 'জমা হচ্ছে...' : 'অনুমোদনের জন্য তথ্য জমা দিন'}</span>
             </button>
           </form>

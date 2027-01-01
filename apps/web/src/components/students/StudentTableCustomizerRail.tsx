@@ -166,7 +166,7 @@ export function StudentTableCustomizerRail({
             <h2 className="text-xs font-black text-slate-900 dark:text-white truncate">
               প্রিন্ট ও টেবল কাস্টমাইজ স্টুডিও
             </h2>
-            <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
               কলাম অর্ডার, স্বাক্ষরের ঘর ও জিরো-গ্যাপ প্রিন্ট
             </p>
           </div>
@@ -198,7 +198,7 @@ export function StudentTableCustomizerRail({
                 key={t.id}
                 type="button"
                 onClick={() => setRailTab(t.id)}
-                className={`py-1.5 px-1 rounded-lg text-[10.5px] font-black inline-flex items-center justify-center gap-1 transition cursor-pointer ${
+                className={`py-1.5 px-1 rounded-lg text-[11px] font-black inline-flex items-center justify-center gap-1 transition cursor-pointer ${
                   active
                     ? 'bg-[#0B5D3B] text-white shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -222,16 +222,16 @@ export function StudentTableCustomizerRail({
             {/* Quick Presets */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase">
+                <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase">
                   ১. অফিশিয়াল রেডি প্রিসেট
                 </span>
                 <button
                   type="button"
                   onClick={() => onReportTypeChange(reportType === 'summary' ? 'detailed' : 'summary')}
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-black inline-flex items-center gap-1 cursor-pointer border transition ${
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-black inline-flex items-center gap-1 cursor-pointer border transition ${
                     reportType === 'summary'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-400'
+                      ? 'bg-[#0B5D3B] text-white border-emerald-300'
+                      : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-300'
                   }`}
                 >
                   <BarChart3 size={10} /> শ্রেণি পরিসংখ্যান
@@ -253,7 +253,7 @@ export function StudentTableCustomizerRail({
                       }`}
                     >
                       <div
-                        className={`text-[10.5px] font-black leading-tight ${
+                        className={`text-[11px] font-black leading-tight ${
                           active ? 'text-[#0B5D3B] dark:text-emerald-300' : 'text-slate-800 dark:text-slate-200'
                         }`}
                       >
@@ -279,7 +279,7 @@ export function StudentTableCustomizerRail({
                     <button
                       type="button"
                       onClick={() => onToggleColumn('signature')}
-                      className={`px-2.5 py-1 rounded-lg text-[10.5px] font-black transition cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer ${
                         activeColumns.signature
                           ? 'bg-teal-600 text-white shadow-2xs'
                           : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-slate-700'
@@ -354,7 +354,7 @@ export function StudentTableCustomizerRail({
                   onSubmit={handleAddColSubmit}
                   className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5"
                 >
-                  <label htmlFor="df-745bb8-1" className="block text-[10.5px] font-black text-slate-700 dark:text-slate-200">
+                  <label htmlFor="df-745bb8-1" className="block text-[11px] font-black text-slate-700 dark:text-slate-200">
                     + নতুন কাস্টম ফাঁকা কলাম যোগ করুন
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -369,7 +369,7 @@ export function StudentTableCustomizerRail({
                       value={newColWidth}
                       onChange={(e) => setNewColWidth(e.target.value as ColumnWidthPreset)}
                       aria-label="কাস্টম কলামের প্রস্থ"
-                      className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
+                      className="px-1.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                     >
                       <option value="narrow">ছোট</option>
                       <option value="medium">মাঝারি</option>
@@ -387,18 +387,18 @@ export function StudentTableCustomizerRail({
                 {/* Reorderable Columns Studio (Drag & Drop + Up/Down Arrows) */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-black text-slate-700 dark:text-slate-200">
+                    <span className="text-[11px] font-black text-slate-700 dark:text-slate-200">
                       ২. কলাম বাছাই ও আগে-পরে সাজান ({toBanglaDigits(activeCount)} চালু)
                     </span>
                     <button
                       type="button"
                       onClick={onResetColumnOrder}
-                      className="text-[10px] font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[11px] font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <RotateCcw size={10} /> রিসেট
                     </button>
                   </div>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[11px] text-slate-400">
                     কলাম টেনে (Drag) অথবা ↑ ↓ বাটনে ক্লিক করে আগে-পরে সাজান।
                   </p>
 
@@ -428,7 +428,7 @@ export function StudentTableCustomizerRail({
                           onDragEnd={() => setDraggingKey(null)}
                           className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-xl border transition ${
                             draggingKey === key
-                              ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950/50 opacity-75'
+                              ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 opacity-75'
                               : checked
                               ? 'bg-emerald-50/70 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/70'
                               : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 opacity-70'
@@ -461,7 +461,7 @@ export function StudentTableCustomizerRail({
                               </span>
                             )}
                             {isCustom && (
-                              <span className="px-1.5 py-0.2 rounded bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200 text-[9px] font-black shrink-0">
+                              <span className="px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-200 text-[9px] font-black shrink-0">
                                 কাস্টম
                               </span>
                             )}
@@ -515,7 +515,7 @@ export function StudentTableCustomizerRail({
                     />
                     <button
                       type="submit"
-                      className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0B5D3B] hover:bg-[#08492E] text-white text-[11px] font-black inline-flex items-center gap-1 cursor-pointer shrink-0"
                     >
                       <BookmarkPlus size={12} /> সেভ
                     </button>
@@ -526,7 +526,7 @@ export function StudentTableCustomizerRail({
                       {savedTemplates.map((tpl) => (
                         <div
                           key={tpl.id}
-                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-[10.5px] font-bold text-indigo-900 dark:text-indigo-200"
+                          className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 text-[11px] font-bold text-emerald-950 dark:text-emerald-200"
                         >
                           <button
                             type="button"
@@ -559,13 +559,13 @@ export function StudentTableCustomizerRail({
         {railTab === 'filters' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[10.5px] font-black text-slate-600 dark:text-slate-300 uppercase">
+              <span className="text-[11px] font-black text-slate-600 dark:text-slate-300 uppercase">
                 শ্রেণি ও শিক্ষার্থী ফিল্টার
               </span>
               <button
                 type="button"
                 onClick={onResetFilters}
-                className="text-[10.5px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-[11px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw size={11} /> রিসেট
               </button>
@@ -587,7 +587,7 @@ export function StudentTableCustomizerRail({
                         : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-emerald-400'
                     }`}
                   >
-                    <div className="text-[10.5px] font-black leading-tight">{g.labelBn}</div>
+                    <div className="text-[11px] font-black leading-tight">{g.labelBn}</div>
                     <div
                       className={`text-[9px] font-bold mt-0.5 ${
                         active ? 'text-emerald-100' : cnt > 0 ? 'text-emerald-600' : 'text-slate-400'
@@ -694,7 +694,7 @@ export function StudentTableCustomizerRail({
             <div className="grid grid-cols-5 gap-2">
               <div className="col-span-3 space-y-1">
                 <label className="text-[11px] font-black text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                  <Globe size={11} className="text-indigo-500" />
+                  <Globe size={11} className="text-[#0B5D3B]" />
                   প্রিন্ট ভাষা (একক)
                 </label>
                 <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-0.5 rounded-xl border border-slate-200 dark:border-slate-800">
@@ -711,7 +711,7 @@ export function StudentTableCustomizerRail({
                     type="button"
                     onClick={() => onDocLangChange('en')}
                     className={`py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${
-                      docLang === 'en' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-400'
+                      docLang === 'en' ? 'bg-[#0B5D3B] text-white' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     English
@@ -841,7 +841,7 @@ export function StudentTableCustomizerRail({
                   key={opt.key}
                   type="button"
                   onClick={() => onUpdateStyle({ [opt.key]: !styleConfig[opt.key] })}
-                  className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
                     styleConfig[opt.key]
                       ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
                       : 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
@@ -856,7 +856,7 @@ export function StudentTableCustomizerRail({
             {/* Bottom Official Signatories Customizer */}
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10.5px] font-black text-slate-700 dark:text-slate-200">
+                <span className="text-[11px] font-black text-slate-700 dark:text-slate-200">
                   পৃষ্ঠার নিচের স্বাক্ষর ঘরসমূহ
                 </span>
                 <button
@@ -864,7 +864,7 @@ export function StudentTableCustomizerRail({
                   onClick={() =>
                     onUpdateStyle({ showBottomSignatures: !styleConfig.showBottomSignatures })
                   }
-                  className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-black cursor-pointer ${
                     styleConfig.showBottomSignatures
                       ? 'bg-[#0B5D3B] text-white'
                       : 'bg-slate-200 dark:bg-slate-800 text-slate-600'
@@ -899,7 +899,7 @@ export function StudentTableCustomizerRail({
                                 : { labelBn: e.target.value },
                             )
                           }
-                          className="flex-1 min-w-0 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10.5px] font-bold text-slate-800 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
+                          className="flex-1 min-w-0 px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-800 dark:text-white focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                         />
                         <button
                           type="button"
