@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -30,7 +31,6 @@ import {
   SchoolSettings,
   getEnglishSchoolName,
 } from '@/services/settingsService';
-import { classSectionService } from '@/services/classSectionService';
 import { leaveService, LeaveApplication, LEAVE_TYPE_LABELS } from '@/services/leaveService';
 import { noticeService, Notice } from '@/services/noticeService';
 import { financeService, FeeCollectionStats } from '@/services/financeService';
@@ -53,11 +53,43 @@ import DemographicsDonutChart from '@/components/dashboard/DemographicsDonutChar
 import ClassEnrollmentChart from '@/components/dashboard/ClassEnrollmentChart';
 import QuickActionHub from '@/components/dashboard/QuickActionHub';
 import GradeDistributionChart from '@/components/dashboard/GradeDistributionChart';
-import AskSchoolAiDrawer from '@/components/dashboard/AskSchoolAiDrawer';
-import {
-  getExamGradeDistributionSnapshot,
-  type GradeBucket,
+import type {
+  ExamGradeDistributionSnapshot,
+  GradeBucket,
 } from '@/lib/askSchoolReportAdapter';
+
+// Lazy-load the report chat drawer so its bundle only downloads on user click
+const AskSchoolAiDrawer = dynamic(
+  () => import('@/components/dashboard/AskSchoolAiDrawer'),
+  { ssr: false },
+);
+
+const EMPTY_GRADE_SNAPSHOT: ExamGradeDistributionSnapshot = {
+  examTitle: '',
+  appeared: 0,
+  passed: 0,
+  failed: 0,
+  gpa5: 0,
+  avgGpa: 0,
+  passRate: 0,
+  pendingCount: 0,
+  grades: { 'A+': 0, A: 0, 'A-': 0, B: 0, C: 0, D: 0, F: 0 },
+  results: [],
+};
+
+function scheduleIdleWork(fn: () => void, delayMs = 150): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    const id = win.requestIdleCallback(fn, { timeout: Math.max(400, delayMs * 3) });
+    return () => win.cancelIdleCallback?.(id);
+  }
+  const timer = window.setTimeout(fn, delayMs);
+  return () => window.clearTimeout(timer);
+}
 
 interface ClassAttendanceSummary {
   gradeKey: string;
@@ -91,8 +123,34 @@ function UnifiedDashboardContent() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [teacherCount, setTeacherCount] = useState<number>(0);
   const [feeStats, setFeeStats] = useState<FeeCollectionStats | null>(null);
+  const [gradeSnapshot, setGradeSnapshot] = useState<ExamGradeDistributionSnapshot>(EMPTY_GRADE_SNAPSHOT);
+  const [gradeSnapshotLoading, setGradeSnapshotLoading] = useState<boolean>(true);
   const [askAiOpen, setAskAiOpen] = useState(false);
   const [askAiPrompt, setAskAiPrompt] = useState<string | null>(null);
+  const cancelHeavyIdleRef = useRef<(() => void) | null>(null);
+  const refreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const scheduleHeavyStats = useCallback(() => {
+    if (cancelHeavyIdleRef.current) {
+      cancelHeavyIdleRef.current();
+    }
+    setGradeSnapshotLoading(true);
+    cancelHeavyIdleRef.current = scheduleIdleWork(() => {
+      try {
+        const payments = financeService.getPaymentHistory();
+        setFeeStats(financeService.getFeeCollectionStats(payments));
+      } catch {}
+      // Dynamic import so resultService / markStorageUtils don't block initial dashboard paint
+      import('@/lib/askSchoolReportAdapter')
+        .then(({ getExamGradeDistributionSnapshot }) => {
+          setGradeSnapshot(getExamGradeDistributionSnapshot());
+        })
+        .catch(() => {})
+        .finally(() => {
+          setGradeSnapshotLoading(false);
+        });
+    }, 180);
+  }, []);
 
   const loadDashboardData = useCallback(() => {
     setStudents(studentService.getActiveStudents());
@@ -107,11 +165,13 @@ function UnifiedDashboardContent() {
     try {
       setNotices(noticeService.getNotices());
     } catch {}
-    try {
-      const payments = financeService.getPaymentHistory();
-      setFeeStats(financeService.getFeeCollectionStats(payments));
-    } catch {}
-  }, []);
+    scheduleHeavyStats();
+  }, [scheduleHeavyStats]);
+
+  const scheduleDebouncedRefresh = useCallback(() => {
+    if (refreshDebounceRef.current) clearTimeout(refreshDebounceRef.current);
+    refreshDebounceRef.current = setTimeout(loadDashboardData, 250);
+  }, [loadDashboardData]);
 
   useEffect(() => {
     setMounted(true);
@@ -142,29 +202,31 @@ function UnifiedDashboardContent() {
 
     loadDashboardData();
 
-    const unsubscribeStudents = studentService.subscribe(loadDashboardData);
-    const unsubscribeLeaves = leaveService.subscribe(loadDashboardData);
-    const unsubscribeNotices = noticeService.subscribe(loadDashboardData);
+    const unsubscribeStudents = studentService.subscribe(scheduleDebouncedRefresh);
+    const unsubscribeLeaves = leaveService.subscribe(scheduleDebouncedRefresh);
+    const unsubscribeNotices = noticeService.subscribe(scheduleDebouncedRefresh);
     const unsubscribeSettings = settingsService.subscribe((s) => setSchoolSettings(s));
     const unsubscribeLang = languageService.subscribe((l) => setCurrentLang(l));
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('storage', loadDashboardData);
-      window.addEventListener('sms_workspace_synced', loadDashboardData);
+      window.addEventListener('storage', scheduleDebouncedRefresh);
+      window.addEventListener('sms_workspace_synced', scheduleDebouncedRefresh);
     }
 
     return () => {
+      if (cancelHeavyIdleRef.current) cancelHeavyIdleRef.current();
+      if (refreshDebounceRef.current) clearTimeout(refreshDebounceRef.current);
       unsubscribeStudents();
       unsubscribeLeaves();
       unsubscribeNotices();
       unsubscribeSettings();
       unsubscribeLang();
       if (typeof window !== 'undefined') {
-        window.removeEventListener('storage', loadDashboardData);
-        window.removeEventListener('sms_workspace_synced', loadDashboardData);
+        window.removeEventListener('storage', scheduleDebouncedRefresh);
+        window.removeEventListener('sms_workspace_synced', scheduleDebouncedRefresh);
       }
     };
-  }, [router, loadDashboardData]);
+  }, [router, loadDashboardData, scheduleDebouncedRefresh]);
 
   // 1. Class Order & Demographics (Class 6–10)
   const classOrder = useMemo(() => getDashboardClassOrder(currentLang), [currentLang]);
@@ -202,26 +264,6 @@ function UnifiedDashboardContent() {
   const totalCommerceAll = groupStats.reduce((acc, c) => acc + c.commerceTotal, 0);
   const totalDepartmentStudents = totalScienceAll + totalHumanitiesAll + totalCommerceAll;
 
-  const gradeSnapshot = useMemo(() => {
-    if (!mounted) {
-      return {
-        examTitle: '',
-        appeared: 0,
-        passed: 0,
-        failed: 0,
-        gpa5: 0,
-        avgGpa: 0,
-        passRate: 0,
-        pendingCount: 0,
-        grades: { 'A+': 0, A: 0, 'A-': 0, B: 0, C: 0, D: 0, F: 0 },
-        results: [],
-      };
-    }
-    return getExamGradeDistributionSnapshot();
-    // Recompute when active students refresh
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, students.length]);
-
   const handleOpenAskAi = useCallback((prompt?: string) => {
     if (prompt) setAskAiPrompt(prompt);
     setAskAiOpen(true);
@@ -242,6 +284,20 @@ function UnifiedDashboardContent() {
   const todayStr = localDateKey();
 
   const classAttendanceList: ClassAttendanceSummary[] = useMemo(() => {
+    // Single-pass scan of today's attendance keys instead of scanning all localStorage 5 times
+    const todayAttKeys: string[] = [];
+    if (typeof window !== 'undefined') {
+      const todayPrefix = `sms_attendance_${todayStr}_`;
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(todayPrefix)) {
+            todayAttKeys.push(k);
+          }
+        }
+      } catch {}
+    }
+
     return classOrder.map((c) => {
       const classStudents = students.filter((s) => matchesGrade(s, c.key));
       const total = classStudents.length;
@@ -250,83 +306,26 @@ function UnifiedDashboardContent() {
       let leave = 0;
       let isTaken = false;
 
-      if (typeof window !== 'undefined') {
-        const sections = classSectionService.getSectionsForGrade(c.key);
-        const branchKeys = new Set<string>(['A', 'B', 'C', 'all']);
-        sections.forEach((s) => {
-          if (s.name) {
-            branchKeys.add(s.name);
-            const clean = s.name.replace(/[^a-zA-Z0-9]/g, '');
-            if (clean) branchKeys.add(clean);
-            if (s.name.includes('A')) branchKeys.add('A');
-            if (s.name.includes('B')) branchKeys.add('B');
-            if (s.name.includes('C')) branchKeys.add('C');
-            if (s.name.includes('D')) branchKeys.add('D');
-          }
-        });
-        if (c.key === '9th' || c.key === '10th') {
-          branchKeys.add('Science');
-          branchKeys.add('Humanities');
-          branchKeys.add('Commerce');
-          branchKeys.add('বিজ্ঞান');
-          branchKeys.add('মানবিক');
-          branchKeys.add('ব্যবসায়');
-        }
-
-        const checkedKeys = new Set<string>();
-        const processRecordList = (parsed: unknown[]) => {
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            isTaken = true;
-            parsed.forEach((st) => {
-              const rec = st as { status?: string };
-              if (rec.status === 'Present') present++;
-              else if (rec.status === 'Absent') absent++;
-              else if (rec.status === 'Leave') leave++;
-            });
-          }
-        };
-
-        branchKeys.forEach((b) => {
-          const storageKey = `sms_attendance_${todayStr}_${c.key}-${b}`;
-          if (!checkedKeys.has(storageKey)) {
-            checkedKeys.add(storageKey);
-            const saved = localStorage.getItem(storageKey);
-            if (saved) {
-              try {
-                processRecordList(JSON.parse(saved));
-              } catch {}
-            }
-          }
-        });
-
-        const singleKey = `sms_attendance_${todayStr}_${c.key}`;
-        if (!checkedKeys.has(singleKey)) {
-          checkedKeys.add(singleKey);
-          const savedSingle = localStorage.getItem(singleKey);
-          if (savedSingle) {
+      if (typeof window !== 'undefined' && todayAttKeys.length > 0) {
+        const prefix = `sms_attendance_${todayStr}_${c.key}`;
+        for (const k of todayAttKeys) {
+          if (k === prefix || k.startsWith(`${prefix}-`) || k.startsWith(`${prefix}_`)) {
+            const val = localStorage.getItem(k);
+            if (!val) continue;
             try {
-              processRecordList(JSON.parse(savedSingle));
+              const parsed: unknown = JSON.parse(val);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                isTaken = true;
+                for (const st of parsed) {
+                  const rec = st as { status?: string };
+                  if (rec.status === 'Present') present++;
+                  else if (rec.status === 'Absent') absent++;
+                  else if (rec.status === 'Leave') leave++;
+                }
+              }
             } catch {}
           }
         }
-
-        try {
-          const prefix = `sms_attendance_${todayStr}_${c.key}`;
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            if (k && (k === prefix || k.startsWith(`${prefix}-`) || k.startsWith(`${prefix}_`))) {
-              if (!checkedKeys.has(k)) {
-                checkedKeys.add(k);
-                const val = localStorage.getItem(k);
-                if (val) {
-                  try {
-                    processRecordList(JSON.parse(val));
-                  } catch {}
-                }
-              }
-            }
-          }
-        } catch {}
       }
 
       if (!isTaken) {
@@ -969,12 +968,13 @@ function UnifiedDashboardContent() {
       <GradeDistributionChart
         snapshot={gradeSnapshot}
         lang={currentLang}
+        isLoading={gradeSnapshotLoading}
         onSelectGrade={handleSelectGradeBar}
         onOpenAskAi={() => handleOpenAskAi()}
       />
 
-      {/* 4. ENROLLMENT & DEMOGRAPHICS OVERVIEW */}
-      <section className="space-y-3">
+      {/* 4. ENROLLMENT & DEMOGRAPHICS OVERVIEW (cv-auto keeps scrolling 60fps) */}
+      <section className="space-y-3 cv-auto">
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
             <PieChart size={16} className="text-[#0B5D3B] dark:text-emerald-400" />
@@ -1170,14 +1170,16 @@ function UnifiedDashboardContent() {
         )}
       </section>
 
-      <AskSchoolAiDrawer
-        open={askAiOpen}
-        onClose={() => setAskAiOpen(false)}
-        lang={currentLang}
-        examTitle={gradeSnapshot.examTitle || undefined}
-        initialPrompt={askAiPrompt}
-        onInitialPromptHandled={() => setAskAiPrompt(null)}
-      />
+      {askAiOpen && (
+        <AskSchoolAiDrawer
+          open={askAiOpen}
+          onClose={() => setAskAiOpen(false)}
+          lang={currentLang}
+          examTitle={gradeSnapshot.examTitle || undefined}
+          initialPrompt={askAiPrompt}
+          onInitialPromptHandled={() => setAskAiPrompt(null)}
+        />
+      )}
     </div>
   );
 }

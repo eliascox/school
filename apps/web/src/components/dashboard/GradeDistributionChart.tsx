@@ -11,6 +11,7 @@ import {
 interface GradeDistributionChartProps {
   snapshot: ExamGradeDistributionSnapshot;
   lang?: 'bn' | 'en';
+  isLoading?: boolean;
   onSelectGrade?: (grade: GradeBucket) => void;
   onOpenAskAi?: () => void;
 }
@@ -28,6 +29,7 @@ const GRADE_BAR_COLOR: Record<GradeBucket, string> = {
 export default function GradeDistributionChart({
   snapshot,
   lang = 'bn',
+  isLoading = false,
   onSelectGrade,
   onOpenAskAi,
 }: GradeDistributionChartProps) {
@@ -57,11 +59,15 @@ export default function GradeDistributionChart({
               {isBn ? 'গ্রেড বিভাজন ও ফলাফল বিশ্লেষণ' : 'Grade Distribution & Insights'}
             </h2>
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate mt-0.5">
-              {snapshot.examTitle
-                ? `${snapshot.examTitle} · ${isBn ? 'বিস্তারিত দেখতে যেকোনো বারে ক্লিক করুন' : 'Click any bar to inspect students'}`
-                : isBn
-                  ? 'পরীক্ষার নম্বর এন্ট্রি হলে লাইভ গ্রেড বিভাজন দেখাবে'
-                  : 'Live grade distribution appears once exam marks are entered'}
+              {isLoading
+                ? isBn
+                  ? 'ফলাফল বিশ্লেষণ তৈরি হচ্ছে...'
+                  : 'Calculating live grade breakdown...'
+                : snapshot.examTitle
+                  ? `${snapshot.examTitle} · ${isBn ? 'বিস্তারিত দেখতে যেকোনো বারে ক্লিক করুন' : 'Click any bar to inspect students'}`
+                  : isBn
+                    ? 'পরীক্ষার নম্বর এন্ট্রি হলে লাইভ গ্রেড বিভাজন দেখাবে'
+                    : 'Live grade distribution appears once exam marks are entered'}
             </p>
           </div>
         </div>
@@ -131,13 +137,17 @@ export default function GradeDistributionChart({
             </span>
           ) : (
             <span className="text-slate-500 dark:text-slate-400 font-medium">
-              {snapshot.appeared > 0
+              {isLoading
                 ? isBn
-                  ? 'হোভার বা ক্লিক করুন'
-                  : 'Hover or click a bar'
-                : isBn
-                  ? 'কোনো ফলাফল ডেটা নেই'
-                  : 'No result data yet'}
+                  ? 'লোড হচ্ছে...'
+                  : 'Loading...'
+                : snapshot.appeared > 0
+                  ? isBn
+                    ? 'হোভার বা ক্লিক করুন'
+                    : 'Hover or click a bar'
+                  : isBn
+                    ? 'কোনো ফলাফল ডেটা নেই'
+                    : 'No result data yet'}
             </span>
           )}
         </div>
