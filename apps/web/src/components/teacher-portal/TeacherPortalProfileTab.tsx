@@ -215,12 +215,14 @@ export default function TeacherPortalProfileTab({
               )}
               {teacher && (
                 <label
+                  htmlFor="tp-profile-avatar-upload"
                   title="প্রোফাইল ছবি পরিবর্তন করুন"
                   aria-label="প্রোফাইল ছবি পরিবর্তন করুন"
                   className="absolute -bottom-2 -right-2 min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] rounded-xl bg-[#0B5D3B] hover:bg-emerald-800 text-white flex items-center justify-center shadow-sm cursor-pointer transition focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-[#0B5D3B]"
                 >
                   <Camera size={15} aria-hidden="true" />
                   <input
+                    id="tp-profile-avatar-upload"
                     type="file"
                     accept="image/*"
                     className="sr-only"

@@ -81,7 +81,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname === '/dashboard' || pathname === '/dashboard/') {
     return {
       title: lang === 'en' ? 'Dashboard' : 'ড্যাশবোর্ড',
-      icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
@@ -105,7 +105,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/admission')) {
     return {
       title: lang === 'en' ? 'Student Admission' : 'শিক্ষার্থী ভর্তি',
-      icon: <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <UserPlus className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
@@ -131,7 +131,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
     }
     return {
       title: lang === 'en' ? 'Student List' : 'শিক্ষার্থী তালিকা',
-      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/alumni')) {
@@ -165,13 +165,13 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/academic/session')) {
     return {
       title: lang === 'en' ? 'Session & Academic Year' : 'সেশন ও শিক্ষাবর্ষ',
-      icon: <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Calendar className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/academic/classes')) {
     return {
       title: lang === 'en' ? 'Classes & Subjects' : 'শ্রেণি ও বিষয়',
-      icon: <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/academic/attendance')) {
@@ -189,13 +189,13 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/academic/marksheet')) {
     return {
       title: lang === 'en' ? 'Marksheet & Gradesheet' : 'মার্কশীট ও গ্রেডশিট',
-      icon: <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <GraduationCap className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname === '/dashboard/academic' || pathname === '/dashboard/academic/' || pathname.includes('/academic/grades')) {
     return {
       title: lang === 'en' ? 'Manage Section' : 'শাখা ব্যবস্থাপনা',
-      icon: <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
@@ -215,7 +215,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/exam/results')) {
     return {
       title: lang === 'en' ? 'Result Analytics Studio' : 'সমন্বিত ফলাফল স্টুডিও',
-      icon: <FileBarChart className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <FileBarChart className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/exam/seat-plan')) {
@@ -233,7 +233,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/exam/mark-entry')) {
     return {
       title: lang === 'en' ? 'Mark Entry' : 'নম্বর এন্ট্রি',
-      icon: <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/exam/bulk-entry')) {
@@ -257,19 +257,19 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/exam/tabulation')) {
     return {
       title: lang === 'en' ? 'Tabulation Sheet' : 'ট্যাবুলেশন শীট',
-      icon: <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/exam/rank-result')) {
     return {
       title: lang === 'en' ? 'Merit List & Result' : 'মেধা তালিকা ও ফলাফল',
-      icon: <Award className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Award className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname === '/dashboard/exam' || pathname === '/dashboard/exam/' || pathname.includes('/exam/setup') || pathname.includes('/exam')) {
     return {
       title: lang === 'en' ? 'Exam Setup' : 'পরীক্ষা সেটআপ',
-      icon: <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
@@ -291,7 +291,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/certificates')) {
     return {
       title: lang === 'en' ? 'Attestation Certificates' : 'প্রত্যয়ন পত্র',
-      icon: <FileCheck className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <FileCheck className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/sms')) {
@@ -315,7 +315,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/teacher-portal')) {
     return {
       title: lang === 'en' ? 'Teacher Portal' : 'শিক্ষক পোর্টাল ও ড্যাশবোর্ড',
-      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/leaves')) {
@@ -333,7 +333,7 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
     }
     return {
       title: lang === 'en' ? 'Teacher & Staff Management' : 'শিক্ষক ও স্টাফ ব্যবস্থাপনা',
-      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/ledger')) {
@@ -345,31 +345,31 @@ const getPageInfo = (pathname: string, searchParams: any, lang: AppLanguage): Pa
   if (pathname.includes('/notices')) {
     return {
       title: lang === 'en' ? 'Notice Board' : 'নোটিশ বোর্ড',
-      icon: <Bell className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Bell className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/settings')) {
     return {
       title: lang === 'en' ? 'System Settings' : 'সিস্টেম সেটিংস',
-      icon: <Settings className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Settings className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/hr')) {
     return {
       title: lang === 'en' ? 'HR & Staff' : 'এইচআর ও কর্মকর্তা',
-      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <Users className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
   if (pathname.includes('/mobile-app')) {
     return {
       title: lang === 'en' ? 'Mobile App & QR' : 'মোবাইল অ্যাপ ও কিউআর',
-      icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+      icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
     };
   }
 
   return {
     title: lang === 'en' ? 'Dashboard' : 'ড্যাশবোর্ড',
-    icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
+    icon: <LayoutDashboard className="w-4 h-4 sm:w-5 sm:h-5 text-[#0B5D3B]" />
   };
 };
 
@@ -641,11 +641,11 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           title={currentLang === 'en' ? 'Quick Search & Commands (Ctrl+K)' : 'দ্রুত অনুসন্ধান ও কমান্ড (Ctrl+K)'}
           aria-label="Open Command Palette"
         >
-          <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+          <Search className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
           <span className="hidden xl:inline text-[11px] font-bold">
             {currentLang === 'en' ? 'Quick Search...' : 'দ্রুত খুঁজুন...'}
           </span>
-          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-bold bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-md">
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono font-bold bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 rounded-md">
             Ctrl+K
           </kbd>
         </button>
@@ -675,7 +675,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
             !syncStatus.isOnline
               ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400'
               : syncStatus.pendingCount > 0
-              ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-600 dark:text-indigo-400'
+              ? 'bg-emerald-600/10 border-emerald-500/30 text-[#0B5D3B] dark:text-emerald-400'
               : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
           }`}
           title={
@@ -697,7 +697,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           }
         >
           {syncStatus.isSyncing || cloudPullingNow ? (
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-500" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-600" />
           ) : !syncStatus.isOnline ? (
             <CloudOff className="w-3.5 h-3.5 text-amber-500" />
           ) : (
@@ -733,7 +733,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer select-none active:scale-95 ${
             currentTheme === 'dark'
               ? 'bg-slate-800/90 border-slate-700 text-amber-400 hover:bg-slate-700 shadow-sm'
-              : 'bg-slate-100 border-slate-200 text-indigo-600 hover:bg-slate-200/80 shadow-inner'
+              : 'bg-slate-100 border-slate-200 text-[#0B5D3B] hover:bg-slate-200/80 shadow-inner'
           }`}
           title={
             currentTheme === 'dark'
@@ -751,8 +751,8 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
             </>
           ) : (
             <>
-              <Moon className="w-4 h-4 text-indigo-600" />
-              <span className="hidden sm:inline text-[11px] text-indigo-700 font-bold">
+              <Moon className="w-4 h-4 text-[#0B5D3B]" />
+              <span className="hidden sm:inline text-[11px] text-[#0B5D3B] font-bold">
                 {currentLang === 'en' ? 'Dark' : 'নাইট মোড'}
               </span>
             </>
@@ -838,7 +838,7 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
                 <UserIcon className="w-4 h-4 text-blue-500" />
               )}
             </div>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 block leading-tight font-medium">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 block leading-tight font-medium">
               {currentLang === 'en' ? ROLE_LABELS_EN[session.role] : ROLE_LABELS_BN[session.role]}
             </span>
           </div>

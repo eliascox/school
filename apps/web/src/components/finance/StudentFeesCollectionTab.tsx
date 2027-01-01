@@ -10,6 +10,7 @@ import {
   Clock,
   Search,
   Users,
+  X,
 } from 'lucide-react';
 import {
   BANGLA_MONTHS,
@@ -121,14 +122,19 @@ export function StudentFeesCollectionTab({
   }, [selectedStudent, selectionNonce]);
 
   const filteredStudents = useMemo(() => {
+    const q = feeSearch.trim().toLowerCase();
+    const digitsOnly = q.replace(/[^0-9]/g, '');
     return students.filter((s) => {
       const ext = s as StudentFinanceExt;
       const matchGrade = selectedGradeFilter === 'all' || s.grade === selectedGradeFilter;
+      const phoneStr = `${s.mobile || ''} ${ext.phone || ''} ${s.fatherMobile || ''}`;
       const matchSearch =
-        feeSearch === '' ||
-        s.name.toLowerCase().includes(feeSearch.toLowerCase()) ||
-        s.roll.toString().includes(feeSearch) ||
-        (ext.studentId && ext.studentId.toLowerCase().includes(feeSearch.toLowerCase()));
+        q === '' ||
+        s.name.toLowerCase().includes(q) ||
+        s.roll.toString().includes(q) ||
+        (ext.studentId && ext.studentId.toLowerCase().includes(q)) ||
+        phoneStr.toLowerCase().includes(q) ||
+        (digitsOnly.length >= 3 && phoneStr.replace(/[^0-9]/g, '').includes(digitsOnly));
 
       const stipend = isStipendStudent(s);
       const gradeKey = normalizeGradeKey(s.grade);
@@ -402,7 +408,7 @@ export function StudentFeesCollectionTab({
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <Users className="w-4 h-4 text-[#0B5D3B] dark:text-emerald-400" />
               শিক্ষার্থী তালিকা ও বকেয়া স্থিতি
             </h2>
             <p className="text-[11px] text-slate-500 mt-0.5">
@@ -411,7 +417,7 @@ export function StudentFeesCollectionTab({
                 : GRADES_LIST.find((g) => g.id === selectedGradeFilter)?.name || selectedGradeFilter}
             </p>
           </div>
-          <span className="text-xs px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 font-bold border border-indigo-200 dark:border-slate-700">
+          <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-slate-800 text-[#0B5D3B] dark:text-emerald-300 font-bold border border-emerald-200 dark:border-slate-700">
             {filteredStudents.length} জন
           </span>
         </div>
@@ -433,7 +439,7 @@ export function StudentFeesCollectionTab({
                     ? 'bg-rose-600 text-white font-bold'
                     : f.val === 'paid_up'
                     ? 'bg-emerald-600 text-white font-bold'
-                    : 'bg-indigo-600 text-white font-bold'
+                    : 'bg-[#0B5D3B] text-white font-bold'
                   : 'bg-slate-100 dark:bg-slate-950 text-slate-700 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
               }`}
             >
@@ -449,7 +455,7 @@ export function StudentFeesCollectionTab({
             onClick={() => setSelectedGradeFilter('all')}
             className={`py-1.5 px-1 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
               selectedGradeFilter === 'all'
-                ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-sm'
+                ? 'bg-white dark:bg-[#0B5D3B] text-[#0B5D3B] dark:text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
@@ -464,12 +470,12 @@ export function StudentFeesCollectionTab({
                 onClick={() => setSelectedGradeFilter(g.id)}
                 className={`py-1.5 px-1 rounded-lg text-xs font-bold transition-all text-center cursor-pointer ${
                   selectedGradeFilter === g.id
-                    ? 'bg-white dark:bg-indigo-600 text-indigo-700 dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-[#0B5D3B] text-[#0B5D3B] dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 <span>{g.name.replace(' শ্রেণি', '')}</span>
-                <span className="text-[9px] opacity-70 ml-0.5">({cnt})</span>
+                <span className="text-[11px] opacity-70 ml-0.5">({cnt})</span>
               </button>
             );
           })}
@@ -477,20 +483,31 @@ export function StudentFeesCollectionTab({
 
         {/* Search */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none" />
           <input
-            type="text"
-            placeholder="নাম / রোল / আইডি দিয়ে খুঁজুন..."
+            type="search"
+            placeholder="নাম / রোল / আইডি / মোবাইল নম্বর দিয়ে খুঁজুন..."
+            aria-label="নাম, রোল, আইডি বা মোবাইল নম্বর দিয়ে শিক্ষার্থী খুঁজুন"
             value={feeSearch}
             onChange={(e) => setFeeSearch(e.target.value)}
-            className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 placeholder:text-slate-400"
+            className="w-full min-h-[40px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl pl-8 pr-8 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/25 placeholder:text-slate-500 dark:placeholder:text-slate-400"
           />
+          {feeSearch && (
+            <button
+              type="button"
+              onClick={() => setFeeSearch('')}
+              aria-label="সার্চ মুছুন"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Active Class Banner */}
         {selectedGradeFilter !== 'all' && (
-          <div className="p-2.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800/60 flex items-center justify-between text-xs">
-            <span className="font-bold text-indigo-900 dark:text-indigo-200">
+          <div className="p-2.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-100 dark:border-emerald-800/60 flex items-center justify-between text-xs">
+            <span className="font-bold text-emerald-900 dark:text-emerald-200">
               {GRADES_LIST.find((g) => g.id === selectedGradeFilter)?.name}: {activeClassStats.totalStudents} জন
             </span>
             <span className="font-bold text-rose-600 dark:text-rose-400">
@@ -518,7 +535,7 @@ export function StudentFeesCollectionTab({
                   onClick={() => onSelectStudent(st)}
                   className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between group ${
                     isSelected
-                      ? 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 shadow-md ring-2 ring-indigo-500/20'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-500 shadow-md ring-2 ring-emerald-500/20'
                       : 'bg-slate-50/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900'
                   }`}
                 >
@@ -526,7 +543,7 @@ export function StudentFeesCollectionTab({
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs border shrink-0 ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-400'
+                          ? 'bg-[#0B5D3B] text-white border-emerald-400'
                           : totalDue > 0
                           ? 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/20'
                           : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/20'
@@ -538,13 +555,13 @@ export function StudentFeesCollectionTab({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <h4
                           className={`text-xs font-bold ${
-                            isSelected ? 'text-indigo-900 dark:text-white' : 'text-slate-900 dark:text-slate-100'
+                            isSelected ? 'text-emerald-900 dark:text-white' : 'text-slate-900 dark:text-slate-100'
                           }`}
                         >
                           {st.name}
                         </h4>
                         {stipend && (
-                          <span className="text-[9px] px-1.5 rounded bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 font-medium">
+                          <span className="text-[11px] px-1.5 rounded bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/30 font-medium">
                             উপবৃত্তি
                           </span>
                         )}
@@ -557,20 +574,20 @@ export function StudentFeesCollectionTab({
                   <div className="text-right pl-2 shrink-0">
                     {totalDue > 0 ? (
                       <div className="space-y-1">
-                        <span className="inline-block px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 text-[10px] font-black">
+                        <span className="inline-block px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 text-[11px] font-black">
                           বকেয়া ৳{totalDue}
                         </span>
-                        <span className="block text-[10px] text-indigo-600 dark:text-indigo-400 font-bold group-hover:underline">
+                        <span className="block text-[11px] text-[#0B5D3B] dark:text-emerald-400 font-bold group-hover:underline">
                           আদায় ➔
                         </span>
                       </div>
                     ) : (
-                      <span className="inline-block px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-bold">
+                      <span className="inline-block px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-bold">
                         পরিশোধিত ✓
                       </span>
                     )}
                     {totalPaid > 0 && totalDue === 0 && (
-                      <p className="text-[9px] text-slate-500 mt-0.5">আদায়: ৳{totalPaid}</p>
+                      <p className="text-[11px] text-slate-500 mt-0.5">আদায়: ৳{totalPaid}</p>
                     )}
                   </div>
                 </div>
@@ -589,7 +606,7 @@ export function StudentFeesCollectionTab({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-black text-slate-900 dark:text-white">{selectedStudent.name}</h3>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-xs font-bold border border-emerald-200 dark:border-emerald-800">
                     রোল: #{selectedStudent.roll}
                   </span>
                   <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium border border-slate-200 dark:border-slate-700">
@@ -640,13 +657,13 @@ export function StudentFeesCollectionTab({
               </div>
               <div className="flex items-center gap-2">
                 <div className="text-right px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-slate-950 border border-rose-200 dark:border-slate-800">
-                  <p className="text-[10px] font-bold text-rose-700 dark:text-rose-400">মোট বকেয়া</p>
+                  <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400">মোট বকেয়া</p>
                   <p className="text-sm font-black text-rose-600 dark:text-rose-400 font-mono">
                     ৳ {selectedStudentLedger.totalDue.toLocaleString('bn-BD')}
                   </p>
                 </div>
                 <div className="text-right px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-slate-950 border border-emerald-200 dark:border-slate-800">
-                  <p className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">পরিশোধিত</p>
+                  <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">পরিশোধিত</p>
                   <p className="text-sm font-black text-emerald-600 dark:text-emerald-400 font-mono">
                     ৳ {selectedStudentLedger.totalPaid.toLocaleString('bn-BD')}
                   </p>
@@ -658,7 +675,7 @@ export function StudentFeesCollectionTab({
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <label className="text-xs font-black text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                  <Calendar className="w-3.5 h-3.5 text-[#0B5D3B] dark:text-emerald-400" />
                   ১. মাসওয়ারি বেতন বকেয়া ({selectedMonths.length} মাস নির্বাচিত):
                 </label>
                 <div className="flex items-center gap-2 text-xs font-bold">
@@ -669,7 +686,7 @@ export function StudentFeesCollectionTab({
                         selectedStudentLedger.months.filter((m) => m.dueAmount > 0).map((m) => m.month)
                       )
                     }
-                    className="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                    className="text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
                   >
                     সব বকেয়া
                   </button>
@@ -700,7 +717,7 @@ export function StudentFeesCollectionTab({
                         isPaid || isWaived
                           ? 'bg-slate-50/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-70 cursor-default'
                           : isSelected
-                          ? 'bg-indigo-50 dark:bg-indigo-900/50 border-indigo-400 shadow-sm'
+                          ? 'bg-emerald-50 dark:bg-emerald-900/50 border-emerald-400 shadow-sm'
                           : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 shadow-2xs'
                       }`}
                     >
@@ -715,24 +732,24 @@ export function StudentFeesCollectionTab({
                               if (isPaid || isWaived) return;
                               toggleMonth(m.month);
                             }}
-                            className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 w-3.5 h-3.5 cursor-pointer disabled:opacity-60"
+                            className="rounded border-slate-300 dark:border-slate-700 text-[#0B5D3B] focus:ring-0 w-3.5 h-3.5 cursor-pointer disabled:opacity-60"
                           />
                           <span className="font-bold text-slate-900 dark:text-slate-100">{m.month}</span>
                         </div>
                         {isPaid ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-0.5">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold flex items-center gap-0.5">
                             <Check className="w-2.5 h-2.5" /> পেইড
                           </span>
                         ) : isWaived ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-bold">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300 font-bold">
                             মওকুফ
                           </span>
                         ) : isPartial ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold">
                             আংশিক
                           </span>
                         ) : (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-bold">
                             বকেয়া
                           </span>
                         )}
@@ -770,7 +787,7 @@ export function StudentFeesCollectionTab({
                           <span className="text-xs font-black text-amber-950 dark:text-amber-200">
                             পূর্ববর্তী সেশনের বকেয়া (Opening Arrears)
                           </span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 font-bold">
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-200 dark:bg-amber-800 text-amber-900 dark:text-amber-100 font-bold">
                             পূর্বে বাকি
                           </span>
                         </div>
@@ -820,17 +837,17 @@ export function StudentFeesCollectionTab({
                             onChange={(e) =>
                               setExtraFeeSelections({ ...extraFeeSelections, [sector.id]: e.target.checked })
                             }
-                            className="rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-0 w-4 h-4 cursor-pointer"
+                            className="rounded border-slate-300 dark:border-slate-700 text-[#0B5D3B] focus:ring-0 w-4 h-4 cursor-pointer"
                           />
                           <span className="text-xs font-semibold">{sector.name}</span>
                         </div>
                         <div className="text-right">
                           {isAlreadyPaid ? (
-                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/40">
+                            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/40">
                               পরিশোধিত
                             </span>
                           ) : (
-                            <span className="text-xs font-black font-mono text-indigo-700 dark:text-indigo-300">
+                            <span className="text-xs font-black font-mono text-[#0B5D3B] dark:text-emerald-300">
                               ৳ {feeAmount}
                             </span>
                           )}
@@ -873,7 +890,7 @@ export function StudentFeesCollectionTab({
                   <select
                     value={selectedBankAccountId || bankAccounts[0]?.id || ''}
                     onChange={(e) => setSelectedBankAccountId(e.target.value)}
-                    className="mt-1.5 w-full bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-indigo-900 dark:text-indigo-200 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
+                    className="mt-1.5 w-full bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-emerald-900 dark:text-emerald-200 outline-none cursor-pointer focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
                   >
                     {bankAccounts.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -898,10 +915,10 @@ export function StudentFeesCollectionTab({
             </div>
 
             {/* Amount Input */}
-            <div className="bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 p-4 rounded-2xl border-2 border-indigo-200 dark:border-indigo-900/60 shadow-sm space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 dark:border-slate-800 pb-2.5">
+            <div className="bg-gradient-to-br from-emerald-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 p-4 rounded-2xl border-2 border-emerald-200 dark:border-emerald-900/60 shadow-sm space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-100 dark:border-slate-800 pb-2.5">
                 <div>
-                  <label className="text-xs font-black text-indigo-950 dark:text-white flex items-center gap-1.5">
+                  <label className="text-xs font-black text-emerald-950 dark:text-white flex items-center gap-1.5">
                     <Banknote className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     আদায়কৃত অর্থের পরিমাণ:
                   </label>
@@ -915,7 +932,7 @@ export function StudentFeesCollectionTab({
                   <button
                     type="button"
                     onClick={() => setPaymentAmountInput(currentNetPayable)}
-                    className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-xs cursor-pointer transition-all active:scale-95"
+                    className="px-3 py-1.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white font-bold shadow-xs cursor-pointer transition-all active:scale-95"
                   >
                     সম্পূর্ণ (৳{currentNetPayable})
                   </button>
@@ -923,7 +940,7 @@ export function StudentFeesCollectionTab({
                     <button
                       type="button"
                       onClick={() => setPaymentAmountInput(1000)}
-                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-slate-700 font-bold shadow-2xs cursor-pointer transition-all"
+                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-slate-700 font-bold shadow-2xs cursor-pointer transition-all"
                     >
                       ১০০০৳
                     </button>
@@ -932,7 +949,7 @@ export function StudentFeesCollectionTab({
                     <button
                       type="button"
                       onClick={() => setPaymentAmountInput(500)}
-                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-indigo-50 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-slate-700 font-bold shadow-2xs cursor-pointer transition-all"
+                      className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-slate-700 font-bold shadow-2xs cursor-pointer transition-all"
                     >
                       ৫০০৳
                     </button>
@@ -941,7 +958,7 @@ export function StudentFeesCollectionTab({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div className="relative">
-                  <span className="absolute left-4 top-3 text-indigo-600 dark:text-indigo-400 font-black text-lg">৳</span>
+                  <span className="absolute left-4 top-3 text-[#0B5D3B] dark:text-emerald-400 font-black text-lg">৳</span>
                   <input
                     type="number"
                     min="0"
@@ -949,7 +966,7 @@ export function StudentFeesCollectionTab({
                     value={paymentAmountInput}
                     onChange={(e) => setPaymentAmountInput(e.target.value)}
                     placeholder="টাকার অংক লিখুন..."
-                    className="w-full bg-white dark:bg-slate-900 border-2 border-indigo-500 rounded-2xl pl-9 pr-3 py-2.5 text-xl font-black text-indigo-900 dark:text-emerald-400 font-mono shadow-inner outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
+                    className="w-full bg-white dark:bg-slate-900 border-2 border-emerald-500 rounded-2xl pl-9 pr-3 py-2.5 text-xl font-black text-emerald-900 dark:text-emerald-400 font-mono shadow-inner outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
                   />
                 </div>
                 <div
@@ -970,7 +987,7 @@ export function StudentFeesCollectionTab({
                         <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                         <span>আংশিক: ৳ {remainingDueAfterThisPay} বকেয়া থাকবে</span>
                       </div>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         পরবর্তী কিস্তিতে পরিশোধযোগ্য।
                       </p>
                     </div>
@@ -1015,7 +1032,7 @@ export function StudentFeesCollectionTab({
                       onPrintReceipt(res.receipt);
                       onClearSelectedStudent();
                     }}
-                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white text-xs font-black shadow-md transition-all cursor-pointer"
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] disabled:bg-slate-300 dark:disabled:bg-slate-800 text-white text-xs font-black shadow-md transition-all cursor-pointer"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>গেটওয়ে যাচাই ও সেটেল ({paymentMethod})</span>
@@ -1037,15 +1054,15 @@ export function StudentFeesCollectionTab({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-indigo-600 animate-ping" />
+                  <span className="w-3 h-3 rounded-full bg-[#0B5D3B] animate-ping" />
                   {selectedGradeFilter === 'all'
                     ? 'সকল শ্রেণির ফি ও বকেয়া আদায় হাব'
                     : `${GRADES_LIST.find((g) => g.id === selectedGradeFilter)?.name} ফি ও বকেয়া আদায় হাব`}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">বাম তালিকা থেকে শিক্ষার্থী নির্বাচন করুন।</p>
               </div>
-              <div className="flex items-center gap-2 bg-indigo-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-slate-700 text-xs font-bold text-indigo-700 dark:text-indigo-300">
-                <Calendar className="w-4 h-4 text-indigo-600" />
+              <div className="flex items-center gap-2 bg-emerald-50 dark:bg-slate-800 px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-slate-700 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300">
+                <Calendar className="w-4 h-4 text-[#0B5D3B]" />
                 <span>সেশন: ২০২৬</span>
               </div>
             </div>
@@ -1053,7 +1070,7 @@ export function StudentFeesCollectionTab({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {kpiCards.map((kpi) => (
                 <div key={kpi.label} className={`p-3.5 ${kpi.boxClass} dark:bg-slate-950 rounded-2xl border dark:border-slate-800`}>
-                  <span className={`text-[10px] font-bold ${kpi.textClass} block uppercase`}>{kpi.label}</span>
+                  <span className={`text-[11px] font-bold ${kpi.textClass} block uppercase`}>{kpi.label}</span>
                   <h4 className={`text-lg font-black ${kpi.textClass} mt-1`}>{kpi.value}</h4>
                 </div>
               ))}
@@ -1090,7 +1107,7 @@ export function StudentFeesCollectionTab({
                             <button
                               type="button"
                               onClick={() => onSelectStudent(st)}
-                              className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] shadow-sm transition-all cursor-pointer active:scale-95 flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-xl bg-[#0B5D3B] hover:bg-emerald-600 text-white font-bold text-[11px] shadow-sm transition-all cursor-pointer active:scale-95 flex items-center gap-1"
                             >
                               <Banknote className="w-3.5 h-3.5" />
                               <span>আদায়</span>

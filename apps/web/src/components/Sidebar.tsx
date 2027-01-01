@@ -271,7 +271,7 @@ function SidebarContent({
                   ? getEnglishSchoolName(schoolSettings, 'Smart School Management')
                   : schoolSettings?.schoolName || 'স্মার্ট স্কুল ম্যানেজমেন্ট'}
               </span>
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 truncate">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 flex items-center gap-1.5 truncate">
                 <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
                 <span className="truncate">
                   EIIN: {schoolSettings?.eiin || '---'}
@@ -322,7 +322,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="w-10 h-9 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition cursor-pointer"
+            className="w-10 h-9 rounded-xl flex items-center justify-center text-slate-500 dark:text-slate-400 hover:text-[#0B5D3B] dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-600/10 transition cursor-pointer"
             aria-label="Expand sidebar"
             title={currentLang === 'en' ? 'Expand sidebar' : 'সাইডবার বড় করুন'}
           >
@@ -345,7 +345,7 @@ function SidebarContent({
                   <div className="mx-2 my-1.5 border-t border-slate-200/80 dark:border-slate-800" />
                 )
               ) : (
-                <p className="px-2.5 pb-0.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <p className="px-2.5 pb-0.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   {currentLang === 'en' ? section.header : section.headerBn}
                 </p>
               )}
@@ -398,7 +398,7 @@ function SidebarContent({
                             }`}
                           >
                             {isPending ? (
-                              <Loader2 className="w-[17px] h-[17px] animate-spin text-indigo-600 dark:text-indigo-400" />
+                              <Loader2 className="w-[17px] h-[17px] animate-spin text-[#0B5D3B] dark:text-emerald-400" />
                             ) : (
                               <NavIcon name={item.icon} className="w-[17px] h-[17px]" />
                             )}
@@ -408,7 +408,7 @@ function SidebarContent({
 
                         {!isCollapsed && itemBadge !== null && (
                           <span
-                            className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md shrink-0 ${
+                            className={`px-1.5 py-0.5 text-[11px] font-bold rounded-md shrink-0 ${
                               isDirectActive
                                 ? 'bg-white/20 text-white'
                                 : item.badgeColor ||
@@ -469,7 +469,7 @@ function SidebarContent({
                           <div className="flex items-center gap-1.5 shrink-0">
                             {itemBadge !== null && (
                               <span
-                                className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md ${
+                                className={`px-1.5 py-0.5 text-[11px] font-bold rounded-md ${
                                   item.badgeColor ||
                                   'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                                 }`}
@@ -540,9 +540,9 @@ function SidebarContent({
 
                                 {subBadge !== null && (
                                   <span
-                                    className={`px-1.5 py-0.5 text-[10px] font-bold rounded-md shrink-0 ${
+                                    className={`px-1.5 py-0.5 text-[11px] font-bold rounded-md shrink-0 ${
                                       sub.badgeColor ||
-                                      'bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30'
+                                      'bg-emerald-50 dark:bg-emerald-600/15 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30'
                                     }`}
                                   >
                                     {subBadge}
@@ -586,7 +586,7 @@ function SidebarContent({
                 <p className="text-[11.5px] font-bold text-emerald-950 dark:text-emerald-200 truncate leading-tight">
                   {currentLang === 'en' ? 'Mobile App & QR' : 'মোবাইল অ্যাপ ও QR'}
                 </p>
-                <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400/80 truncate">
+                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 truncate">
                   {currentLang === 'en' ? 'Student, Guardian & Teacher' : 'শিক্ষার্থী, অভিভাবক ও শিক্ষক'}
                 </p>
               </div>
@@ -604,7 +604,7 @@ function SidebarContent({
                 (isAdmin ? schoolSettings?.principalName || 'Admin User' : 'Teacher')
               }
             >
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-purple-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-purple-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
                 {session?.teacherName ? session.teacherName.charAt(0) : isAdmin ? 'AU' : 'TC'}
               </div>
               <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
@@ -623,7 +623,7 @@ function SidebarContent({
           <div className="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative shrink-0">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-purple-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-purple-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
                   {session?.teacherName ? session.teacherName.charAt(0) : isAdmin ? 'AU' : 'TC'}
                 </div>
                 <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900" />
@@ -633,7 +633,7 @@ function SidebarContent({
                   {session?.teacherName ||
                     (isAdmin ? schoolSettings?.principalName || 'Admin User' : 'Teacher')}
                 </p>
-                <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {session?.role
                     ? currentLang === 'en'
                       ? ROLE_LABELS_EN[session.role]

@@ -231,10 +231,11 @@ export default function TeacherAssignmentsTab({
 
           {isClass9or10 && (
             <div className="lg:col-span-2">
-              <label className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
+              <label htmlFor="assign-subject-group" className="block text-slate-600 dark:text-slate-400 mb-1.5 text-[11px] font-bold">
                 বিভাগ *
               </label>
               <select
+                id="assign-subject-group"
                 value={assignGroup}
                 onChange={(e) =>
                   setAssignGroup(e.target.value as 'all' | 'science' | 'humanities' | 'commerce')
@@ -271,10 +272,33 @@ export default function TeacherAssignmentsTab({
               type="submit"
               className="w-full h-10 px-4 bg-[#0B5D3B] hover:bg-emerald-800 text-white font-bold rounded-xl text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition active:scale-[0.98] whitespace-nowrap"
             >
-              <Plus size={15} /> বিষয় অ্যাসাইন
+              <Plus size={15} /> {assignClassId.startsWith('all_') ? 'বাল্ক অ্যাসাইন' : 'বিষয় অ্যাসাইন'}
             </button>
           </div>
         </form>
+
+        {assignClassId.startsWith('all_') && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="px-3.5 py-2 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-[11.5px] font-bold text-[#0B5D3B] dark:text-emerald-300 flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              ★ বাল্ক ডিস্ট্রিবিউশন সক্রিয়:{' '}
+              {assignClassId === 'all_6_10'
+                ? '৬ষ্ঠ থেকে ১০ম (মোট ৫টি শ্রেণিতে)'
+                : assignClassId === 'all_6_8'
+                  ? '৬ষ্ঠ থেকে ৮ম (মোট ৩টি শ্রেণিতে)'
+                  : '৯ম ও ১০ম (মোট ২টি শ্রেণিতে)'}{' '}
+              এক ক্লিকে বিষয়টি অ্যাসাইন হবে।
+            </span>
+            {assignSubjectId && (
+              <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold">
+                বিষয়: {assignSubjectId}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 2. শিক্ষক অনুযায়ী বণ্টিত বিষয়ের তালিকা */}
@@ -332,7 +356,7 @@ export default function TeacherAssignmentsTab({
                         <strong className="font-extrabold text-slate-900 dark:text-white text-sm truncate">
                           {t.name}
                         </strong>
-                        <span className="text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                        <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                           {t.id}
                         </span>
                       </div>
@@ -360,11 +384,11 @@ export default function TeacherAssignmentsTab({
                     const subRel = getSubjectReligion(sa.subjectId);
                     const relBadge =
                       subRel === 'Muslim' ? (
-                        <span className="text-[10px] bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
+                        <span className="text-[11px] bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 px-1.5 py-0.2 rounded font-bold">
                           ইসলাম
                         </span>
                       ) : subRel === 'Hindu' ? (
-                        <span className="text-[10px] bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 px-1.5 py-0.2 rounded font-bold">
+                        <span className="text-[11px] bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 px-1.5 py-0.2 rounded font-bold">
                           হিন্দু
                         </span>
                       ) : null;
@@ -376,11 +400,11 @@ export default function TeacherAssignmentsTab({
                       >
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[10px] font-extrabold rounded">
+                            <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold rounded">
                               {formatClassShortLabelBn(sa.classId)}
                             </span>
                             {relBadge}
-                            <span className="text-[10px] text-slate-400 font-mono">
+                            <span className="text-[11px] text-slate-400 font-mono">
                               {sa.academicYear}
                             </span>
                           </div>
@@ -497,12 +521,12 @@ export default function TeacherAssignmentsTab({
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {allSameTeacherId && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70">
                         <CheckCircle2 size={11} /> সব শ্রেণিতে অভিন্ন
                       </span>
                     )}
                     <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${panel.badgeClass}`}
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${panel.badgeClass}`}
                     >
                       {panel.tagLabel}
                     </span>
@@ -615,7 +639,7 @@ export default function TeacherAssignmentsTab({
                             <button
                               type="button"
                               onClick={() => runPanelBulkAssign(currentAssignment.teacherId)}
-                              className="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-200 hover:text-[#0B5D3B] dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap"
+                              className="px-2 py-1.5 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-200 hover:text-[#0B5D3B] dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap"
                               title="এই শিক্ষককে ৬ষ্ঠ–১০ম সব শ্রেণিতে দিন"
                             >
                               সব শ্রেণিতে

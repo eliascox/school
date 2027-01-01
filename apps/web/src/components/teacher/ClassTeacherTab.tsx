@@ -164,9 +164,9 @@ export default function ClassTeacherTab({
                       <span className="text-sm font-extrabold text-slate-900 dark:text-white block">
                         {classLabelBn}
                       </span>
-                      <span className="text-[10px] font-mono text-slate-400">{ct.classId}</span>
+                      <span className="text-[11px] font-mono text-slate-400">{ct.classId}</span>
                     </div>
-                    <span className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold rounded-md shrink-0">
+                    <span className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold rounded-md shrink-0">
                       শ্রেণি শিক্ষক
                     </span>
                   </div>

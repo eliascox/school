@@ -401,7 +401,7 @@ export default function TeacherPortalStudentsTab({
                               পরিশোধ: ৳{toBnDigit(totalPaid)}
                             </span>
                             <span
-                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                              className={`text-[11px] font-extrabold px-2 py-0.5 rounded-md border ${
                                 totalDue === 0
                                   ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
                                   : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60'
@@ -454,10 +454,10 @@ export default function TeacherPortalStudentsTab({
                         )}
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-black text-slate-700 dark:text-slate-300">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-mono text-[11px] font-black text-slate-700 dark:text-slate-300">
                               রোল {toBnDigit(st.roll)}
                             </span>
-                            <span className="text-[10px] text-slate-400 font-semibold">
+                            <span className="text-[11px] text-slate-400 font-semibold">
                               {st.religion || 'ইসলাম'} • {st.bloodGroup || '—'}
                             </span>
                           </div>
@@ -574,7 +574,7 @@ export default function TeacherPortalStudentsTab({
                   ) : (
                     <div className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 p-1">
                       <User size={20} aria-hidden="true" className="mb-0.5" />
-                      <span className="text-[10px] font-bold">ছবি নেই</span>
+                      <span className="text-[11px] font-bold">ছবি নেই</span>
                     </div>
                   )}
                 </div>
@@ -584,12 +584,13 @@ export default function TeacherPortalStudentsTab({
                     শিক্ষার্থীর পাসপোর্ট ছবি (স্বয়ংক্রিয় ক্রপ ও কমপ্রেস)
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <label className="min-h-[40px] px-3.5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-[#0B5D3B]">
+                    <label htmlFor="tp-student-photo-upload" className="min-h-[40px] px-3.5 py-2 bg-[#0B5D3B] hover:bg-emerald-800 text-white rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-[#0B5D3B]">
                       <Camera size={14} aria-hidden="true" />
                       <span>
                         {editForm.photo ? 'নতুন ছবি আপলোড' : 'ছবি আপলোড করুন'}
                       </span>
                       <input
+                        id="tp-student-photo-upload"
                         type="file"
                         accept="image/*"
                         className="sr-only"

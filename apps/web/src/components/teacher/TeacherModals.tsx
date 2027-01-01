@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -194,20 +194,21 @@ function DesignationInputField({
   staffCategory: 'teacher' | 'staff';
 }) {
   const [showAllPresets, setShowAllPresets] = useState(false);
+  const designationId = useId();
   const presets = staffCategory === 'staff' ? STAFF_DESIGNATION_PRESETS : TEACHER_DESIGNATION_PRESETS;
   const visiblePresets = showAllPresets ? presets : presets.slice(0, 6);
 
   return (
     <div className="sm:col-span-2">
       <div className="flex items-center justify-between gap-2 mb-1">
-        <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+        <label htmlFor={designationId} className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
           পদবী (সরাসরি টাইপ করুন অথবা নিচ থেকে বেছে নিন) *
         </label>
         {presets.length > 6 && (
           <button
             type="button"
             onClick={() => setShowAllPresets((prev) => !prev)}
-            className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+            className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
           >
             {showAllPresets ? 'কম দেখান' : `সব পদবী (${toBanglaDigits(presets.length)})`}
           </button>
@@ -215,6 +216,7 @@ function DesignationInputField({
       </div>
       <div className="relative">
         <input
+          id={designationId}
           type="text"
           required
           value={value}
@@ -246,7 +248,7 @@ function DesignationInputField({
               key={preset}
               type="button"
               onClick={() => onChange(preset)}
-              className={`px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                 isSelected
                   ? 'bg-[#0B5D3B] text-white border-[#0B5D3B]'
                   : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B] hover:text-[#0B5D3B] dark:hover:text-emerald-300'
@@ -407,6 +409,7 @@ export function AddTeacherModal({
               </label>
               <input id="df-7ef29e-1"
                 type="text"
+                autoComplete="name"
                 required
                 value={form.name}
                 onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
@@ -420,7 +423,9 @@ export function AddTeacherModal({
                 {isStaff ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
               </label>
               <input id="df-7ef29e-2"
-                type="text"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 required={!isStaff}
                 value={form.phone}
                 onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))}
@@ -508,7 +513,7 @@ export function AddTeacherModal({
 
             <div>
               <label htmlFor="df-7ef29e-9" className={LABEL_CLASS}>ইমেইল (ঐচ্ছিক)</label>
-              <input inputMode="email" id="df-7ef29e-9"
+              <input inputMode="email" autoComplete="email" id="df-7ef29e-9"
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
@@ -520,14 +525,14 @@ export function AddTeacherModal({
 
           <div className="p-3.5 bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 rounded-xl space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+              <label htmlFor="add-teacher-init-pwd" className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
                 {isStaff ? 'পোর্টাল লগইন পাসওয়ার্ড (কর্মচারীর জন্য ঐচ্ছিক)' : 'প্রাথমিক লগইন পাসওয়ার্ড *'}
               </label>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleGeneratePwd}
-                  className="px-2 py-1 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-300 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                  className="px-2 py-1 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-300 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
                 >
                   <RefreshCw size={11} /> জেনারেট
                 </button>
@@ -535,7 +540,7 @@ export function AddTeacherModal({
                   <button
                     type="button"
                     onClick={handleCopyPwd}
-                    className="px-2 py-1 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                    className="px-2 py-1 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
                   >
                     {copiedPwd ? <Check size={11} className="text-[#0B5D3B]" /> : <Copy size={11} />}
                     {copiedPwd ? 'কপি হয়েছে' : 'কপি'}
@@ -545,7 +550,9 @@ export function AddTeacherModal({
             </div>
             <div className="relative">
               <input
+                id="add-teacher-init-pwd"
                 type={showPwd ? 'text' : 'password'}
+                autoComplete="new-password"
                 required={!isStaff}
                 minLength={!isStaff || form.initialPassword.trim().length > 0 ? 6 : undefined}
                 value={form.initialPassword}
@@ -588,7 +595,7 @@ export function AddTeacherModal({
           )}
 
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <span className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               ✓ অটো-ড্রাফট সক্রিয় (ফরম অটো বন্ধ হবে না)
             </span>
             <div className="flex items-center gap-2">
@@ -700,14 +707,14 @@ export function ResetPasswordModal({
         <form onSubmit={onSubmit} className="p-5 space-y-4">
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              <label htmlFor="reset-teacher-temp-pwd" className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                 নতুন অস্থায়ী পাসওয়ার্ড *
               </label>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleGenerate}
-                  className="px-2 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-300 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                  className="px-2 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-slate-200 dark:border-slate-700 text-[#0B5D3B] dark:text-emerald-300 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
                 >
                   <RefreshCw size={11} /> জেনারেট
                 </button>
@@ -715,7 +722,7 @@ export function ResetPasswordModal({
                   <button
                     type="button"
                     onClick={handleCopyCredentials}
-                    className="px-2 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
+                    className="px-2 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition"
                   >
                     {copied ? <Check size={11} className="text-[#0B5D3B]" /> : <Copy size={11} />}
                     {copied ? 'কপি হয়েছে' : 'ক্রেডেনশিয়াল কপি'}
@@ -726,7 +733,9 @@ export function ResetPasswordModal({
 
             <div className="relative">
               <input
+                id="reset-teacher-temp-pwd"
                 type={showPwd ? 'text' : 'password'}
+                autoComplete="new-password"
                 required
                 minLength={6}
                 value={newPassword}
@@ -881,6 +890,7 @@ export function EditTeacherModal({
               </label>
               <input id="df-7ef29e-10"
                 type="text"
+                autoComplete="name"
                 required
                 value={data.name}
                 onChange={(e) => setData({ ...data, name: e.target.value })}
@@ -893,7 +903,9 @@ export function EditTeacherModal({
                 {data.staffCategory === 'staff' ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'মোবাইল নম্বর (লগইন আইডি) *'}
               </label>
               <input id="df-7ef29e-11"
-                type="text"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
                 required={data.staffCategory !== 'staff'}
                 value={data.phone}
                 onChange={(e) => setData({ ...data, phone: e.target.value })}
@@ -908,7 +920,7 @@ export function EditTeacherModal({
             />
 
             <div>
-              <label className={LABEL_CLASS}>অ্যাকাউন্ট স্ট্যাটাস</label>
+              <span className={LABEL_CLASS}>অ্যাকাউন্ট স্ট্যাটাস</span>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
@@ -1008,7 +1020,7 @@ export function EditTeacherModal({
 
             <div className="sm:col-span-2">
               <label htmlFor="df-7ef29e-18" className={LABEL_CLASS}>ইমেইল</label>
-              <input inputMode="email" id="df-7ef29e-18"
+              <input inputMode="email" autoComplete="email" id="df-7ef29e-18"
                 type="email"
                 value={data.email || ''}
                 onChange={(e) => setData({ ...data, email: e.target.value })}
@@ -1022,6 +1034,7 @@ export function EditTeacherModal({
               <div className="relative">
                 <input id="df-7ef29e-19"
                   type={showPwd ? 'text' : 'password'}
+                  autoComplete="new-password"
                   value={data.password || ''}
                   onChange={(e) => setData({ ...data, password: e.target.value })}
                   placeholder="পরিবর্তন করতে কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড লিখুন"
@@ -1030,6 +1043,7 @@ export function EditTeacherModal({
                 <button
                   type="button"
                   onClick={() => setShowPwd((p) => !p)}
+                  aria-label="পাসওয়ার্ড দেখান বা লুকান"
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   {showPwd ? <EyeOff size={15} /> : <Eye size={15} />}
@@ -1053,7 +1067,7 @@ export function EditTeacherModal({
           )}
 
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-            <span className="text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
               ✓ অটো-ড্রাফট সক্রিয় (ফরম অটো বন্ধ হবে না)
             </span>
             <div className="flex items-center gap-2">
@@ -1164,7 +1178,7 @@ export function ViewTeacherModal({
                   {teacher.name}
                 </h4>
                 <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                     getEffectiveStaffCategory(teacher) === 'staff'
                       ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
                       : 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
@@ -1173,7 +1187,7 @@ export function ViewTeacherModal({
                   {getEffectiveStaffCategory(teacher) === 'staff' ? 'কর্মচারী / স্টাফ' : 'শিক্ষক'}
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                     teacher.status === 'active'
                       ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
                       : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
@@ -1216,7 +1230,7 @@ export function ViewTeacherModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                   মোবাইল নম্বর (লগইন আইডি)
                 </span>
                 <strong className="text-slate-900 dark:text-white font-mono text-xs flex items-center gap-1.5 mt-0.5">
@@ -1234,7 +1248,7 @@ export function ViewTeacherModal({
             </div>
 
             <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                 অ্যাকাউন্ট ও নিরাপত্তা
               </span>
               <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5">
@@ -1248,7 +1262,7 @@ export function ViewTeacherModal({
             </div>
 
             <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                 শিক্ষাগত যোগ্যতা
               </span>
               <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5">
@@ -1258,7 +1272,7 @@ export function ViewTeacherModal({
             </div>
 
             <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+              <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                 যোগদানের তারিখ ও জন্ম তারিখ
               </span>
               <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5">
@@ -1270,7 +1284,7 @@ export function ViewTeacherModal({
             {(teacher.email || teacher.bloodGroup) && (
               <>
                 <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                     ইমেইল
                   </span>
                   <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5 truncate">
@@ -1279,7 +1293,7 @@ export function ViewTeacherModal({
                   </strong>
                 </div>
                 <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block">
                     রক্তের গ্রুপ
                   </span>
                   <strong className="text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 mt-0.5">
@@ -1293,7 +1307,7 @@ export function ViewTeacherModal({
 
           {/* Official Specimen Signature */}
           <div className="p-3 bg-white dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 rounded-xl">
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold block mb-1.5">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block mb-1.5">
               নমুনা স্বাক্ষর (Specimen Signature)
             </span>
             {teacher.signatureUrl ? (
@@ -1304,7 +1318,7 @@ export function ViewTeacherModal({
                   alt={`${teacher.name} এর স্বাক্ষর`}
                   className="max-h-14 max-w-[240px] object-contain"
                 />
-                <div className="w-full border-t border-dashed border-slate-400 mt-0.5 pt-0.5 text-center text-[10px] font-semibold text-slate-600">
+                <div className="w-full border-t border-dashed border-slate-400 mt-0.5 pt-0.5 text-center text-[11px] font-semibold text-slate-600">
                   {teacher.name}
                 </div>
               </div>

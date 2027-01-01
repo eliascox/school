@@ -13,7 +13,9 @@ import {
   QrCode,
   Download,
   FileText,
-  Globe
+  Globe,
+  Search,
+  X
 } from 'lucide-react';
 import { studentService } from '@/services/studentService';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
@@ -52,7 +54,7 @@ export default function AttendancePage() {
     useAcademicSetupSync(selectedGrade);
   const [selectedBranch, setSelectedBranch] = useState<string>('A');
   const [students, setStudents] = useState<StudentAttendanceRecord[]>([]);
-  const [searchQuery] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   
   // Print Settings States (now inline inside tab)
   const [printScope, setPrintScope] = useState<'single' | 'all'>('single');
@@ -226,10 +228,14 @@ export default function AttendancePage() {
 
   // Main marked list search filter
   const filteredStudents = useMemo(() => {
-    return students.filter(st => 
-      st.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      st.roll.includes(searchQuery) ||
-      st.mobile.includes(searchQuery)
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return students;
+    const digitsOnly = q.replace(/[^0-9]/g, '');
+    return students.filter(st =>
+      st.name.toLowerCase().includes(q) ||
+      st.roll.toLowerCase().includes(q) ||
+      st.mobile.includes(q) ||
+      (digitsOnly.length >= 3 && st.mobile.replace(/[^0-9]/g, '').includes(digitsOnly))
     );
   }, [students, searchQuery]);
 
@@ -309,7 +315,7 @@ export default function AttendancePage() {
         <div className="flex justify-end">
           <button
             onClick={() => setActiveTab('reports')}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+            className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#08492e] text-white rounded-xl font-black text-xs transition flex items-center gap-1.5 cursor-pointer shadow-xs"
           >
             <Printer size={15} />
             হাজিরা স্লিপ ও রিপোর্ট প্রিন্ট
@@ -320,19 +326,19 @@ export default function AttendancePage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs text-center">
             <span className="text-xl font-black text-slate-900 dark:text-white font-mono leading-none block">{totalCount} জন</span>
-            <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-1">শ্রেণির মোট শিক্ষার্থী</p>
+            <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-1">শ্রেণির মোট শিক্ষার্থী</p>
           </div>
           <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 shadow-xs text-center">
             <span className="text-xl font-black text-emerald-700 dark:text-emerald-300 font-mono leading-none block">{presentCount} জন</span>
-            <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">আজকের উপস্থিত (Present)</p>
+            <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">আজকের উপস্থিত (Present)</p>
           </div>
           <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/60 shadow-xs text-center">
             <span className="text-xl font-black text-rose-700 dark:text-rose-300 font-mono leading-none block">{absentCount + leaveCount} জন</span>
-            <p className="text-[10px] font-bold text-rose-600 dark:text-rose-400 mt-1">অনুপস্থিত ও ছুটি</p>
+            <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400 mt-1">অনুপস্থিত ও ছুটি</p>
           </div>
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800/60 shadow-xs text-center">
-            <span className="text-xl font-black text-indigo-700 dark:text-indigo-300 font-mono leading-none block">{centralAbsenteeList.length} জন</span>
-            <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1">সর্বমোট অনুপস্থিত</p>
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 shadow-xs text-center">
+            <span className="text-xl font-black text-[#0B5D3B] dark:text-emerald-300 font-mono leading-none block">{centralAbsenteeList.length} জন</span>
+            <p className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 mt-1">সর্বমোট অনুপস্থিত</p>
           </div>
         </div>
       </div>
@@ -489,14 +495,35 @@ export default function AttendancePage() {
                 <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">
                   {gradeNameBn} ({branchNameBn}) - হাজিরা শীট
                 </h3>
-                <p className="text-xs text-slate-400">তারিখ: {selectedDate}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">তারিখ: {selectedDate} • মোট: {students.length} জন (দেখানো হচ্ছে: {filteredStudents.length} জন)</p>
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
-                <button type="button" disabled={!canTakeAttendance} onClick={() => handleMarkAll('Present')} className="px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-xl font-bold text-[11px] transition disabled:opacity-45 disabled:cursor-not-allowed">
+                <div className="relative flex-1 sm:flex-initial min-w-[190px]">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="রোল / নাম / ফোন খুঁজুন..."
+                    aria-label="হাজিরা তালিকায় রোল, নাম বা ফোন খুঁজুন"
+                    className="w-full min-h-[40px] pl-8 pr-8 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="সার্চ মুছুন"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+                <button type="button" disabled={!canTakeAttendance} onClick={() => handleMarkAll('Present')} className="min-h-[40px] px-3 py-1.5 bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 rounded-xl font-bold text-[11px] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
                   ✓ সকলকে উপস্থিত দেখান
                 </button>
-                <button type="button" disabled={!canTakeAttendance} onClick={() => handleMarkAll('Absent')} className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-xl font-bold text-[11px] transition disabled:opacity-45 disabled:cursor-not-allowed">
+                <button type="button" disabled={!canTakeAttendance} onClick={() => handleMarkAll('Absent')} className="min-h-[40px] px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/60 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-xl font-bold text-[11px] transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer">
                   ✗ সকলকে অনুপস্থিত দেখান
                 </button>
               </div>
@@ -526,33 +553,33 @@ export default function AttendancePage() {
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <strong className="font-extrabold text-slate-900 dark:text-white">{st.name}</strong>
                           {(st.verificationMethod === 'qr' || st.verificationMethod === 'biometric') && (
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-mono text-[9px] font-black">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-[#0B5D3B] dark:text-emerald-300 font-mono text-[11px] font-black">
                               {st.verificationMethod === 'biometric' ? 'BIO' : 'QR'}
                               {st.checkInTime ? ` ${st.checkInTime}` : ''}
                               {st.checkOutTime ? `→${st.checkOutTime}` : ''}
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">পিতা/অভিভাবক: {st.guardian} | {st.mobile}</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold">পিতা/অভিভাবক: {st.guardian} | {st.mobile}</span>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                    <div className="flex items-center gap-1.5 self-stretch sm:self-auto justify-end">
                       <button type="button" disabled={!canTakeAttendance} onClick={() => handleStatusChange(st.id, 'Present')}
-                        className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed ${
-                          st.status === 'Present' ? 'bg-emerald-600 text-white shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        className={`flex-1 sm:flex-initial min-h-[42px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+                          st.status === 'Present' ? 'bg-[#0B5D3B] text-white shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}>
                         উপস্থিত
                       </button>
                       <button type="button" disabled={!canTakeAttendance} onClick={() => handleStatusChange(st.id, 'Absent')}
-                        className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed ${
-                          st.status === 'Absent' ? 'bg-rose-600 text-white shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        className={`flex-1 sm:flex-initial min-h-[42px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+                          st.status === 'Absent' ? 'bg-rose-600 text-white shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}>
                         অনুপস্থিত
                       </button>
                       <button type="button" disabled={!canTakeAttendance} onClick={() => handleStatusChange(st.id, 'Leave')}
-                        className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed ${
-                          st.status === 'Leave' ? 'bg-amber-500 text-slate-950 dark:text-white shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        className={`flex-1 sm:flex-initial min-h-[42px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-[11px] font-bold transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+                          st.status === 'Leave' ? 'bg-amber-500 text-slate-950 shadow-sm font-black' : 'bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                         }`}>
                         ছুটি
                       </button>
@@ -560,9 +587,9 @@ export default function AttendancePage() {
 
                     {(st.status === 'Absent' || st.status === 'Leave') && (
                       <div className="w-full sm:w-auto flex items-center gap-1 border-t sm:border-t-0 pt-2 sm:pt-0">
-                        <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase shrink-0">কারণ:</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold uppercase shrink-0">কারণ:</span>
                         <input type="text" disabled={!canTakeAttendance} value={st.reason || ''} onChange={(e) => handleReasonChange(st.id, e.target.value)}
-                          placeholder="অনুপস্থিতির কারণ..." className="w-full sm:w-36 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[10px] disabled:opacity-50 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20" />
+                          placeholder="অনুপস্থিতির কারণ..." className="w-full sm:w-36 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[11px] disabled:opacity-50 focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15 dark:focus:border-emerald-400 dark:focus:ring-emerald-400/20" />
                       </div>
                     )}
                   </div>
@@ -665,7 +692,7 @@ export default function AttendancePage() {
                       });
                       showToast(res.message, res.success ? 'success' : 'error');
                     }}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2 bg-[#0B5D3B] hover:bg-[#08492e] text-white rounded-xl text-xs font-black transition flex items-center gap-1.5 cursor-pointer"
                   >
                     <PhoneCall size={13} /> বাল্ক ভয়েস কল (IVR)
                   </button>
@@ -687,7 +714,7 @@ export default function AttendancePage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold border-b border-slate-200 dark:border-slate-800 uppercase text-[9.5px]">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white font-extrabold border-b border-slate-200 dark:border-slate-800 uppercase text-[11px]">
                   <th className="p-2.5">শ্রেণি ও শাখা</th>
                   <th className="p-2.5">রোল</th>
                   <th className="p-2.5">শিক্ষার্থীর নাম</th>
@@ -708,14 +735,14 @@ export default function AttendancePage() {
                     return (
                       <tr key={st.id} className="hover:bg-slate-50 dark:hover:bg-slate-800 transition text-[11px]">
                         <td className="p-2.5 font-bold text-slate-900 dark:text-white">{gradeName} ({formatBranchName(st.grade, st.branch)})</td>
-                        <td className="p-2.5 font-mono font-bold text-indigo-700 dark:text-indigo-300">#{st.roll}</td>
+                        <td className="p-2.5 font-mono font-bold text-[#0B5D3B] dark:text-emerald-300">#{st.roll}</td>
                         <td className="p-2.5 font-black text-slate-900 dark:text-white">{st.name}</td>
                         <td className="p-2.5">
                           <span className="font-semibold block">{st.guardian}</span>
-                          <span className="font-mono text-[9px] text-slate-400">{st.mobile}</span>
+                          <span className="font-mono text-[11px] text-slate-400">{st.mobile}</span>
                         </td>
                         <td className="p-2.5 text-center">
-                          <span className={`px-2 py-0.5 rounded text-[9px] font-bold ${
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                             st.status === 'Absent' ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-100 dark:border-rose-800/60' : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-100 dark:border-amber-800/60'
                           }`}>
                             {st.status === 'Absent' ? 'অনুপস্থিত' : 'ছুটি'}
@@ -744,7 +771,7 @@ export default function AttendancePage() {
                                   res.sentCount > 0 ? 'success' : 'error',
                                 );
                               }}
-                              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-bold rounded-lg transition cursor-pointer"
+                              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-bold rounded-lg transition cursor-pointer"
                             >
                               SMS
                             </button>
@@ -774,7 +801,7 @@ export default function AttendancePage() {
                                 });
                                 showToast(res.message, res.success ? 'success' : 'error');
                               }}
-                              className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 border border-indigo-200 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold rounded-lg transition cursor-pointer inline-flex items-center gap-1"
+                              className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-bold rounded-lg transition cursor-pointer inline-flex items-center gap-1"
                             >
                               <PhoneCall size={11} /> ভয়েস
                             </button>
@@ -799,7 +826,7 @@ export default function AttendancePage() {
           {/* Report configuration card */}
           <div className="bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 text-xs font-bold print:hidden">
             <h3 className="font-extrabold text-slate-900 dark:text-white text-sm flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <Filter size={15} className="text-indigo-600 dark:text-indigo-400" />
+              <Filter size={15} className="text-[#0B5D3B] dark:text-emerald-400" />
               রিপোর্ট প্রিন্ট সেটিংস
             </h3>
 
@@ -822,16 +849,16 @@ export default function AttendancePage() {
                   </button>
                 </div>
               ) : (
-                <div className="p-3 bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 rounded-2xl flex items-center justify-between shadow-2xs">
+                <div className="p-3 bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-2xl flex items-center justify-between shadow-2xs">
                   <div>
-                    <span className="font-black text-indigo-950 dark:text-indigo-200 text-xs block">
+                    <span className="font-black text-emerald-950 dark:text-emerald-200 text-xs block">
                       শুধু {gradeNameBn} ({branchNameBn})
                     </span>
-                    <span className="text-[10.5px] text-indigo-600 dark:text-indigo-400 font-medium">
+                    <span className="text-[11px] text-[#0B5D3B] dark:text-emerald-400 font-medium">
                       🔒 শ্রেণি শিক্ষক: শুধুমাত্র আপনার বরাদ্দকৃত শ্রেণির হাজিরা রিপোর্ট অনুমোদিত
                     </span>
                   </div>
-                  <span className="px-2.5 py-1 bg-indigo-600 text-white text-[10px] font-black rounded-lg shrink-0">
+                  <span className="px-2.5 py-1 bg-[#0B5D3B] text-white text-[11px] font-black rounded-lg shrink-0">
                     শ্রেণি শিক্ষক
                   </span>
                 </div>
@@ -852,7 +879,7 @@ export default function AttendancePage() {
             {/* Strict Single-Language Print Toggle */}
             <div className="space-y-1.5">
               <label className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                <Globe size={12} className="text-indigo-500" />
+                <Globe size={12} className="text-emerald-600" />
                 প্রিন্ট ও এক্সেল ভাষা (একক ভাষা)
               </label>
               <div className="grid grid-cols-2 gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
@@ -872,7 +899,7 @@ export default function AttendancePage() {
                   onClick={() => setPrintLang('en')}
                   className={`py-1.5 rounded-lg font-black transition cursor-pointer ${
                     printLang === 'en'
-                      ? 'bg-indigo-600 text-white shadow-xs'
+                      ? 'bg-[#0B5D3B] text-white shadow-xs'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -975,7 +1002,7 @@ export default function AttendancePage() {
                           {pHeader.schoolName}
                         </div>
                         {(pHeader.address || pHeader.metaLine) && (
-                          <p className="text-[10.5px] font-bold text-slate-800 font-sans mt-0.5">
+                          <p className="text-[11px] font-bold text-slate-800 font-sans mt-0.5">
                             {[pHeader.address, pHeader.metaLine].filter(Boolean).join(' • ')}
                           </p>
                         )}
@@ -983,12 +1010,12 @@ export default function AttendancePage() {
                     </div>
 
                     <div className="text-center pt-1.5">
-                      <span className="inline-block px-4 py-1 bg-slate-950 text-white font-black text-[10px] rounded tracking-wider font-sans">
+                      <span className="inline-block px-4 py-1 bg-slate-950 text-white font-black text-[11px] rounded tracking-wider font-sans">
                         {pLabels.reportTitle}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-900 pt-2 px-1 font-sans">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-900 pt-2 px-1 font-sans">
                       <span>
                         {pLabels.scopeLabel}: <strong>{scopeText}</strong>
                       </span>
@@ -1011,7 +1038,7 @@ export default function AttendancePage() {
                   <div className="overflow-x-auto border border-slate-950 rounded-lg">
                     <table className="attendance-print-table w-full text-left text-xs border-collapse font-sans">
                       <thead>
-                        <tr className="bg-slate-100 text-slate-950 font-black border-b border-slate-950 text-[10px]">
+                        <tr className="bg-slate-100 text-slate-950 font-black border-b border-slate-950 text-[11px]">
                           <th className="p-2 text-center border-r border-slate-950 w-9">
                             {pLabels.colSl}
                           </th>
@@ -1045,10 +1072,10 @@ export default function AttendancePage() {
                         ) : (
                           printableList.map((st, idx) => (
                             <tr key={st.id} className="border-b border-slate-950">
-                              <td className="p-2 text-center font-mono font-bold border-r border-slate-950 text-[10.5px]">
+                              <td className="p-2 text-center font-mono font-bold border-r border-slate-950 text-[11px]">
                                 {formatAttendanceDigits(idx + 1, printLang)}
                               </td>
-                              <td className="p-2 font-bold border-r border-slate-950 text-[10.5px]">
+                              <td className="p-2 font-bold border-r border-slate-950 text-[11px]">
                                 {formatAttendanceClassAndBranch(st.grade, st.branch, printLang)}
                               </td>
                               <td className="p-2 text-center font-black font-mono border-r border-slate-950 text-[11px]">
@@ -1056,10 +1083,10 @@ export default function AttendancePage() {
                               </td>
                               <td className="p-2 font-bold border-r border-slate-950">{st.name}</td>
                               <td className="p-2 border-r border-slate-950">{st.guardian}</td>
-                              <td className="p-2 text-center font-mono font-bold border-r border-slate-950 text-[10.5px]">
+                              <td className="p-2 text-center font-mono font-bold border-r border-slate-950 text-[11px]">
                                 {formatAttendanceDigits(st.mobile, printLang)}
                               </td>
-                              <td className="p-2 text-center border-r border-slate-950 font-black text-[10px]">
+                              <td className="p-2 text-center border-r border-slate-950 font-black text-[11px]">
                                 <span
                                   className={
                                     st.status === 'Present'
@@ -1073,7 +1100,7 @@ export default function AttendancePage() {
                                 </span>
                               </td>
                               {showReasonCol && (
-                                <td className="p-2 text-slate-700 text-[10px]">
+                                <td className="p-2 text-slate-700 text-[11px]">
                                   {st.reason || '—'}
                                 </td>
                               )}

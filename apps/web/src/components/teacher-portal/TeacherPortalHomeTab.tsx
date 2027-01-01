@@ -319,7 +319,7 @@ export default function TeacherPortalHomeTab({
                           className="p-3 rounded-xl bg-slate-50/70 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3"
                         >
                           <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[10px] font-bold leading-none">পিরিয়ড</span>
+                            <span className="text-[11px] font-bold leading-none">পিরিয়ড</span>
                             <span className="text-sm font-black font-mono leading-tight mt-0.5">
                               {toBnDigit(slot.periodNo)}
                             </span>
@@ -359,7 +359,7 @@ export default function TeacherPortalHomeTab({
                     <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
                       আমার বরাদ্দকৃত বিষয়সমূহ (শ্রেণিভিত্তিক)
                     </h2>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                       মোট {toBnDigit(assignments.length)}টি
                     </span>
                   </div>
@@ -536,7 +536,7 @@ export default function TeacherPortalHomeTab({
             {/* Clean 3-column summary strip (Total / Present / Absent) + Boys/Girls detail */}
             <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/70 dark:border-slate-800 text-center">
               <div>
-                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 block">
                   মোট শিক্ষার্থী
                 </span>
                 <span className="text-sm font-black font-mono text-slate-900 dark:text-white">
@@ -544,7 +544,7 @@ export default function TeacherPortalHomeTab({
                 </span>
               </div>
               <div className="border-x border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-400 block">
+                <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 block">
                   উপস্থিত
                 </span>
                 <span className="text-sm font-black font-mono text-[#0B5D3B] dark:text-emerald-400">
@@ -552,7 +552,7 @@ export default function TeacherPortalHomeTab({
                 </span>
               </div>
               <div>
-                <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 block">
+                <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 block">
                   অনুপস্থিত
                 </span>
                 <span className="text-sm font-black font-mono text-rose-600 dark:text-rose-400">
@@ -680,7 +680,7 @@ export default function TeacherPortalHomeTab({
                   সাম্প্রতিক নোটিশ
                 </h2>
                 {urgentNoticesCount > 0 && (
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
+                  <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800/60">
                     {toBnDigit(urgentNoticesCount)}টি জরুরি
                   </span>
                 )}

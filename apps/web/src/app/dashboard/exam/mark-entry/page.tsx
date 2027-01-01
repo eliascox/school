@@ -900,9 +900,9 @@ export default function ProfessionalMarkEntryPage() {
                     setSelectedGrade(sa.classId);
                     setSelectedSubject(sa.subjectId);
                   }}
-                  className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-indigo-600 hover:text-white text-indigo-900 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800/60 rounded-xl font-bold text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-[#0B5D3B] hover:text-white text-emerald-900 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800/60 rounded-xl font-bold text-xs shadow-xs transition cursor-pointer flex items-center gap-1.5"
                 >
-                  <span className="px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 rounded font-black text-[10px]">{gLabel} শ্রেণি</span>
+                  <span className="px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 rounded font-black text-[11px]">{gLabel} শ্রেণি</span>
                   <span>{sa.subjectId}</span>
                 </button>
               );
@@ -925,7 +925,7 @@ export default function ProfessionalMarkEntryPage() {
           </button>
           <button
             onClick={() => setPrintMarksheetModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 bg-[#0B5D3B] hover:bg-[#08492e] text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
           >
             <Printer size={15} />
             বিষয়ভিত্তিক ফলাফল প্রিন্ট
@@ -977,13 +977,13 @@ export default function ProfessionalMarkEntryPage() {
 
           {/* Single Section or Group Selector */}
           <div>
-            <label htmlFor="df-8cfd72-3" className="block text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+            <label htmlFor="df-8cfd72-3" className="block text-[11px] font-extrabold text-[#0B5D3B] dark:text-emerald-300 uppercase mb-1">
               {isClass9or10 ? '৩. বিভাগ / গ্রুপ (Department / Group)' : '৩. শাখা / সেকশন (Section)'}
             </label>
             <select id="df-8cfd72-3"
               value={isClass9or10 ? selectedGroup : selectedBranch}
               onChange={(e) => handleGroupBranchChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
               {isClass9or10
                 ? groupsForGrade.map((grp) => (
@@ -1004,7 +1004,7 @@ export default function ProfessionalMarkEntryPage() {
             <label className="block text-[11px] font-extrabold uppercase mb-1 flex items-center justify-between">
               <span className="text-slate-500 dark:text-slate-400">৪. বিষয় নির্বাচন (Subject)</span>
               {isTeacherRole && (
-                <span className="text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded text-[9px] font-black">
+                <span className="text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-800/60 px-1.5 py-0.2 rounded text-[11px] font-black">
                   🔒 শুধু আপনার বিষয় ({availableSubjects.length}টি)
                 </span>
               )}
@@ -1018,7 +1018,7 @@ export default function ProfessionalMarkEntryPage() {
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="w-full px-3 py-2.5 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-indigo-950 dark:text-indigo-200 font-black cursor-pointer"
+                className="w-full px-3 py-2.5 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-emerald-950 dark:text-emerald-200 font-black cursor-pointer"
               >
                 {availableSubjects.map((sub: string, idx: number) => (
                   <option key={idx} value={sub}>{sub}</option>
@@ -1042,11 +1042,11 @@ export default function ProfessionalMarkEntryPage() {
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <BookOpen className="text-indigo-600 dark:text-indigo-400" size={18} />
-                {gradeNameBn} ({selectedBranch} {isClass9or10 ? 'বিভাগ' : 'শাখা'}) - <span className="text-indigo-600 dark:text-indigo-400">{selectedSubject}</span>
+                <BookOpen className="text-[#0B5D3B] dark:text-emerald-400" size={18} />
+                {gradeNameBn} ({selectedBranch} {isClass9or10 ? 'বিভাগ' : 'শাখা'}) - <span className="text-[#0B5D3B] dark:text-emerald-400">{selectedSubject}</span>
               </h3>
               {isClass9or10 && (
-                <span className="px-2.5 py-0.5 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 rounded-full text-[10px] font-black border border-indigo-200 dark:border-indigo-800/60">
+                <span className="px-2.5 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-200 rounded-full text-[11px] font-black border border-emerald-200 dark:border-emerald-800/60">
                   গ্রুপ ভিত্তিক এন্ট্রি
                 </span>
               )}
@@ -1074,7 +1074,7 @@ export default function ProfessionalMarkEntryPage() {
             <span>
               ℹ️ <strong>গ্রুপ ভিত্তিক এন্ট্রি নির্দেশিকা:</strong> আপনি বর্তমানে <strong>{selectedBranch} বিভাগ</strong>-এর শিক্ষার্থীদের নম্বর এন্ট্রি করছেন। অন্য বিভাগের শিক্ষার্থীদের নম্বর এন্ট্রি করতে উপরের ৩নং অপশন থেকে বিভাগ পরিবর্তন করুন।
             </span>
-            <span className="px-2.5 py-1 bg-blue-200/80 text-blue-950 dark:text-blue-200 rounded-xl font-bold text-[10px] shrink-0 font-mono">
+            <span className="px-2.5 py-1 bg-blue-200/80 text-blue-950 dark:text-blue-200 rounded-xl font-bold text-[11px] shrink-0 font-mono">
               শিক্ষার্থী: {marks.length} জন
             </span>
           </div>
@@ -1113,15 +1113,19 @@ export default function ProfessionalMarkEntryPage() {
               <strong className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 font-mono font-black">M</strong> লিখুন।
             </span>
             <span className="text-slate-400 hidden sm:inline">•</span>
+            <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-bold">
+              ⌨ Enter / ↓ / ↑: পরের/আগের রোল
+            </span>
+            <span className="text-slate-400 hidden sm:inline">•</span>
             <span className="text-rose-700 dark:text-rose-300 font-bold">
               ফলাফল প্রকাশের আগে M-এর ঘরে ০ বা প্রাপ্ত নম্বর বসাতে হবে।
             </span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${absentRowCount > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] border ${absentRowCount > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
               অনুপস্থিত (A): {absentRowCount} জন
             </span>
-            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${missingRowCount > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+            <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] border ${missingRowCount > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
               খাতা মিসিং (M): {missingRowCount} জন
             </span>
           </div>
@@ -1155,14 +1159,14 @@ export default function ProfessionalMarkEntryPage() {
                 <tr>
                   <td colSpan={entryTableColSpan} className="py-14 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center">
-                        <UserX className="w-8 h-8 text-indigo-300" />
+                      <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center">
+                        <UserX className="w-8 h-8 text-emerald-300" />
                       </div>
                       <p className="text-slate-700 dark:text-slate-300 font-bold text-sm">এই শ্রেণি ও শাখায় কোনো শিক্ষার্থী নেই</p>
                       <p className="text-slate-400 text-xs max-w-xs">শিক্ষার্থী এন্ট্রি করুন বা CSV আপলোড করুন। তারপর এখানে মার্ক এন্ট্রি করতে পারবেন।</p>
                       <Link
                         href="/dashboard/students"
-                        className="mt-1 inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition"
+                        className="mt-1 inline-flex items-center gap-2 px-4 py-2 bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold rounded-xl transition"
                       >
                         শিক্ষার্থী তালিকায় যান <ArrowRight size={14} />
                       </Link>
@@ -1170,12 +1174,29 @@ export default function ProfessionalMarkEntryPage() {
                   </td>
                 </tr>
               ) : (
-                filteredMarks.map((st) => (
+                filteredMarks.map((st, rowIdx) => {
+                  const handleCellKeyNav = (
+                    e: React.KeyboardEvent<HTMLInputElement>,
+                    col: 'written' | 'mcq' | 'practical',
+                  ) => {
+                    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                    const delta = e.key === 'ArrowUp' ? -1 : 1;
+                    const nextRow = rowIdx + delta;
+                    const nextInput = document.querySelector<HTMLInputElement>(
+                      `input[data-mark-row="${nextRow}"][data-mark-col="${col}"]:not(:disabled)`,
+                    );
+                    if (nextInput) {
+                      e.preventDefault();
+                      nextInput.focus();
+                      nextInput.select();
+                    }
+                  };
+                  return (
                   <tr key={st.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800 transition">
                     <td className="p-3 text-center font-black font-mono text-slate-900 dark:text-white">{st.roll}</td>
                     <td className="p-3 font-extrabold text-slate-900 dark:text-white">
                       {st.name}
-                      <span className={`ml-2 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                      <span className={`ml-2 text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
                         st.religion === 'Hindu'
                           ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
                           : st.religion === 'Christian'
@@ -1194,10 +1215,13 @@ export default function ProfessionalMarkEntryPage() {
                         type="text"
                         inputMode="text"
                         maxLength={4}
+                        data-mark-row={rowIdx}
+                        data-mark-col="written"
                         disabled={!marksConfig.hasWritten}
                         value={marksConfig.hasWritten ? formatMarkInputDisplay(st.written, st.writtenStatus) : '0'}
                         placeholder="0 / A / M"
                         onFocus={(e) => e.currentTarget.select()}
+                        onKeyDown={(e) => handleCellKeyNav(e, 'written')}
                         onChange={(e) => handleMarkChange(st.id, 'written', e.target.value)}
                         className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
                           !marksConfig.hasWritten
@@ -1219,10 +1243,13 @@ export default function ProfessionalMarkEntryPage() {
                           type="text"
                           inputMode="text"
                           maxLength={4}
+                          data-mark-row={rowIdx}
+                          data-mark-col="mcq"
                           disabled={!marksConfig.hasMcq}
                           value={marksConfig.hasMcq ? formatMarkInputDisplay(st.mcq, st.mcqStatus) : '0'}
                           placeholder="0 / A / M"
                           onFocus={(e) => e.currentTarget.select()}
+                          onKeyDown={(e) => handleCellKeyNav(e, 'mcq')}
                           onChange={(e) => handleMarkChange(st.id, 'mcq', e.target.value)}
                           className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
                             !marksConfig.hasMcq
@@ -1245,10 +1272,13 @@ export default function ProfessionalMarkEntryPage() {
                           type="text"
                           inputMode="text"
                           maxLength={4}
+                          data-mark-row={rowIdx}
+                          data-mark-col="practical"
                           disabled={!marksConfig.hasPractical}
                           value={marksConfig.hasPractical ? formatMarkInputDisplay(st.practical, st.practicalStatus) : '0'}
                           placeholder="0 / A / M"
                           onFocus={(e) => e.currentTarget.select()}
+                          onKeyDown={(e) => handleCellKeyNav(e, 'practical')}
                           onChange={(e) => handleMarkChange(st.id, 'practical', e.target.value)}
                           className={`w-24 px-2 py-1.5 border rounded-xl text-center font-black text-xs font-mono outline-none transition ${
                             !marksConfig.hasPractical
@@ -1280,12 +1310,13 @@ export default function ProfessionalMarkEntryPage() {
                           ? 'px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300'
                           : rowMeta.hasAbsent
                             ? 'px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
-                            : 'text-indigo-700 dark:text-indigo-300';
+                            : 'text-[#0B5D3B] dark:text-emerald-300';
                         return <span className={cls}>{label}</span>;
                       })()}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -1341,12 +1372,12 @@ export default function ProfessionalMarkEntryPage() {
           <div className="bg-white dark:bg-slate-900 print:bg-white print:text-black rounded-3xl shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto print:overflow-visible print:max-h-none print:shadow-none print:max-w-none print:w-full print:rounded-none">
             
             {/* Top Bar */}
-            <div className="bg-gradient-to-r from-indigo-700 via-indigo-800 to-slate-900 p-4 rounded-t-3xl text-white flex items-center justify-between print:hidden">
+            <div className="bg-gradient-to-r from-emerald-700 via-emerald-800 to-slate-900 p-4 rounded-t-3xl text-white flex items-center justify-between print:hidden">
               <div className="flex items-center gap-3">
                 <Printer className="text-amber-300" size={18} />
                 <div>
                   <h3 className="font-extrabold text-sm">বিষয়ভিত্তিক ফলাফল শিট প্রিন্ট প্রিভিউ</h3>
-                  <p className="text-[11px] text-indigo-200 font-medium">{gradeNameBn} ({selectedBranch} {selectedGrade === '9th' || selectedGrade === '10th' ? 'গ্রুপ' : 'শাখা'}) - {selectedSubject}</p>
+                  <p className="text-[11px] text-emerald-200 font-medium">{gradeNameBn} ({selectedBranch} {selectedGrade === '9th' || selectedGrade === '10th' ? 'গ্রুপ' : 'শাখা'}) - {selectedSubject}</p>
                 </div>
               </div>
 

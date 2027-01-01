@@ -304,7 +304,7 @@ export const ADMIN_NAV_SECTIONS: NavSectionConfig[] = [
             labelBn: 'শিক্ষক মোবাইল পোর্টাল',
             href: '/dashboard/teacher-portal',
             icon: 'smartphone',
-            iconColor: 'text-indigo-600 dark:text-indigo-400',
+            iconColor: 'text-[#0B5D3B] dark:text-emerald-400',
             keywords: 'teacher portal mobile view শিক্ষক মোবাইল পোর্টাল',
           },
         ],

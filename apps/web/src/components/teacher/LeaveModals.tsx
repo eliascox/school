@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 import { Check, Printer, Send, X } from 'lucide-react';
 import { LeaveApplication, LEAVE_TYPE_LABELS } from '@/services/leaveService';
 import { settingsService } from '@/services/settingsService';
+import { useAccessibleModal } from '@/lib/useAccessibleModal';
 
 interface LeaveReviewModalProps {
   leave: LeaveApplication | null;
@@ -24,19 +25,42 @@ export function LeaveReviewModal({
   onClose,
   onConfirm,
 }: LeaveReviewModalProps) {
+  const titleId = useId();
+  const remarksId = useId();
+  const dialogRef = useAccessibleModal<HTMLDivElement>(Boolean(leave), onClose, {
+    initialFocusSelector: 'textarea, button',
+  });
+
   if (!leave) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95 duration-200">
+    <div
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white dark:bg-slate-900 rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-800 space-y-4 animate-in fade-in zoom-in-95 duration-200 dashboard-forms-scope"
+      >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-          <h3 className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2">
-            <Send size={18} className="text-amber-600 dark:text-amber-400" />
+          <h3
+            id={titleId}
+            className="font-extrabold text-slate-900 dark:text-white text-base flex items-center gap-2"
+          >
+            <Send size={18} className="text-amber-600 dark:text-amber-400" aria-hidden="true" />
             ছুটির আবেদন পর্যালোচনা ও সিদ্ধান্ত
           </h3>
           <button
             type="button"
             onClick={onClose}
+            aria-label="বন্ধ করুন"
             className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition cursor-pointer"
           >
             <X size={16} />
@@ -59,7 +83,7 @@ export function LeaveReviewModal({
             <span>
               মেয়াদ: <strong>{leave.startDate}</strong> হতে <strong>{leave.endDate}</strong>
             </span>
-            <span className="font-black text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-md">
+            <span className="font-black text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md tabular-nums">
               মোট {leave.totalDays} দিন
             </span>
           </div>
@@ -70,7 +94,9 @@ export function LeaveReviewModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-black text-slate-700 dark:text-slate-300 block">প্রধান শিক্ষকের সিদ্ধান্ত:</label>
+          <span className="text-xs font-black text-slate-700 dark:text-slate-300 block">
+            প্রধান শিক্ষকের সিদ্ধান্ত:
+          </span>
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -80,7 +106,7 @@ export function LeaveReviewModal({
               }}
               className={`py-2.5 rounded-xl text-xs font-black transition flex items-center justify-center gap-1.5 cursor-pointer border ${
                 reviewDecision === 'approved'
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-sm'
                   : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
               }`}
             >
@@ -104,7 +130,9 @@ export function LeaveReviewModal({
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-slate-600 dark:text-slate-400 block">কুইক মন্তব্য সিলেক্ট করুন:</label>
+          <span className="text-xs font-bold text-slate-600 dark:text-slate-400 block">
+            কুইক মন্তব্য সিলেক্ট করুন:
+          </span>
           <div className="flex flex-wrap gap-1.5">
             {(reviewDecision === 'approved'
               ? [
@@ -123,7 +151,7 @@ export function LeaveReviewModal({
                 key={idx}
                 type="button"
                 onClick={() => setReviewRemarks(remark)}
-                className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition cursor-pointer"
+                className="px-2.5 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-[11px] font-bold transition cursor-pointer"
               >
                 {remark}
               </button>
@@ -132,12 +160,15 @@ export function LeaveReviewModal({
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="df-5691cd-1" className="text-xs font-bold text-slate-700 dark:text-slate-300 block">পর্যালোচনা ও নির্দেশনা মন্তব্য:</label>
-          <textarea id="df-5691cd-1"
+          <label htmlFor={remarksId} className="form-label">
+            পর্যালোচনা ও নির্দেশনা মন্তব্য:
+          </label>
+          <textarea
+            id={remarksId}
             value={reviewRemarks}
             onChange={(e) => setReviewRemarks(e.target.value)}
             rows={2}
-            className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-medium text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25"
+            className="form-textarea min-h-[72px] text-xs"
             placeholder="কোনো বিশেষ নির্দেশনা থাকলে লিখুন..."
           />
         </div>
@@ -146,15 +177,17 @@ export function LeaveReviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="form-btn-secondary min-h-[40px] py-2 px-4 text-xs"
           >
             বাতিল
           </button>
           <button
             type="button"
             onClick={onConfirm}
-            className={`px-5 py-2 text-white rounded-xl text-xs font-black shadow-sm transition cursor-pointer flex items-center gap-1.5 ${
-              reviewDecision === 'approved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'
+            className={`min-h-[40px] px-5 py-2 text-white rounded-xl text-xs font-black shadow-sm transition cursor-pointer flex items-center gap-1.5 ${
+              reviewDecision === 'approved'
+                ? 'bg-[#0B5D3B] hover:bg-[#08492E]'
+                : 'bg-rose-600 hover:bg-rose-700'
             }`}
           >
             <Check size={14} /> সিদ্ধান্ত সংরক্ষণ করুন
@@ -172,6 +205,9 @@ export function PrintLeaveSlipModal({
   leave: LeaveApplication | null;
   onClose: () => void;
 }) {
+  const titleId = useId();
+  const dialogRef = useAccessibleModal<HTMLDivElement>(Boolean(leave), onClose);
+
   if (!leave) return null;
 
   const schoolSettings = settingsService.getSettings();
@@ -181,16 +217,32 @@ export function PrintLeaveSlipModal({
   const principalTitle = schoolSettings.principalTitle || 'প্রধান শিক্ষক';
 
   return (
-    <div className="print-modal-active fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 print:static print:bg-white print:p-0">
-      <div className="bg-white dark:bg-slate-900 print:bg-white print:text-black rounded-3xl max-w-xl w-full p-6 shadow-2xl print:shadow-none print:max-w-none space-y-5 animate-in fade-in zoom-in-95 duration-200">
+    <div
+      role="presentation"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="print-modal-active fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 print:static print:bg-white print:p-0"
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="bg-white dark:bg-slate-900 print:bg-white print:text-black rounded-3xl max-w-xl w-full p-6 shadow-2xl print:shadow-none print:max-w-none space-y-5 animate-in fade-in zoom-in-95 duration-200"
+      >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3 print:hidden">
           <div className="flex items-center gap-2">
-            <Printer size={18} className="text-indigo-600 dark:text-indigo-400" />
-            <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">ছুটি মঞ্জুরিপত্র প্রিভিউ ও প্রিন্ট</h3>
+            <Printer size={18} className="text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
+            <h3 id={titleId} className="font-extrabold text-slate-900 dark:text-white text-sm">
+              ছুটি মঞ্জুরিপত্র প্রিভিউ ও প্রিন্ট
+            </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="বন্ধ করুন"
             className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-400 hover:text-slate-600 transition cursor-pointer"
           >
             <X size={16} />
@@ -228,7 +280,7 @@ export function PrintLeaveSlipModal({
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500 dark:text-slate-400 print:text-slate-700 font-bold">ছুটির প্রকারভেদ:</span>
-              <span className="font-extrabold text-indigo-900 dark:text-indigo-200 print:text-black">
+              <span className="font-extrabold text-[#0B5D3B] dark:text-emerald-300 print:text-black">
                 {LEAVE_TYPE_LABELS[leave.leaveType] || leave.leaveType}
               </span>
             </div>
@@ -256,7 +308,7 @@ export function PrintLeaveSlipModal({
             <div className="text-center">
               <div className="w-36 border-t-2 border-slate-900 pt-1 font-black text-slate-900 dark:text-white print:text-black">
                 {principalTitle}
-                <span className="block text-[10px] text-slate-500 dark:text-slate-400 print:text-slate-700 font-normal">{schoolName}</span>
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 print:text-slate-700 font-normal">{schoolName}</span>
               </div>
             </div>
           </div>
@@ -266,14 +318,14 @@ export function PrintLeaveSlipModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="form-btn-secondary min-h-[40px] py-2 px-4 text-xs"
           >
             বন্ধ করুন
           </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow-sm transition cursor-pointer flex items-center gap-1.5"
+            className="form-btn-primary min-h-[40px] py-2 px-5 text-xs"
           >
             <Printer size={14} /> প্রিন্ট করুন (Print Slip)
           </button>

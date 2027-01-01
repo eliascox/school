@@ -87,7 +87,7 @@ export function LeaveApplicationsTab({
             >
               <span>{f.label}</span>
               <span
-                className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                className={`px-1.5 py-0.2 rounded-md text-[11px] font-extrabold ${
                   f.id === 'pending' && f.count > 0
                     ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300'
                     : 'bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -149,7 +149,7 @@ export function LeaveApplicationsTab({
                       <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                         ({l.designation})
                       </span>
-                      <span className="text-[10px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
+                      <span className="text-[11px] font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded">
                         {l.teacherId}
                       </span>
                     </div>
@@ -157,7 +157,7 @@ export function LeaveApplicationsTab({
                       <p className="text-xs font-bold text-[#0B5D3B] dark:text-emerald-400">
                         {LEAVE_TYPE_LABELS[l.leaveType] || l.leaveType}
                       </p>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="text-[11px] text-slate-400">
                         • আবেদন: {new Date(l.appliedAt).toLocaleDateString('bn-BD')}
                       </span>
                     </div>
@@ -344,7 +344,7 @@ export function AuditTrailTab({
                   <span className="font-bold text-slate-900 dark:text-white text-[11px] px-2 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded font-mono">
                     {log.action}
                   </span>
-                  <span className="text-[10px] font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
+                  <span className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800/60 px-2 py-0.5 rounded-md">
                     {log.category}
                   </span>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">

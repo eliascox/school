@@ -20,7 +20,9 @@ import {
   Wallet,
   Bell,
   Pin,
+  Search,
 } from 'lucide-react';
+import { openCommandPalette } from '@/components/CommandPalette';
 import { studentService, Student } from '@/services/studentService';
 import {
   settingsService,
@@ -392,14 +394,28 @@ function UnifiedDashboardContent() {
             </div>
           </div>
 
-          <Link
-            href="/dashboard/analytics"
-            className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[#0B5D3B] dark:text-emerald-300 text-xs font-black inline-flex items-center gap-1.5 self-start sm:self-auto transition shrink-0"
-          >
-            <BarChart3 size={14} />
-            <span>{currentLang === 'en' ? 'Open Analytics' : 'অ্যানালিটিক্স দেখুন'}</span>
-            <ArrowUpRight size={13} />
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto shrink-0">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              aria-label={currentLang === 'en' ? 'Quick Search' : 'দ্রুত খুঁজুন'}
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer"
+            >
+              <Search size={14} className="text-[#0B5D3B] dark:text-emerald-400 shrink-0" />
+              <span>{currentLang === 'en' ? 'Search Student / Roll / Phone' : 'শিক্ষার্থী / রোল / ফোন'}</span>
+              <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                Ctrl+K
+              </kbd>
+            </button>
+            <Link
+              href="/dashboard/analytics"
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/70 text-[#0B5D3B] dark:text-emerald-300 text-xs font-black inline-flex items-center gap-1.5 transition shrink-0"
+            >
+              <BarChart3 size={14} />
+              <span>{currentLang === 'en' ? 'Open Analytics' : 'অ্যানালিটিক্স দেখুন'}</span>
+              <ArrowUpRight size={13} />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -412,7 +428,7 @@ function UnifiedDashboardContent() {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white font-black text-[10px]">
+                <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white font-black text-[11px]">
                   {currentLang === 'en' ? 'Action Required' : 'অনুমোদন প্রয়োজন'}
                 </span>
                 <span className="text-xs font-extrabold text-amber-900 dark:text-amber-300">
@@ -513,7 +529,7 @@ function UnifiedDashboardContent() {
                   {overallAttRate}%
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-black ${
+                  className={`px-2 py-0.5 rounded-md text-[11px] font-black ${
                     takenClassesCount === 0
                       ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                       : overallAttRate >= 80
@@ -712,7 +728,7 @@ function UnifiedDashboardContent() {
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[10.5px] tracking-wider">
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[11px] tracking-wider">
                       <th className="py-3.5 px-4 text-slate-700 dark:text-slate-200">
                         {currentLang === 'en' ? 'Class' : 'শ্রেণি'}
                       </th>
@@ -757,7 +773,7 @@ function UnifiedDashboardContent() {
                               {row.rate}%
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-bold">
                               <Clock size={10} />
                               {currentLang === 'en' ? 'Pending' : 'বাকি'}
                             </span>
@@ -804,7 +820,7 @@ function UnifiedDashboardContent() {
                           {overallAttRate}%
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right text-[10.5px] text-emerald-700 dark:text-emerald-400">
+                      <td className="py-3 px-4 text-right text-[11px] text-emerald-700 dark:text-emerald-400">
                         <span className="inline-flex items-center gap-1">
                           <CheckCircle2 size={12} /> {takenClassesCount}/{classAttendanceList.length}
                         </span>
@@ -845,7 +861,7 @@ function UnifiedDashboardContent() {
                   <p className="text-xs font-extrabold text-slate-700 dark:text-slate-300">
                     {currentLang === 'en' ? 'No Active Notices' : 'কোনো সক্রিয় নোটিশ নেই'}
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                     {currentLang === 'en'
                       ? 'Publish announcements for teachers & guardians.'
                       : 'শিক্ষক ও অভিভাবকদের জন্য নতুন বিজ্ঞপ্তি প্রকাশ করুন।'}
@@ -874,12 +890,12 @@ function UnifiedDashboardContent() {
                           {notice.title}
                         </h3>
                         {notice.priority === 'urgent' && (
-                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black">
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[11px] font-black">
                             জরুরি
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] font-bold text-slate-400 shrink-0 tabular-nums">
+                      <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
                         {new Date(notice.publishedAt).toLocaleDateString(
                           currentLang === 'en' ? 'en-US' : 'bn-BD',
                         )}
@@ -991,9 +1007,9 @@ function UnifiedDashboardContent() {
               <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[10.5px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[11px] tracking-wider border-b border-slate-200 dark:border-slate-700">
                       <th className="py-3 px-4 text-slate-700 dark:text-slate-200">শ্রেণি</th>
-                      <th className="py-3 px-3 text-center text-indigo-600 dark:text-indigo-400">ছাত্র</th>
+                      <th className="py-3 px-3 text-center text-[#0B5D3B] dark:text-emerald-400">ছাত্র</th>
                       <th className="py-3 px-3 text-center text-rose-600 dark:text-rose-400">ছাত্রী</th>
                       <th className="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400">মুসলিম</th>
                       <th className="py-3 px-3 text-center text-amber-600 dark:text-amber-400">হিন্দু</th>
@@ -1004,7 +1020,7 @@ function UnifiedDashboardContent() {
                     {demographics.map((row) => (
                       <tr key={row.gradeKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="py-3 px-4 font-extrabold text-slate-900 dark:text-white">{row.gradeLabel}</td>
-                        <td className="py-3 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">{row.male}</td>
+                        <td className="py-3 px-3 text-center tabular-nums text-[#0B5D3B] dark:text-emerald-300">{row.male}</td>
                         <td className="py-3 px-3 text-center tabular-nums text-rose-700 dark:text-rose-300">{row.female}</td>
                         <td className="py-3 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{row.muslim}</td>
                         <td className="py-3 px-3 text-center tabular-nums text-amber-700 dark:text-amber-300">{row.hindu}</td>
@@ -1015,7 +1031,7 @@ function UnifiedDashboardContent() {
                   <tfoot className="bg-slate-50 dark:bg-slate-800/80 font-black border-t border-slate-200 dark:border-slate-700">
                     <tr>
                       <td className="py-3 px-4">সর্বমোট</td>
-                      <td className="py-3 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">{grandTotalMale}</td>
+                      <td className="py-3 px-3 text-center tabular-nums text-[#0B5D3B] dark:text-emerald-300">{grandTotalMale}</td>
                       <td className="py-3 px-3 text-center tabular-nums text-rose-700 dark:text-rose-300">{grandTotalFemale}</td>
                       <td className="py-3 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{grandTotalMuslim}</td>
                       <td className="py-3 px-3 text-center tabular-nums text-amber-700 dark:text-amber-300">{grandTotalHindu}</td>
@@ -1046,10 +1062,10 @@ function UnifiedDashboardContent() {
                 <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[10.5px] tracking-wider border-b border-slate-200 dark:border-slate-700">
+                      <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-extrabold uppercase text-[11px] tracking-wider border-b border-slate-200 dark:border-slate-700">
                         <th className="py-3 px-4 text-slate-700 dark:text-slate-200">শ্রেণি</th>
                         <th className="py-3 px-3 text-center text-emerald-600 dark:text-emerald-400">বিজ্ঞান</th>
-                        <th className="py-3 px-3 text-center text-indigo-600 dark:text-indigo-400">মানবিক</th>
+                        <th className="py-3 px-3 text-center text-[#0B5D3B] dark:text-emerald-400">মানবিক</th>
                         <th className="py-3 px-3 text-center text-amber-600 dark:text-amber-400">ব্যবসায়</th>
                         <th className="py-3 px-4 text-right text-slate-700 dark:text-slate-200">মোট</th>
                       </tr>
@@ -1059,7 +1075,7 @@ function UnifiedDashboardContent() {
                         <tr key={row.gradeKey} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                           <td className="py-3 px-4 font-extrabold text-slate-900 dark:text-white">{row.gradeLabel}</td>
                           <td className="py-3 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{row.scienceTotal}</td>
-                          <td className="py-3 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">{row.humanitiesTotal}</td>
+                          <td className="py-3 px-3 text-center tabular-nums text-[#0B5D3B] dark:text-emerald-300">{row.humanitiesTotal}</td>
                           <td className="py-3 px-3 text-center tabular-nums text-amber-700 dark:text-amber-300">{row.commerceTotal}</td>
                           <td className="py-3 px-4 text-right tabular-nums font-black text-slate-900 dark:text-white">{row.total}</td>
                         </tr>
@@ -1069,7 +1085,7 @@ function UnifiedDashboardContent() {
                       <tr>
                         <td className="py-3 px-4">সর্বমোট</td>
                         <td className="py-3 px-3 text-center tabular-nums text-emerald-700 dark:text-emerald-300">{totalScienceAll}</td>
-                        <td className="py-3 px-3 text-center tabular-nums text-indigo-700 dark:text-indigo-300">{totalHumanitiesAll}</td>
+                        <td className="py-3 px-3 text-center tabular-nums text-[#0B5D3B] dark:text-emerald-300">{totalHumanitiesAll}</td>
                         <td className="py-3 px-3 text-center tabular-nums text-amber-700 dark:text-amber-300">{totalCommerceAll}</td>
                         <td className="py-3 px-4 text-right tabular-nums text-[#0B5D3B] dark:text-emerald-300">{totalDepartmentStudents}</td>
                       </tr>

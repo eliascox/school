@@ -191,7 +191,7 @@ export function FinanceModalsAndPrints({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm rounded-2xl w-full max-w-2xl p-6 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+                <FileText className="w-5 h-5 text-[#0B5D3B] dark:text-emerald-400" />
                 {currentLang === 'en'
                   ? 'Standard Double-Entry Voucher Creator'
                   : 'স্ট্যান্ডার্ড ডাবল-এন্ট্রি ভাউচার ক্রিয়েটর'}
@@ -262,7 +262,7 @@ export function FinanceModalsAndPrints({
                   <button
                     type="button"
                     onClick={addVoucherRow}
-                    className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer"
+                    className="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" /> সারি যোগ করুন
                   </button>
@@ -360,7 +360,7 @@ export function FinanceModalsAndPrints({
                   disabled={!isVoucherBalanced}
                   className={`px-5 py-2 rounded-xl text-white text-xs font-bold transition-all ${
                     isVoucherBalanced
-                      ? 'bg-indigo-600 hover:bg-indigo-500 shadow-lg shadow-indigo-600/30 cursor-pointer'
+                      ? 'bg-[#0B5D3B] hover:bg-emerald-600 shadow-lg shadow-emerald-600/30 cursor-pointer'
                       : 'bg-slate-800 text-slate-500 cursor-not-allowed'
                   }`}
                 >
@@ -414,7 +414,7 @@ export function FinanceModalsAndPrints({
                     type="button"
                     onClick={() => setReceiptMode('a4')}
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black cursor-pointer ${
-                      receiptMode === 'a4' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+                      receiptMode === 'a4' ? 'bg-white text-[#0B5D3B] shadow-xs' : 'text-slate-600'
                     }`}
                   >
                     A4 ৩-কপি
@@ -423,7 +423,7 @@ export function FinanceModalsAndPrints({
                     type="button"
                     onClick={() => setReceiptMode('pos80')}
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black flex items-center gap-1 cursor-pointer ${
-                      receiptMode === 'pos80' ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600'
+                      receiptMode === 'pos80' ? 'bg-white text-[#0B5D3B] shadow-xs' : 'text-slate-600'
                     }`}
                   >
                     <Smartphone className="w-3 h-3" /> 80mm POS
@@ -440,7 +440,7 @@ export function FinanceModalsAndPrints({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold shadow-md cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
                   <span>প্রিন্ট করুন</span>
@@ -456,26 +456,26 @@ export function FinanceModalsAndPrints({
             </div>
 
             {receiptMode === 'pos80' ? (
-              <div className="w-[76mm] mx-auto border border-dashed border-slate-400 p-3 font-mono text-[10px] space-y-2 text-black bg-white">
+              <div className="w-[76mm] mx-auto border border-dashed border-slate-400 p-3 font-mono text-[11px] space-y-2 text-black bg-white">
                 <div className="text-center border-b border-dashed border-black pb-2">
                   <h3 className="font-bold text-xs">{displaySchoolName}</h3>
-                  <p className="text-[9px]">{displaySchoolAddr}</p>
-                  <p className="text-[8.5px]">
+                  <p className="text-[11px]">{displaySchoolAddr}</p>
+                  <p className="text-[11px]">
                     EIIN: {schoolInfo.eiin}
                     {schoolInfo.phone ? ` • ${schoolInfo.phone}` : schoolInfo.session ? ` • ${schoolInfo.session}` : ''}
                   </p>
-                  <p className="mt-1 font-bold uppercase tracking-wider border border-black inline-block px-2 py-0.5 text-[9px]">
+                  <p className="mt-1 font-bold uppercase tracking-wider border border-black inline-block px-2 py-0.5 text-[11px]">
                     MONEY RECEIPT (POS)
                   </p>
                 </div>
-                <div className="space-y-0.5 text-[9.5px] border-b border-dashed border-black pb-2">
+                <div className="space-y-0.5 text-[11px] border-b border-dashed border-black pb-2">
                   <p><strong>রসিদ নং:</strong> {printReceiptData.receiptId}</p>
                   <p><strong>তারিখ:</strong> {printReceiptData.date}</p>
                   <p><strong>শিক্ষার্থী:</strong> {printReceiptData.studentName}</p>
                   <p><strong>শ্রেণি/রোল:</strong> {printReceiptData.grade} ({printReceiptData.section}) • #{printReceiptData.roll}</p>
                   <p><strong>মাধ্যম:</strong> {printReceiptData.paymentMethod} {printReceiptData.trxId ? `(${printReceiptData.trxId})` : ''}</p>
                 </div>
-                <table className="w-full text-[9.5px] border-b border-dashed border-black">
+                <table className="w-full text-[11px] border-b border-dashed border-black">
                   <thead>
                     <tr className="border-b border-black">
                       <th className="py-1 text-left">বিবরণ</th>
@@ -491,7 +491,7 @@ export function FinanceModalsAndPrints({
                     ))}
                   </tbody>
                 </table>
-                <div className="space-y-0.5 text-[10px] border-b border-dashed border-black pb-2">
+                <div className="space-y-0.5 text-[11px] border-b border-dashed border-black pb-2">
                   {printReceiptData.discount > 0 && (
                     <div className="flex justify-between">
                       <span>ছাড় / মওকুফ:</span>
@@ -513,12 +513,12 @@ export function FinanceModalsAndPrints({
                   {receiptQrUrl && (
                     <img src={receiptQrUrl} alt="Receipt QR" className="w-16 h-16 border border-slate-200 p-0.5" />
                   )}
-                  <p className="text-[8px]">QR স্ক্যান করে রসিদ যাচাই করুন</p>
-                  <p className="text-[8.5px]">আদায়কারী: {printReceiptData.collectedBy || 'ক্যাশিয়ার'}</p>
+                  <p className="text-[11px]">QR স্ক্যান করে রসিদ যাচাই করুন</p>
+                  <p className="text-[11px]">আদায়কারী: {printReceiptData.collectedBy || 'ক্যাশিয়ার'}</p>
                 </div>
               </div>
             ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 print:grid-cols-3 gap-3 border-t-2 border-black pt-2 text-[10px]">
+            <div className="grid grid-cols-1 lg:grid-cols-3 print:grid-cols-3 gap-3 border-t-2 border-black pt-2 text-[11px]">
               {(isEn
                 ? ['Student Copy', 'Office Copy', 'Accounts Copy']
                 : [
@@ -534,16 +534,16 @@ export function FinanceModalsAndPrints({
                   <div>
                     <div className="text-center border-b border-gray-300 pb-1.5">
                       <h3 className="font-bold text-[13px] tracking-tight">{displaySchoolName}</h3>
-                      <p className="text-[8.5px] text-gray-700">
+                      <p className="text-[11px] text-gray-700">
                         {displaySchoolAddr} • EIIN: {schoolInfo.eiin} •{' '}
                         {isEn ? 'Estd:' : 'স্থাপিত:'} {schoolInfo.established}
                       </p>
-                      <span className="inline-block bg-gray-200 px-2 py-0.5 rounded text-[8px] font-bold mt-1 uppercase tracking-wider">
+                      <span className="inline-block bg-gray-200 px-2 py-0.5 rounded text-[11px] font-bold mt-1 uppercase tracking-wider">
                         {copyName}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1 my-1.5 text-[9px] bg-gray-50 p-1.5 rounded border border-gray-200">
+                    <div className="grid grid-cols-2 gap-1 my-1.5 text-[11px] bg-gray-50 p-1.5 rounded border border-gray-200">
                       <div>
                         <strong>রসিদ নং:</strong>{' '}
                         <span className="font-mono font-bold">{printReceiptData.receiptId}</span>
@@ -566,7 +566,7 @@ export function FinanceModalsAndPrints({
                       </div>
                     </div>
 
-                    <table className="w-full text-left text-[8.5px] border-collapse border border-gray-300 mt-1">
+                    <table className="w-full text-left text-[11px] border-collapse border border-gray-300 mt-1">
                       <thead>
                         <tr className="bg-gray-100 border-b border-gray-300">
                           <th className="p-1">ফি খাত ও বিবরণ</th>
@@ -602,7 +602,7 @@ export function FinanceModalsAndPrints({
                     </table>
                   </div>
 
-                  <div className="flex justify-between items-end pt-3 text-[8px] border-t border-gray-300 mt-2">
+                  <div className="flex justify-between items-end pt-3 text-[11px] border-t border-gray-300 mt-2">
                     <div className="text-center">
                       <p className="text-[7.5px] text-gray-500">{printReceiptData.collectedBy || 'আদায়কারী'}</p>
                       <p className="border-t border-black px-2 mt-0.5 font-semibold">আদায়কারীর স্বাক্ষর</p>
@@ -783,12 +783,12 @@ export function FinanceModalsAndPrints({
             className="text-black bg-white p-6 rounded-2xl shadow-2xl max-w-lg w-full mx-auto border border-black print:rounded-none print:shadow-none"
           >
             <div className="print:hidden flex items-center justify-between border-b border-slate-200 pb-3 mb-4">
-              <span className="text-xs font-black text-indigo-600">ডাবল-এন্ট্রি ভাউচার প্রিভিউ</span>
+              <span className="text-xs font-black text-[#0B5D3B]">ডাবল-এন্ট্রি ভাউচার প্রিভিউ</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" /> প্রিন্ট
                 </button>

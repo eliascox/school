@@ -104,7 +104,7 @@ function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 py-1.5 flex items-center justify-around shadow-[0_-4px_16px_rgba(15,23,42,0.06)] print:hidden"
+      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] flex items-center justify-around shadow-[0_-4px_16px_rgba(15,23,42,0.06)] print:hidden"
     >
       {tabs.map((tab) => {
         const label = lang === 'en' ? tab.label : tab.labelBn;
@@ -115,14 +115,14 @@ function MobileBottomNav({
               type="button"
               onClick={onOpenMenu}
               aria-expanded={isSidebarOpen}
-              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors cursor-pointer ${
+              className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
                 isSidebarOpen
                   ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/15'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
               }`}
             >
               <NavIcon name={tab.icon} className="w-[18px] h-[18px]" />
-              <span className="leading-tight truncate max-w-[64px]">{label}</span>
+              <span className="leading-tight truncate max-w-[74px]">{label}</span>
             </button>
           );
         }
@@ -147,14 +147,14 @@ function MobileBottomNav({
                 notifyNavigationPending(canonicalHref);
               }
             }}
-            className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[10px] font-bold transition-colors ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-w-[56px] min-h-[44px] py-1 px-2 rounded-xl text-[11px] font-bold transition-colors ${
               active
                 ? 'text-[#0B5D3B] dark:text-emerald-300 bg-emerald-50/90 dark:bg-emerald-500/15'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
             }`}
           >
             <NavIcon name={tab.icon} className="w-[18px] h-[18px]" />
-            <span className="leading-tight truncate max-w-[64px]">{label}</span>
+            <span className="leading-tight truncate max-w-[74px]">{label}</span>
           </Link>
         );
       })}
@@ -507,11 +507,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Instant top route transition progress bar */}
       {navPendingHref && (
         <div
-          className="fixed top-0 left-0 right-0 z-[70] h-[3px] bg-indigo-500/20 overflow-hidden pointer-events-none print:hidden"
+          className="fixed top-0 left-0 right-0 z-[70] h-[3px] bg-emerald-600/20 overflow-hidden pointer-events-none print:hidden"
           role="progressbar"
           aria-label="পেজ লোড হচ্ছে"
         >
-          <div className="h-full w-2/3 bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-400 animate-pulse rounded-r-full" />
+          <div className="h-full w-2/3 bg-gradient-to-r from-emerald-500 via-sky-500 to-emerald-400 animate-pulse rounded-r-full" />
         </div>
       )}
 

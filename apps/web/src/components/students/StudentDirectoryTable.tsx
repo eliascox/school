@@ -663,7 +663,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                     >
                       <span>{tab.label}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded text-[9.5px] font-mono ${
+                        className={`px-1.5 py-0.2 rounded text-[11px] font-mono ${
                           active
                             ? tab.id === 'tc_issued'
                               ? 'bg-white/20 text-white'
@@ -1311,7 +1311,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                   />
                                 </div>
                                 {dragOverStudentId === st.id && (
-                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0B5D3B] text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-lg z-30 pointer-events-none">
+                                  <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap bg-[#0B5D3B] text-white text-[11px] font-black px-2 py-0.5 rounded-full shadow-lg z-30 pointer-events-none">
                                     ছবি ড্রপ করুন
                                   </div>
                                 )}
@@ -1369,7 +1369,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                 const isFutureOr2027 = Number(yr) >= 2027;
                                 return (
                                   <span
-                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-black font-mono border ${
+                                    className={`px-1.5 py-0.5 rounded text-[11px] font-black font-mono border ${
                                       isFutureOr2027
                                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                                         : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'
@@ -1463,7 +1463,7 @@ export function StudentDirectoryTable<T extends StudentRecord>({
                                   {currentLang === 'en' ? 'TC Archived' : 'টিসি প্রাপ্ত'}
                                 </span>
                                 {st.tcDate && (
-                                  <span className="text-[9.5px] font-mono font-bold text-slate-400">
+                                  <span className="text-[11px] font-mono font-bold text-slate-400">
                                     {st.tcDate}
                                   </span>
                                 )}
@@ -1669,27 +1669,49 @@ export function StudentDirectoryTable<T extends StudentRecord>({
 
                         <div className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 text-[11px] space-y-0.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-400 font-bold">অভিভাবক:</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-bold">অভিভাবক:</span>
                             <span className="font-bold text-slate-800 dark:text-slate-200 truncate">
                               {st.guardian || st.fatherName || '—'}
                             </span>
                           </div>
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-slate-400 font-bold">মোবাইল:</span>
-                            <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
-                              {st.mobile || '—'}
-                            </span>
+                            <span className="text-slate-500 dark:text-slate-400 font-bold">মোবাইল:</span>
+                            {st.mobile && st.mobile !== 'N/A' ? (
+                              <a
+                                href={`tel:${st.mobile.replace(/[^0-9+]/g, '')}`}
+                                className="font-mono font-bold text-[#0B5D3B] dark:text-emerald-300 hover:underline inline-flex items-center gap-1"
+                              >
+                                <Phone size={11} />
+                                <span>{st.mobile}</span>
+                              </a>
+                            ) : (
+                              <span className="font-mono font-bold text-slate-700 dark:text-slate-300">—</span>
+                            )}
                           </div>
                         </div>
 
-                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => onViewStudent(st)}
-                            className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
-                          >
-                            <Eye size={12} /> প্রোফাইল
-                          </button>
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1 flex-wrap">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => onViewStudent(st)}
+                              className="min-h-[34px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition"
+                            >
+                              <Eye size={12} /> প্রোফাইল
+                            </button>
+                            <Link
+                              href="/dashboard/finance?tab=student_fees"
+                              className="min-h-[34px] px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 hover:text-[#0B5D3B] text-[11px] font-bold inline-flex items-center gap-1 transition"
+                            >
+                              ফি
+                            </Link>
+                            <Link
+                              href="/dashboard/students/id-card"
+                              className="min-h-[34px] px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-emerald-50 hover:text-[#0B5D3B] text-[11px] font-bold inline-flex items-center gap-1 transition"
+                            >
+                              আইডি
+                            </Link>
+                          </div>
 
                           <div className="flex items-center gap-0.5">
                             {renderCertificateDropdown(st)}

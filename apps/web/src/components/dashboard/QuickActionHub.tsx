@@ -97,12 +97,12 @@ export default function QuickActionHub({ lang = 'bn', pendingLeavesCount = 0 }: 
                 <span className="block text-xs font-black text-slate-900 dark:text-white truncate">
                   {act.label}
                 </span>
-                <span className="block text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
                   {act.subLabel}
                 </span>
               </div>
               {act.badge !== undefined && (
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black tabular-nums leading-none shrink-0">
+                <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black tabular-nums leading-none shrink-0">
                   {act.badge}
                 </span>
               )}

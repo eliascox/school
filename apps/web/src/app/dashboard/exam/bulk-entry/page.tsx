@@ -1060,22 +1060,22 @@ export default function BulkMarkEntryPage() {
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/exam/mark-entry"
-            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
+            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
           >
             <Edit3 size={14} /> বিষয়ভিত্তিক নম্বর এন্ট্রি (CQ/MCQ/Pr) ↗
           </Link>
-          <span className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-xl flex items-center gap-1.5 shadow-sm">
+          <span className="px-3.5 py-1.5 bg-[#0B5D3B] text-white rounded-xl flex items-center gap-1.5 shadow-sm">
             <FileSpreadsheet size={14} /> 📊 বাল্ক ফলাফল এন্ট্রি (Spreadsheet Matrix)
           </span>
           <Link
             href="/dashboard/exam/tabulation"
-            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
+            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
           >
             <FileText size={14} /> টেবুলেশন শীট ↗
           </Link>
           <Link
             href="/dashboard/exam/rank-result"
-            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
+            className="px-3.5 py-1.5 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 rounded-xl transition flex items-center gap-1.5 border border-slate-200 dark:border-slate-800"
           >
             <Award size={14} /> মেধা তালিকা ↗
           </Link>
@@ -1102,7 +1102,7 @@ export default function BulkMarkEntryPage() {
           <Download size={14} /> মোট নম্বর CSV
         </button>
 
-        <label className="flex items-center gap-1.5 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60 rounded-xl font-bold text-xs cursor-pointer transition">
+        <label className="flex items-center gap-1.5 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 rounded-xl font-bold text-xs cursor-pointer transition">
           <Upload size={14} /> CSV আপলোড
           <input type="file" accept=".csv" onChange={handleCsvFileUpload} className="hidden" />
         </label>
@@ -1110,7 +1110,7 @@ export default function BulkMarkEntryPage() {
         <button
           onClick={() => { void handleSaveAll(); }}
           disabled={isSavingCloud}
-          className="flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
+          className="flex items-center gap-1.5 px-4 py-2 bg-[#0B5D3B] hover:bg-[#08492e] disabled:opacity-60 text-white rounded-xl font-black text-xs shadow-xs transition transform active:scale-95 cursor-pointer"
         >
           <Save size={14} /> {isSavingCloud ? 'ক্লাউডে সেভ হচ্ছে...' : 'সেভ করুন'}
         </button>
@@ -1180,13 +1180,13 @@ export default function BulkMarkEntryPage() {
           </div>
 
           <div>
-            <label htmlFor="df-25198c-3" className="block text-[11px] font-extrabold text-indigo-700 dark:text-indigo-300 uppercase mb-1">
+            <label htmlFor="df-25198c-3" className="block text-[11px] font-extrabold text-[#0B5D3B] dark:text-emerald-300 uppercase mb-1">
               {isClass9or10 ? '৩. বিভাগ / গ্রুপ (Department / Group)' : '৩. শাখা (Section)'}
             </label>
             <select id="df-25198c-3"
               value={isClass9or10 ? selectedGroup : selectedBranch}
               onChange={(e) => handleGroupBranchChange(e.target.value)}
-              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-indigo-200 dark:border-indigo-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
+              className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-emerald-200 dark:border-emerald-800/60 rounded-2xl outline-none focus:ring-2 focus:ring-[#0B5D3B]/20 dark:focus:ring-emerald-400/25 text-slate-950 dark:text-white font-extrabold cursor-pointer shadow-xs"
             >
               {isClass9or10
                 ? groupsForGrade.map((grp) => (
@@ -1212,8 +1212,8 @@ export default function BulkMarkEntryPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
           <div>
             <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <BookOpen className="text-indigo-600 dark:text-indigo-400" size={18} />
-              {gradeNameBn} ({selectedBranch}) — <span className="text-indigo-600 dark:text-indigo-400">বাল্ক এন্ট্রি ম্যাট্রিক্স</span>
+              <BookOpen className="text-[#0B5D3B] dark:text-emerald-400" size={18} />
+              {gradeNameBn} ({selectedBranch}) — <span className="text-[#0B5D3B] dark:text-emerald-400">বাল্ক এন্ট্রি ম্যাট্রিক্স</span>
             </h3>
             <p className="text-xs text-slate-400 font-medium">মোট বিষয়: {subjects.length}টি | পরীক্ষা: {selectedExam}</p>
           </div>
@@ -1226,7 +1226,7 @@ export default function BulkMarkEntryPage() {
                   onClick={() => setEntryMode('breakdown')}
                   className={`px-3 py-1.5 rounded-xl font-extrabold text-xs transition flex items-center gap-1.5 ${
                     effectiveEntryMode === 'breakdown'
-                      ? 'bg-indigo-600 text-white shadow-sm'
+                      ? 'bg-[#0B5D3B] text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1236,7 +1236,7 @@ export default function BulkMarkEntryPage() {
                   onClick={() => setEntryMode('total')}
                   className={`px-3 py-1.5 rounded-xl font-extrabold text-xs transition flex items-center gap-1.5 ${
                     effectiveEntryMode === 'total'
-                      ? 'bg-indigo-600 text-white shadow-sm'
+                      ? 'bg-[#0B5D3B] text-white shadow-sm'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
@@ -1279,10 +1279,10 @@ export default function BulkMarkEntryPage() {
                 <strong className="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-200 font-mono font-black">M</strong> লিখুন (CSV আপলোডেও A ও M সমর্থিত)। ফলাফল প্রকাশের আগে M-এর ঘরে ০ বা প্রাপ্ত নম্বর বসাতে হবে।
               </span>
               <div className="flex items-center gap-2">
-                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${absentCells > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] border ${absentCells > 0 ? 'bg-amber-100 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
                   Absent (A): {absentCells}টি বিষয়
                 </span>
-                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[10.5px] border ${missingCells > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
+                <span className={`px-2.5 py-0.5 rounded-full font-extrabold text-[11px] border ${missingCells > 0 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-200 border-rose-300 dark:border-rose-700' : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'}`}>
                   Missing (M): {missingCells}টি বিষয়
                 </span>
               </div>
@@ -1294,7 +1294,7 @@ export default function BulkMarkEntryPage() {
         <div className="overflow-x-auto scrollbar-thin scrollbar-thumb-slate-300">
           <table className="w-full text-left text-xs border-collapse font-sans min-w-[1000px]">
             <thead>
-              <tr className="bg-slate-900 text-white font-black uppercase text-[10px]">
+              <tr className="bg-slate-900 text-white font-black uppercase text-[11px]">
                 <th className="p-3 text-center w-14 sticky left-0 bg-slate-900 z-20">রোল</th>
                 <th className="p-3 w-48 sticky left-14 bg-slate-900 z-20">শিক্ষার্থীর নাম</th>
                 {subjects.map((sub) => {
@@ -1310,9 +1310,9 @@ export default function BulkMarkEntryPage() {
                     <th key={sub.code} colSpan={colSpan} className={`p-2 text-center border-l border-slate-800 ${isAllowed ? 'bg-slate-900' : 'bg-slate-950/90 opacity-70'}`}>
                       <div className="flex items-center justify-center gap-1">
                         <div className="truncate max-w-[160px] font-black text-white">{sub.name}</div>
-                        {!isAllowed && <span className="text-[10px]" title="এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)">🔒</span>}
+                        {!isAllowed && <span className="text-[11px]" title="এই বিষয়টি আপনার বরাদ্দকৃত নয় (লকড)">🔒</span>}
                       </div>
-                      <div className="text-[9px] font-mono text-indigo-300 font-normal">
+                      <div className="text-[11px] font-mono text-emerald-300 font-normal">
                         {isRel
                           ? sub.name.trim() === 'ধর্ম ও নৈতিক শিক্ষা'
                             ? '☪️ ১১১ · 🕉️ ১১২'
@@ -1323,7 +1323,7 @@ export default function BulkMarkEntryPage() {
                       </div>
 
                       {showBreakdownCols && (
-                        <div className="flex items-center justify-around gap-1 mt-1 text-[8px] font-mono uppercase bg-slate-800 py-1 px-1 rounded text-amber-300">
+                        <div className="flex items-center justify-around gap-1 mt-1 text-[11px] font-mono uppercase bg-slate-800 py-1 px-1 rounded text-amber-300">
                           {flags.hasCq && <span className="w-10 text-center font-bold">CQ</span>}
                           {flags.hasMcq && <span className="w-10 text-center font-bold">MCQ</span>}
                           {flags.hasPr && <span className="w-10 text-center font-bold">Pr</span>}
@@ -1344,8 +1344,8 @@ export default function BulkMarkEntryPage() {
                 <tr>
                   <td colSpan={subjects.length * 4 + 5} className="py-14 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
-                      <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 flex items-center justify-center">
-                        <UserX className="w-8 h-8 text-indigo-300" />
+                      <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center">
+                        <UserX className="w-8 h-8 text-emerald-300" />
                       </div>
                       <p className="text-slate-700 dark:text-slate-300 font-bold text-sm">এই শ্রেণি ও শাখায় কোনো শিক্ষার্থী নেই</p>
                     </div>
@@ -1362,7 +1362,7 @@ export default function BulkMarkEntryPage() {
                     {/* Student Name & Religion Badge - Sticky */}
                     <td className="p-2.5 font-extrabold text-slate-900 dark:text-white bg-white dark:bg-slate-900 sticky left-14 z-10 border-r border-slate-100 dark:border-slate-800">
                       <div className="truncate max-w-[180px]">{row.name}</div>
-                      <span className={`inline-block mt-0.5 text-[8px] font-bold px-1.5 py-0.2 rounded-full ${
+                      <span className={`inline-block mt-0.5 text-[11px] font-bold px-1.5 py-0.2 rounded-full ${
                         row.religion === 'Hindu'
                           ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300'
                           : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
@@ -1471,7 +1471,7 @@ export default function BulkMarkEntryPage() {
                                 ? 'bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300'
                                 : bd.cqStatus === 'A' || bd.mcqStatus === 'A' || bd.practicalStatus === 'A' || bd.totalStatus === 'A'
                                   ? 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200'
-                                  : 'bg-indigo-50/60 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                                  : 'bg-emerald-50/60 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300'
                             }`}>
                               {formatTotalWithSpecialStatus(
                                 bd.total,
@@ -1521,7 +1521,7 @@ export default function BulkMarkEntryPage() {
                     })}
 
                     {/* Total Obtained */}
-                    <td className="p-2.5 text-center font-black font-mono text-indigo-700 dark:text-indigo-300 text-xs border-l border-slate-100 dark:border-slate-800 bg-indigo-50/40 dark:bg-indigo-950/50">
+                    <td className="p-2.5 text-center font-black font-mono text-[#0B5D3B] dark:text-emerald-300 text-xs border-l border-slate-100 dark:border-slate-800 bg-emerald-50/40 dark:bg-emerald-950/50">
                       {row.totalObtained}
                     </td>
 
@@ -1550,12 +1550,12 @@ export default function BulkMarkEntryPage() {
         {/* Bottom Save Bar */}
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <p className="text-slate-500 dark:text-slate-400 font-medium">
-            💡 টিপস: বিষয়ভিত্তিক বিস্তারিত CQ, MCQ ও Practical নম্বরের জন্য <Link href="/dashboard/exam/mark-entry" className="text-indigo-600 dark:text-indigo-400 font-bold underline">বিষয়ভিত্তিক মার্ক এন্ট্রি পেজ ↗</Link> এ ব্যবহার করতে পারেন।
+            💡 টিপস: বিষয়ভিত্তিক বিস্তারিত CQ, MCQ ও Practical নম্বরের জন্য <Link href="/dashboard/exam/mark-entry" className="text-[#0B5D3B] dark:text-emerald-400 font-bold underline">বিষয়ভিত্তিক মার্ক এন্ট্রি পেজ ↗</Link> এ ব্যবহার করতে পারেন।
           </p>
 
           <button
             onClick={handleSaveAll}
-            className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-2xl shadow-lg transition flex items-center justify-center gap-2"
+            className="px-6 py-2.5 bg-[#0B5D3B] hover:bg-[#08492e] text-white font-black rounded-2xl shadow-lg transition flex items-center justify-center gap-2"
           >
             <Save size={16} /> সকল নম্বর সংরক্ষণ করুন (Save All)
           </button>

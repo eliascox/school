@@ -113,14 +113,14 @@ export default function PermissionValidatorTab({
             );
             return myAssignments.length > 0 ? (
               <div className="p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mb-1.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mb-1.5">
                   বরাদ্দকৃত বিষয়সমূহ:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {myAssignments.map((sa) => (
                     <span
                       key={sa.id}
-                      className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold rounded-md"
+                      className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold rounded-md"
                     >
                       {formatClassShortLabelBn(sa.classId)} • {sa.subjectId}
                     </span>
@@ -298,14 +298,14 @@ export default function PermissionValidatorTab({
             const myClasses = classTeachers.filter((ct) => ct.teacherId === testAttendTeacherId);
             return myClasses.length > 0 ? (
               <div className="p-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl">
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold mb-1.5">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-bold mb-1.5">
                   শ্রেণি শিক্ষক হিসেবে মনোনীত:
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {myClasses.map((ct) => (
                     <span
                       key={ct.id}
-                      className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold rounded-md"
+                      className="px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold rounded-md"
                     >
                       {formatClassSectionLabelBn(ct.classId)}
                     </span>

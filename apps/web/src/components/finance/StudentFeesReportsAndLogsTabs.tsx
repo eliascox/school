@@ -61,6 +61,8 @@ export function StudentFeesReportsAndLogsTabs({
   const [historyGradeFilter, setHistoryGradeFilter] = useState<string>('all');
   const [historyMonthFilter, setHistoryMonthFilter] = useState<string>('all');
   const [auditSearch, setAuditSearch] = useState<string>('');
+  const [dueGradeFilter, setDueGradeFilter] = useState<string>('all');
+  const [dueSearch, setDueSearch] = useState<string>('');
 
   const filteredPaymentHistory = useMemo(() => {
     const q = paymentHistorySearch.toLowerCase();
@@ -185,7 +187,7 @@ export function StudentFeesReportsAndLogsTabs({
                 type="button"
                 disabled={smsSendingState.isSending}
                 onClick={handleSendDueSMSBulk}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer active:scale-95"
+                className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold shadow-sm transition-all cursor-pointer active:scale-95"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>
@@ -213,25 +215,73 @@ export function StudentFeesReportsAndLogsTabs({
           </div>
         )}
 
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 print:hidden">
           {classWiseReport.map((cls) => (
-            <div
+            <button
+              type="button"
               key={cls.grade}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-center shadow-2xs"
+              onClick={() => setDueGradeFilter((prev) => (prev === cls.grade ? 'all' : cls.grade))}
+              className={`bg-white dark:bg-slate-900 border rounded-2xl p-3 text-center shadow-2xs transition cursor-pointer ${
+                dueGradeFilter === cls.grade
+                  ? 'border-[#0B5D3B] ring-2 ring-[#0B5D3B]/15 dark:border-emerald-400'
+                  : 'border-slate-200 dark:border-slate-800 hover:border-[#0B5D3B]/40'
+              }`}
             >
-              <p className="text-[10px] font-bold text-slate-500 truncate">{cls.gradeName}</p>
-              <p className="text-base font-black text-rose-600 dark:text-rose-400 mt-1">
+              <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">{cls.gradeName}</p>
+              <p className="text-base font-black text-rose-600 dark:text-rose-400 mt-1 tabular-nums">
                 ৳{Math.round(cls.totalDue / 1000)}K
               </p>
-              <p className="text-[10px] text-slate-400">{cls.studentsWithDue} জন বকেয়া</p>
-            </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">{cls.studentsWithDue} জন বকেয়া</p>
+            </button>
           ))}
         </div>
 
+        {/* Due Report Search & Class Filter Toolbar */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex flex-col sm:flex-row sm:items-center gap-2.5 print:hidden">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none" />
+            <input
+              type="search"
+              value={dueSearch}
+              onChange={(e) => setDueSearch(e.target.value)}
+              placeholder="বকেয়া তালিকায় নাম, রোল বা মোবাইল নম্বর খুঁজুন..."
+              aria-label="বকেয়া তালিকায় নাম, রোল বা মোবাইল নম্বর খুঁজুন"
+              className="w-full min-h-[40px] pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-500 dark:placeholder:text-slate-400 outline-none focus:border-[#0B5D3B] focus:ring-2 focus:ring-[#0B5D3B]/15"
+            />
+          </div>
+          <select
+            aria-label="বকেয়া তালিকার শ্রেণি ফিল্টার"
+            value={dueGradeFilter}
+            onChange={(e) => setDueGradeFilter(e.target.value)}
+            className="min-h-[40px] px-3 py-1.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-[#0B5D3B] cursor-pointer"
+          >
+            <option value="all">সকল শ্রেণি</option>
+            {classWiseReport.map((cls) => (
+              <option key={cls.grade} value={cls.grade}>
+                {cls.gradeName} ({cls.studentsWithDue} জন বকেয়া)
+              </option>
+            ))}
+          </select>
+        </div>
+
         {classWiseReport
-          .filter((c) => c.totalStudents > 0)
+          .filter((c) => c.totalStudents > 0 && (dueGradeFilter === 'all' || c.grade === dueGradeFilter))
           .map((cls) => {
-            const dueStudents = cls.students.filter((s) => s.totalDue > 0);
+            const q = dueSearch.trim().toLowerCase();
+            const qDigits = q.replace(/[^0-9]/g, '');
+            const dueStudents = cls.students.filter((s) => {
+              if (s.totalDue <= 0) return false;
+              if (!q) return true;
+              const matchStudent = students.find((st) => st.id === s.id);
+              const phone = `${matchStudent?.mobile || ''} ${(matchStudent as StudentFinanceExt | undefined)?.phone || ''}`;
+              return (
+                s.name.toLowerCase().includes(q) ||
+                String(s.roll).toLowerCase().includes(q) ||
+                phone.toLowerCase().includes(q) ||
+                (qDigits.length >= 3 && phone.replace(/[^0-9]/g, '').includes(qDigits))
+              );
+            });
+            if (q && dueStudents.length === 0) return null;
             return (
               <div
                 key={cls.grade}
@@ -329,7 +379,7 @@ export function StudentFeesReportsAndLogsTabs({
                                 ৳{st.totalDue.toLocaleString('bn-BD')}
                               </span>
                             </td>
-                            <td className="p-2.5 text-[10px] text-slate-500 max-w-[160px] truncate">
+                            <td className="p-2.5 text-[11px] text-slate-500 max-w-[160px] truncate">
                               {st.monthsDue.slice(0, 4).join(', ')}
                               {st.monthsDue.length > 4 ? ` +${st.monthsDue.length - 4}` : ''}
                             </td>
@@ -340,7 +390,7 @@ export function StudentFeesReportsAndLogsTabs({
                                   const fullSt = students.find((s) => s.id === st.id);
                                   if (fullSt) onCollectStudentFromDue(fullSt);
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold cursor-pointer transition-all"
+                                className="px-2.5 py-1 rounded-lg bg-[#0B5D3B] hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer transition-all"
                               >
                                 আদায়
                               </button>
@@ -390,7 +440,7 @@ export function StudentFeesReportsAndLogsTabs({
                   onClick={() => setPaymentHistoryFilter(m)}
                   className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
                     paymentHistoryFilter === m
-                      ? 'bg-indigo-600 text-white font-bold'
+                      ? 'bg-[#0B5D3B] text-white font-bold'
                       : 'text-slate-400 hover:text-slate-700 dark:hover:text-white'
                   }`}
                 >
@@ -476,7 +526,7 @@ export function StudentFeesReportsAndLogsTabs({
                     <td className="p-3 font-mono font-bold text-sky-600 dark:text-sky-400">{rec.receiptId}</td>
                     <td className="p-3">
                       <p className="font-bold text-slate-900 dark:text-white">{rec.studentName}</p>
-                      <p className="text-[10px] text-slate-400">রোল: #{rec.roll}</p>
+                      <p className="text-[11px] text-slate-400">রোল: #{rec.roll}</p>
                     </td>
                     <td className="p-3 text-slate-600 dark:text-slate-400">
                       {rec.grade} ({rec.section || 'ক'})
@@ -493,12 +543,12 @@ export function StudentFeesReportsAndLogsTabs({
                           ৳{rec.dueRemaining} বাকি
                         </span>
                       ) : (
-                        <span className="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">পরিশোধিত</span>
+                        <span className="text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">পরিশোধিত</span>
                       )}
                     </td>
                     <td className="p-3">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                        className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                           rec.paymentMethod === 'Cash'
                             ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                             : rec.paymentMethod === 'bKash'
@@ -510,14 +560,14 @@ export function StudentFeesReportsAndLogsTabs({
                       >
                         {rec.paymentMethod}
                       </span>
-                      {rec.trxId && <p className="text-[9px] font-mono text-slate-500 mt-0.5">{rec.trxId}</p>}
+                      {rec.trxId && <p className="text-[11px] font-mono text-slate-500 mt-0.5">{rec.trxId}</p>}
                     </td>
                     <td className="p-3 text-slate-500 dark:text-slate-400">{rec.date}</td>
                     <td className="p-3 text-right">
                       <button
                         type="button"
                         onClick={() => onPrintReceipt(rec)}
-                        className="px-2.5 py-1 rounded bg-indigo-100 dark:bg-indigo-600/20 hover:bg-indigo-200 dark:hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 font-semibold text-xs border border-indigo-200 dark:border-indigo-500/30 transition-all flex items-center gap-1 ml-auto cursor-pointer"
+                        className="px-2.5 py-1 rounded bg-emerald-100 dark:bg-[#0B5D3B]/20 hover:bg-emerald-200 dark:hover:bg-[#0B5D3B]/30 text-[#0B5D3B] dark:text-emerald-300 font-semibold text-xs border border-emerald-200 dark:border-emerald-500/30 transition-all flex items-center gap-1 ml-auto cursor-pointer"
                       >
                         <Printer className="w-3 h-3" />
                         <span>রসিদ</span>
@@ -564,7 +614,7 @@ export function StudentFeesReportsAndLogsTabs({
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-2xs">
             <p className="text-[11px] font-bold text-slate-500">মোট লেনদেন</p>
-            <h4 className="text-2xl font-black text-indigo-600 dark:text-indigo-400 mt-1">{totalTransactions} টি</h4>
+            <h4 className="text-2xl font-black text-[#0B5D3B] dark:text-emerald-400 mt-1">{totalTransactions} টি</h4>
           </div>
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-2xs">
             <p className="text-[11px] font-bold text-slate-500">গড় মাসিক আদায়</p>
@@ -596,14 +646,14 @@ export function StudentFeesReportsAndLogsTabs({
               const isCurrentMonth = idx === currentMonth;
               return (
                 <div key={m.month} className="flex flex-col items-center gap-1 flex-1 min-w-[32px]">
-                  <span className="text-[9px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono whitespace-nowrap">
                     {m.totalCollected > 0 ? `${Math.round(m.totalCollected / 1000)}K` : '—'}
                   </span>
                   <div className="w-full relative" style={{ height: '100px' }}>
                     <div
                       className={`absolute bottom-0 w-full rounded-t-lg transition-all ${
                         isCurrentMonth
-                          ? 'bg-indigo-600 dark:bg-indigo-500'
+                          ? 'bg-[#0B5D3B] dark:bg-emerald-600'
                           : m.totalCollected > 0
                             ? 'bg-emerald-500 dark:bg-emerald-600'
                             : 'bg-slate-200 dark:bg-slate-800'
@@ -620,7 +670,7 @@ export function StudentFeesReportsAndLogsTabs({
             {monthlyReport.map((m) => (
               <div
                 key={m.month}
-                className="flex-1 min-w-[32px] text-center text-[9px] text-slate-500 dark:text-slate-400 font-medium truncate"
+                className="flex-1 min-w-[32px] text-center text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate"
               >
                 {m.month.substring(0, 3)}
               </div>
@@ -633,7 +683,7 @@ export function StudentFeesReportsAndLogsTabs({
                 <tr className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <th className="p-2.5">মাস</th>
                   <th className="p-2.5 text-emerald-600">ক্যাশ আদায়</th>
-                  <th className="p-2.5 text-indigo-600">ডিজিটাল আদায়</th>
+                  <th className="p-2.5 text-[#0B5D3B]">ডিজিটাল আদায়</th>
                   <th className="p-2.5 text-slate-900 dark:text-white">মোট আদায়</th>
                   <th className="p-2.5">লেনদেন</th>
                 </tr>
@@ -646,7 +696,7 @@ export function StudentFeesReportsAndLogsTabs({
                   >
                     <td
                       className={`p-2.5 font-bold ${
-                        idx === currentMonth ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-900 dark:text-white'
+                        idx === currentMonth ? 'text-[#0B5D3B] dark:text-emerald-400' : 'text-slate-900 dark:text-white'
                       }`}
                     >
                       {m.month}
@@ -654,7 +704,7 @@ export function StudentFeesReportsAndLogsTabs({
                     <td className="p-2.5 text-emerald-600 dark:text-emerald-400 font-mono">
                       {m.cashCollected > 0 ? `৳ ${m.cashCollected.toLocaleString('bn-BD')}` : '—'}
                     </td>
-                    <td className="p-2.5 text-indigo-600 dark:text-indigo-400 font-mono">
+                    <td className="p-2.5 text-[#0B5D3B] dark:text-emerald-400 font-mono">
                       {m.digitalCollected > 0 ? `৳ ${m.digitalCollected.toLocaleString('bn-BD')}` : '—'}
                     </td>
                     <td className="p-2.5 font-black text-slate-900 dark:text-white font-mono">
@@ -668,7 +718,7 @@ export function StudentFeesReportsAndLogsTabs({
                   <td className="p-2.5 text-emerald-600 dark:text-emerald-400 font-mono">
                     ৳ {monthlyReport.reduce((s, m) => s + m.cashCollected, 0).toLocaleString('bn-BD')}
                   </td>
-                  <td className="p-2.5 text-indigo-600 dark:text-indigo-400 font-mono">
+                  <td className="p-2.5 text-[#0B5D3B] dark:text-emerald-400 font-mono">
                     ৳ {monthlyReport.reduce((s, m) => s + m.digitalCollected, 0).toLocaleString('bn-BD')}
                   </td>
                   <td className="p-2.5 text-slate-900 dark:text-white font-mono">
@@ -703,7 +753,7 @@ export function StudentFeesReportsAndLogsTabs({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5 text-indigo-600" />
+            <ShieldCheck className="w-5 h-5 text-[#0B5D3B]" />
           </div>
           <div>
             <h3 className="text-sm font-black text-slate-900 dark:text-white">
@@ -753,7 +803,7 @@ export function StudentFeesReportsAndLogsTabs({
                     {log.timestamp ? new Date(log.timestamp).toLocaleString('bn-BD') : 'N/A'}
                   </td>
                   <td className="p-3">
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                       {log.action}
                     </span>
                   </td>
@@ -762,7 +812,7 @@ export function StudentFeesReportsAndLogsTabs({
                   <td className="p-3 text-slate-700 dark:text-slate-300 max-w-md">{log.details}</td>
                   <td className="p-3 text-center">
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                         log.severity === 'critical'
                           ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
                           : log.severity === 'warning'

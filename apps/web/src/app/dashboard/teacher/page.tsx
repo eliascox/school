@@ -938,7 +938,7 @@ function TeacherManagementContent() {
                   <span>{tab.label}</span>
                   {badgeText !== null && (
                     <span
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold leading-none ${
+                      className={`px-1.5 py-0.5 rounded-md text-[11px] font-extrabold leading-none ${
                         isActive
                           ? 'bg-white/20 text-white'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -999,7 +999,7 @@ function TeacherManagementContent() {
                   <SlidersHorizontal size={13} />
                   <span className="hidden md:inline">ফিল্টার</span>
                   {activeFilterCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#0B5D3B] text-white text-[10px] font-extrabold leading-none">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[#0B5D3B] text-white text-[11px] font-extrabold leading-none">
                       {toBanglaDigits(activeFilterCount)}
                     </span>
                   )}
@@ -1056,7 +1056,7 @@ function TeacherManagementContent() {
                           >
                             <span>{opt.label}</span>
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                              className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold ${
                                 selected
                                   ? 'bg-[#0B5D3B] text-white'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -1071,10 +1071,11 @@ function TeacherManagementContent() {
 
                     {uniqueDesignations.length > 1 && (
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-                        <label className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
+                        <label htmlFor="teacher-designation-filter" className="block text-[11px] font-extrabold text-slate-500 dark:text-slate-400">
                           পদবী অনুযায়ী
                         </label>
                         <select
+                          id="teacher-designation-filter"
                           value={designationFilter}
                           onChange={(e) => setDesignationFilter(e.target.value)}
                           aria-label="পদবী অনুযায়ী ফিল্টার"
@@ -1335,7 +1336,7 @@ function TeacherManagementContent() {
                       >
                         <span>{seg.label}</span>
                         <span
-                          className={`px-1.5 py-0.2 rounded text-[10px] font-extrabold ${
+                          className={`px-1.5 py-0.2 rounded text-[11px] font-extrabold ${
                             active
                               ? 'bg-white/20 text-white'
                               : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -1410,17 +1411,17 @@ function TeacherManagementContent() {
                                       {t.name}
                                     </button>
                                     <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                                      <span className="font-mono font-bold text-[10px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
+                                      <span className="font-mono font-bold text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 rounded">
                                         {t.id}
                                       </span>
                                       {t.indexNo && (
-                                        <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400 font-semibold">
+                                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 font-semibold">
                                           ইনডেক্স: {t.indexNo}
                                         </span>
                                       )}
                                     </div>
                                     {t.qualification && (
-                                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 inline-flex items-center gap-1">
+                                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 inline-flex items-center gap-1">
                                         <GraduationCap size={10} className="shrink-0 print:hidden" />
                                         {t.qualification}
                                       </p>
@@ -1435,12 +1436,12 @@ function TeacherManagementContent() {
                                   {t.designation}
                                 </span>
                                 {getEffectiveStaffCategory(t) === 'staff' && (
-                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-bold">
+                                  <span className="inline-block mt-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[11px] font-bold">
                                     কর্মচারী / স্টাফ
                                   </span>
                                 )}
                                 {t.subjectSpecialty && (
-                                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium block mt-0.5">
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium block mt-0.5">
                                     {t.subjectSpecialty}
                                   </span>
                                 )}
@@ -1449,7 +1450,7 @@ function TeacherManagementContent() {
                                     {tCTs.map((ct) => (
                                       <span
                                         key={ct.id}
-                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold"
+                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold"
                                       >
                                         <Award size={10} className="shrink-0 print:hidden" />
                                         শ্রেণি শিক্ষক: {formatClassShortLabelBn(ct.classId)}
@@ -1471,7 +1472,7 @@ function TeacherManagementContent() {
                                       {previewSubs.map((sa) => (
                                         <span
                                           key={sa.id}
-                                          className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 text-[10px] font-bold"
+                                          className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 text-[11px] font-bold"
                                         >
                                           {formatClassShortLabelBn(sa.classId)} • {sa.subjectId}
                                         </span>
@@ -1480,14 +1481,14 @@ function TeacherManagementContent() {
                                         <button
                                           type="button"
                                           onClick={() => handleQuickAssignSubject(t.id)}
-                                          className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-extrabold cursor-pointer hover:bg-emerald-100 transition"
+                                          className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-extrabold cursor-pointer hover:bg-emerald-100 transition"
                                           title="সব বিষয় দেখতে ও সম্পাদনা করতে ক্লিক করুন"
                                         >
                                           +{toBanglaDigits(remainingSubs)} আরও
                                         </button>
                                       )}
                                     </div>
-                                    <div className="hidden print:block text-[10px] text-slate-800 leading-relaxed">
+                                    <div className="hidden print:block text-[11px] text-slate-800 leading-relaxed">
                                       {tSubs
                                         .map((sa) => `${formatClassShortLabelBn(sa.classId)} (${sa.subjectId})`)
                                         .join(', ')}
@@ -1496,7 +1497,7 @@ function TeacherManagementContent() {
                                 )}
 
                                 {weeklyPeriods > 0 && (
-                                  <span className="inline-flex items-center gap-1 mt-1.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                                  <span className="inline-flex items-center gap-1 mt-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                                     <Clock size={10} className="text-[#0B5D3B] dark:text-emerald-400 print:hidden" />
                                     রুটিন লোড: সাপ্তাহিক {toBanglaDigits(weeklyPeriods)} পিরিয়ড
                                   </span>
@@ -1535,7 +1536,7 @@ function TeacherManagementContent() {
                                   <button
                                     type="button"
                                     onClick={() => handleToggleTeacherStatus(t)}
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition ${
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] font-bold border cursor-pointer transition ${
                                       t.status === 'active'
                                         ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100'
                                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200'
@@ -1551,15 +1552,15 @@ function TeacherManagementContent() {
                                   </button>
 
                                   {!t.passwordHash ? (
-                                    <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-bold text-[10px] rounded-md">
+                                    <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 font-bold text-[11px] rounded-md">
                                       পাসওয়ার্ড নেই
                                     </span>
                                   ) : t.mustChangePassword ? (
-                                    <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
+                                    <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[11px] rounded-md">
                                       প্রথম লগইনে পরিবর্তন
                                     </span>
                                   ) : (
-                                    <span className="px-1.5 py-0.5 bg-emerald-50/70 dark:bg-emerald-950/40 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 font-bold text-[10px] rounded-md">
+                                    <span className="px-1.5 py-0.5 bg-emerald-50/70 dark:bg-emerald-950/40 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 font-bold text-[11px] rounded-md">
                                       পাসওয়ার্ড সেট আছে
                                     </span>
                                   )}
@@ -1586,7 +1587,7 @@ function TeacherManagementContent() {
                                   <button
                                     type="button"
                                     onClick={() => openEditModalFor(t)}
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-slate-400 hover:text-[#0B5D3B] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-dashed border-slate-200 dark:border-slate-700 transition cursor-pointer print:hidden"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-400 hover:text-[#0B5D3B] hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-dashed border-slate-200 dark:border-slate-700 transition cursor-pointer print:hidden"
                                     title="স্বাক্ষর যুক্ত করুন"
                                   >
                                     <PenLine size={11} /> যুক্ত করুন
@@ -1692,7 +1693,7 @@ function TeacherManagementContent() {
                             <button
                               type="button"
                               onClick={() => handleToggleTeacherStatus(t)}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 cursor-pointer ${
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-bold border shrink-0 cursor-pointer ${
                                 t.status === 'active'
                                   ? 'bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
                                   : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'
@@ -1736,35 +1737,35 @@ function TeacherManagementContent() {
                               <span className="text-[11px] font-medium text-slate-400">মোবাইল নেই</span>
                             )}
                             {!t.passwordHash ? (
-                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] rounded-md">
+                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] rounded-md">
                                 লগইন নেই
                               </span>
                             ) : t.mustChangePassword ? (
-                              <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
+                              <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[11px] rounded-md">
                                 পাসওয়ার্ড বাকি
                               </span>
                             ) : (
-                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[10px] rounded-md">
+                              <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] rounded-md">
                                 ভেরিফায়েড
                               </span>
                             )}
                             {getEffectiveStaffCategory(t) === 'staff' && (
-                              <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[10px] rounded-md">
+                              <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 font-bold text-[11px] rounded-md">
                                 কর্মচারী
                               </span>
                             )}
                             {weeklyPeriods > 0 && (
-                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
                                 <Clock size={10} className="text-[#0B5D3B] dark:text-emerald-400" />
                                 {toBanglaDigits(weeklyPeriods)} পিরিয়ড/সপ্তাহ
                               </span>
                             )}
                             {t.signatureUrl ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold">
                                 <PenLine size={10} /> স্বাক্ষর সংযুক্ত
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-semibold">
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
                                 <PenLine size={10} /> স্বাক্ষর নেই
                               </span>
                             )}
@@ -1775,7 +1776,7 @@ function TeacherManagementContent() {
                               {tCTs.map((ct) => (
                                 <span
                                   key={ct.id}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold"
                                 >
                                   <Award size={10} /> শ্রেণি শিক্ষক: {formatClassShortLabelBn(ct.classId)}
                                 </span>
@@ -1788,13 +1789,13 @@ function TeacherManagementContent() {
                               {previewSubs.map((sa) => (
                                 <span
                                   key={sa.id}
-                                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold"
+                                  className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[11px] font-bold"
                                 >
                                   {formatClassShortLabelBn(sa.classId)} • {sa.subjectId}
                                 </span>
                               ))}
                               {remainingSubs > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[10px] font-bold">
+                                <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 text-[11px] font-bold">
                                   +{toBanglaDigits(remainingSubs)} আরও
                                 </span>
                               )}
@@ -1906,7 +1907,7 @@ function TeacherManagementContent() {
           <div className="text-center w-56">
             <div className="border-t border-slate-700 pt-1.5 font-bold">
               প্রধান শিক্ষক / অধ্যক্ষ
-              <span className="block text-[10px] font-medium text-slate-600">
+              <span className="block text-[11px] font-medium text-slate-600">
                 {schoolSettings?.schoolName || 'শিক্ষা প্রতিষ্ঠান'}
               </span>
             </div>

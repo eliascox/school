@@ -217,12 +217,12 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
             <PenLine size={12} className="text-[#0B5D3B] dark:text-emerald-400" />
             শিক্ষকের স্বাক্ষর (ঐচ্ছিক)
           </p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5">
             সাদা কাগজে করা স্বাক্ষরের ছবি দিন অথবা নিচের বক্সে সরাসরি স্বাক্ষর করুন — পটভূমি স্বয়ংক্রিয়ভাবে স্বচ্ছ হবে
           </p>
         </div>
         {value && (
-          <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[10px] font-bold">
+          <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 text-[11px] font-bold">
             সংযুক্ত
           </span>
         )}
@@ -328,7 +328,7 @@ export function TeacherSignatureField({ value, onChange, teacherName }: TeacherS
       )}
 
       {error && (
-        <p role="alert" className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400">
+        <p role="alert" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
           {error}
         </p>
       )}

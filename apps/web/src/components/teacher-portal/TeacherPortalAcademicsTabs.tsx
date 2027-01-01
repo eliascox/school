@@ -159,7 +159,7 @@ export function TeacherPortalRoutineTab({
               <span>{d.labelBn}</span>
               {isToday && (
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded text-[11px] font-extrabold ${
                     isSelected
                       ? 'bg-white/20 text-white'
                       : 'bg-emerald-100 dark:bg-emerald-900/60 text-[#0B5D3B] dark:text-emerald-300'
@@ -235,7 +235,7 @@ export function TeacherPortalRoutineTab({
                       {gradeLabel(r.grade)} ({branchLabel(r.branch)}) • রুম: {r.roomNo || '—'}
                     </p>
                     {timeRange && (
-                      <p className="text-[10px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
+                      <p className="text-[11px] text-slate-400 font-medium flex items-center gap-1 mt-0.5">
                         <Clock size={10} />
                         {timeRange}
                       </p>
@@ -806,7 +806,7 @@ export function TeacherPortalHomeworkTab({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
+                      <span className="px-2 py-0.5 rounded-md text-[11px] font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-[#0B5D3B] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60">
                         {gradeLabel(hw.grade)}
                         {hw.section && hw.section !== 'all'
                           ? ` (${branchLabel(hw.section)})`
@@ -814,7 +814,7 @@ export function TeacherPortalHomeworkTab({
                         • {hw.subject}
                       </span>
                       {hw.status === 'archived' && (
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                           আর্কাইভকৃত
                         </span>
                       )}

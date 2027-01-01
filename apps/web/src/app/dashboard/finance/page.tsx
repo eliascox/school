@@ -389,7 +389,7 @@ function FinanceContent() {
                 <div className="text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-1">
                   ৳ {feeStats.totalDueAll.toLocaleString('bn-BD')}
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-400">
                   পূর্বের বকেয়া: ৳{(feeStats.totalOpeningDueRemaining || 0).toLocaleString('bn-BD')}
                 </span>
               </button>
@@ -408,7 +408,7 @@ function FinanceContent() {
                 <div className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
                   ৳ {feeStats.todayCollected.toLocaleString('bn-BD')}
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-400">
                   মোট আদায়: ৳{feeStats.totalCollectedAll.toLocaleString('bn-BD')}
                 </span>
               </button>
@@ -427,7 +427,7 @@ function FinanceContent() {
                 <div className="text-lg font-black font-mono text-slate-900 dark:text-white mt-1">
                   ৳ {(feeStats.cashCollected + feeStats.bankCollected).toLocaleString('bn-BD')}
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-400">
                   ক্যাশ ৳{feeStats.cashCollected.toLocaleString('bn-BD')} · ব্যাংক ৳{feeStats.bankCollected.toLocaleString('bn-BD')}
                 </span>
               </button>
@@ -447,7 +447,7 @@ function FinanceContent() {
                 <div className="text-lg font-black font-mono text-pink-600 dark:text-pink-400 mt-1">
                   ৳ {(feeStats.bkashCollected + feeStats.nagadCollected).toLocaleString('bn-BD')}
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">
+                <span className="text-[11px] font-semibold text-slate-400">
                   বিকাশ ৳{feeStats.bkashCollected.toLocaleString('bn-BD')} · নগদ ৳{feeStats.nagadCollected.toLocaleString('bn-BD')}
                 </span>
               </button>

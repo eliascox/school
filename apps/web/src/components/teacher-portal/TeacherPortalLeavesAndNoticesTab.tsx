@@ -54,12 +54,18 @@ export function TeacherPortalLeavesTab({
     'all' | 'pending' | 'approved' | 'rejected'
   >('all');
 
+  const isInvalidDateOrder = useMemo(() => {
+    if (!leaveStart || !leaveEnd) return false;
+    return new Date(leaveEnd) < new Date(leaveStart);
+  }, [leaveStart, leaveEnd]);
+
   const computedDays = useMemo(() => {
     if (!leaveStart || !leaveEnd) return 0;
     const sDate = new Date(leaveStart);
     const eDate = new Date(leaveEnd);
     if (Number.isNaN(sDate.getTime()) || Number.isNaN(eDate.getTime())) return 0;
-    const diffTime = Math.abs(eDate.getTime() - sDate.getTime());
+    if (eDate < sDate) return 0;
+    const diffTime = eDate.getTime() - sDate.getTime();
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
   }, [leaveStart, leaveEnd]);
 
@@ -213,14 +219,25 @@ export function TeacherPortalLeavesTab({
             </div>
           </div>
 
-          {computedDays > 0 && (
-            <div className="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-between">
+          {isInvalidDateOrder ? (
+            <div
+              role="alert"
+              className="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/70 text-xs font-bold text-rose-700 dark:text-rose-300"
+            >
+              ⚠️ শেষের তারিখ শুরুর তারিখের আগে হতে পারবে না!
+            </div>
+          ) : computedDays > 0 ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-xs font-bold text-[#0B5D3B] dark:text-emerald-300 flex items-center justify-between"
+            >
               <span>নির্বাচিত ছুটির মেয়াদ</span>
-              <span className="font-mono font-extrabold">
+              <span className="font-mono font-extrabold tabular-nums">
                 মোট {toBnDigit(computedDays)} দিন
               </span>
             </div>
-          )}
+          ) : null}
 
           <div>
             <label htmlFor="teacher-leave-reason" className="block text-slate-700 dark:text-slate-300 mb-1">
@@ -285,7 +302,7 @@ export function TeacherPortalLeavesTab({
                 }`}
               >
                 <span>{f.label}</span>
-                <span className="font-mono text-[10px] opacity-80">
+                <span className="font-mono text-[11px] opacity-80">
                   ({toBnDigit(f.count)})
                 </span>
               </button>
@@ -311,7 +328,7 @@ export function TeacherPortalLeavesTab({
                     <span className="font-extrabold text-slate-900 dark:text-white text-sm">
                       {LEAVE_TYPE_LABELS[l.leaveType] || l.leaveType}
                     </span>
-                    <span className="ml-2 text-[10px] font-mono text-slate-400">
+                    <span className="ml-2 text-[11px] font-mono text-slate-400">
                       #{l.id}
                     </span>
                   </div>
@@ -562,7 +579,7 @@ export function TeacherLeaveSlipModal({
             <div className="text-center">
               <div className="w-36 border-t-2 border-slate-900 pt-1 font-black text-slate-900 dark:text-white print:text-black">
                 {principalTitle}
-                <span className="block text-[10px] text-slate-500 dark:text-slate-400 print:text-slate-700 font-normal">
+                <span className="block text-[11px] text-slate-500 dark:text-slate-400 print:text-slate-700 font-normal">
                   {schoolName}
                 </span>
               </div>
