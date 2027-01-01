@@ -78,12 +78,12 @@ export default function AttendanceTrendChart({
             <CheckCircle2 size={16} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-bold block truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block truncate">
               {lang === 'en' ? 'Present' : 'উপস্থিত'}
             </span>
             <span className="text-sm sm:text-base font-black text-slate-900 dark:text-white font-mono">
               {totalPresent}
-              <span className="text-[10px] font-sans font-semibold text-slate-400 ml-1">
+              <span className="text-[11px] font-sans font-semibold text-slate-500 dark:text-slate-400 ml-1">
                 / {grandTotal}
               </span>
             </span>
@@ -95,12 +95,12 @@ export default function AttendanceTrendChart({
             <UserX size={16} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-bold block truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block truncate">
               {lang === 'en' ? 'Absent' : 'অনুপস্থিত'}
             </span>
             <span className="text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 font-mono">
               {totalAbsent}
-              <span className="text-[10px] font-sans font-semibold text-slate-400 ml-1">
+              <span className="text-[11px] font-sans font-semibold text-slate-500 dark:text-slate-400 ml-1">
                 {lang === 'en' ? '' : 'জন'}
               </span>
             </span>
@@ -112,12 +112,12 @@ export default function AttendanceTrendChart({
             <Clock size={16} />
           </div>
           <div className="min-w-0">
-            <span className="text-[10.5px] text-slate-500 dark:text-slate-400 font-bold block truncate">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-bold block truncate">
               {lang === 'en' ? 'On Leave' : 'ছুটিতে'}
             </span>
             <span className="text-sm sm:text-base font-black text-amber-600 dark:text-amber-400 font-mono">
               {totalLeave}
-              <span className="text-[10px] font-sans font-semibold text-slate-400 ml-1">
+              <span className="text-[11px] font-sans font-semibold text-slate-500 dark:text-slate-400 ml-1">
                 {lang === 'en' ? '' : 'জন'}
               </span>
             </span>
@@ -142,13 +142,13 @@ export default function AttendanceTrendChart({
                     {c.gradeLabel}
                   </span>
                   {c.isTaken ? (
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold shrink-0">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[11px] font-bold shrink-0">
                       {lang === 'en' ? 'Done' : 'সম্পন্ন'}
                     </span>
                   ) : (
                     <Link
                       href={`/dashboard/academic/attendance?grade=${c.gradeKey}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 border border-amber-200/70 dark:border-amber-800/50 text-[10px] font-bold shrink-0 transition"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 hover:bg-amber-100 border border-amber-200/70 dark:border-amber-800/50 text-[11px] font-bold shrink-0 transition"
                     >
                       <span>{lang === 'en' ? 'Take Roll' : 'হাজিরা নিন'}</span>
                       <ArrowRight size={10} />

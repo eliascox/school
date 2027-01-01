@@ -21,6 +21,7 @@ import {
   Bell,
   Pin,
   Search,
+  MessageSquareText,
 } from 'lucide-react';
 import { openCommandPalette } from '@/components/CommandPalette';
 import { studentService, Student } from '@/services/studentService';
@@ -51,6 +52,12 @@ import MonthlyAttendanceChart from '@/components/dashboard/MonthlyAttendanceChar
 import DemographicsDonutChart from '@/components/dashboard/DemographicsDonutChart';
 import ClassEnrollmentChart from '@/components/dashboard/ClassEnrollmentChart';
 import QuickActionHub from '@/components/dashboard/QuickActionHub';
+import GradeDistributionChart from '@/components/dashboard/GradeDistributionChart';
+import AskSchoolAiDrawer from '@/components/dashboard/AskSchoolAiDrawer';
+import {
+  getExamGradeDistributionSnapshot,
+  type GradeBucket,
+} from '@/lib/askSchoolReportAdapter';
 
 interface ClassAttendanceSummary {
   gradeKey: string;
@@ -84,6 +91,8 @@ function UnifiedDashboardContent() {
   const [notices, setNotices] = useState<Notice[]>([]);
   const [teacherCount, setTeacherCount] = useState<number>(0);
   const [feeStats, setFeeStats] = useState<FeeCollectionStats | null>(null);
+  const [askAiOpen, setAskAiOpen] = useState(false);
+  const [askAiPrompt, setAskAiPrompt] = useState<string | null>(null);
 
   const loadDashboardData = useCallback(() => {
     setStudents(studentService.getActiveStudents());
@@ -192,6 +201,42 @@ function UnifiedDashboardContent() {
   const totalHumanitiesAll = groupStats.reduce((acc, c) => acc + c.humanitiesTotal, 0);
   const totalCommerceAll = groupStats.reduce((acc, c) => acc + c.commerceTotal, 0);
   const totalDepartmentStudents = totalScienceAll + totalHumanitiesAll + totalCommerceAll;
+
+  const gradeSnapshot = useMemo(() => {
+    if (!mounted) {
+      return {
+        examTitle: '',
+        appeared: 0,
+        passed: 0,
+        failed: 0,
+        gpa5: 0,
+        avgGpa: 0,
+        passRate: 0,
+        pendingCount: 0,
+        grades: { 'A+': 0, A: 0, 'A-': 0, B: 0, C: 0, D: 0, F: 0 },
+        results: [],
+      };
+    }
+    return getExamGradeDistributionSnapshot();
+    // Recompute when active students refresh
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, students.length]);
+
+  const handleOpenAskAi = useCallback((prompt?: string) => {
+    if (prompt) setAskAiPrompt(prompt);
+    setAskAiOpen(true);
+  }, []);
+
+  const handleSelectGradeBar = useCallback(
+    (grade: GradeBucket) => {
+      const prompt =
+        currentLang === 'en'
+          ? `Show grade ${grade} students`
+          : `গ্রেড ${grade} শিক্ষার্থী তালিকা দেখাও`;
+      handleOpenAskAi(prompt);
+    },
+    [currentLang, handleOpenAskAi],
+  );
 
   // 2. Today's Live Class-wise Attendance
   const todayStr = localDateKey();
@@ -406,6 +451,14 @@ function UnifiedDashboardContent() {
               <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] font-mono text-slate-500 dark:text-slate-400">
                 Ctrl+K
               </kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenAskAi()}
+              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer shrink-0"
+            >
+              <MessageSquareText size={14} aria-hidden="true" />
+              <span>{currentLang === 'en' ? 'Ask AI Report' : 'Ask AI রিপোর্ট'}</span>
             </button>
             <Link
               href="/dashboard/analytics"
@@ -912,6 +965,14 @@ function UnifiedDashboardContent() {
         </div>
       </section>
 
+      {/* 3b. INTERACTIVE GRADE DISTRIBUTION & SMART REPORT ENTRY */}
+      <GradeDistributionChart
+        snapshot={gradeSnapshot}
+        lang={currentLang}
+        onSelectGrade={handleSelectGradeBar}
+        onOpenAskAi={() => handleOpenAskAi()}
+      />
+
       {/* 4. ENROLLMENT & DEMOGRAPHICS OVERVIEW */}
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-2 px-1">
@@ -1108,6 +1169,15 @@ function UnifiedDashboardContent() {
           </div>
         )}
       </section>
+
+      <AskSchoolAiDrawer
+        open={askAiOpen}
+        onClose={() => setAskAiOpen(false)}
+        lang={currentLang}
+        examTitle={gradeSnapshot.examTitle || undefined}
+        initialPrompt={askAiPrompt}
+        onInitialPromptHandled={() => setAskAiPrompt(null)}
+      />
     </div>
   );
 }
