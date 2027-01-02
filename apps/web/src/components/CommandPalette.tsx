@@ -595,14 +595,14 @@ export default function CommandPalette() {
       },
       {
         id: 'pg-analytics',
-        titleBn: 'অ্যানালিটিক্স ও পারফরম্যান্স হিটম্যাপ',
-        titleEn: 'Analytics & Performance Heatmap',
+        titleBn: 'অ্যানালিটিক্স হাব ও পারফরম্যান্স হিটম্যাপ',
+        titleEn: 'Analytics Hub & Performance Heatmap',
         subtitleBn: 'বিষয়ভিত্তিক পাস/ফেল হিটম্যাপ, উপস্থিতি ও এনরোলমেন্ট চার্ট',
         subtitleEn: 'Performance heatmaps, attendance & enrollment charts',
         category: 'page',
         keywords: 'analytics heatmap charts demographics report অ্যানালিটিক্স হিটম্যাপ বিশ্লেষণ চার্ট',
-        href: '/dashboard/analytics',
-        icon: <BarChart3 className="w-4 h-4 text-sky-600" />,
+        href: '/dashboard?analytics=overview#analytics-hub',
+        icon: <BarChart3 className="w-4 h-4 text-[#0B5D3B]" />,
       },
       {
         id: 'pg-alumni',

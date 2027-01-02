@@ -23,6 +23,10 @@ import { teacherAuthService } from '@/services/teacherAuthService';
 import { classSectionService } from '@/services/classSectionService';
 import { localDateKey } from '@/lib/dateUtils';
 import { getGenderBucket, matchesGrade } from '@/lib/dashboardAnalyticsUtils';
+import {
+  buildAttendanceHeatmapAndChronicFlags,
+  formatBdtCurrency,
+} from '@/lib/analyticsHubUtils';
 
 export type AskReportLang = 'bn' | 'en';
 
@@ -107,12 +111,7 @@ function fmtNum(n: number | string, lang: AskReportLang): string {
 }
 
 function fmtMoney(n: number, lang: AskReportLang): string {
-  const safe = Number.isFinite(n) ? Math.round(n) : 0;
-  try {
-    return `৳${safe.toLocaleString(lang === 'en' ? 'en-US' : 'bn-BD')}`;
-  } catch {
-    return `৳${safe}`;
-  }
+  return formatBdtCurrency(n, lang);
 }
 
 function normalizePromptText(raw: string): string {
@@ -161,21 +160,21 @@ function parseSpecificGradeLetter(norm: string): GradeBucket | null {
 export function getQuickPromptChips(lang: AskReportLang): string[] {
   if (lang === 'en') {
     return [
-      'Who is absent today?',
+      'Show absent classes today',
+      'Which subjects have the most fails?',
+      'Fee due summary',
+      'Class 9 attendance analysis',
       'Show Class 9 Science fail list',
       'Which teachers have pending marks?',
-      'Show grade distribution',
-      'Weakest subjects analysis',
-      'Fee due summary',
     ];
   }
   return [
-    'আজকের অনুপস্থিত শিক্ষার্থী কারা?',
+    'আজকের অনুপস্থিত শ্রেণিগুলো দেখাও',
+    'কোন বিষয়ে ফেল বেশি?',
+    'বকেয়া ফি সারসংক্ষেপ',
+    'Class 9-এর হাজিরা বিশ্লেষণ',
     'Class 9 Science-এর ফেল লিস্ট দেখাও',
     'কোন শিক্ষকের মার্ক এন্ট্রি বাকি?',
-    'গ্রেড বিভাজন দেখাও',
-    'কোন বিষয়ে সবচেয়ে বেশি ফেল?',
-    'বকেয়া ফি সারসংক্ষেপ',
   ];
 }
 
@@ -871,6 +870,108 @@ function buildStudentOverviewReport(lang: AskReportLang, id: string): AskReportR
   };
 }
 
+function buildClassAttendanceAnalysisReport(
+  lang: AskReportLang,
+  gradeKey: string,
+  dateStr: string,
+  id: string,
+): AskReportResponse {
+  const gradeLabel = GRADE_LABEL_MAP[gradeKey]?.[lang] || gradeKey;
+  const students = getAllActiveStudentsSafe().filter((s) => matchesGrade(s, gradeKey));
+  const allowedIds = new Set(students.map((s) => s.id));
+  const heatmap = buildAttendanceHeatmapAndChronicFlags({
+    allowedStudentIds: allowedIds,
+    dateRange: '30d',
+    todayStr: dateStr,
+  });
+
+  const dayCells = heatmap.dates
+    .map((d) => heatmap.cellsByDateGrade[`${d}::${gradeKey}`])
+    .filter((c): c is NonNullable<typeof c> => Boolean(c));
+
+  const avgRate =
+    dayCells.length > 0
+      ? Math.round(dayCells.reduce((s, c) => s + c.rate, 0) / dayCells.length)
+      : 0;
+
+  return {
+    id,
+    source: 'local_school_db',
+    sourceLabel: makeSourceLabel(lang, 'local_school_db'),
+    title:
+      lang === 'en'
+        ? `${gradeLabel} Attendance Analysis (Last 30 Days)`
+        : `${gradeLabel} হাজিরা বিশ্লেষণ (গত ৩০ দিন)`,
+    summary:
+      dayCells.length === 0
+        ? lang === 'en'
+          ? `No saved roll-call records found for ${gradeLabel} in the last 30 days.`
+          : `গত ৩০ দিনে ${gradeLabel}-এর কোনো সংরক্ষিত রোল-কল রেকর্ড পাওয়া যায়নি।`
+        : lang === 'en'
+          ? `Average attendance is ${avgRate}% across ${dayCells.length} recorded days (${heatmap.chronicAbsentees.length} student(s) flagged with ≥10% absence).`
+          : `মোট ${fmtNum(dayCells.length, lang)}টি রোল-কল দিনে গড় উপস্থিতি ${fmtNum(avgRate, lang)}% (নিয়মিত অনুপস্থিত ফ্ল্যাগ: ${fmtNum(heatmap.chronicAbsentees.length, lang)} জন)।`,
+    traceSteps: [
+      {
+        id: 't1',
+        label: lang === 'en' ? `Filter active students in ${gradeLabel}` : `${gradeLabel}-এর সক্রিয় শিক্ষার্থী ফিল্টার`,
+        detail: `${students.length} students`,
+        status: 'done',
+      },
+      {
+        id: 't2',
+        label: lang === 'en' ? 'Scan saved 30-day attendance & chronic flags' : 'গত ৩০ দিনের রোল কল ও ক্রনিক অনুপস্থিতি যাচাই',
+        detail: `${dayCells.length} days`,
+        status: 'done',
+      },
+    ],
+    metrics: [
+      { label: lang === 'en' ? 'Students' : 'শিক্ষার্থী', value: fmtNum(students.length, lang), tone: 'slate' },
+      { label: lang === 'en' ? 'Avg Rate' : 'গড় হার', value: `${fmtNum(avgRate, lang)}%`, tone: avgRate >= 80 ? 'emerald' : 'amber' },
+      { label: lang === 'en' ? 'Chronic Flag' : 'ক্রনিক ফ্ল্যাগ', value: fmtNum(heatmap.chronicAbsentees.length, lang), tone: heatmap.chronicAbsentees.length > 0 ? 'rose' : 'emerald' },
+    ],
+    chart:
+      dayCells.length > 0
+        ? {
+            title: lang === 'en' ? 'Recent Roll-Call Attendance (%)' : 'সাম্প্রতিক রোল-কল উপস্থিতি (%)',
+            items: dayCells.slice(-6).map((c) => ({
+              key: c.date,
+              label: c.shortDate,
+              value: c.rate,
+              tone: c.rate >= 80 ? 'emerald' : c.rate >= 60 ? 'amber' : 'rose',
+            })),
+          }
+        : undefined,
+    table:
+      heatmap.chronicAbsentees.length > 0
+        ? {
+            columns:
+              lang === 'en'
+                ? ['Roll', 'Name', 'Absent/Days', 'Rate %', 'Phone']
+                : ['রোল', 'নাম', 'অনুপস্থিত/দিন', 'হার %', 'ফোন'],
+            rows: heatmap.chronicAbsentees.slice(0, 20).map((r) => [
+              r.roll,
+              r.name,
+              `${fmtNum(r.absentDays, lang)}/${fmtNum(r.daysRecorded, lang)}`,
+              `${fmtNum(r.absenceRatePct, lang)}%`,
+              r.mobile,
+            ]),
+            csvFilename: `${gradeKey}-attendance-analysis.csv`,
+          }
+        : undefined,
+    emptyHint:
+      dayCells.length === 0
+        ? lang === 'en'
+          ? 'Submit daily roll-call in Attendance to populate 30-day trends.'
+          : '৩০ দিনের ট্রেন্ড দেখতে দৈনিক হাজিরা পেজে রোল কল সংরক্ষণ করুন।'
+        : undefined,
+    followUpPrompts:
+      lang === 'en'
+        ? ['Show absent classes today', 'Fee due summary']
+        : ['আজকের অনুপস্থিত শ্রেণিগুলো দেখাও', 'বকেয়া ফি সারসংক্ষেপ'],
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 export async function runAskSchoolReport(
   prompt: string,
   options: AskReportAdapterOptions = {},
@@ -910,6 +1011,12 @@ export async function runAskSchoolReport(
   const norm = normalizePromptText(prompt);
   if (!norm) {
     return buildStudentOverviewReport(lang, id);
+  }
+
+  const parsedGrade = parseGradeFromPrompt(norm);
+
+  if (parsedGrade && /attendance|হাজিরা|উপস্থিতি/.test(norm) && !/আজকের|today/.test(norm)) {
+    return buildClassAttendanceAnalysisReport(lang, parsedGrade, dateStr, id);
   }
 
   if (/absent|leave|attendance|অনুপস্থিত|হাজিরা|ছুটি/.test(norm)) {

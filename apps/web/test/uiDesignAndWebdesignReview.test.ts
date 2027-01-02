@@ -55,9 +55,9 @@ describe('Enterprise UI-Design & Webdesign-Review Standards (Landing Page & Dash
     expect(layout).toContain('#0B5D3B');
   });
 
-  it('delivers a clean Executive Overview without BANBEIS/button clutter, moves Analytics to sidebar, and keeps 60-30-10 brand hierarchy', () => {
+  it('delivers a clean Executive Overview without BANBEIS/button clutter, integrates unified Analytics Hub, and keeps 60-30-10 brand hierarchy', () => {
     const dashboard = fs.readFileSync(path.join(SRC_DIR, 'app', 'dashboard', 'page.tsx'), 'utf8');
-    expect(dashboard).toContain('/dashboard/analytics');
+    expect(dashboard).toContain('DashboardAnalyticsHub');
     expect(dashboard).toContain('tabular-nums');
     expect(dashboard).toContain('#0B5D3B');
     expect(dashboard).toContain('min-h-[44px]');
@@ -69,14 +69,14 @@ describe('Enterprise UI-Design & Webdesign-Review Standards (Landing Page & Dash
     const h1Matches = dashboard.match(/<h1\b/g) || [];
     expect(h1Matches.length).toBeLessThanOrEqual(1);
 
-    const analyticsPage = fs.readFileSync(
-      path.join(SRC_DIR, 'app', 'dashboard', 'analytics', 'page.tsx'),
+    const analyticsHub = fs.readFileSync(
+      path.join(SRC_DIR, 'components', 'dashboard', 'DashboardAnalyticsHub.tsx'),
       'utf8'
     );
-    expect(analyticsPage).toContain('SubjectPerformanceHeatmap');
-    expect(analyticsPage).toContain('MonthlyAttendanceChart');
-    expect(analyticsPage).toContain('DemographicsDonutChart');
-    expect(analyticsPage).toContain('ClassEnrollmentChart');
+    expect(analyticsHub).toContain('SubjectPerformanceHeatmap');
+    expect(analyticsHub).toContain('MonthlyAttendanceChart');
+    expect(analyticsHub).toContain('DemographicsDonutChart');
+    expect(analyticsHub).toContain('ClassEnrollmentChart');
 
     const quickActions = fs.readFileSync(
       path.join(SRC_DIR, 'components', 'dashboard', 'QuickActionHub.tsx'),

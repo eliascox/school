@@ -144,31 +144,22 @@ describe('Analytics Menu, Submenus, Data Accuracy & Accessibility Standardizatio
     expect(csv).toContain('90');
   });
 
-  it('defines 4 analytics submenus in navigationConfig with active tab matching', () => {
+  it('consolidates Analytics & Heatmap out of Sidebar into Dashboard Analytics Hub with safe legacy redirect', () => {
     const overviewSection = ADMIN_NAV_SECTIONS.find((s) => s.id === 'overview')!;
-    const analyticsItem = overviewSection.items.find((i) => i.id === 'analytics')!;
-    expect(analyticsItem.subItems).toHaveLength(4);
-    expect(analyticsItem.subItems?.map((s) => s.href)).toEqual([
-      '/dashboard/analytics?tab=overview',
-      '/dashboard/analytics?tab=performance',
-      '/dashboard/analytics?tab=attendance',
-      '/dashboard/analytics?tab=demographics',
-    ]);
+    expect(overviewSection.items.find((i) => i.id === 'analytics')).toBeUndefined();
 
     expect(
-      isNavHrefActive('/dashboard/analytics?tab=overview', '/dashboard/analytics/', new URLSearchParams()),
+      isNavHrefActive('/dashboard', '/dashboard/', new URLSearchParams()),
     ).toBe(true);
     expect(
       isNavHrefActive('/dashboard/analytics?tab=performance', '/dashboard/analytics/', new URLSearchParams('tab=performance')),
     ).toBe(true);
-    expect(
-      isNavHrefActive('/dashboard/analytics?tab=overview', '/dashboard/analytics/', new URLSearchParams('tab=attendance')),
-    ).toBe(false);
   });
 
   it('uses school brand green (#0B5D3B/emerald) with zero indigo drift, accessible labels, and keyboard chart support', () => {
     const filesToCheck = [
       'app/dashboard/analytics/page.tsx',
+      'components/dashboard/DashboardAnalyticsHub.tsx',
       'components/dashboard/AnalyticsFilterBar.tsx',
       'components/dashboard/SubjectPerformanceHeatmap.tsx',
       'components/dashboard/MonthlyAttendanceChart.tsx',

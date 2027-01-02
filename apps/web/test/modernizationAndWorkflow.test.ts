@@ -58,8 +58,8 @@ describe('Modernization & High-Frequency Workflow Gate (Phase 1 & 2)', () => {
     expect(markEntry).toContain('ArrowDown');
     expect(markEntry).toContain('ArrowUp');
 
-    const dashboard = fs.readFileSync(path.join(SRC_DIR, 'app/dashboard/page.tsx'), 'utf8');
-    expect(dashboard).toContain('openCommandPalette');
+    const header = fs.readFileSync(path.join(SRC_DIR, 'components/Header.tsx'), 'utf8');
+    expect(header).toContain('openCommandPalette');
 
     const studentCards = fs.readFileSync(path.join(SRC_DIR, 'components/students/StudentDirectoryTable.tsx'), 'utf8');
     expect(studentCards).toContain('href={`tel:');

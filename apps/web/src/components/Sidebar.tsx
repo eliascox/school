@@ -117,7 +117,7 @@ function SidebarContent({
 
     const updateMetricsNow = () => {
       try {
-        const students = studentService.getAllStudents();
+        const students = studentService.getActiveStudents();
         const nextCount = Array.isArray(students) ? students.length : 0;
         setStudentCount((prev) => (prev === nextCount ? prev : nextCount));
       } catch {
