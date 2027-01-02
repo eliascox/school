@@ -84,9 +84,10 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const warmCacheOpts = { cacheTtlMs: 15_000, staleOnError: true };
+    const warmCacheOpts = { cacheTtlMs: 20_000, staleOnError: true };
 
-    // Wave 1: Always-needed institutional data for all 4 roles
+    // Single parallel wave: fetches core + role-scoped collections concurrently over server datacenter fiber
+    // with shared 20s warm cache (eliminates sequential Wave 1 -> Wave 2 waterfall & 19 uncached queries).
     const [
       settingsDoc,
       landingDoc,
@@ -100,25 +101,6 @@ export async function GET(req: NextRequest) {
       classRoutines,
       routineSubstitutions,
       homeworkAssignments,
-    ] = await Promise.all([
-      getFirestoreDocumentAdmin('settings', 'general', warmCacheOpts).catch(() => null),
-      getFirestoreDocumentAdmin('landing_page', 'published', warmCacheOpts).catch(() => null),
-      listFirestoreCollectionAdmin('students', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('classes', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('notices', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('academic_data', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('workspace_config', warmCacheOpts).catch(() => []),
-      (isAdmin || isTeacher) && !skipExamMarks
-        ? listFirestoreCollectionAdmin('exam_marks', warmCacheOpts).catch(() => [])
-        : Promise.resolve([]),
-      listFirestoreCollectionAdmin('attendance_records', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('class_routines', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('routine_substitutions', warmCacheOpts).catch(() => []),
-      listFirestoreCollectionAdmin('homework_assignments', warmCacheOpts).catch(() => []),
-    ]);
-
-    // Wave 2: Role-scoped operational collections
-    const [
       rawTeachers,
       rawLeaves,
       feeInvoices,
@@ -139,31 +121,47 @@ export async function GET(req: NextRequest) {
       smsLogs,
       auditLogs,
     ] = await Promise.all([
+      getFirestoreDocumentAdmin('settings', 'general', warmCacheOpts).catch(() => null),
+      getFirestoreDocumentAdmin('landing_page', 'published', warmCacheOpts).catch(() => null),
+      listFirestoreCollectionAdmin('students', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('classes', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('notices', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('academic_data', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('workspace_config', warmCacheOpts).catch(() => []),
+      (isAdmin || isTeacher) && !skipExamMarks
+        ? listFirestoreCollectionAdmin('exam_marks', warmCacheOpts).catch(() => [])
+        : Promise.resolve([]),
+      listFirestoreCollectionAdmin('attendance_records', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('class_routines', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('routine_substitutions', warmCacheOpts).catch(() => []),
+      listFirestoreCollectionAdmin('homework_assignments', warmCacheOpts).catch(() => []),
       isFinanceRole
-        ? listFirestoreCollectionAdmin('teachers').catch(() => [])
+        ? listFirestoreCollectionAdmin('teachers', warmCacheOpts).catch(() => [])
         : isTeacher && ownTeacherId
-          ? getFirestoreDocumentAdmin('teachers', ownTeacherId)
+          ? getFirestoreDocumentAdmin('teachers', ownTeacherId, warmCacheOpts)
               .then((doc) => (doc ? [doc] : []))
               .catch(() => [])
           : Promise.resolve([]),
-      isAdmin || isTeacher ? listFirestoreCollectionAdmin('teacher_leaves').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('fee_invoices').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('fee_ledgers').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('payroll_records').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('expense_records').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('ledger_records').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('stipend_students').catch(() => []) : Promise.resolve([]),
-      isFinanceRole ? listFirestoreCollectionAdmin('fee_payment_transactions').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('certificates').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('online_applications').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('exam_seat_plans').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('library_books').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('library_loans').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('alumni_archive').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('ssc_testimonials').catch(() => []) : Promise.resolve([]),
-      isAdmin ? getFirestoreDocumentAdmin('sms_gateway', 'config').catch(() => null) : Promise.resolve(null),
-      isAdmin ? listFirestoreCollectionAdmin('sms_logs').catch(() => []) : Promise.resolve([]),
-      isAdmin ? listFirestoreCollectionAdmin('audit_logs').catch(() => []) : Promise.resolve([]),
+      isAdmin || isTeacher
+        ? listFirestoreCollectionAdmin('teacher_leaves', warmCacheOpts).catch(() => [])
+        : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_invoices', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_ledgers', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('payroll_records', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('expense_records', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('ledger_records', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('stipend_students', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isFinanceRole ? listFirestoreCollectionAdmin('fee_payment_transactions', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('certificates', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('online_applications', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('exam_seat_plans', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('library_books', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('library_loans', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('alumni_archive', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('ssc_testimonials', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? getFirestoreDocumentAdmin('sms_gateway', 'config', warmCacheOpts).catch(() => null) : Promise.resolve(null),
+      isAdmin ? listFirestoreCollectionAdmin('sms_logs', warmCacheOpts).catch(() => []) : Promise.resolve([]),
+      isAdmin ? listFirestoreCollectionAdmin('audit_logs', warmCacheOpts).catch(() => []) : Promise.resolve([]),
     ]);
 
     // Strip teacher passwordHash for non-Admin (Accounts Payroll view only needs salary/name/designation)

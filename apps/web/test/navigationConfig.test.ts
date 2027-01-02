@@ -18,8 +18,12 @@ const REDIRECT_ONLY_ROUTES = new Set([
   '/dashboard/analytics',
   '/dashboard/hr',
   '/dashboard/students/print',
-  // Intentionally removed from sidebar menu per user request; route kept intact on disk
+  // Intentionally consolidated out of Admin sidebar to keep navigation fast & uncluttered;
+  // all routes remain 100% intact via direct URL, in-page buttons, Teacher nav, and Ctrl+K
   '/dashboard/exam/results',
+  '/dashboard/exam/bulk-entry',
+  '/dashboard/exam/combined-result',
+  '/dashboard/teacher-portal',
 ]);
 
 function collectDashboardPageRoutes(rootDir: string, currentDir = rootDir): string[] {
@@ -138,18 +142,18 @@ describe('navigationConfig', () => {
     expect(isNavHrefActive('/dashboard', '/dashboard/', query())).toBe(true);
     expect(isNavHrefActive('/dashboard/students', '/dashboard/students/', query())).toBe(true);
 
-    // ?view=print separates Print Docs from Students
+    // ?view=print stays cleanly highlighted under All Students (duplicate Print Docs sub-link removed)
     expect(
       isNavHrefActive('/dashboard/students', '/dashboard/students/', query('view=print')),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       isNavHrefActive('/dashboard/students?view=print', '/dashboard/students/', query('view=print')),
     ).toBe(true);
 
     const studentsGroup = ADMIN_NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.id === 'students')!;
     const printDocsGroup = ADMIN_NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.id === 'print_docs')!;
-    expect(isNavGroupActive(studentsGroup, '/dashboard/students/', query('view=print'))).toBe(false);
-    expect(isNavGroupActive(printDocsGroup, '/dashboard/students/', query('view=print'))).toBe(true);
+    expect(isNavGroupActive(studentsGroup, '/dashboard/students/', query('view=print'))).toBe(true);
+    expect(isNavGroupActive(printDocsGroup, '/dashboard/students/', query('view=print'))).toBe(false);
 
     // Default ?tab= handling for Finance and Teacher Portal
     expect(

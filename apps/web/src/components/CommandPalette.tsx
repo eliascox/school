@@ -66,19 +66,18 @@ interface CommandItem {
   onSelect?: () => void;
 }
 
-export const OPEN_COMMAND_PALETTE_EVENT = 'sms:open-command-palette';
+import {
+  OPEN_COMMAND_PALETTE_EVENT,
+  openCommandPalette,
+} from '@/lib/commandPaletteEvents';
 
-export function openCommandPalette() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(OPEN_COMMAND_PALETTE_EVENT));
-  }
-}
+export { OPEN_COMMAND_PALETTE_EVENT, openCommandPalette };
 
-export default function CommandPalette() {
+export default function CommandPalette({ defaultOpen = false }: { defaultOpen?: boolean } = {}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [session, setSession] = useState<UserSession | null>(null);

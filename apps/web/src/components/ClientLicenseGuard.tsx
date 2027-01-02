@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import LicenseKeyActivationBox from './LicenseKeyActivationBox';
 
 import React, { useState, useEffect } from 'react';
@@ -15,7 +16,8 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { clientLicenseService, ClientRegistrationState } from '@/services/clientLicenseService';
-import AutoUpdateModal from '@/components/AutoUpdateModal';
+
+const AutoUpdateModal = dynamic(() => import('@/components/AutoUpdateModal'), { ssr: false });
 
 const IS_LICENSE_GUARD_ENABLED =
   process.env.NEXT_PUBLIC_ENABLE_LICENSE_GUARD === 'true';
@@ -86,12 +88,16 @@ export default function ClientLicenseGuard({ children }: { children: React.React
     pathname?.startsWith('/login') ||
     pathname?.startsWith('/teacher-login');
 
-  // If license system is turned off or route is public/register/super-admin, render directly
+  // If license system is turned off or route is public/register/super-admin, render directly.
+  // Only mount AutoUpdateModal inside Electron desktop shell (zero bundle cost on web).
+  const isElectronShell =
+    mounted && typeof window !== 'undefined' && Boolean((window as { electronAPI?: unknown }).electronAPI);
+
   if (!IS_LICENSE_GUARD_ENABLED) {
     return (
       <>
         {children}
-        {mounted && <AutoUpdateModal />}
+        {isElectronShell && <AutoUpdateModal />}
       </>
     );
   }

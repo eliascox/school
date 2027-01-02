@@ -20,7 +20,12 @@ const nextConfig: NextConfig = {
   // In local static server or standalone export mode, output: 'export' is used.
   ...(isVercel ? {} : { output: 'export' }),
   trailingSlash: true,
+  compress: true,
+  poweredByHeader: false,
   images: { unoptimized: true },
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
   outputFileTracingRoot: workspaceRoot,
   turbopack: {
     root: workspaceRoot,

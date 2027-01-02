@@ -752,19 +752,19 @@ export function FinanceModalsAndPrints({
               <tbody>
                 <tr className="border-b">
                   <td className="p-1.5 font-semibold">মূল বেতন:</td>
-                  <td className="p-1.5 text-right font-mono">৳ {printSalarySlip.baseSalary}</td>
+                  <td className="p-1.5 text-right font-mono">৳ {(Number(printSalarySlip.baseSalary) || 0).toLocaleString('bn-BD')}</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-1.5 font-semibold">ভাতা ও বোনাস:</td>
-                  <td className="p-1.5 text-right font-mono">+ ৳ {printSalarySlip.allowances + printSalarySlip.bonus}</td>
+                  <td className="p-1.5 text-right font-mono">+ ৳ {((Number(printSalarySlip.allowances) || 0) + (Number(printSalarySlip.bonus) || 0)).toLocaleString('bn-BD')}</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-1.5 font-semibold">প্রভিডেন্ট ফান্ড কর্তন:</td>
-                  <td className="p-1.5 text-right font-mono text-red-600">- ৳ {printSalarySlip.deductions}</td>
+                  <td className="p-1.5 text-right font-mono text-red-600">- ৳ {(Number(printSalarySlip.deductions) || 0).toLocaleString('bn-BD')}</td>
                 </tr>
                 <tr className="bg-gray-100 font-bold">
                   <td className="p-1.5">নিট পরিশোধিত বেতন:</td>
-                  <td className="p-1.5 text-right font-mono">৳ {printSalarySlip.netPayable}</td>
+                  <td className="p-1.5 text-right font-mono">৳ {(Number(printSalarySlip.netPayable) || 0).toLocaleString('bn-BD')}</td>
                 </tr>
               </tbody>
             </table>

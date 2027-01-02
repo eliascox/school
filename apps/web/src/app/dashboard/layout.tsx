@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Sidebar from '@/components/Sidebar';
 import Header from '@/components/Header';
-import CommandPalette from '@/components/CommandPalette';
+import CommandPaletteLauncher from '@/components/CommandPaletteLauncher';
 import { NavIcon } from '@/components/NavIcon';
 import DashboardRouteLoading from '@/app/dashboard/loading';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
@@ -589,7 +589,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           onOpenMenu={toggleSidebar}
         />
       </Suspense>
-      <CommandPalette />
+      <CommandPaletteLauncher />
     </div>
   );
 }

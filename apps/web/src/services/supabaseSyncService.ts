@@ -139,15 +139,20 @@ const ALLOWED_FEE_LEDGER_KEYS = new Set([
 ]);
 
 const ALLOWED_PAYROLL_KEYS = new Set([
-  'id', 'teacherId', 'teacherName', 'designation', 'month', 'year',
+  'id', 'voucherNo', 'teacherId', 'teacherName', 'designation', 'staffCategory',
+  'month', 'year', 'baseSalary', 'allowances', 'bonus', 'deductions',
+  'pfDeduction', 'otherDeduction', 'approvedLeaveDays', 'netPayable',
+  'paidAmount', 'status', 'paymentDate', 'paymentMethod', 'bankAccountId',
+  'trxId', 'note',
+  // Legacy field aliases preserved for backwards compatibility
   'basicSalary', 'houseRent', 'medicalAllowance', 'transportAllowance',
-  'bonus', 'deduction', 'absentDeduction', 'netSalary', 'status', 'paidDate',
-  'paymentMethod', 'remarks',
+  'deduction', 'absentDeduction', 'netSalary', 'paidDate', 'remarks',
 ]);
 
 const ALLOWED_EXPENSE_KEYS = new Set([
-  'id', 'title', 'category', 'amount', 'date', 'voucherNo', 'paymentMethod',
-  'approvedBy', 'description', 'remarks', 'recipient',
+  'id', 'title', 'category', 'accountCode', 'amount', 'date', 'voucherNo',
+  'paidTo', 'paymentMethod', 'bankAccountId', 'approvedBy', 'description',
+  'note', 'remarks', 'recipient', 'recordedBy',
 ]);
 
 const ALLOWED_LEDGER_KEYS = new Set([
@@ -1222,7 +1227,9 @@ class SupabaseSyncService {
       setIfDefined('sms_vouchers_ledger', docData.vouchersLedger);
       setIfDefined('sms_payment_history', docData.paymentHistory);
       setIfDefined('sms_finance_settings', docData.financeSettings);
-      setIfDefined('sms_payroll_salary_profiles', docData.salaryProfiles);
+      if (docData.salaryProfiles && typeof docData.salaryProfiles === 'object' && !Array.isArray(docData.salaryProfiles)) {
+        setIfDefined('sms_staff_salary_profiles', docData.salaryProfiles);
+      }
     } else if (docId === 'rbac_assignments') {
       if (this.isRbacAssignmentsSyncProtected()) {
         return;
@@ -1838,14 +1845,14 @@ class SupabaseSyncService {
       }));
 
     const payrollRecords = this.readLocalJson<any[]>('sms_payroll_records', [])
-      .filter((pr) => pr && pr.id && pr.teacherId)
+      .filter((pr) => pr && pr.id && (pr.teacherId || pr.teacherName))
       .map((pr) => ({
         docId: String(pr.id),
         data: this.sanitizeObject({ ...pr, id: String(pr.id) }, ALLOWED_PAYROLL_KEYS),
       }));
 
     const expenseRecords = this.readLocalJson<any[]>('sms_expenses', [])
-      .filter((ex) => ex && ex.id && ex.title)
+      .filter((ex) => ex && ex.id && (ex.title || ex.category || ex.paidTo))
       .map((ex) => ({
         docId: String(ex.id),
         data: this.sanitizeObject({ ...ex, id: String(ex.id) }, ALLOWED_EXPENSE_KEYS),
@@ -2826,7 +2833,7 @@ class SupabaseSyncService {
       vouchersLedger: this.readLocalJson<any[]>('sms_vouchers_ledger', []).slice(0, 400),
       paymentHistory: this.readLocalJson<any[]>('sms_payment_history', []).slice(0, 400),
       financeSettings: this.readLocalJson('sms_finance_settings', null),
-      salaryProfiles: this.readLocalJson('sms_payroll_salary_profiles', []),
+      salaryProfiles: this.readLocalJson('sms_staff_salary_profiles', {}),
     });
   }
 

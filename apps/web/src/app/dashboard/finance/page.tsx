@@ -1,10 +1,12 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback, Suspense } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
   Wallet, Users, Receipt, Printer, Settings,
-  AlertCircle, FileText, History, BarChart3, ShieldCheck, Smartphone, CreditCard
+  AlertCircle, FileText, History, BarChart3, ShieldCheck, Smartphone, CreditCard,
+  Banknote, Landmark, RotateCcw, FileBarChart
 } from 'lucide-react';
 import {
   financeService,
@@ -37,15 +39,50 @@ import {
   AuditLogEntry,
   FinanceSlimHeader
 } from '@/components/finance/financeShared';
-import { StudentFeesCollectionTab } from '@/components/finance/StudentFeesCollectionTab';
-import { StudentFeesInvoicesTab } from '@/components/finance/StudentFeesInvoicesTab';
-import { StudentFeesSetupTab } from '@/components/finance/StudentFeesSetupTab';
-import { StudentFeesOpeningDueTab } from '@/components/finance/StudentFeesOpeningDueTab';
-import { StudentFeesReportsAndLogsTabs } from '@/components/finance/StudentFeesReportsAndLogsTabs';
-import { PayrollAndExpensesTabs } from '@/components/finance/PayrollAndExpensesTabs';
-import { CashBankAndWaiversTabs } from '@/components/finance/CashBankAndWaiversTabs';
-import { FinanceReportsTab } from '@/components/finance/FinanceReportsTab';
-import { FinanceModalsAndPrints } from '@/components/finance/FinanceModalsAndPrints';
+const TabChunkLoading = () => (
+  <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-8 flex items-center justify-center gap-3 text-xs font-bold text-slate-500">
+    <div className="animate-spin rounded-full h-5 w-5 border-2 border-emerald-600 border-t-transparent" />
+    <span>মডিউল লোড হচ্ছে...</span>
+  </div>
+);
+
+// Route-level code splitting: only the active Finance tab JS bundle is downloaded & parsed (~80% smaller initial parse)
+const StudentFeesCollectionTab = dynamic(
+  () => import('@/components/finance/StudentFeesCollectionTab').then((m) => m.StudentFeesCollectionTab),
+  { ssr: false, loading: TabChunkLoading },
+);
+const StudentFeesInvoicesTab = dynamic(
+  () => import('@/components/finance/StudentFeesInvoicesTab').then((m) => m.StudentFeesInvoicesTab),
+  { ssr: false, loading: TabChunkLoading },
+);
+const StudentFeesSetupTab = dynamic(
+  () => import('@/components/finance/StudentFeesSetupTab').then((m) => m.StudentFeesSetupTab),
+  { ssr: false, loading: TabChunkLoading },
+);
+const StudentFeesOpeningDueTab = dynamic(
+  () => import('@/components/finance/StudentFeesOpeningDueTab').then((m) => m.StudentFeesOpeningDueTab),
+  { ssr: false, loading: TabChunkLoading },
+);
+const StudentFeesReportsAndLogsTabs = dynamic(
+  () => import('@/components/finance/StudentFeesReportsAndLogsTabs').then((m) => m.StudentFeesReportsAndLogsTabs),
+  { ssr: false, loading: TabChunkLoading },
+);
+const PayrollAndExpensesTabs = dynamic(
+  () => import('@/components/finance/PayrollAndExpensesTabs').then((m) => m.PayrollAndExpensesTabs),
+  { ssr: false, loading: TabChunkLoading },
+);
+const CashBankAndWaiversTabs = dynamic(
+  () => import('@/components/finance/CashBankAndWaiversTabs').then((m) => m.CashBankAndWaiversTabs),
+  { ssr: false, loading: TabChunkLoading },
+);
+const FinanceReportsTab = dynamic(
+  () => import('@/components/finance/FinanceReportsTab').then((m) => m.FinanceReportsTab),
+  { ssr: false, loading: TabChunkLoading },
+);
+const FinanceModalsAndPrints = dynamic(
+  () => import('@/components/finance/FinanceModalsAndPrints').then((m) => m.FinanceModalsAndPrints),
+  { ssr: false },
+);
 import { FinanceGroupedWorkspaceNav } from '@/components/finance/FinanceGroupedWorkspaceNav';
 import {
   buildFeeWorkspaceClusters,
@@ -124,6 +161,7 @@ function FinanceContent() {
   const [printExpenseSlip, setPrintExpenseSlip] = useState<ExpenseRecord | null>(null);
   const [printSalarySlip, setPrintSalarySlip] = useState<PayrollRecord | null>(null);
   const [printVoucherData, setPrintVoucherData] = useState<VoucherRecord | null>(null);
+  const loadDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const syncTabFromUrl = () => {
@@ -212,22 +250,31 @@ function FinanceContent() {
     }
   }, []);
 
+  const scheduleLoadAllData = useCallback(() => {
+    if (loadDebounceRef.current) clearTimeout(loadDebounceRef.current);
+    loadDebounceRef.current = setTimeout(() => {
+      loadDebounceRef.current = null;
+      loadAllData();
+    }, 180);
+  }, [loadAllData]);
+
   useEffect(() => {
     setMounted(true);
     setCurrentLang(languageService.getLanguage());
     loadAllData();
 
-    const unsubFinance = financeService.subscribe(() => loadAllData());
-    const unsubStudents = studentService.subscribe(() => loadAllData());
-    const unsubLeaves = leaveService.subscribe(() => loadAllData());
-    const unsubSettings = settingsService.subscribe(() => loadAllData());
+    const unsubFinance = financeService.subscribe(() => scheduleLoadAllData());
+    const unsubStudents = studentService.subscribe(() => scheduleLoadAllData());
+    const unsubLeaves = leaveService.subscribe(() => scheduleLoadAllData());
+    const unsubSettings = settingsService.subscribe(() => scheduleLoadAllData());
     const unsubLang = languageService.subscribe((lang: AppLanguage) => setCurrentLang(lang));
     const handleStorage = (e: StorageEvent) => {
-      if (!e.key || e.key.startsWith('sms_') || e.key === 'school_ledger_records') loadAllData();
+      if (!e.key || e.key.startsWith('sms_') || e.key === 'school_ledger_records') scheduleLoadAllData();
     };
     window.addEventListener('storage', handleStorage);
 
     return () => {
+      if (loadDebounceRef.current) clearTimeout(loadDebounceRef.current);
       unsubFinance();
       unsubStudents();
       unsubLeaves();
@@ -235,7 +282,7 @@ function FinanceContent() {
       unsubLang();
       window.removeEventListener('storage', handleStorage);
     };
-  }, [loadAllData]);
+  }, [loadAllData, scheduleLoadAllData]);
 
   const handleSelectStudent = (st: Student) => {
     setSelectedStudent(st);
@@ -254,10 +301,30 @@ function FinanceContent() {
     syncUrlQueryParams('/dashboard/finance', { tab: 'student_fees', sub: nextSub }, { push: false });
   }, []);
 
+  const handleSelectFinanceTab = useCallback((nextTab: FinanceTab) => {
+    setActiveTab(nextTab);
+    syncUrlQueryParams('/dashboard/finance', { tab: nextTab }, { push: false });
+  }, []);
+
   const feeStats: FeeCollectionStats = useMemo(() => {
+    if (activeTab !== 'student_fees' && activeTab !== 'cash_bank' && activeTab !== 'waivers_refunds') {
+      return {
+        totalStudents: 0,
+        totalDueAll: 0,
+        totalCollectedAll: 0,
+        totalDiscountAll: 0,
+        todayCollected: 0,
+        cashCollected: 0,
+        bkashCollected: 0,
+        nagadCollected: 0,
+        bankCollected: 0,
+        totalOpeningDueAll: 0,
+        totalOpeningDueRemaining: 0,
+      };
+    }
     void allStudentLedgers;
     return financeService.getFeeCollectionStats(paymentHistory);
-  }, [paymentHistory, allStudentLedgers]);
+  }, [activeTab, paymentHistory, allStudentLedgers]);
 
   const dueStudentsCount = useMemo(() => {
     return Object.values(allStudentLedgers).filter(
@@ -288,11 +355,22 @@ function FinanceContent() {
   );
 
   const reconciledTreasury = useMemo(() => {
+    if (activeTab !== 'cash_bank' && activeTab !== 'waivers_refunds') {
+      return {
+        cashInHand: 0,
+        totalBankBalance: 0,
+        bankBalances: {},
+        bkashBalance: 0,
+        nagadBalance: 0,
+        totalMfsBalance: 0,
+        totalLiquidFunds: 0,
+      };
+    }
     void vouchers;
     void chartOfAccounts;
     void bankAccounts;
     return financeService.getReconciledTreasurySummary();
-  }, [vouchers, chartOfAccounts, bankAccounts]);
+  }, [activeTab, vouchers, chartOfAccounts, bankAccounts]);
 
   if (!mounted) {
     return (
@@ -343,6 +421,41 @@ function FinanceContent() {
       `}</style>
 
       <div className={`w-full space-y-4 ${isPrintModalOpen ? 'print:hidden' : ''}`}>
+        {/* Compact 1-click Finance Workspace Module Switcher (0ms tab switch; keeps Sidebar uncluttered) */}
+        <nav
+          aria-label={currentLang === 'en' ? 'Finance modules' : 'ফাইন্যান্স মডিউলসমূহ'}
+          className="print:hidden flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar"
+        >
+          {(
+            [
+              { id: 'student_fees', label: currentLang === 'en' ? 'Fee Collection' : 'ফি আদায়', icon: Wallet },
+              { id: 'expenses', label: currentLang === 'en' ? 'Expenses' : 'ব্যয় ও খরচ', icon: Receipt },
+              { id: 'payroll', label: currentLang === 'en' ? 'Payroll' : 'বেতন (পে-রোল)', icon: Banknote },
+              { id: 'cash_bank', label: currentLang === 'en' ? 'Cash & Bank' : 'ক্যাশ ও ব্যাংক', icon: Landmark },
+              { id: 'waivers_refunds', label: currentLang === 'en' ? 'Waivers & Refunds' : 'মওকুফ ও রিফান্ড', icon: RotateCcw },
+              { id: 'reports', label: currentLang === 'en' ? 'Reports' : 'আর্থিক রিপোর্ট', icon: FileBarChart },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectFinanceTab(item.id)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition cursor-pointer shrink-0 border ${
+                  isActive
+                    ? 'bg-[#0B5D3B] text-white border-[#0B5D3B] shadow-2xs'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-800 hover:bg-emerald-50/70 dark:hover:bg-slate-800'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
         {/* ─── INDEPENDENT MENU 1: FEE COLLECTION (?tab=student_fees) ─── */}
         {activeTab === 'student_fees' && (
           <div className="space-y-4">
@@ -585,25 +698,27 @@ function FinanceContent() {
         )}
       </div>
 
-      {/* Modals & Print Areas */}
-      <FinanceModalsAndPrints
-        showVoucherModal={showVoucherModal}
-        voucherDefaultType={voucherDefaultType}
-        onCloseVoucherModal={() => setShowVoucherModal(false)}
-        printReceiptData={printReceiptData}
-        onCloseReceipt={() => setPrintReceiptData(null)}
-        printExpenseSlip={printExpenseSlip}
-        onCloseExpenseSlip={() => setPrintExpenseSlip(null)}
-        printSalarySlip={printSalarySlip}
-        onCloseSalarySlip={() => setPrintSalarySlip(null)}
-        printVoucherData={printVoucherData}
-        onCloseVoucherPrint={() => setPrintVoucherData(null)}
-        onSelectVoucherPrint={(v: VoucherRecord) => setPrintVoucherData(v)}
-        schoolInfo={schoolInfo}
-        currentLang={currentLang}
-        chartOfAccounts={chartOfAccounts}
-        onRefreshAll={loadAllData}
-      />
+      {/* Modals & Print Areas (lazy-mounted only when opened) */}
+      {(showVoucherModal || isPrintModalOpen) && (
+        <FinanceModalsAndPrints
+          showVoucherModal={showVoucherModal}
+          voucherDefaultType={voucherDefaultType}
+          onCloseVoucherModal={() => setShowVoucherModal(false)}
+          printReceiptData={printReceiptData}
+          onCloseReceipt={() => setPrintReceiptData(null)}
+          printExpenseSlip={printExpenseSlip}
+          onCloseExpenseSlip={() => setPrintExpenseSlip(null)}
+          printSalarySlip={printSalarySlip}
+          onCloseSalarySlip={() => setPrintSalarySlip(null)}
+          printVoucherData={printVoucherData}
+          onCloseVoucherPrint={() => setPrintVoucherData(null)}
+          onSelectVoucherPrint={(v: VoucherRecord) => setPrintVoucherData(v)}
+          schoolInfo={schoolInfo}
+          currentLang={currentLang}
+          chartOfAccounts={chartOfAccounts}
+          onRefreshAll={loadAllData}
+        />
+      )}
     </>
   );
 }

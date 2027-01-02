@@ -39,7 +39,7 @@ import {
   FileBarChart,
   ScanLine
 } from 'lucide-react';
-import { openCommandPalette } from '@/components/CommandPalette';
+import { openCommandPalette } from '@/lib/commandPaletteEvents';
 import { confirmDialog, showToast } from '@/components/ui/ToastProvider';
 import Link from 'next/link';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
@@ -488,20 +488,27 @@ export default function Header({ onMenuToggle, isSidebarOpen }: HeaderProps) {
       setIsLoading(false);
     };
 
+    let storageTimer: ReturnType<typeof setTimeout> | null = null;
     const handleStorage = () => {
-      const activeSession = teacherAuthService.getSession();
-      if (!activeSession) {
-        router.push('/login/');
-      } else {
-        setSession((prev) => (areSessionsEqual(prev, activeSession) ? prev : activeSession));
-      }
-      setIsLoading(false);
+      if (storageTimer) clearTimeout(storageTimer);
+      storageTimer = setTimeout(() => {
+        storageTimer = null;
+        if (!mounted) return;
+        const activeSession = teacherAuthService.getSession();
+        if (!activeSession) {
+          router.push('/login/');
+        } else {
+          setSession((prev) => (areSessionsEqual(prev, activeSession) ? prev : activeSession));
+        }
+        setIsLoading(false);
+      }, 150);
     };
 
     init();
     window.addEventListener('storage', handleStorage);
     return () => {
       mounted = false;
+      if (storageTimer) clearTimeout(storageTimer);
       window.removeEventListener('storage', handleStorage);
     };
   }, [router]);

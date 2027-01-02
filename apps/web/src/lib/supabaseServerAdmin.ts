@@ -1514,7 +1514,7 @@ export async function getWorkspaceWatermarksAdmin(): Promise<{
 } | null> {
   if (
     cachedWorkspaceWatermark &&
-    Date.now() - cachedWorkspaceWatermark.cachedAtMs < 10_000
+    Date.now() - cachedWorkspaceWatermark.cachedAtMs < 20_000
   ) {
     return cachedWorkspaceWatermark.data;
   }

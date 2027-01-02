@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
@@ -544,6 +546,117 @@ describe('Finance, Payroll Engine & Cross-Module Sync Integrity Tests', () => {
       const postRevokeLedger = financeService.getAllStudentLedgers()['ST-REAL-1'];
       expect(postRevokeLedger.isStipend).toBe(false);
       expect(postRevokeLedger.months.every((m) => m.status !== 'waived')).toBe(true);
+    });
+  });
+
+  describe('6. Payroll Cloud-Stripped & Legacy Record Normalization (toLocaleString crash regression)', () => {
+    it('normalizes cloud-stripped and legacy payroll records so numeric fields are never undefined', () => {
+      localStorage.setItem(
+        'sms_payroll_records',
+        JSON.stringify([
+          {
+            id: 'PAY-STRIPPED-1',
+            teacherId: 'TCH-01',
+            teacherName: 'মোঃ কামাল উদ্দিন',
+            designation: 'সহকারী শিক্ষক',
+            month: 'জানুয়ারি',
+            year: 2027,
+            bonus: 0,
+            status: 'Paid',
+            paymentMethod: 'Cash',
+          },
+          {
+            id: 'PAY-LEGACY-2',
+            teacherId: 'TCH-02',
+            teacherName: 'রফিকুল ইসলাম',
+            designation: 'অফিস সহকারী',
+            month: 'জানুয়ারি',
+            year: 2027,
+            basicSalary: 18000,
+            houseRent: 2000,
+            medicalAllowance: 500,
+            transportAllowance: 500,
+            bonus: 1000,
+            deduction: 900,
+            netSalary: 21100,
+            paidDate: '2027-01-01',
+            status: 'paid',
+            paymentMethod: 'Bank Transfer',
+            remarks: 'পুরনো রেকর্ড',
+          },
+        ])
+      );
+
+      const records = financeService.getPayrollRecords();
+      expect(records).toHaveLength(2);
+
+      const stripped = records.find((r) => r.id === 'PAY-STRIPPED-1')!;
+      expect(stripped.baseSalary).toBe(0);
+      expect(stripped.allowances).toBe(0);
+      expect(stripped.bonus).toBe(0);
+      expect(stripped.deductions).toBe(0);
+      expect(stripped.netPayable).toBe(0);
+      expect(stripped.paidAmount).toBe(0);
+      expect(() => stripped.baseSalary.toLocaleString('bn-BD')).not.toThrow();
+      expect(() => stripped.deductions.toLocaleString('bn-BD')).not.toThrow();
+      expect(() => stripped.netPayable.toLocaleString('bn-BD')).not.toThrow();
+
+      const legacy = records.find((r) => r.id === 'PAY-LEGACY-2')!;
+      expect(legacy.baseSalary).toBe(18000);
+      expect(legacy.allowances).toBe(3000);
+      expect(legacy.bonus).toBe(1000);
+      expect(legacy.deductions).toBe(900);
+      expect(legacy.netPayable).toBe(21100);
+      expect(legacy.paidAmount).toBe(21100);
+      expect(legacy.status).toBe('Paid');
+      expect(legacy.paymentDate).toBe('2027-01-01');
+      expect(legacy.note).toBe('পুরনো রেকর্ড');
+    });
+
+    it('normalizes partial staff salary profiles so numeric fields never crash toLocaleString', () => {
+      localStorage.setItem(
+        'sms_staff_salary_profiles',
+        JSON.stringify({
+          'TCH-PARTIAL': { teacherId: 'TCH-PARTIAL', staffCategory: 'teacher' },
+        })
+      );
+
+      const prof = getEffectiveSalaryProfile({
+        id: 'TCH-PARTIAL',
+        designation: 'সহকারী শিক্ষক',
+        phone: '01700000000',
+      });
+      expect(prof.baseSalary).toBe(0);
+      expect(prof.houseRent).toBe(0);
+      expect(prof.medicalAllowance).toBe(0);
+      expect(prof.otherAllowance).toBe(0);
+      expect(prof.pfPercent).toBe(0);
+      expect(() => prof.baseSalary.toLocaleString('bn-BD')).not.toThrow();
+    });
+
+    it('preserves full PayrollRecord schema in supabaseSyncService ALLOWED_PAYROLL_KEYS and syncs salary profiles key', () => {
+      const syncSource = fs.readFileSync(
+        path.resolve(__dirname, '../src/services/supabaseSyncService.ts'),
+        'utf8'
+      );
+      for (const key of [
+        "'voucherNo'",
+        "'baseSalary'",
+        "'allowances'",
+        "'deductions'",
+        "'pfDeduction'",
+        "'otherDeduction'",
+        "'netPayable'",
+        "'paidAmount'",
+        "'paymentDate'",
+        "'staffCategory'",
+        "'bankAccountId'",
+        "'trxId'",
+        "'note'",
+      ]) {
+        expect(syncSource).toContain(key);
+      }
+      expect(syncSource).toContain("'sms_staff_salary_profiles'");
     });
   });
 });

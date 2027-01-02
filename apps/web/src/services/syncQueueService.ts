@@ -52,15 +52,19 @@ class SyncQueueService {
         this.notifyStatusChange();
       });
 
-      // Periodically trigger sync every 30 seconds if online
+      // Periodically trigger sync every 60s ONLY when online and there is actual work
+      // (either a configured Central API or pending offline queue items). Avoids waking
+      // the main thread and re-rendering Header every 30s when the queue is empty.
       this.syncTimer = setInterval(() => {
-        if (navigator.onLine) {
-          this.syncAll();
-        }
-      }, 30000);
+        if (!navigator.onLine || document.visibilityState === 'hidden') return;
+        if (!getConfiguredCentralApiUrl() && this.getLocalQueue().length === 0) return;
+        this.syncAll();
+      }, 60000);
 
       // Replay any pending items left from previous sessions automatically.
-      this.triggerDebouncedSync(2500);
+      if (getConfiguredCentralApiUrl() || this.getLocalQueue().length > 0) {
+        this.triggerDebouncedSync(2500);
+      }
     }
   }
 
@@ -311,6 +315,13 @@ class SyncQueueService {
    */
   public async syncAll(): Promise<{ pushed: number; pulled: number; remaining: number; error?: string }> {
     if (this.isSyncing) return { pushed: 0, pulled: 0, remaining: this.getLocalQueue().length };
+    const hasCentralApi = Boolean(getConfiguredCentralApiUrl());
+    const pendingCount = this.getLocalQueue().length;
+    // Fast-path no-op: do not toggle isSyncing or broadcast Header re-render when queue is empty on web
+    if (!hasCentralApi && pendingCount === 0) {
+      return { pushed: 0, pulled: 0, remaining: 0 };
+    }
+
     this.isSyncing = true;
     this.notifyStatusChange();
 
@@ -318,7 +329,7 @@ class SyncQueueService {
     let pulled = 0;
 
     try {
-      if (getConfiguredCentralApiUrl()) {
+      if (hasCentralApi) {
         const pushRes = await this.pushBatch();
         if (pushRes) {
           pushed = pushRes.processedCount;

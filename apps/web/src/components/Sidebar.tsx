@@ -12,7 +12,6 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Smartphone,
   X,
 } from 'lucide-react';
 import { teacherAuthService, UserSession } from '@/services/teacherAuthService';
@@ -565,36 +564,12 @@ function SidebarContent({
           ))}
       </nav>
 
-      {/* ── 4. COMPACT MOBILE APP WIDGET (ADMIN EXPANDED) + USER FOOTER ── */}
+      {/* ── 4. COMPACT USER FOOTER (duplicate Mobile App promo card removed; lives in Website & Mobile App group) ── */}
       <div
         className={`border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50 shrink-0 ${
           isCollapsed ? 'p-2 space-y-2' : 'p-3 space-y-2'
         }`}
       >
-        {isAdmin && !isCollapsed && (
-          <Link
-            href="/dashboard/mobile-app/"
-            prefetch={false}
-            onMouseEnter={() => warmPrefetchHref('/dashboard/mobile-app')}
-            onFocus={() => warmPrefetchHref('/dashboard/mobile-app')}
-            onClick={(e) => handleNavLinkClick(e, 'mobile_app_widget', '/dashboard/mobile-app')}
-            className="flex items-center justify-between px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50/80 dark:from-emerald-950/50 dark:to-teal-950/40 border border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-300 dark:hover:border-emerald-700 transition group"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Smartphone className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-[11.5px] font-bold text-emerald-950 dark:text-emerald-200 truncate leading-tight">
-                  {currentLang === 'en' ? 'Mobile App & QR' : 'মোবাইল অ্যাপ ও QR'}
-                </p>
-                <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 truncate">
-                  {currentLang === 'en' ? 'Student, Guardian & Teacher' : 'শিক্ষার্থী, অভিভাবক ও শিক্ষক'}
-                </p>
-              </div>
-            </div>
-            <ChevronRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
-          </Link>
-        )}
-
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-2">
             <div

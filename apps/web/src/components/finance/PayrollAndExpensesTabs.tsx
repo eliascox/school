@@ -71,6 +71,13 @@ interface PayrollAndExpensesTabsProps {
 
 type PayrollSubTab = 'sheet' | 'structure' | 'history';
 
+const safeNum = (val: unknown): number => {
+  const n = Number(val);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const fmtBn = (val: unknown): string => safeNum(val).toLocaleString('bn-BD');
+
 /** Manages independent 3-tab Staff Payroll Studio and Operating Expense Records with full double-entry & HR sync. */
 export function PayrollAndExpensesTabs({
   activeTab,
@@ -230,22 +237,24 @@ export function PayrollAndExpensesTabs({
 
   const openEditPayrollModal = (pay: PayrollRecord) => {
     setEditingPayrollId(pay.id);
-    const pfDed = pay.pfDeduction !== undefined ? pay.pfDeduction : pay.deductions;
-    const otherDed = pay.otherDeduction !== undefined ? pay.otherDeduction : Math.max(0, pay.deductions - pfDed);
+    const totalDed = safeNum(pay.deductions);
+    const pfDed = pay.pfDeduction !== undefined ? safeNum(pay.pfDeduction) : totalDed;
+    const otherDed =
+      pay.otherDeduction !== undefined ? safeNum(pay.otherDeduction) : Math.max(0, totalDed - pfDed);
     setPayrollForm({
       teacherId: pay.teacherId || '',
-      teacherName: pay.teacherName,
+      teacherName: pay.teacherName || '',
       designation: pay.designation || '',
       staffCategory: pay.staffCategory || inferStaffCategory(pay.designation),
-      month: pay.month,
-      year: pay.year,
-      baseSalary: pay.baseSalary,
-      allowances: pay.allowances,
-      bonus: pay.bonus,
+      month: pay.month || sheetMonth,
+      year: safeNum(pay.year) || currentYearNum,
+      baseSalary: safeNum(pay.baseSalary),
+      allowances: safeNum(pay.allowances),
+      bonus: safeNum(pay.bonus),
       pfDeduction: pfDed,
       otherDeduction: otherDed,
-      status: pay.status,
-      paymentMethod: pay.paymentMethod,
+      status: pay.status === 'Paid' ? 'Paid' : 'Pending',
+      paymentMethod: pay.paymentMethod || 'Bank Transfer',
       bankAccountId: pay.bankAccountId || defaultBankId,
       trxId: pay.trxId || '',
       note: pay.note || '',
@@ -422,7 +431,7 @@ export function PayrollAndExpensesTabs({
   const handleDisburseSingle = async (pay: PayrollRecord) => {
     const ok = await confirmDialog({
       title: 'বেতন পরিশোধ নিশ্চিতকরণ',
-      message: `${pay.teacherName} (${pay.month} ${pay.year})-এর নিট বেতন ৳${pay.netPayable.toLocaleString('bn-BD')} (${pay.paymentMethod}) পরিশোধ ও ডাবল-এন্ট্রি লেজারে পোস্ট করতে চান?`,
+      message: `${pay.teacherName} (${pay.month} ${pay.year})-এর নিট বেতন ৳${fmtBn(pay.netPayable)} (${pay.paymentMethod}) পরিশোধ ও ডাবল-এন্ট্রি লেজারে পোস্ট করতে চান?`,
       confirmLabel: 'পরিশোধ করুন',
     });
     if (!ok) return;
@@ -440,7 +449,7 @@ export function PayrollAndExpensesTabs({
     const totalAmt = pendingRows.reduce((s, p) => s + (Number(p.netPayable) || 0), 0);
     const ok = await confirmDialog({
       title: 'একসাথে সকল বকেয়া বেতন পরিশোধ',
-      message: `${sheetMonth} ${sheetYear} মাসের ${pendingRows.length} জন শিক্ষক/কর্মচারীর মোট ৳${totalAmt.toLocaleString('bn-BD')} বেতন একসাথে পরিশোধ ও ডাবল-এন্ট্রি লেজারে পোস্ট করতে চান?`,
+      message: `${sheetMonth} ${sheetYear} মাসের ${pendingRows.length} জন শিক্ষক/কর্মচারীর মোট ৳${fmtBn(totalAmt)} বেতন একসাথে পরিশোধ ও ডাবল-এন্ট্রি লেজারে পোস্ট করতে চান?`,
       confirmLabel: 'সব পরিশোধ করুন',
     });
     if (!ok) return;
@@ -449,7 +458,7 @@ export function PayrollAndExpensesTabs({
       financeService.disbursePayrollRecord(p.id);
     });
     onRefreshAll();
-    showToast(`${pendingRows.length} জনের মোট ৳${totalAmt.toLocaleString('bn-BD')} বেতন সফলভাবে পরিশোধ হয়েছে!`, 'success');
+    showToast(`${pendingRows.length} জনের মোট ৳${fmtBn(totalAmt)} বেতন সফলভাবে পরিশোধ হয়েছে!`, 'success');
   };
 
   const openEditProfileModal = (t: TeacherRecord) => {
@@ -627,7 +636,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">মোট পরিশোধিত বেতন</p>
               <h4 className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
-                ৳ {totalNetPaid.toLocaleString('bn-BD')}
+                ৳ {fmtBn(totalNetPaid)}
               </h4>
               <p className="text-[10px] text-slate-400">{paidPayrolls.length} টি ভাউচার (5010/5020)</p>
             </div>
@@ -640,7 +649,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">বকেয়া / অনুমোদনাধীন</p>
               <h4 className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-0.5">
-                ৳ {totalPendingAmt.toLocaleString('bn-BD')}
+                ৳ {fmtBn(totalPendingAmt)}
               </h4>
               <p className="text-[10px] text-slate-400">{pendingPayrollsAll.length} টি পেন্ডিং শিট</p>
             </div>
@@ -653,7 +662,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">প্রভিডেন্ট ফান্ড (PF)</p>
               <h4 className="text-lg font-black font-mono text-indigo-600 dark:text-indigo-400 mt-0.5">
-                ৳ {totalPfAccum.toLocaleString('bn-BD')}
+                ৳ {fmtBn(totalPfAccum)}
               </h4>
               <p className="text-[10px] text-slate-400">COA দায় কোড: 2020</p>
             </div>
@@ -834,15 +843,15 @@ export function PayrollAndExpensesTabs({
                               )}
                             </div>
                           </td>
-                          <td className="p-3 text-right font-mono font-bold">৳ {pay.baseSalary.toLocaleString('bn-BD')}</td>
+                          <td className="p-3 text-right font-mono font-bold">৳ {fmtBn(pay.baseSalary)}</td>
                           <td className="p-3 text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                            + ৳ {(pay.allowances + pay.bonus).toLocaleString('bn-BD')}
+                            + ৳ {fmtBn(safeNum(pay.allowances) + safeNum(pay.bonus))}
                           </td>
                           <td className="p-3 text-right font-mono font-bold text-rose-600 dark:text-rose-400">
-                            - ৳ {pay.deductions.toLocaleString('bn-BD')}
+                            - ৳ {fmtBn(pay.deductions)}
                           </td>
                           <td className="p-3 text-right font-mono font-black text-slate-900 dark:text-white">
-                            ৳ {pay.netPayable.toLocaleString('bn-BD')}
+                            ৳ {fmtBn(pay.netPayable)}
                           </td>
                           <td className="p-3">
                             {pay.status === 'Paid' ? (
@@ -983,20 +992,20 @@ export function PayrollAndExpensesTabs({
                             </span>
                           </td>
                           <td className="p-3 text-right font-mono font-bold">
-                            {prof.baseSalary > 0 ? (
-                              `৳ ${prof.baseSalary.toLocaleString('bn-BD')}`
+                            {safeNum(prof.baseSalary) > 0 ? (
+                              `৳ ${fmtBn(prof.baseSalary)}`
                             ) : (
                               <span className="text-amber-600 dark:text-amber-400">সেট হয়নি</span>
                             )}
                           </td>
                           <td className="p-3 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                            ৳ {allowances.toLocaleString('bn-BD')}
+                            ৳ {fmtBn(allowances)}
                           </td>
                           <td className="p-3 text-right font-mono text-rose-600 dark:text-rose-400 font-bold">
-                            {prof.pfPercent}% (৳{pfAmt.toLocaleString('bn-BD')})
+                            {safeNum(prof.pfPercent)}% (৳{fmtBn(pfAmt)})
                           </td>
                           <td className="p-3 text-right font-mono font-black text-slate-900 dark:text-white">
-                            ৳ {net.toLocaleString('bn-BD')}
+                            ৳ {fmtBn(net)}
                           </td>
                           <td className="p-3 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                             {prof.defaultPaymentMethod}
@@ -1089,15 +1098,15 @@ export function PayrollAndExpensesTabs({
                           <div className="text-[10.5px] text-slate-500">{pay.designation}</div>
                         </td>
                         <td className="p-3 font-semibold">{pay.month} {pay.year}</td>
-                        <td className="p-3 text-right font-mono font-bold">৳ {pay.baseSalary.toLocaleString('bn-BD')}</td>
+                        <td className="p-3 text-right font-mono font-bold">৳ {fmtBn(pay.baseSalary)}</td>
                         <td className="p-3 text-right font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                          + ৳ {(pay.allowances + pay.bonus).toLocaleString('bn-BD')}
+                          + ৳ {fmtBn(safeNum(pay.allowances) + safeNum(pay.bonus))}
                         </td>
                         <td className="p-3 text-right font-mono text-rose-600 dark:text-rose-400 font-bold">
-                          - ৳ {pay.deductions.toLocaleString('bn-BD')}
+                          - ৳ {fmtBn(pay.deductions)}
                         </td>
                         <td className="p-3 text-right font-mono font-black text-emerald-700 dark:text-emerald-300">
-                          ৳ {pay.netPayable.toLocaleString('bn-BD')}
+                          ৳ {fmtBn(pay.netPayable)}
                         </td>
                         <td className="p-3">
                           <span
@@ -1386,7 +1395,7 @@ export function PayrollAndExpensesTabs({
                     )}
                   </div>
                   <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
-                    ৳ {modalCalc.netPayable.toLocaleString('bn-BD')}
+                    ৳ {fmtBn(modalCalc.netPayable)}
                   </span>
                 </div>
 
@@ -1618,7 +1627,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">মোট ব্যয় (ফিল্টারকৃত)</p>
               <h4 className="text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-0.5">
-                ৳ {totalExpenseSum.toLocaleString('bn-BD')}
+                ৳ {fmtBn(totalExpenseSum)}
               </h4>
               <p className="text-[10px] text-slate-400">{filteredExpenses.length} টি ভাউচার</p>
             </div>
@@ -1631,7 +1640,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">আজকের দৈনিক খরচ</p>
               <h4 className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-0.5">
-                ৳ {todayExpenseSum.toLocaleString('bn-BD')}
+                ৳ {fmtBn(todayExpenseSum)}
               </h4>
               <p className="text-[10px] text-slate-400">তারিখ: {todayIso}</p>
             </div>
@@ -1644,7 +1653,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">নগদ ক্যাশ ব্যয়</p>
               <h4 className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
-                ৳ {cashExpenseSum.toLocaleString('bn-BD')}
+                ৳ {fmtBn(cashExpenseSum)}
               </h4>
               <p className="text-[10px] text-slate-400">ক্যাশ ড্রয়ার (1010)</p>
             </div>
@@ -1657,7 +1666,7 @@ export function PayrollAndExpensesTabs({
             <div>
               <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">ব্যাংক ও মোবাইল পেমেন্ট</p>
               <h4 className="text-lg font-black font-mono text-sky-600 dark:text-sky-400 mt-0.5">
-                ৳ {digitalBankExpenseSum.toLocaleString('bn-BD')}
+                ৳ {fmtBn(digitalBankExpenseSum)}
               </h4>
               <p className="text-[10px] text-slate-400">চেক, বিকাশ ও নগদ</p>
             </div>
@@ -1765,7 +1774,7 @@ export function PayrollAndExpensesTabs({
                         <div className="text-[11px] text-slate-500">{exp.note || 'নিয়মিত পরিচালন ব্যয়'}</div>
                       </td>
                       <td className="p-3 text-right font-mono font-black text-rose-600 dark:text-rose-400 print:text-black">
-                        ৳ {Number(exp.amount).toLocaleString('bn-BD')}
+                        ৳ {fmtBn(exp.amount)}
                       </td>
                       <td className="p-3">
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-bold">

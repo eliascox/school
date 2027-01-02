@@ -2478,6 +2478,103 @@ export const financeService = {
   getPayrollRecords: (): PayrollRecord[] => {
     if (typeof window === 'undefined') return [];
     const isDemoCleared = localStorage.getItem('sms_demo_cleared') === 'true';
+    const toSafeNum = (val: unknown, fallback = 0): number => {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    };
+    const normalizeRecord = (raw: unknown): PayrollRecord | null => {
+      if (!raw || typeof raw !== 'object') return null;
+      const r = raw as Record<string, unknown>;
+      const id = String(r.id || '').trim();
+      if (!id) return null;
+
+      const baseSalary = Math.max(0, toSafeNum(r.baseSalary ?? r.basicSalary, 0));
+      const legacyAllowances =
+        toSafeNum(r.houseRent, 0) +
+        toSafeNum(r.medicalAllowance, 0) +
+        toSafeNum(r.transportAllowance, 0);
+      const allowances = Math.max(
+        0,
+        r.allowances !== undefined ? toSafeNum(r.allowances, 0) : legacyAllowances
+      );
+      const bonus = Math.max(0, toSafeNum(r.bonus, 0));
+      const pfDeduction =
+        r.pfDeduction !== undefined ? Math.max(0, toSafeNum(r.pfDeduction, 0)) : undefined;
+      const otherDeduction =
+        r.otherDeduction !== undefined ? Math.max(0, toSafeNum(r.otherDeduction, 0)) : undefined;
+      const computedDed = (pfDeduction ?? 0) + (otherDeduction ?? 0);
+      const rawDed =
+        r.deductions !== undefined
+          ? toSafeNum(r.deductions, 0)
+          : r.deduction !== undefined || r.absentDeduction !== undefined
+            ? toSafeNum(r.deduction, 0) + toSafeNum(r.absentDeduction, 0)
+            : computedDed;
+      const deductions = Math.max(0, rawDed);
+
+      const fallbackNet = Math.max(0, baseSalary + allowances + bonus - deductions);
+      const netPayable = Math.max(
+        0,
+        r.netPayable !== undefined
+          ? toSafeNum(r.netPayable, fallbackNet)
+          : r.netSalary !== undefined
+            ? toSafeNum(r.netSalary, fallbackNet)
+            : fallbackNet
+      );
+      const rawStatus = String(r.status || 'Pending').trim().toLowerCase();
+      const status: 'Paid' | 'Pending' = rawStatus === 'paid' ? 'Paid' : 'Pending';
+      const paidAmount = Math.max(
+        0,
+        r.paidAmount !== undefined ? toSafeNum(r.paidAmount, 0) : status === 'Paid' ? netPayable : 0
+      );
+      const rawMethod = String(r.paymentMethod || 'Bank Transfer').trim();
+      const validMethods: PayrollRecord['paymentMethod'][] = [
+        'Cash',
+        'Bank Transfer',
+        'bKash',
+        'Nagad',
+      ];
+      const paymentMethod: PayrollRecord['paymentMethod'] = (
+        validMethods as string[]
+      ).includes(rawMethod)
+        ? (rawMethod as PayrollRecord['paymentMethod'])
+        : 'Bank Transfer';
+
+      return {
+        id,
+        voucherNo: String(r.voucherNo || id),
+        teacherId: String(r.teacherId || ''),
+        teacherName: String(r.teacherName || 'অজ্ঞাত শিক্ষক/স্টাফ'),
+        designation: String(r.designation || ''),
+        staffCategory:
+          r.staffCategory === 'staff' || r.staffCategory === 'teacher'
+            ? r.staffCategory
+            : undefined,
+        month: String(r.month || BANGLA_MONTHS[new Date().getMonth()]),
+        year: toSafeNum(r.year, new Date().getFullYear()),
+        baseSalary,
+        allowances,
+        bonus,
+        deductions,
+        pfDeduction,
+        otherDeduction,
+        approvedLeaveDays:
+          r.approvedLeaveDays !== undefined ? Math.max(0, toSafeNum(r.approvedLeaveDays, 0)) : undefined,
+        netPayable,
+        paidAmount,
+        status,
+        paymentDate: String(r.paymentDate || r.paidDate || ''),
+        paymentMethod,
+        bankAccountId: r.bankAccountId ? String(r.bankAccountId) : undefined,
+        trxId: r.trxId ? String(r.trxId) : undefined,
+        note:
+          r.note !== undefined
+            ? String(r.note)
+            : r.remarks !== undefined
+              ? String(r.remarks)
+              : undefined,
+      };
+    };
+
     try {
       const stored = localStorage.getItem(PAYROLL_STORAGE_KEY);
       if (stored) {
@@ -2486,10 +2583,15 @@ export const financeService = {
           const hasDemo = parsed.some(p => p && p.id && p.id.startsWith('PAY-10'));
           if (isDemoCleared || hasDemo) {
             const cleaned = isDemoCleared ? [] : parsed.filter(p => !p.id?.startsWith('PAY-10'));
-            localStorage.setItem(PAYROLL_STORAGE_KEY, JSON.stringify(cleaned));
-            return cleaned;
+            const normalizedCleaned = cleaned
+              .map(normalizeRecord)
+              .filter((item): item is PayrollRecord => item !== null);
+            localStorage.setItem(PAYROLL_STORAGE_KEY, JSON.stringify(normalizedCleaned));
+            return normalizedCleaned;
           }
-          return parsed;
+          return parsed
+            .map(normalizeRecord)
+            .filter((item): item is PayrollRecord => item !== null);
         }
       }
     } catch (e) {}
@@ -3086,7 +3188,18 @@ export const financeService = {
 
       const resolvedExistingLedger: StudentFeeLedger | null = (() => {
         if (overrides?.existingLedger) {
-          return JSON.parse(JSON.stringify(overrides.existingLedger));
+          const src = overrides.existingLedger;
+          const clonedOtherFees: { [sectorId: string]: OtherFeeDue } = {};
+          if (src.otherFees && typeof src.otherFees === 'object') {
+            for (const k of Object.keys(src.otherFees)) {
+              clonedOtherFees[k] = { ...src.otherFees[k] };
+            }
+          }
+          return {
+            ...src,
+            months: Array.isArray(src.months) ? src.months.map((m) => ({ ...m })) : [],
+            otherFees: clonedOtherFees,
+          };
         }
         const stored = localStorage.getItem(STUDENT_LEDGER_STORAGE_KEY);
         if (!stored) return null;

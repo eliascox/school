@@ -48,8 +48,11 @@ function upsertHeadLink(
  */
 export default function DynamicBrandIconSync() {
   const generatingHashRef = useRef<string>('');
+  const appliedStateKeyRef = useRef<string>('');
 
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
     const applyBrandIcons = async () => {
       if (typeof window === 'undefined' || typeof document === 'undefined') return;
       const settings = settingsService.getSettings();
@@ -59,6 +62,8 @@ export default function DynamicBrandIconSync() {
       if (!logo) return;
 
       const currentHash = computeLogoFingerprint(logo, cfg);
+      const stateKey = `${currentHash}|${cfg.useLogoAsFavicon ? '1' : '0'}|${cfg.useLogoAsAppIcon ? '1' : '0'}|${cfg.sourceLogoHash || ''}`;
+      if (appliedStateKeyRef.current === stateKey) return;
 
       // Auto-generate crisp square PNG icons if schoolLogo changed or hasn't been rendered yet
       if (
@@ -117,26 +122,35 @@ export default function DynamicBrandIconSync() {
         const appleHref = cfg.apple180Png || cfg.icon192Png || logo;
         upsertHeadLink('link[rel="apple-touch-icon"]', 'apple-touch-icon', appleHref);
       }
+      appliedStateKeyRef.current = stateKey;
+    };
+
+    const scheduleApplyBrandIcons = () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void applyBrandIcons();
+      }, 350);
     };
 
     void applyBrandIcons();
 
-    const unsubSettings = settingsService.subscribe(() => {
-      void applyBrandIcons();
-    });
+    const unsubSettings = settingsService.subscribe(scheduleApplyBrandIcons);
     const onBrandingChanged = () => {
-      void applyBrandIcons();
+      appliedStateKeyRef.current = '';
+      scheduleApplyBrandIcons();
     };
 
     window.addEventListener(APP_BRANDING_UPDATED_EVENT, onBrandingChanged);
-    window.addEventListener('storage', onBrandingChanged);
-    window.addEventListener('sms_workspace_synced', onBrandingChanged);
+    window.addEventListener('storage', scheduleApplyBrandIcons);
+    window.addEventListener('sms_workspace_synced', scheduleApplyBrandIcons);
 
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       unsubSettings();
       window.removeEventListener(APP_BRANDING_UPDATED_EVENT, onBrandingChanged);
-      window.removeEventListener('storage', onBrandingChanged);
-      window.removeEventListener('sms_workspace_synced', onBrandingChanged);
+      window.removeEventListener('storage', scheduleApplyBrandIcons);
+      window.removeEventListener('sms_workspace_synced', scheduleApplyBrandIcons);
     };
   }, []);
 

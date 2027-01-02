@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -59,12 +60,31 @@ import {
   StatusPill,
 } from '@/components/ui/DashboardPrimitives';
 import GradeDistributionChart from '@/components/dashboard/GradeDistributionChart';
-import SubjectPerformanceHeatmap, {
-  type SubjectHeatmapCell,
-} from '@/components/dashboard/SubjectPerformanceHeatmap';
-import MonthlyAttendanceChart from '@/components/dashboard/MonthlyAttendanceChart';
-import DemographicsDonutChart from '@/components/dashboard/DemographicsDonutChart';
-import ClassEnrollmentChart from '@/components/dashboard/ClassEnrollmentChart';
+import type { SubjectHeatmapCell } from '@/components/dashboard/SubjectPerformanceHeatmap';
+
+const ChartChunkFallback = () => (
+  <DashboardCard className="p-5 flex flex-col gap-3">
+    <DashboardSkeleton className="h-5 w-44" />
+    <DashboardSkeleton className="h-44 w-full" />
+  </DashboardCard>
+);
+
+const SubjectPerformanceHeatmap = dynamic(
+  () => import('@/components/dashboard/SubjectPerformanceHeatmap'),
+  { ssr: false, loading: ChartChunkFallback },
+);
+const MonthlyAttendanceChart = dynamic(
+  () => import('@/components/dashboard/MonthlyAttendanceChart'),
+  { ssr: false, loading: ChartChunkFallback },
+);
+const DemographicsDonutChart = dynamic(
+  () => import('@/components/dashboard/DemographicsDonutChart'),
+  { ssr: false, loading: ChartChunkFallback },
+);
+const ClassEnrollmentChart = dynamic(
+  () => import('@/components/dashboard/ClassEnrollmentChart'),
+  { ssr: false, loading: ChartChunkFallback },
+);
 
 interface DashboardAnalyticsHubProps {
   allStudents: Student[];
@@ -130,6 +150,33 @@ export default function DashboardAnalyticsHub({
     useState<ExamGradeDistributionSnapshot>(EMPTY_GRADE_SNAPSHOT);
   const [gradeComputed, setGradeComputed] = useState<boolean>(false);
   const [gradeComputing, setGradeComputing] = useState<boolean>(false);
+  // Defer heavy localStorage attendance scans until Analytics Hub enters viewport or Attendance tab is opened
+  const hubSectionRef = useRef<HTMLElement | null>(null);
+  const [isHubVisible, setIsHubVisible] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (activeTab === 'attendance' || isHubVisible) {
+      if (!isHubVisible) setIsHubVisible(true);
+      return;
+    }
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      setIsHubVisible(true);
+      return;
+    }
+    const el = hubSectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setIsHubVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '120px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [activeTab, isHubVisible]);
 
   const effectiveExam = selectedExam || exams[0]?.title || '';
 
@@ -219,7 +266,7 @@ export default function DashboardAnalyticsHub({
   const todayStr = localDateKey();
 
   const monthlyAttendance = useMemo(() => {
-    if (isLoadingHeavy) return [];
+    if (isLoadingHeavy || (!isHubVisible && activeTab !== 'attendance')) return [];
     try {
       return buildMonthlyAttendanceItems({
         todayStr,
@@ -230,10 +277,10 @@ export default function DashboardAnalyticsHub({
     } catch {
       return [];
     }
-  }, [isLoadingHeavy, todayStr, visibleClassOrder, demographics, todayRatesByGrade]);
+  }, [isLoadingHeavy, isHubVisible, activeTab, todayStr, visibleClassOrder, demographics, todayRatesByGrade]);
 
   const attendanceHeatmap = useMemo(() => {
-    if (isLoadingHeavy) {
+    if (isLoadingHeavy || (!isHubVisible && activeTab !== 'attendance')) {
       return { dates: [], cellsByDateGrade: {}, chronicAbsentees: [], totalRecordsScanned: 0 };
     }
     try {
@@ -246,7 +293,7 @@ export default function DashboardAnalyticsHub({
     } catch {
       return { dates: [], cellsByDateGrade: {}, chronicAbsentees: [], totalRecordsScanned: 0 };
     }
-  }, [isLoadingHeavy, filteredStudents, dateRange, todayStr]);
+  }, [isLoadingHeavy, isHubVisible, activeTab, filteredStudents, dateRange, todayStr]);
 
   // Compute Subject Performance rows ONLY when Subject tab is active (keeps initial load fast!)
   const subjectRows: SubjectHeatmapCell[] = useMemo(() => {
@@ -469,6 +516,7 @@ export default function DashboardAnalyticsHub({
 
   return (
     <section
+      ref={hubSectionRef}
       id="analytics-hub"
       aria-label={isBn ? 'অ্যানালিটিক্স হাব' : 'Analytics Hub'}
       className="scroll-mt-20 flex flex-col gap-4"

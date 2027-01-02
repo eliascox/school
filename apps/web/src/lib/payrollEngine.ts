@@ -118,7 +118,7 @@ export function getStaffSalaryProfiles(): Record<string, StaffSalaryProfile> {
     const raw = localStorage.getItem(SALARY_PROFILES_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') return parsed;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
     }
   } catch {
     // Ignore malformed profile storage
@@ -158,13 +158,31 @@ export function getEffectiveSalaryProfile(
   profilesMap?: Record<string, StaffSalaryProfile>
 ): StaffSalaryProfile {
   const map = profilesMap || getStaffSalaryProfiles();
-  if (map[teacher.id]) return map[teacher.id];
+  const saved = map[teacher.id];
+  const defaultCategory: StaffCategory =
+    teacher.staffCategory === 'staff' || teacher.staffCategory === 'teacher'
+      ? teacher.staffCategory
+      : inferStaffCategory(teacher.designation);
+  if (saved && typeof saved === 'object') {
+    return {
+      ...saved,
+      teacherId: saved.teacherId || teacher.id,
+      staffCategory:
+        saved.staffCategory === 'staff' || saved.staffCategory === 'teacher'
+          ? saved.staffCategory
+          : defaultCategory,
+      baseSalary: Math.max(0, Number(saved.baseSalary) || 0),
+      houseRent: Math.max(0, Number(saved.houseRent) || 0),
+      medicalAllowance: Math.max(0, Number(saved.medicalAllowance) || 0),
+      otherAllowance: Math.max(0, Number(saved.otherAllowance) || 0),
+      pfPercent: Math.min(50, Math.max(0, Number(saved.pfPercent) || 0)),
+      defaultPaymentMethod: saved.defaultPaymentMethod || 'Bank Transfer',
+      mobileBankingNo: saved.mobileBankingNo ?? teacher.phone ?? '',
+    };
+  }
   return {
     teacherId: teacher.id,
-    staffCategory:
-      teacher.staffCategory === 'staff' || teacher.staffCategory === 'teacher'
-        ? teacher.staffCategory
-        : inferStaffCategory(teacher.designation),
+    staffCategory: defaultCategory,
     baseSalary: 0,
     houseRent: 0,
     medicalAllowance: 0,

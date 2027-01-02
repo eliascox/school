@@ -29,9 +29,12 @@ class UpdateClientService {
         } catch {}
       }
 
-      // Check for updates on startup and every 30 minutes
-      setTimeout(() => this.checkForUpdates(), 5000);
-      setInterval(() => this.checkForUpdates(), 30 * 60 * 1000);
+      // Only schedule automatic update checks in Electron Desktop or when a Central Update API is explicitly configured.
+      // Prevents unnecessary background timers & storage parsing on pure Vercel web deployments.
+      if (window.electronAPI?.checkForUpdates || getConfiguredCentralApiUrl()) {
+        setTimeout(() => this.checkForUpdates(), 5000);
+        setInterval(() => this.checkForUpdates(), 30 * 60 * 1000);
+      }
     }
   }
 
