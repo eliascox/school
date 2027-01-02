@@ -19,7 +19,6 @@ import {
   Wallet,
   Bell,
   Pin,
-  MessageSquareText,
 } from 'lucide-react';
 import { studentService, Student } from '@/services/studentService';
 import {
@@ -51,17 +50,13 @@ import {
   formatDhakaDate,
   parseAnalyticsHubTab,
 } from '@/lib/analyticsHubUtils';
-import type {
-  ExamGradeDistributionSnapshot,
-  GradeBucket,
-} from '@/lib/askSchoolReportAdapter';
 
 import { StatusPill, DashboardSkeleton } from '@/components/ui/DashboardPrimitives';
 import AttendanceTrendChart from '@/components/dashboard/AttendanceTrendChart';
 import MonthlyAttendanceChart from '@/components/dashboard/MonthlyAttendanceChart';
 import QuickActionHub from '@/components/dashboard/QuickActionHub';
 
-// Lazy-load heavy analytics hub and report chat drawer so initial /dashboard paint stays fast
+// Lazy-load heavy analytics hub so initial /dashboard paint stays fast
 const DashboardAnalyticsHub = dynamic(
   () => import('@/components/dashboard/DashboardAnalyticsHub'),
   {
@@ -75,24 +70,6 @@ const DashboardAnalyticsHub = dynamic(
     ),
   },
 );
-
-const AskSchoolAiDrawer = dynamic(
-  () => import('@/components/dashboard/AskSchoolAiDrawer'),
-  { ssr: false },
-);
-
-const EMPTY_GRADE_SNAPSHOT: ExamGradeDistributionSnapshot = {
-  examTitle: '',
-  appeared: 0,
-  passed: 0,
-  failed: 0,
-  gpa5: 0,
-  avgGpa: 0,
-  passRate: 0,
-  pendingCount: 0,
-  grades: { 'A+': 0, A: 0, 'A-': 0, B: 0, C: 0, D: 0, F: 0 },
-  results: [],
-};
 
 function scheduleIdleWork(fn: () => void, delayMs = 150): () => void {
   if (typeof window === 'undefined') return () => {};
@@ -137,11 +114,7 @@ function UnifiedDashboardContent() {
   const [teacherCount, setTeacherCount] = useState<number>(0);
   const [feeStats, setFeeStats] = useState<FeeCollectionStats | null>(null);
   const [studentsWithDueCount, setStudentsWithDueCount] = useState<number>(0);
-  const [gradeSnapshot, setGradeSnapshot] =
-    useState<ExamGradeDistributionSnapshot>(EMPTY_GRADE_SNAPSHOT);
   const [heavyStatsLoading, setHeavyStatsLoading] = useState<boolean>(true);
-  const [askAiOpen, setAskAiOpen] = useState(false);
-  const [askAiPrompt, setAskAiPrompt] = useState<string | null>(null);
   const cancelHeavyIdleRef = useRef<(() => void) | null>(null);
   const refreshDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -159,15 +132,11 @@ function UnifiedDashboardContent() {
         setFeeStats(financeService.getFeeCollectionStats(payments));
         const allLedgers = financeService.getAllStudentLedgers();
         setStudentsWithDueCount(countStudentsWithDue(activePool, allLedgers));
-      } catch {}
-      import('@/lib/askSchoolReportAdapter')
-        .then(({ getExamGradeDistributionSnapshot }) => {
-          setGradeSnapshot(getExamGradeDistributionSnapshot());
-        })
-        .catch(() => {})
-        .finally(() => {
-          setHeavyStatsLoading(false);
-        });
+      } catch {
+        // Keep previous stats on storage error
+      } finally {
+        setHeavyStatsLoading(false);
+      }
     }, 180);
   }, []);
 
@@ -323,22 +292,6 @@ function UnifiedDashboardContent() {
         feeStats?.totalDueAll || 0,
       ),
     [feeStats],
-  );
-
-  const handleOpenAskAi = useCallback((prompt?: string) => {
-    if (prompt) setAskAiPrompt(prompt);
-    setAskAiOpen(true);
-  }, []);
-
-  const handleSelectGradeBar = useCallback(
-    (grade: GradeBucket) => {
-      const prompt =
-        currentLang === 'en'
-          ? `Show grade ${grade} students`
-          : `গ্রেড ${grade} শিক্ষার্থী তালিকা দেখাও`;
-      handleOpenAskAi(prompt);
-    },
-    [currentLang, handleOpenAskAi],
   );
 
   // 2. Today's Live Class-wise Attendance (single-pass localStorage scan)
@@ -506,18 +459,10 @@ function UnifiedDashboardContent() {
           <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto shrink-0 print:hidden">
             <button
               type="button"
-              onClick={() => handleOpenAskAi()}
+              onClick={() => handleScrollToAnalytics('overview')}
               className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-[#0B5D3B] hover:bg-[#08492e] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer shrink-0"
             >
-              <MessageSquareText size={14} aria-hidden="true" />
-              <span>{currentLang === 'en' ? 'Ask AI Report' : 'Ask AI রিপোর্ট'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScrollToAnalytics('overview')}
-              className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-emerald-50 dark:bg-slate-800 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700 hover:border-[#0B5D3B]/40 text-slate-800 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer shrink-0"
-            >
-              <BarChart3 size={14} className="text-[#0B5D3B] dark:text-emerald-400" aria-hidden="true" />
+              <BarChart3 size={14} aria-hidden="true" />
               <span>{currentLang === 'en' ? 'Open Analytics' : 'অ্যানালিটিক্স দেখুন'}</span>
               <ArrowUpRight size={13} aria-hidden="true" />
             </button>
@@ -1066,26 +1011,12 @@ function UnifiedDashboardContent() {
           lang={currentLang}
           activeTab={analyticsTab}
           onChangeTab={handleChangeAnalyticsTab}
-          gradeSnapshot={gradeSnapshot}
           isLoadingHeavy={heavyStatsLoading}
           feeStats={feeStats}
           studentsWithDueCount={studentsWithDueCount}
           todayRatesByGrade={todayRatesByGrade}
-          onSelectGradeBar={handleSelectGradeBar}
-          onOpenAskAi={handleOpenAskAi}
         />
       </div>
-
-      {askAiOpen && (
-        <AskSchoolAiDrawer
-          open={askAiOpen}
-          onClose={() => setAskAiOpen(false)}
-          lang={currentLang}
-          examTitle={gradeSnapshot.examTitle || undefined}
-          initialPrompt={askAiPrompt}
-          onInitialPromptHandled={() => setAskAiPrompt(null)}
-        />
-      )}
     </div>
   );
 }

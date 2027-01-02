@@ -8,6 +8,120 @@ import type {
 } from '@/lib/dashboardAnalyticsUtils';
 import type { MonthlyClassAttendanceItem } from '@/components/dashboard/MonthlyAttendanceChart';
 import { toBanglaDigits } from '@/lib/academicSessionUtils';
+import { resultService } from '@/services/resultService';
+
+export const GRADE_SCALE_ORDER = ['A+', 'A', 'A-', 'B', 'C', 'D', 'F'] as const;
+export type GradeBucket = (typeof GRADE_SCALE_ORDER)[number];
+
+export interface ExamGradeDistributionSnapshot {
+  examTitle: string;
+  appeared: number;
+  passed: number;
+  failed: number;
+  gpa5: number;
+  avgGpa: number;
+  passRate: number;
+  pendingCount: number;
+  grades: Record<GradeBucket, number>;
+}
+
+export const EMPTY_GRADE_SNAPSHOT: ExamGradeDistributionSnapshot = {
+  examTitle: '',
+  appeared: 0,
+  passed: 0,
+  failed: 0,
+  gpa5: 0,
+  avgGpa: 0,
+  passRate: 0,
+  pendingCount: 0,
+  grades: { 'A+': 0, A: 0, 'A-': 0, B: 0, C: 0, D: 0, F: 0 },
+};
+
+/**
+ * On-demand exam grade distribution calculator (never called automatically on initial /dashboard mount).
+ */
+export function computeExamGradeDistributionSnapshot(
+  students: Student[],
+  examTitle: string,
+): ExamGradeDistributionSnapshot {
+  const grades: Record<GradeBucket, number> = {
+    'A+': 0,
+    A: 0,
+    'A-': 0,
+    B: 0,
+    C: 0,
+    D: 0,
+    F: 0,
+  };
+  if (!examTitle || students.length === 0) {
+    return { ...EMPTY_GRADE_SNAPSHOT, examTitle, grades, pendingCount: students.length };
+  }
+
+  let appeared = 0;
+  let passed = 0;
+  let failed = 0;
+  let gpa5 = 0;
+  let gpaSum = 0;
+  let pendingCount = 0;
+
+  for (const st of students) {
+    const gradeKey = String(st.grade || '6th');
+    const branchKey = String(
+      st.branch || st.section || (gradeKey === '9th' || gradeKey === '10th' ? st.group || 'Science' : 'A'),
+    );
+    try {
+      const res = resultService.calculateStudentResult({
+        examId: examTitle,
+        student: {
+          id: st.id,
+          roll: String(st.roll || ''),
+          name: st.name,
+          grade: st.grade,
+          section: st.section,
+          branch: st.branch,
+          group: st.group,
+          optionalSubject: st.optionalSubject,
+          religion: st.religion,
+        },
+        grade: gradeKey,
+        branch: branchKey,
+        group: st.group,
+      });
+      if (!res || (res.enteredSubjectsCount ?? 0) <= 0) {
+        pendingCount++;
+        continue;
+      }
+      appeared++;
+      const bucket = (GRADE_SCALE_ORDER as readonly string[]).includes(res.letterGrade)
+        ? (res.letterGrade as GradeBucket)
+        : res.isPassed
+          ? 'D'
+          : 'F';
+      grades[bucket]++;
+      if (res.isPassed) {
+        passed++;
+        gpaSum += res.gpa;
+        if (res.gpa >= 5) gpa5++;
+      } else {
+        failed++;
+      }
+    } catch {
+      pendingCount++;
+    }
+  }
+
+  return {
+    examTitle,
+    appeared,
+    passed,
+    failed,
+    gpa5,
+    avgGpa: passed > 0 ? Math.round((gpaSum / passed) * 100) / 100 : 0,
+    passRate: appeared > 0 ? Math.round((passed / appeared) * 1000) / 10 : 0,
+    pendingCount,
+    grades,
+  };
+}
 
 export type AnalyticsHubTab = 'overview' | 'subject' | 'attendance' | 'streams';
 export type AnalyticsDateRange = '7d' | '30d' | 'this_month' | 'all';

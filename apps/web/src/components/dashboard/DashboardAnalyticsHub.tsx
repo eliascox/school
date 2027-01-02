@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -41,18 +41,17 @@ import {
 import {
   type AnalyticsDateRange,
   type AnalyticsHubTab,
+  type ExamGradeDistributionSnapshot,
+  EMPTY_GRADE_SNAPSHOT,
   buildAnalyticsHubCsv,
   buildAttendanceHeatmapAndChronicFlags,
   buildEarlyWarningItems,
   buildSubjectCohortMatrix,
+  computeExamGradeDistributionSnapshot,
   computeFeeCollectionMetrics,
   formatBdtCurrency,
   triggerCsvDownload,
 } from '@/lib/analyticsHubUtils';
-import type {
-  ExamGradeDistributionSnapshot,
-  GradeBucket,
-} from '@/lib/askSchoolReportAdapter';
 import {
   DashboardCard,
   DashboardSkeleton,
@@ -73,13 +72,10 @@ interface DashboardAnalyticsHubProps {
   lang: AppLanguage;
   activeTab: AnalyticsHubTab;
   onChangeTab: (tab: AnalyticsHubTab) => void;
-  gradeSnapshot: ExamGradeDistributionSnapshot;
   isLoadingHeavy: boolean;
   feeStats: FeeCollectionStats | null;
   studentsWithDueCount: number;
   todayRatesByGrade: Record<string, number>;
-  onSelectGradeBar: (grade: GradeBucket) => void;
-  onOpenAskAi: (prompt?: string) => void;
 }
 
 const GRADE_OPTIONS = [
@@ -114,13 +110,10 @@ export default function DashboardAnalyticsHub({
   lang,
   activeTab,
   onChangeTab,
-  gradeSnapshot,
   isLoadingHeavy,
   feeStats,
   studentsWithDueCount,
   todayRatesByGrade,
-  onSelectGradeBar,
-  onOpenAskAi,
 }: DashboardAnalyticsHubProps) {
   const isBn = lang === 'bn';
   const fmt = (n: number | string) => (isBn ? toBanglaDigits(n) : String(n));
@@ -133,8 +126,12 @@ export default function DashboardAnalyticsHub({
   const [dateRange, setDateRange] = useState<AnalyticsDateRange>('30d');
   const [hubError, setHubError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState<number>(0);
+  const [gradeSnapshot, setGradeSnapshot] =
+    useState<ExamGradeDistributionSnapshot>(EMPTY_GRADE_SNAPSHOT);
+  const [gradeComputed, setGradeComputed] = useState<boolean>(false);
+  const [gradeComputing, setGradeComputing] = useState<boolean>(false);
 
-  const effectiveExam = selectedExam || gradeSnapshot.examTitle || exams[0]?.title || '';
+  const effectiveExam = selectedExam || exams[0]?.title || '';
 
   const classSelectId = useId();
   const sectionSelectId = useId();
@@ -384,12 +381,36 @@ export default function DashboardAnalyticsHub({
     (selectedSession !== activeSessionYear ? 1 : 0) +
     (dateRange !== '30d' ? 1 : 0);
 
+  const handleComputeGradeSnapshot = useCallback(() => {
+    setGradeComputing(true);
+    setHubError(null);
+    setTimeout(() => {
+      try {
+        const next = computeExamGradeDistributionSnapshot(
+          filteredStudents,
+          effectiveExam,
+        );
+        setGradeSnapshot(next);
+        setGradeComputed(true);
+      } catch {
+        setHubError(
+          isBn
+            ? 'গ্রেড বিভাজন হিসাব করতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।'
+            : 'Failed to compute grade distribution. Please try again.',
+        );
+      } finally {
+        setGradeComputing(false);
+      }
+    }, 0);
+  }, [filteredStudents, effectiveExam, isBn]);
+
   const handleResetFilters = () => {
     setSelectedGrade('all');
     setSelectedSection('all');
     setSelectedSession(activeSessionYear);
     setDateRange('30d');
     if (exams.length > 0) setSelectedExam(exams[0].title);
+    setGradeComputed(false);
   };
 
   const handleExportCsv = () => {
@@ -524,6 +545,7 @@ export default function DashboardAnalyticsHub({
               onChange={(e) => {
                 setSelectedGrade(e.target.value);
                 setSelectedSection('all');
+                setGradeComputed(false);
               }}
               className="form-select form-select-compact"
             >
@@ -545,7 +567,10 @@ export default function DashboardAnalyticsHub({
             <select
               id={sectionSelectId}
               value={selectedSection}
-              onChange={(e) => setSelectedSection(e.target.value)}
+              onChange={(e) => {
+                setSelectedSection(e.target.value);
+                setGradeComputed(false);
+              }}
               className="form-select form-select-compact"
             >
               <option value="all">{isBn ? 'সকল শাখা' : 'All Sections'}</option>
@@ -567,7 +592,10 @@ export default function DashboardAnalyticsHub({
             <select
               id={sessionSelectId}
               value={selectedSession}
-              onChange={(e) => setSelectedSession(e.target.value)}
+              onChange={(e) => {
+                setSelectedSession(e.target.value);
+                setGradeComputed(false);
+              }}
               className="form-select form-select-compact"
             >
               <option value="all">{isBn ? 'সকল শিক্ষাবর্ষ' : 'All Sessions'}</option>
@@ -589,7 +617,10 @@ export default function DashboardAnalyticsHub({
             <select
               id={examSelectId}
               value={effectiveExam}
-              onChange={(e) => setSelectedExam(e.target.value)}
+              onChange={(e) => {
+                setSelectedExam(e.target.value);
+                setGradeComputed(false);
+              }}
               className="form-select form-select-compact"
             >
               {exams.length === 0 ? (
@@ -682,9 +713,9 @@ export default function DashboardAnalyticsHub({
                   <GradeDistributionChart
                     snapshot={gradeSnapshot}
                     lang={lang}
-                    isLoading={false}
-                    onSelectGrade={onSelectGradeBar}
-                    onOpenAskAi={() => onOpenAskAi()}
+                    isLoading={gradeComputing}
+                    isComputed={gradeComputed}
+                    onCompute={handleComputeGradeSnapshot}
                   />
                 </div>
 
@@ -766,17 +797,13 @@ export default function DashboardAnalyticsHub({
                         />
                         <span>{isBn ? 'আর্লি-ওয়ার্নিং ও নজরদারি' : 'Early-Warning Signals'}</span>
                       </h3>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenAskAi(
-                            isBn ? 'কোন বিষয়ে ফেল বেশি?' : 'Which subjects have the most fails?',
-                          )
-                        }
-                        className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline cursor-pointer"
+                      <Link
+                        href="/dashboard/exam/results"
+                        className="text-[11px] font-bold text-[#0B5D3B] dark:text-emerald-400 hover:underline inline-flex items-center gap-0.5"
                       >
-                        {isBn ? 'AI ব্যাখ্যা →' : 'Inspect with AI →'}
-                      </button>
+                        <span>{isBn ? 'পূর্ণ রিপোর্ট' : 'Full Report'}</span>
+                        <ArrowUpRight size={12} aria-hidden="true" />
+                      </Link>
                     </div>
 
                     <div className="flex flex-col gap-2">

@@ -7,6 +7,7 @@ import {
   buildAttendanceHeatmapAndChronicFlags,
   buildEarlyWarningItems,
   buildSubjectCohortMatrix,
+  computeExamGradeDistributionSnapshot,
   computeFeeCollectionMetrics,
   formatBdtCurrency,
   formatDhakaDate,
@@ -14,7 +15,6 @@ import {
 } from '@/lib/analyticsHubUtils';
 import { getDashboardClassOrder } from '@/lib/dashboardAnalyticsUtils';
 import { ADMIN_NAV_SECTIONS } from '@/config/navigationConfig';
-import { getQuickPromptChips, runAskSchoolReport } from '@/lib/askSchoolReportAdapter';
 
 const SRC_DIR = path.resolve(__dirname, '..', 'src');
 
@@ -159,13 +159,28 @@ describe('Glance-to-Decision Dashboard & Unified 4-Tab Analytics Hub', () => {
     expect(rootAnalytics).toContain('buildAnalyticsRedirectHref');
   });
 
-  it('supports bilingual Ask AI quick chips including Class 9 attendance analysis with honest local source', async () => {
-    const bnChips = getQuickPromptChips('bn');
-    expect(bnChips).toContain('আজকের অনুপস্থিত শ্রেণিগুলো দেখাও');
-    expect(bnChips).toContain('Class 9-এর হাজিরা বিশ্লেষণ');
+  it('completely removes all Ask AI files, imports, UI triggers, and dead CSS while keeping on-demand grade distribution', () => {
+    expect(fs.existsSync(path.join(SRC_DIR, 'components/dashboard/AskSchoolAiDrawer.tsx'))).toBe(false);
+    expect(fs.existsSync(path.join(SRC_DIR, 'lib/askSchoolReportAdapter.ts'))).toBe(false);
 
-    const class9Att = await runAskSchoolReport('Class 9-এর হাজিরা বিশ্লেষণ', { lang: 'bn' });
-    expect(class9Att.source).toBe('local_school_db');
-    expect(class9Att.title).toContain('৯ম শ্রেণি');
+    const filesToCheck = [
+      'app/dashboard/page.tsx',
+      'components/dashboard/DashboardAnalyticsHub.tsx',
+      'components/dashboard/GradeDistributionChart.tsx',
+      'app/globals.css',
+    ];
+    for (const rel of filesToCheck) {
+      const content = fs.readFileSync(path.join(SRC_DIR, rel), 'utf8');
+      expect(content).not.toContain('AskSchoolAiDrawer');
+      expect(content).not.toContain('askSchoolReportAdapter');
+      expect(content).not.toContain('ask-ai-printing');
+      expect(content).not.toContain('onOpenAskAi');
+      expect(content).not.toContain('Ask AI');
+    }
+
+    const emptySnap = computeExamGradeDistributionSnapshot([], 'Barshik 2027');
+    expect(emptySnap.examTitle).toBe('Barshik 2027');
+    expect(emptySnap.appeared).toBe(0);
+    expect(emptySnap.grades['A+']).toBe(0);
   });
 });
